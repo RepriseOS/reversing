@@ -1,0 +1,608 @@
+# Views: text, bitmaps, option bars, keyboards, calendars and descriptors.
+
+[functions]
+View_InitOptionsFromDescriptor = { at = 0x0829b090, c = "void View_InitOptionsFromDescriptor(const void *descriptor, void *options)" }
+View_ResolveBounds = { at = 0x08264f9c, c = "void View_ResolveBounds(void *view, int32_t *bounds)" }
+# Turns a descriptor edge {offset, reference view id, AnchorMode_* byte} into the runtime triple
+# {reference, mode, offset} of View_constraints. AnchorMode_Top to AnchorMode_Right become mode
+# 0x80000010 | anchor << 8 with the reference; the other anchors come from a fixed table, and for
+# AnchorMode_ContentWidth to AnchorMode_CenterY the descriptor offset is dropped. Any other byte
+# calls Runtime_Abort.
+View_DecodeEdgeConstraint = { at = 0x0826797c, c = "void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint)" }
+# Copies twelve words into View_constraints, then View_RequestLayout when relayout is nonzero.
+# View_ApplyPropertyBindings applies ViewOption_TopEdge to ViewOption_RightEdge through it.
+View_SetEdgeConstraints = { at = 0x082641dc, c = "void View_SetEdgeConstraints(void *view, const int32_t *constraints, int relayout)" }
+# When ViewFlags_LayoutPending is set: View_ResolveBounds, then
+# View_set_bounds_method(view, bounds, 0).
+View_UpdatePendingBounds = { at = 0x08263f98, c = "void View_UpdatePendingBounds(void *view)" }
+# The base View_set_bounds_method. Stores rect in View_bounds when it differs or
+# ViewFlags_SizeToContent is set, runs View_CenterInParent for ViewFlags_CenterInParent and ends in
+# vtable +0x60.
+View_SetBounds = { at = 0x08265b30, c = "void View_SetBounds(void *view, const int32_t *rect, int invalidate)" }
+# With ViewFlags_CenterInParent: a left edge with reference 0 whose mode has bit 6 moves the view
+# to the horizontal centre of the parent's View_bounds, a top edge with it to the vertical centre.
+View_CenterInParent = { at = 0x08263334, c = "void View_CenterInParent(void *view)" }
+# Sets ViewFlags_LayoutPending, invalidates View_bounds, calls the parent's +0x128 method when the byte
+# at +0xa0 is 0, and sets 0x40 in View_flags of the view that vtable +0x5c returns.
+View_RequestLayout = { at = 0x082644c4, c = "void View_RequestLayout(void *view)" }
+# Set the width (height) through View_set_bounds_method(view, rect, 1); nothing happens when it
+# already matches. A right (bottom) edge in mode 0x80000001 gets offset = left (top) + size and one in
+# AnchorMode_Width (AnchorMode_Height) offset = size, and that edge moves. Otherwise a left (top) edge
+# in AnchorMode_Width (AnchorMode_Height) gets offset = size and moves. Otherwise the right (bottom)
+# edge moves and the constraints stay. View_RequestLayout follows whenever an offset was written.
+View_SetWidth = { at = 0x08264074, c = "void View_SetWidth(void *view, int width)" }
+View_SetHeight = { at = 0x08264208, c = "void View_SetHeight(void *view, int height)" }
+# 1 when the right or left (Width) or bottom or top (Height) constraint has reference 0 and mode bit 5,
+# as AnchorMode_ContentWidth and AnchorMode_ContentHeight give.
+View_WidthFollowsContent = { at = 0x08298f2c, c = "int View_WidthFollowsContent(void *view)" }
+View_HeightFollowsContent = { at = 0x08298f6c, c = "int View_HeightFollowsContent(void *view)" }
+View_Construct = { at = 0x08265bf8, c = "void *View_Construct(void *view, void *unused, void *parent, void *event_target, const void *options)" }
+View_BindGraphicsContext = { at = 0x08264bdc, c = "void View_BindGraphicsContext(void *view, void *context)" }
+View_GetLocalContentRect = { at = 0x08299014, c = "void View_GetLocalContentRect(void *view, int32_t *rect)" }
+# View_bounds moved to the origin: {0, 0, height, width}.
+View_GetLocalBounds = { at = 0x08298f04, c = "void View_GetLocalBounds(void *view, int32_t *rect)" }
+# View_bounds less the top-left of Window_parent's bounds (+0x80, +0x84) when the window's word at
+# +0x80 is 0 and it has a parent; otherwise View_bounds unchanged.
+View_GetWindowBounds = { at = 0x08298fe8, c = "void View_GetWindowBounds(void *view, int32_t *rect)" }
+# Like View_BindGraphicsContext with two differences: no inset of the bounds, and the clip is the
+# full bounds intersected with the parent's rect at +0xd0 (View_BindGraphicsContext clips to its own
+# inset bounds). ProgressBar_Draw, ProgressBarStyle8_Draw and CapacityView_Draw bind with it.
+View_BindGraphicsContextToBounds = { at = 0x082654e8, c = "void View_BindGraphicsContextToBounds(void *view, void *context)" }
+View_InvalidateRect = { at = 0x082655a0, c = "void View_InvalidateRect(void *view, const int32_t *rect)" }
+# The window the view draws into: View_window of the view or of the nearest ancestor that has one,
+# else the root's. A view moved to a compositor layer by UI_MoveViewToLayer has its own window with
+# its own Window_bitmap and Window_dirty_rect, so invalidating the root does not redraw it.
+View_GetWindow = { at = 0x08299080, c = "void *View_GetWindow(void *view)" }
+# Unions rect (window coordinates) into Window_dirty_rect; View_InvalidateRect ends here.
+Window_InvalidateRect = { at = 0x082843ac, c = "void Window_InvalidateRect(void *window, const int32_t *rect)" }
+# Wraps bitmap's pixels in a new 0x54-byte surface sized from Window_bounds: kind 2 for
+# BMapFormat_RGB565, 3 for BMapFormat_Indexed16 and BMapFormat_BGRA8888; any other format calls
+# Runtime_Abort.
+Window_CreateBitmapSurface = { at = 0x08283e50, c = "void *Window_CreateBitmapSurface(void *window, void *bitmap)" }
+# A second Bitmap with Window_bitmap's bounds and format at window +0x58 and its surface
+# (Window_CreateBitmapSurface) at +0x4c. Unchecked pixels: when Bitmap_AllocatePixels fails the
+# format is uninitialised heap data and Window_CreateBitmapSurface aborts unless that happens to be
+# a supported format.
+Window_CreateBackBitmap = { at = 0x08283644, c = "void Window_CreateBackBitmap(void *window)" }
+# Creates Window_bitmap when absent and its surface at +0x48 and +0x50; aborts when pixels or the
+# surface are missing.
+Window_CreateBitmap = { at = 0x082830f8, c = "void Window_CreateBitmap(void *window)" }
+# Under Window_dirty_lock: answers 0 when Window_dirty_rect is empty and Window_force_present is 0.
+# Otherwise copies the rect to *out_rect, clears it and Window_force_present, and answers 1.
+Window_TakeDirtyRect = { at = 0x08282f70, c = "int Window_TakeDirtyRect(void *window, int32_t *out_rect)" }
+# Draws the window's views over rect. It returns at once while Window_redraw_held is set. With
+# Window_compositor_layer -1 or Window_on_lcd 0 it first clears rect in Window_draw_bitmap to
+# transparent black. Without Window_parent it draws every view in the list at +0x7c through
+# View_draw_clipped_method and unions rect into +0xa4. Otherwise it draws Window_parent alone, and
+# with Window_on_lcd 0 hands Window_surface to its layer (DisplayLayer_SetSurface) and runs
+# Window_SwapBuffers. UI_TransitionToLayout calls it on compositor layer 0 before the snapshot
+# copy.
+Window_Redraw = { at = 0x08284240, c = "void Window_Redraw(void *window, const int32_t *rect)" }
+# Recursive, from Compositor_PresentLayers. Does nothing while Window_on_lcd is 0 or byte +0x3d is
+# set. A window with Window_layer -1 copies its bitmap into target at Window_origin_x/_y with
+# Window_alpha. When byte +0xee is set it invalidates that rect in the parent window at +0x0. Then
+# it recurses into the child windows at +0x4. A window on a display layer other than compositor
+# layer 4 then hands Window_surface to its layer (DisplayLayer_SetSurface) and runs
+# Window_SwapBuffers.
+Window_Present = { at = 0x08284508, c = "void Window_Present(void *window, void *target)" }
+# Switches Window_draw_bitmap between Window_bitmap and the back bitmap at +0x58, and
+# Window_surface between +0x48 and +0x4c. Then it copies the presented pixels into the new draw
+# bitmap, so the next redraw starts from the frame on screen.
+Window_SwapBuffers = { at = 0x0828307c, c = "void Window_SwapBuffers(void *window)" }
+# Stores the point in Window_origin_x and Window_origin_y, then sets Window_force_present and byte
+# +0xed. With byte +0xee set and a parent window at +0x0 it first invalidates the old rect there.
+# A window on a display layer then reprograms the layer through Window_ApplyDisplayLayer with 0
+# and is not redrawn. UI_SlideLayerIn, UI_SlideStatusBarChildren, UI_SlideLayerFromPane and the
+# transition slide 0x081766c8 move windows with it.
+Window_SetOrigin = { at = 0x08282ff8, c = "void Window_SetOrigin(void *window, const int32_t *point)" }
+# Takes the mutex at +0x110. Detaches the window from its parent window (FUN_08283fec). For
+# compositor_layer 0 to 4 it stores the index in Window_compositor_layer and the matching
+# CompositorLayer_DisplayLayers entry in Window_layer. It runs DisplayLayer_PushState on the new
+# layer, then Window_ApplyDisplayLayer. Does nothing without Window_bitmap.
+Window_AttachToLayer = { at = 0x082836c4, c = "void Window_AttachToLayer(void *window, uint32_t compositor_layer, uint32_t argument)" }
+# Programs the window's display layer; the format comes from Window_draw_bitmap. Compositor layer
+# 4 converts the pixels once into heap buffers at +0x104 to +0x10c (sizes n, n/4, n/4; YUV
+# unverified) and hands them over with FUN_08114fe0. Other layers end with
+# DisplayLayer_SetSurface. The position is Window_origin_x/_y, clipped to 320 x 240 (LCD) or 720 x
+# 576 (TV), and the alpha Window_alpha. argument is not read.
+Window_ApplyDisplayLayer = { at = 0x08283b08, c = "void Window_ApplyDisplayLayer(void *window, uint32_t argument)" }
+View_DrawBackgroundAndBorder = { at = 0x08263530, c = "void View_DrawBackgroundAndBorder(void *view)" }
+View_Draw = { at = 0x0826576c, c = "void View_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+View_DrawClipped = { at = 0x08265388, c = "void View_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
+View_HandleModelNotification = { at = 0x08265a2c, c = "int View_HandleModelNotification(void *view, void *event)" }
+# Input observer of a helper object TextView_CreateFromDescriptor builds for descriptor flag 0x80
+# (timers at +0x6c and +0x98). Every InputEvent_Wheel is decoded (WheelEvent_DecodeMotion). On
+# InputEvent_ButtonDown, or an InputEvent_Wheel whose WheelTouch_Down bit differs from the one
+# stored at +0x68, it calls PowerController_PostEvent(helper + 0x18, 0) and the first vtable method
+# of that object. Returns 0. Purpose unverified.
+TextViewTimer_ObserveInput = { at = 0x0819cdd8 }
+TextView_CreateFromDescriptor = { at = 0x0817b238, c = "void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor)" }
+TextView_DrawTextWithColor = { at = 0x08287218 }
+# The set-text method (vtable +0x128) of SelectedRowTextView_vtable, the marquee text view: copies
+# the text to MarqueeTextView_text and splits it at newlines into at most MarqueeTextView_MaxLines
+# MarqueeLine records. Each line gets its measured width plus MarqueeTextView_padding, and that plus
+# MarqueeTextView_gap as the cycle width, and its MarqueeLine_cache_bounds are cleared. Then vtable
+# +0x12c resets every line's scroll.
+MarqueeTextView_SetText = { at = 0x081a8a14, c = "void MarqueeTextView_SetText(void *view, const char *text)" }
+MarqueeTextView_Draw = { at = 0x081a8dc8 }
+BitmapView_LoadBitmap = { at = 0x08100020, c = "void BitmapView_LoadBitmap(void *view)" }
+# BitmapView_size_to_bitmap_method of BitmapView_vtable: View_SetHeight and View_SetWidth to the
+# bounds of the bitmap at BitmapView_context plus twice an inset of 0 to 2 that View_flags bits 18 to
+# 23 select, each when View_HeightFollowsContent or View_WidthFollowsContent answers 1.
+BitmapView_SizeToBitmap = { at = 0x080fff4c, c = "void BitmapView_SizeToBitmap(void *view)" }
+# View_refresh_method of BitmapView_vtable: drops the cached context at BitmapView_context so the
+# next BitmapView_LoadBitmap reloads it from View_model and View_property; a visible view with
+# ViewFlags_SizeToContent runs BitmapView_load_bitmap_method and BitmapView_size_to_bitmap_method at
+# once. Ends in View_InvalidateRect over View_bounds.
+BitmapView_InvalidateBitmap = { at = 0x081000bc, c = "void BitmapView_InvalidateBitmap(void *view)" }
+View_FindViewById = { at = 0x08292580, c = "void *View_FindViewById(void *view, uint32_t id)" }
+View_ApplyPropertyBindings = { at = 0x08175b7c }
+# The base View_show_method. shown 0: unless already hidden, invalidates View_bounds and sets the
+# hidden state (0x1800 in View_flags); a view that was visible then calls vtable +0xa8 with 0. shown
+# nonzero, only from hidden: with no parent or an invisible one the view waits in state 0x1000;
+# otherwise it becomes visible (0x800), invalidates View_bounds and calls vtable +0xa8 with 1.
+View_SetShown = { at = 0x08265428, c = "void View_SetShown(void *view, int shown)" }
+# The base View_enable_method, the 0x600 counterpart of View_SetShown: enabled 0 sets disabled
+# (0x600) and calls vtable +0xc8 with 0 when the view was enabled (0x200); enabled nonzero, only
+# from disabled, waits in 0x400 unless the parent is enabled, else sets 0x200 and calls vtable +0xc8
+# with 1. Nothing is invalidated.
+View_SetEnabled = { at = 0x08265630, c = "void View_SetEnabled(void *view, int enabled)" }
+# The base View_refresh_method: View_InvalidateRect over View_bounds.
+View_InvalidateBounds = { at = 0x08264ccc, c = "void View_InvalidateBounds(void *view)" }
+# View_vtable +0x90: Rect_Offset of View_bounds by (dx, dy). With adjust_offsets set it also adds
+# dy to the top offset and dx to the left offset in View_constraints (+0x58, +0x64). It then calls
+# the parent's vtable +0x134.
+View_OffsetBounds = { at = 0x08263eec, c = "void View_OffsetBounds(void *view, int dx, int dy, int adjust_offsets)" }
+# The base View_offset_method: View_OffsetBounds with adjust_offsets 1.
+View_Offset = { at = 0x082656fc, c = "void View_Offset(void *view, int dx, int dy)" }
+# The base View_reload_method: with View_visible_model set, asks it for Property_Visible of
+# View_visible_property and passes the low byte of the answer to View_show_method. It then calls
+# View_refresh_method.
+View_Reload = { at = 0x08264f4c, c = "void View_Reload(void *view)" }
+# View_reload_method of container views: View_Reload, then View_reload_method on each child that is
+# not disabled (View_flags & 0x600 != 0x600). With bit 0x2 of the container options word at view
+# +0xa4 it walks the children only while the view is visible. With bit 0x4 the walk stops after the
+# first shown child, and every later child gets View_show_method with 0. The root view
+# (TSilverBridgeView, UI_GetRootView) uses it, and SettingsModel_SetLanguage and
+# SettingsModel_ApplyLanguage call it there.
+View_ReloadTree = { at = 0x0814d8f4, c = "void View_ReloadTree(void *view)" }
+# View_scroll_by_method of container views: View_scroll_children_method with the same arguments
+# when dx or dy is nonzero.
+View_ScrollBy = { at = 0x0814cd44, c = "void View_ScrollBy(void *view, int dx, int dy, int redraw, void *child)" }
+# View_scroll_children_method of container views: View_offset_method by (dx, dy) on child, or on
+# every child with child NULL (View_OffsetChildren). With redraw set it then invalidates the view's
+# bounds in the window.
+View_ScrollChildren = { at = 0x0814d40c, c = "void View_ScrollChildren(void *view, int dx, int dy, int redraw, void *child)" }
+View_OffsetChildren = { at = 0x0814d208, c = "void View_OffsetChildren(void *view, int dx, int dy)" }
+# The input method (vtable +0x30) of TemplateView_vtable. It returns 0 while
+# TemplateView_scrollable_method answers 0. InputEvent_Wheel goes to TemplateView_HandleWheel.
+# Event types 7 and InputEvent_ButtonUp go to FUN_08123e2c: keys 0x57 and 0x58 scroll by minus and
+# plus TemplateView_scroll_step, key 0x5d by view +0x58, through TemplateView_scroll_parent_method.
+# Other event types go to View_HandleModelNotification.
+TemplateView_HandleInput = { at = 0x08123ff0, c = "int TemplateView_HandleInput(void *view, void *event)" }
+# Quantises the motion with the WheelAccumulator at view +0xec. The amount is the steps times
+# TemplateView_scroll_step divided by the uint16 at view +0xea. It first sends a 'ScDn' or 'ScUp'
+# event through FUN_0810611c. TemplateView_scroll_parent_method runs when no responder took that
+# event, and a nonzero answer plays Clicker_PlayClick.
+TemplateView_HandleWheel = { at = 0x08123e8c, c = "int TemplateView_HandleWheel(void *view, void *wheel_event)" }
+# TemplateView_scroll_parent_method of TemplateView_vtable:
+# SelectionModel_scroll_view_method(UI_GetSelectionModel(), View_id of View_parent, -delta).
+TemplateView_ScrollParent = { at = 0x08123db4, c = "int TemplateView_ScrollParent(void *view, int delta)" }
+TextView_DrawString = { at = 0x082883f8, c = "void TextView_DrawString(void *view, const char *text, void *argument)" }
+TextView_DrawTextLayout = { at = 0x082872f8 }
+# View_draw_method of TextView_vtable, SelectedRowTextView_vtable and the vtable whose slot is at
+# 0x0898d924. Calls FUN_082881f8, which reloads TextView_text when the byte at +0xe8 is 0 and bit
+# 0x10 of TextView_text_flags is clear and sets the byte at +0x1f0 when the text changed, then calls
+# vtable +0x11c when that byte is set. Returns without drawing when View_flags has 0x10000000 and
+# TextView_text is NULL or empty. Otherwise calls View_Draw, then FUN_08287db4, then, when
+# TextView_text is set, vtable +0x118 (TextView_DrawString in TextView_vtable) with (view,
+# TextView_text, clip).
+TextView_Draw = { at = 0x08288370, c = "void TextView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+CapacityView_CreateFromDescriptor = { at = 0x081d587c }
+CapacityView_LoadSegments = { at = 0x081370f4 }
+CapacityView_Draw = { at = 0x08137738 }
+# View_draw_method of the bitmap view ('imag'): View_Draw, then the bitmap at BitmapView_context
+# through GraphicsContext_CopyRect, tiled across the view when bit 27 of View_flags is set. A
+# paletted bitmap first gets GraphicsContext_SetColor(context, view + BitmapView_color).
+BitmapView_Draw = { at = 0x0810012c, c = "void BitmapView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# The Search screen's letter keyboard ('kbrd'). Draw walks the rows, DrawKeyRow the keys of one
+# row, and DrawKey draws one key: GraphicsContext_SetColor(context, view +
+# KeyboardView_letter_color, or KeyboardView_selected_letter_color when selected) and the letter.
+KeyboardView_Draw = { at = 0x08204170, c = "void KeyboardView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+KeyboardView_DrawKeyRow = { at = 0x08203f6c, c = "void KeyboardView_DrawKeyRow(void *view, void *context, const int32_t *rect)" }
+KeyboardView_DrawKey = { at = 0x08203e8c, c = "void KeyboardView_DrawKey(void *view, void *context, int key, const int32_t *rect, int selected)" }
+# The segmented option bar ('opbr'): OptionBarView_segment_count labels in OptionBarView_label_color,
+# the OptionBarView_selected one in OptionBarView_selected_label_color.
+OptionBarView_Draw = { at = 0x081e06d0, c = "void OptionBarView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# Builds an 'opbr' view: OptionBarView_segment_count is the number of entries in the view's SORC,
+# at most OptionBarView_MaxSegments; each OptionBarSegment takes the entry's service model
+# (Interface_Model) and string id.
+OptionBarView_Construct = { at = 0x081e0d1c }
+# Stores index at OptionBarView_selected, sets OptionBarView_selection_dirty and invalidates the view.
+OptionBarView_SetSelected = { at = 0x081e0688, c = "void OptionBarView_SetSelected(void *bar, uint32_t index)" }
+# The monthly calendar ('calv'), at View_draw_clipped_method: the seven weekday names in
+# CalendarView_header_color, then the day cells.
+CalendarView_DrawClipped = { at = 0x081363fc, c = "void CalendarView_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
+# One day of the monthly calendar: the cell art, a top-right and a bottom-right marker when the
+# day's Bool properties say so, then the day number in the colour at CalendarDayCell_day_color.
+CalendarDayCell_Draw = { at = 0x081bff58, c = "void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# Builds the Now Playing Genius slider ('slsw', 0x154 bytes). View_model and View_property come
+# from the descriptor's SORC entry.
+GeniusSliderView_CreateFromDescriptor = { at = 0x0819658c }
+# View_draw_method of GeniusSliderView_vtable, in a GraphicsContext of its own: the well from the
+# three OptionBar_NowPlaying_Well images, GeniusSliderView_DrawLabel, Genius_Slider_Endcap_Image and
+# Genius_Slider_Fill_Image up to the knob offset at view +0x14c, Genius_Slider_Icon_Image, then the
+# knob, Genius_Slider_Image at that offset.
+GeniusSliderView_Draw = { at = 0x08196d2c, c = "void GeniusSliderView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# Draws the Property_String that View_model returns for View_property in Palette_Black
+# (GeniusSliderView_DrawColor_call). The text wraps with TextAlign_Center right of the knob's rest
+# position, and its first line is vertically centred.
+GeniusSliderView_DrawLabel = { at = 0x08196dd4, c = "void GeniusSliderView_DrawLabel(void *view, void *context, const int32_t *rect)" }
+
+[data]
+View_vtable = { at = 0x089ad8ec, c = "void *const View_vtable[]" }
+BitmapView_vtable = { at = 0x08988900, c = "void *const BitmapView_vtable[]" }
+TemplateView_vtable = { at = 0x08997824, c = "void *const TemplateView_vtable[]" }
+TextView_vtable = { at = 0x089af07c, c = "void *const TextView_vtable[]" }
+SelectedRowTextView_vtable = { at = 0x08993504, c = "void *const SelectedRowTextView_vtable[]" }
+GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_vtable[]" }
+
+[sites]
+TextView_DrawColor_call = { at = 0x082872a8, kind = "call", in = "TextView_DrawTextWithColor+0x90", to = "GraphicsContext_SetColor" }
+View_BackgroundFill_call = { at = 0x082636b4, kind = "call", in = "View_DrawBackgroundAndBorder+0x184", to = "GraphicsContext_FillRect" }
+MarqueeTextView_DrawColor_call = { at = 0x081a8f0c, kind = "call", in = "MarqueeTextView_Draw+0x144", to = "GraphicsContext_SetColor" }
+# SelectedRowTextView_vtable + 0x118, the draw-string slot, holding MarqueeTextView_Draw.
+MarqueeTextView_Draw_slot = { at = 0x0899361c, kind = "slot" }
+# The copy of a line's visible part from MarqueeLine_cache, and the copy of its wrapped-around start
+# while MarqueeLine_scroll is nonzero and MarqueeLine_cycle_width minus the scroll is less than the
+# view width.
+MarqueeTextView_Draw_CopyVisibleRect_call = { at = 0x081a8f38, kind = "call", in = "MarqueeTextView_Draw+0x170", to = "GraphicsContext_CopyRect" }
+MarqueeTextView_Draw_CopyWrappedRect_call = { at = 0x081a8f98, kind = "call", in = "MarqueeTextView_Draw+0x1d0", to = "GraphicsContext_CopyRect" }
+# The text of one line before MarqueeTextView_SetText measures it.
+MarqueeTextView_SetText_GetUtf8_call = { at = 0x081a8ac8, kind = "call", in = "MarqueeTextView_SetText+0xb4", to = "NativeString_GetUtf8" }
+TextView_DrawTextWithColor_call = { at = 0x08288514, kind = "call", in = "TextView_DrawString+0x11c", to = "TextView_DrawTextWithColor" }
+TextView_DrawTextLayout_call = { at = 0x082884a8, kind = "call", in = "TextView_DrawString+0xb0", to = "TextView_DrawTextLayout" }
+TextView_DrawString_entry = { at = 0x082883f8, kind = "entry" }
+# TextView_vtable + View_draw_method.
+TextView_Draw_slot = { at = 0x089af0f0, kind = "slot" }
+# At the colour and blit sites below the drawing view is in r4, except KeyboardView_DrawColor_call
+# (r5). The blits pass the bitmap context in r1 and alpha and flags on the stack.
+BitmapView_DrawColor_call = { at = 0x0810020c, kind = "call", in = "BitmapView_Draw+0xe0", to = "GraphicsContext_SetColor" }
+BitmapView_TileBlit_call = { at = 0x08100278, kind = "call", in = "BitmapView_Draw+0x14c", to = "GraphicsContext_CopyRect" }
+BitmapView_Blit_call = { at = 0x081002e4, kind = "call", in = "BitmapView_Draw+0x1b8", to = "GraphicsContext_CopyRect" }
+KeyboardView_DrawColor_call = { at = 0x08203f2c, kind = "call", in = "KeyboardView_DrawKey+0xa0", to = "GraphicsContext_SetColor" }
+OptionBarView_DrawColor_call = { at = 0x081e0930, kind = "call", in = "OptionBarView_Draw+0x260", to = "GraphicsContext_SetColor" }
+CalendarDayCell_TopMarkerBlit_call = { at = 0x081c0064, kind = "call", in = "CalendarDayCell_Draw+0x10c", to = "GraphicsContext_CopyRect" }
+CalendarDayCell_BottomMarkerBlit_call = { at = 0x081c010c, kind = "call", in = "CalendarDayCell_Draw+0x1b4", to = "GraphicsContext_CopyRect" }
+CalendarDayCell_DrawColor_call = { at = 0x081c0170, kind = "call", in = "CalendarDayCell_Draw+0x218", to = "GraphicsContext_SetColor" }
+CalendarView_DrawColor_call = { at = 0x081365e4, kind = "call", in = "CalendarView_DrawClipped+0x1e8", to = "GraphicsContext_SetColor" }
+GeniusSliderView_DrawColor_call = { at = 0x08196e24, kind = "call", in = "GeniusSliderView_DrawLabel+0x50", to = "GraphicsContext_SetColor" }
+
+[offsets.View]
+# The containing view, set when the view attaches to its parent.
+parent = 0x34
+model = 0x38
+property = 0x44
+refresh_method = 0xd4
+destroy_method = 0x4
+bytes = 0xa4
+options_bytes = 0x5c
+vtable_bytes = 0x114
+draw_method = 0x74
+draw_clipped_method = 0x70
+# RGBA used when the background style selects the view's own colour.
+background_color = 0x90
+window = 0x3c
+bounds = 0x80
+# (view, dx, dy): View_Offset in View_vtable.
+offset_method = 0xd0
+# (view): View_Reload in View_vtable.
+reload_method = 0xd8
+# Set by the view constructor when bit 0x1 of the options word at options +0x4c is set: the
+# property from options +0x50 (View_property when 0) and the Interface_Model of the service named at
+# options +0x54. View_Reload reads Property_Visible through them.
+visible_property = 0x98
+visible_model = 0x9c
+id = 0x4c
+find_view_method = 0xe4
+linked_view_method = 0xfc
+# Returns 1 when the responder target at +0xc is set; UI_InitializeViewTemplates passes the owner as
+# event target of a new template only then.
+has_event_target_method = 0x18
+# flags keeps two three-state machines: 0x1800 hidden, 0x1000 shown while the parent is not,
+# 0x800 visible; 0x600 disabled, 0x400 enabled while the parent is not, 0x200 enabled. A view
+# attached under a parent in the pending states is completed by that parent's own pass.
+flags = 0x48
+# (view, shown): the view goes hidden or visible and its children are told through their
+# parent_shown_method; the template owner's walks its templates.
+show_method = 0xa0
+# (view, shown): the parent became visible or hidden; a view waiting on it completes the change
+# and tells its own children.
+parent_shown_method = 0xa4
+# (view, enabled) and its parent counterpart, as the two above.
+enable_method = 0xc0
+parent_enabled_method = 0xc4
+# Only container views (those whose View_find_view_method is View_FindViewById) have these: an
+# embedded array object whose vtable sits at children, with child_count View pointers at
+# child_items. A plain view ends at View_bytes, and TextView_context overlaps these offsets.
+children = 0xa8
+child_count = 0xac
+child_items = 0xb0
+# Four runtime edge constraints {reference, mode, offset} in the order top, left, bottom, right,
+# from View_DecodeEdgeConstraint; View_ResolveBounds evaluates them.
+constraints = 0x50
+# (view, rect, invalidate): View_SetBounds in View_vtable.
+set_bounds_method = 0x68
+# Container views only. Scrolling moves the children's View_bounds and the top and left offsets
+# in their View_constraints. UI_ApplyInstanceResources on a later display or transition restores
+# the constraints of views whose instance resources carry edge records.
+scroll_by_method = 0x144
+scroll_children_method = 0x158
+
+[offsets.Window]
+bounds = 0x20
+# The backing Bitmap, allocated when the window gets bounds or becomes visible and cleared to
+# Palette_White.
+bitmap = 0x54
+parent = 0x78
+dirty_rect = 0xdc
+origin_x = 0x30
+origin_y = 0x34
+# uint8. Window_Redraw returns at once while it is set. FUN_08283204
+# (UI_HoldViewInBackgroundLayer, UI_AnimateSharedInstance) sets it after one full redraw (meaning
+# unverified).
+redraw_held = 0x3e
+# uint8, the alpha Window_Present and Window_ApplyDisplayLayer use.
+alpha = 0x3f
+# The surface handed to the display layer. Window_SwapBuffers switches it between +0x48 and +0x4c.
+surface = 0x50
+# The bitmap views draw into. Window_SwapBuffers switches it between Window_bitmap and +0x58.
+draw_bitmap = 0x5c
+# The lock around Window_dirty_rect.
+dirty_lock = 0xd4
+# uint8, set by Window_SetOrigin. Window_TakeDirtyRect answers 1 while it is set.
+force_present = 0xec
+# The GraniteLayerManager of the window's output, from GraniteLayerManager_Get.
+display = 0xf4
+# uint8, 1 when display is the LCD.
+on_lcd = 0xf8
+# int32, the display layer; -1 for a window composited into its parent.
+layer = 0xfc
+# The compositor layer index Window_AttachToLayer stored, 0 to 4.
+compositor_layer = 0x100
+
+# The colours are RGBA bytes inside the view.
+[offsets.BitmapView]
+# BitmapView_SizeToBitmap and BitmapView_LoadBitmap in BitmapView_vtable.
+size_to_bitmap_method = 0x118
+load_bitmap_method = 0x120
+context = 0x15c
+color = 0x160
+
+[offsets.KeyboardView]
+letter_color = 0x1cd
+selected_letter_color = 0x1d1
+
+[offsets.OptionBarView]
+segment_count = 0xa8
+# OptionBarView_MaxSegments OptionBarSegment records.
+segments = 0xac
+# Byte set by OptionBarView_SetSelected; OptionBarView_Draw recomputes the selection through
+# vtable +0x114 and clears it.
+selection_dirty = 0x120
+# Sum of the segment widths, written by OptionBarView_Draw.
+width_total = 0xd0
+style = 0x121
+selected = 0x124
+label_color = 0x1cc
+selected_label_color = 0x1d0
+
+[offsets.CalendarView]
+header_color = 0x104
+
+# Art and the markers are GraphicsContext pointers and day_color points at the day number's RGBA.
+[offsets.CalendarDayCell]
+day_color = 0xf4
+art = 0x1b4
+top_marker = 0x274
+bottom_marker = 0x334
+
+[offsets.ViewDescriptor]
+frame = 0x0
+# Four edge constraints of three words, in the order left, top, bottom, right.
+left_offset = 0x0
+left_reference_view = 0x4
+left_anchor_mode = 0x8
+top_offset = 0xc
+top_reference_view = 0x10
+top_anchor_mode = 0x14
+bottom_offset = 0x18
+bottom_reference_view = 0x1c
+bottom_anchor_mode = 0x20
+right_offset = 0x24
+right_reference_view = 0x28
+right_anchor_mode = 0x2c
+id = 0x30
+type = 0x4c
+options_bytes = 0x5c
+
+[offsets.TextViewDescriptor]
+source = 0x64
+font = 0x68
+color = 0x70
+
+# An 'imag' view's SORC id; its entry names the BMap (Service_String, the bitmap id).
+[offsets.ImageViewDescriptor]
+source = 0x74
+
+# An 'aclk' view: the SORC id naming the service and time property, and a style (2 = the
+# Stopwatch face, otherwise the World Clock face).
+[offsets.AnalogClockDescriptor]
+source = 0x5c
+style = 0x60
+
+# style selects the class (6 another factory, 8 and 9 ProgressBarStyle8) and the bitmaps.
+[offsets.ProgressDescriptor]
+maximum = 0x5c
+minimum = 0x60
+source = 0x64
+style = 0x6c
+
+# The view-options block UI_InitializeViewTemplates passes to UI_CreateTemplateFromResource: zeroed,
+# with the View_bounds (top, left, bottom, right) of the owner's View_parent, or of the owner when it
+# has none, copied into the four edge offsets.
+[offsets.ViewOptions]
+left_offset = 0x0
+top_offset = 0xc
+bottom_offset = 0x18
+right_offset = 0x24
+bytes = 0x5c
+
+# View_bounds and BMap_bounds order.
+[offsets.Rect]
+top = 0x0
+left = 0x4
+bottom = 0x8
+right = 0xc
+bytes = 0x10
+
+# The template constructor zeroes enter_styles, leave_styles and shared_styles.
+# UI_CreateTemplateFromResource copies the TMLT records over them when TemplateResource_has_styles
+# is set. Every TMLT resource in the firmware has it set.
+# UI_InstanceEnterStyle and UI_InstanceLeaveStyle return 0 for CoverFlow_Backside_Template.
+# Next, a pane's SSin enter or leave style other than -1 is returned.
+# With transition_5 set they return View +0x28 or +0x2c. These hold TMLT +0xa and +0xc.
+# Otherwise they read enter_styles or leave_styles at other_kind through vtable +0x108 or +0x10c.
+# A -1 entry falls back to entry 0. A -1 at entry 0 or in View +0x28/+0x2c gives style 0.
+[offsets.TemplateView]
+enter_styles = 0xfc
+leave_styles = 0x107
+shared_styles = 0x112
+# TemplateKind_Standard or TemplateKind_List, set by UI_InitializeViewTemplates after construction.
+kind = 0x11e
+# uint16, the scroll amount of one wheel step or key press.
+scroll_step = 0xe8
+# uint8, read by TemplateView_scrollable_method and written by vtable +0x15c.
+scrollable = 0xf0
+scrollable_method = 0x160
+scroll_parent_method = 0x164
+
+# width is measured by OptionBarView_Draw.
+[offsets.OptionBarSegment]
+model = 0x0
+string = 0x4
+width = 0x8
+bytes = 0xc
+
+[offsets.TextView]
+context = 0xa4
+# uint8 TextAlign_*, from descriptor word +0x78 (1 Left, 2 Right, 3 Center); TextView_DrawString
+# passes it to TextView_DrawTextLayout and TextView_DrawTextWithColor.
+align = 0xe9
+# The mode word TextView_DrawString passes to TextView_DrawTextLayout and TextView_DrawTextWithColor.
+# Its low three bits are a TextTruncation mode. The TextView constructor copies it from the view
+# options; TextView_CreateFromDescriptor starts it at 0x808 (0x848 with bit 0x2 of the descriptor
+# word at +0x5c) and adds TextFlags_Engraved for bit 0x10 of that word.
+text_flags = 0xf0
+# RGBA the text is drawn in. A highlighted view with bit 0x100 and without bit 0x200 in
+# TextView_text_flags uses the selection palette. TextView_CreateFromDescriptor copies the RGB of
+# the COLR at TextViewDescriptor_color here with alpha 0xff.
+color = 0xf4
+text = 0xf8
+
+# The marquee text view (SelectedRowTextView_vtable). text is the full text, text_width its measured
+# width plus padding. lines holds line_count MarqueeLine records.
+[offsets.MarqueeTextView]
+text = 0x220
+gap = 0x238
+padding = 0x23c
+text_width = 0x240
+line_count = 0x244
+lines = 0x248
+
+# One marquee line: the line's NativeString, a GraphicsContext cache holding its rendered text with
+# the cache bitmap bounds after it, the line width, the cycle width and the scroll offset.
+# MarqueeTextView_Draw copies from cache with GraphicsContext_CopyRect.
+[offsets.MarqueeLine]
+text = 0x0
+cache = 0xc
+cache_bounds = 0x50
+width = 0x60
+cycle_width = 0x64
+scroll = 0x68
+bytes = 0x6c
+
+[constants]
+# MarqueeTextView_SetText drops text after the fifth line.
+MarqueeTextView_MaxLines = 5
+# The same edge of the parent plus the offset.
+AnchorMode_Parent = 0
+AnchorMode_Top = 1
+AnchorMode_Left = 2
+AnchorMode_Bottom = 3
+AnchorMode_Right = 4
+# Right = left + offset (left = right - offset when given on the left edge).
+AnchorMode_Width = 5
+# Bottom = top + offset (top = bottom - offset when given on the top edge).
+AnchorMode_Height = 6
+# As AnchorMode_Width and AnchorMode_Height with offset 0 and ViewFlags_SizeToContent; a bitmap view
+# then takes its bitmap's width or height (BitmapView_SizeToBitmap).
+AnchorMode_ContentWidth = 7
+AnchorMode_ContentHeight = 8
+# Both decode to the same constraint, which resolves the edge to 0 and sets ViewFlags_CenterInParent;
+# on a left edge View_CenterInParent centres horizontally, on a top edge vertically.
+# Stock uses 9 on a left edge and 10 on a top edge, once each (QuickScroll_Background).
+AnchorMode_CenterX = 9
+AnchorMode_CenterY = 10
+OptionBarView_MaxSegments = 3
+ViewType_Progress = 0x70676f67
+ViewType_Text = 0x74657874
+ViewType_Capacity = 0x63706374
+LayoutKind_NowPlaying = 1
+LayoutKind_CoverFlow = 2
+LayoutKind_Menu = 3
+LayoutKind_SplitList = 4
+LayoutKind_List = 5
+LayoutKind_MenuPane = 6
+LayoutKind_Clock = 7
+LayoutKind_FullScreen = 8
+LayoutKind_Page = 9
+LayoutKind_System = 10
+ViewFlags_Highlighted = 0x8
+# Set by an edge mode with bit 5 (AnchorMode_ContentWidth, AnchorMode_ContentHeight).
+ViewFlags_SizeToContent = 0x10
+# Set by View_RequestLayout, cleared by View_ResolveBounds.
+ViewFlags_LayoutPending = 0x20
+# Set by an edge mode with bit 6 (AnchorMode_CenterX, AnchorMode_CenterY); see View_CenterInParent.
+ViewFlags_CenterInParent = 0x100
+# Bits 15 to 17 of View_flags choose the background View_DrawBackgroundAndBorder fills: none, a
+# Palette grey, or the view's own or model colour.
+ViewFlags_BackgroundStyle = 0x38000
+# In TextView_text_flags. Unless the view is ViewFlags_Highlighted, TextView_DrawString first draws
+# the text in #dddddd one pixel lower (draw mode 0x21), then the text itself in TextView_color.
+# Wrapped text (View_flags 0x8000000) draws both passes at the same position.
+TextFlags_Engraved = 0x1000
+ViewType_Image = 0x696d6167
+# 'aclk', TAnalogClockView: asks its source service for Property_DateTime with the SORC's property
+# and redraws when the 10-byte record changes.
+ViewType_AnalogClock = 0x61636c6b
+ViewType_Keyboard = 0x6b627264
+ViewType_OptionBar = 0x6f706272
+ViewType_Calendar = 0x63616c76
+ViewType_GeniusSlider = 0x736c7377
+
+[resources]
+Capacity_View = 0x0dad0b4f
+Capacity_Free_Segment = 0x0dad0aef
+Capacity_Audio_Segment = 0x0dad0af2
+Capacity_Video_Segment = 0x0dad0af5
+Capacity_Photos_Segment = 0x0dad0af8
+Capacity_Other_Segment = 0x0dad0afb
+Capacity_Audio_Swatch_Bitmap = 0x0dad0ae4
+Capacity_Video_Swatch_Bitmap = 0x0dad0ae5
+Capacity_Photos_Swatch_Bitmap = 0x0dad0ae6
+Capacity_Other_Swatch_Bitmap = 0x0dad0ae7
+Calendar_Empty_Layout = 0x0dad0397
+Calendar_Empty_Instances = 0x00000026
+Calendar_Empty_Template = 0x0dad0372
+Calendar_Empty_Text = 0x0dad0374

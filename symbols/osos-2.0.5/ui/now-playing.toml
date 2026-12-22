@@ -1,0 +1,388 @@
+# Now Playing and artwork views: progress bars, Cover Flow, album art and showcases.
+
+[functions]
+ProgressBar_CreateFromResource = { at = 0x081d5fac }
+ProgressBar_RefreshFromModel = { at = 0x082053a4, c = "void ProgressBar_RefreshFromModel(void *view)" }
+# Draws one marker bitmap per Ui32 value 1 .. ProgressBar_marker_count - 1 of the bar's
+# View_property, each placed by ProgressBar_FillWidthForValue and clipped to bar.
+ProgressBar_DrawMarkers = { at = 0x0820504c, c = "void ProgressBar_DrawMarkers(void *view, void *context, const int32_t *bar)" }
+ProgressBar_FillWidthForValue = { at = 0x08205028, c = "int ProgressBar_FillWidthForValue(void *view, int value, const int32_t *bar)" }
+# (right - left) * (value - minimum) / (maximum - minimum), as a signed 16-bit width.
+ProgressBar_ComputeFillWidth = { at = 0x082051a0, c = "int ProgressBar_ComputeFillWidth(void *view, int minimum, int maximum, int value, const int32_t *bar)" }
+# Creates the cap and fill bitmap caches on first draw.
+ProgressBar_LoadBitmapCaches = { at = 0x08205224, c = "void ProgressBar_LoadBitmapCaches(void *view)" }
+ProgressBar_Construct = { at = 0x08205ddc }
+# Styles 8 and 9: ProgressBar_Construct, then ProgressBarStyle8_vtable.
+ProgressBarStyle8_Construct = { at = 0x0820996c }
+# View_draw_method of ProgressBar_vtable. When the thumb is taller than the empty middle, the bar
+# is first inset by half the thumb's width at each side and half the height difference at top and
+# bottom. The fill runs from the left edge for ProgressBar_ComputeFillWidth: the filled left cap at
+# the left, the filled middle tiled, and the part of the filled right cap (fixed at the right end)
+# the fill reaches. The empty track covers the rest: the empty left cap where the fill leaves it
+# uncovered, the empty middle tiled and the empty right cap at the right end. The thumb is centred
+# at the fill width from the outer, not inset, left edge, and ProgressBar_draw_markers_method runs
+# last. Every piece is a BitmapCache_Draw. The width is signed and not clamped: a minimum above the
+# maximum reverses the scale, still from the left.
+# It draws in its own context (GraphicsContext_ConstructDefault, View_BindGraphicsContextToBounds),
+# not draw_argument; the bar is View_GetLocalBounds and the clip is shifted by View_GetWindowBounds.
+ProgressBar_Draw = { at = 0x08205530, c = "void ProgressBar_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# View_draw_method of ProgressBarStyle8_vtable: the filled left cap fixed at the left and the empty
+# right cap at the right, the fill measured between them (filled middle tiled, filled right cap at
+# the fill end), the empty middle tiled after it, and the thumb centred on the fill end. It uses
+# neither the empty left cap nor the alternate_* bitmaps.
+ProgressBarStyle8_Draw = { at = 0x0820938c, c = "void ProgressBarStyle8_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+CoverFlowView_UpdateActiveState = { at = 0x0813818c }
+# The Cover Flow model (Service_CoverFlow): Construct registers the service, keeps a LibraryBrowser
+# with ownership Main over App_browser at +0x158 and runs CoverFlowModel_SelectAlbum(-1).
+# SelectAlbum with -1 runs that LibraryBrowser's reset_method and
+# kind_masks_method(GameMediaKind_Music, 0), then MediaBrowser_BuildMergedAlbums on App_browser;
+# with a row it runs build_albums_method, album_value_method and select_value_method for it
+# (MediaBrowser_SelectAlbumIndex by album name) and order_selector_3_method. GetIndexedProperty
+# (vtable +0x80) answers 0x7a06 with album_name_method and 0x7a08 with album_subtitle_method of the
+# row; the backside texts bind 0x7a09 and 0x7a0a, which ask those two for the current row.
+CoverFlowModel_Construct = { at = 0x082751f4 }
+CoverFlowModel_SelectAlbum = { at = 0x08274e94, c = "void CoverFlowModel_SelectAlbum(void *model, int row)" }
+CoverFlowModel_GetIndexedProperty = { at = 0x08274fd8, c = "int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out)" }
+GLAlbumArtView_UpdateActiveState = { at = 0x081641b8 }
+# The action method of the Music Now Playing class; the base, video and idle Now Playing classes
+# hold their own. NowPlaying_BuildAndShowContextualMenu, _ViewAlbum and _ViewArtist are reached
+# only from it.
+MusicNowPlaying_DispatchAction = { at = 0x08212dbc, c = "int MusicNowPlaying_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+NowPlaying_BuildAndShowContextualMenu = { at = 0x0821505c }
+NowPlaying_ViewAlbum = { at = 0x082138d8 }
+NowPlaying_ViewArtist = { at = 0x08213af0 }
+# The Now Playing Next handler; returns 1. It calls FUN_0820d820, FUN_0820d194 when controller byte
+# +0xc1 is set and FUN_08197c08 when controller +0xc8 is set and controller vtable +0x13c answers
+# nonzero. While item interface +0x11c answers nonzero (MediaPlayer byte +0x93e) it calls
+# FUN_0820d7f0 and FUN_081f014c, whose item interface +0xb8 call clears that byte. Otherwise it
+# calls item interface +0xc0 (MediaPlayer_SkipForward) with mode 2 and, when that returns 0,
+# FUN_0820d4dc(controller, 3). FUN_0820d4dc stores the mode at controller +0xbf and emits
+# GotoRentalWarningLayout when item interface +0x13c answers 1, FUN_0829ad90 answers nonzero and
+# FUN_08299db8 zero for the current item; otherwise FUN_0820d6bc calls item interface +0xc0 with
+# mode 3.
+NowPlaying_HandleNextTrack = { at = 0x0820dae8, c = "int NowPlaying_HandleNextTrack(void *controller)" }
+# The Now Playing Previous handler; returns 1. It runs the steps of NowPlaying_HandleNextTrack up to
+# and including the MediaPlayer byte +0x93e test and its FUN_0820d7f0 and FUN_081f014c calls, with
+# the controller +0xc8 step before the byte +0xc1 step.
+# Otherwise it calls item interface +0xc4 (MediaPlayer_SkipBackward) with mode 2 and, when that
+# returns 0, takes a heap copy of the current item (item interface +0xe8). When
+# MediaPlayer_GetPosition (item interface +0xf8) is at most 3000 ms past its
+# MediaItem_start_time_method it calls FUN_0820d4dc(controller, 4) (GotoRentalWarningLayout under
+# the conditions in NowPlaying_HandleNextTrack, else item interface +0xc4 with mode 3); otherwise,
+# or without an item, it calls item interface +0xc4 with mode 3. Then it frees the copy.
+NowPlaying_HandlePreviousTrack = { at = 0x0820db7c, c = "int NowPlaying_HandlePreviousTrack(void *controller)" }
+# GLAlbumArtView_vtable + View_draw_method.
+GLAlbumArtView_Draw = { at = 0x08163efc, c = "void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# The view's Resource_Draw image from its model (View_model, View_property).
+GLAlbumArtView_GetImage = { at = 0x08163d64, c = "void *GLAlbumArtView_GetImage(void *view)" }
+# ArtworkRenderer_Draw of GLAlbumArtAnimation_renderer, then CoverFlowEdges_SmoothCenter over the
+# 320 by 240 pixel buffer from GameGraphics_GetCurrentPixelBuffer.
+GLAlbumArtAnimation_RenderCover = { at = 0x0815cd4c, c = "void GLAlbumArtAnimation_RenderCover(void *animation)" }
+# The artwork provider shared by the menus, Now Playing and the library import, created on first
+# use and kept in MediaArtworkProvider.
+MediaArtworkProvider_Get = { at = 0x081adae8, c = "void *MediaArtworkProvider_Get(void)" }
+# Under the lock: the MediaArtworkShowcaseWindow_size of slot, 0 for slot > 3 or while the window's
+# hidden is set. The main and Music menu highlight handlers show the no-artwork preview on 0 and
+# call MediaArtworkProvider_SelectSlot otherwise.
+MediaArtworkProvider_GetSlotArtwork = { at = 0x081ac834, c = "uint32_t MediaArtworkProvider_GetSlotArtwork(void *provider, uint32_t slot)" }
+# Builds the provider and registers it as Service_MediaArtwork. MediaArtworkProvider_showcase_blocks
+# gets the sum over the four slots of ceil(MediaArtworkShowcaseAlbumLimit[i] /
+# MediaArtworkShowcaseAlbumsPerBlock[i]): 12 blocks.
+MediaArtworkProvider_Construct = { at = 0x081adb60, c = "void *MediaArtworkProvider_Construct(void *provider)" }
+# Under the lock; aborts unless state is 0, current_slot is -1, every session is NULL and every
+# album vector is empty. Fills the four showcases (audio, video, podcast, photo) from album_source:
+# shuffles each album list, keeps at most 500 and names the showcase "Showcase [audio]" and so on.
+# It splits MediaArtworkProvider_showcase_blocks into MediaArtworkShowcase_block_budget: a showcase
+# with at most MediaArtworkShowcaseAlbumLimit[i] albums gets the blocks for all of them; the others
+# share the rest evenly, the first ones taking one more block, with a window of
+# min(share x MediaArtworkShowcaseAlbumsPerBlock[i], count) albums. Releases album_source and sets
+# state 1. Called on disk-mode exit (MediaArtworkProvider_LoadShowcases_ExitDiskMode_call) and from
+# FUN_08109f10.
+MediaArtworkProvider_LoadShowcases = { at = 0x081ad33c, c = "void MediaArtworkProvider_LoadShowcases(void *provider)" }
+# Aborts unless slot has albums (MediaArtworkProvider_GetShowcase). Passes each showcase session
+# with albums to ArtworkSession_SetCacheLimit with 10000000 and MediaArtworkShowcase_block_budget x
+# 0x80000 and sets its pending to 10, then runs MediaArtworkProvider_PageSlot(slot, 0, 200). Later
+# passes come from page_timer every 125 ms.
+MediaArtworkProvider_ApplyShowcaseBudgets = { at = 0x081ad9c4, c = "void MediaArtworkProvider_ApplyShowcaseBudgets(void *provider, uint32_t slot)" }
+# Aborts unless slot has albums. Calls MediaArtworkProvider_CancelPaging, then passes each showcase
+# session with albums to ArtworkSession_SetCacheLimit with 10000000 and 0x80000 and moves its
+# window's current back to start.
+MediaArtworkProvider_ShrinkShowcases = { at = 0x081ad2d0, c = "void MediaArtworkProvider_ShrinkShowcases(void *provider, uint32_t slot)" }
+# Moves a showcase window on by its size; the last window ends at count - 1 and the next one starts
+# again at 0. current = start.
+MediaArtworkShowcaseWindow_Next = { at = 0x081ac45c, c = "void MediaArtworkShowcaseWindow_Next(void *window)" }
+# Tears the showcases down. Callers System_PrepareDiskMode and the provider destructor FUN_081adc78.
+# Under MediaArtworkProvider_lock. With state 0 it aborts unless every session is NULL, every album
+# vector is empty and current_slot is -1. Otherwise it clears current_loaded, calls
+# MediaArtworkProvider_CancelPaging, deletes each session through its vtable +4 (no
+# ArtworkSession_Stop first), empties each album vector with MediaArtworkShowcase_ResizeAlbums,
+# zeroes block_budget, names the showcase "Showcase [not in use]", clears sessions_created,
+# sessions_started and albums_total, resets each window as MediaArtworkShowcaseWindow_Construct
+# does, and sets current_slot -1 and state 0.
+MediaArtworkProvider_UnloadShowcases = { at = 0x081ad188, c = "void MediaArtworkProvider_UnloadShowcases(void *provider)" }
+# Only caller ITunesDB_ImportTrackDataset; does nothing unless state is 0. Adds the ids of the list
+# FUN_08133c90 returns to slot 3 with MediaArtworkAlbumSource_AddAlbum, then stores source_ref in
+# album_source with MediaArtworkAlbumSourceRef_Assign. No lock.
+MediaArtworkProvider_SetAlbumSource = { at = 0x081ad094, c = "void MediaArtworkProvider_SetAlbumSource(void *provider, void *source_ref)" }
+# For each showcase with albums: ArtworkSession_SetCacheLimit(session, 10000000, 0), then
+# ArtworkSession_Stop. Clears sessions_started. No lock of its own; MediaArtworkProvider_Stop holds
+# it.
+MediaArtworkProvider_StopShowcases = { at = 0x081acfe8, c = "void MediaArtworkProvider_StopShowcases(void *provider)" }
+# Zeroes pending and stops page_timer when it exists. No lock of its own.
+MediaArtworkProvider_CancelPaging = { at = 0x081ad15c, c = "void MediaArtworkProvider_CancelPaging(void *provider)" }
+# Under the lock; aborts while state is 0, does nothing in state 1. From state 2 or 3:
+# MediaArtworkProvider_CancelPaging, clears current_loaded, MediaArtworkProvider_StopShowcases
+# while sessions_started is set, state 1. current_slot stays. Callers FUN_0814e58c, FUN_080f422c
+# and FUN_081010d8.
+MediaArtworkProvider_Stop = { at = 0x081ac798, c = "void MediaArtworkProvider_Stop(void *provider)" }
+# The menu highlight handlers call it after a nonzero MediaArtworkProvider_GetSlotArtwork. Under
+# the lock; nothing in state 0. Aborts when albums_total is 0 and state is not 1, or for slot > 3.
+# For a slot other than current_slot: creates the sessions (FUN_081ad048) unless sessions_created;
+# then, with a nonzero window size: when current_slot is -1 it aborts if sessions_started is set,
+# else in state 2 or 3 starts the sessions (FUN_081aca60) and calls
+# MediaArtworkProvider_ShrinkShowcases (2) or MediaArtworkProvider_ApplyShowcaseBudgets (3). Then
+# stores current_slot and, unless state is 1, calls Model_Notify.
+MediaArtworkProvider_SelectSlot = { at = 0x081ac884, c = "void MediaArtworkProvider_SelectSlot(void *provider, uint32_t slot)" }
+# The showcase of slot, or NULL for slot > 3 or a showcase without albums. Aborts while state is 0.
+MediaArtworkProvider_GetShowcase = { at = 0x081ac7f8, c = "void *MediaArtworkProvider_GetShowcase(void *provider, uint32_t slot)" }
+# One paging pass; every caller holds the lock. advance nonzero sets pending[slot] to 10; with
+# advance 0 the pass serves the first other slot with pending and albums, else slot. With pending
+# 10 it centres the session on the window start (ArtworkSession_Center); with pending > 0 it
+# decrements it and looks the window's covers up through FUN_08221734, zeroing pending once the
+# window end is loaded or a cover more than 3 past start is missing. It re-arms page_timer with
+# period_ms while the served slot has pending left or was not slot. Once slot is done it sets
+# current_loaded and calls Model_Notify for 0x7e80 and 0x7f81, once per current_loaded.
+MediaArtworkProvider_PageSlot = { at = 0x081ac594, c = "void MediaArtworkProvider_PageSlot(void *provider, uint32_t slot, int advance, uint32_t period_ms)" }
+# Nonzero when the showcase's album vector is not empty.
+MediaArtworkShowcase_HasAlbums = { at = 0x081ada48, c = "int MediaArtworkShowcase_HasAlbums(const void *showcase)" }
+# Resizes a MediaArtworkShowcase_albums vector of 12-byte entries {album id, word, flag byte} to
+# count, filling new entries from fill. Callers LoadShowcases and UnloadShowcases.
+MediaArtworkShowcase_ResizeAlbums = { at = 0x083d9628, c = "void MediaArtworkShowcase_ResizeAlbums(void *albums, uint32_t count, const void *fill)" }
+# Sets size and count to 0, start, end and current to -1 and hidden to 0; returns window. The array
+# constructor in MediaArtworkProvider_Construct runs it on each window.
+MediaArtworkShowcaseWindow_Construct = { at = 0x081ac4b0, c = "void *MediaArtworkShowcaseWindow_Construct(void *window)" }
+# The album id vector of slot, NULL for slot > 3.
+MediaArtworkAlbumSource_GetSlot = { at = 0x08142804, c = "void *MediaArtworkAlbumSource_GetSlot(void *source, uint32_t slot)" }
+# Appends album_id to the slot's vector unless it is there already. Callers
+# ITunesDB_ImportTrackDataset and MediaArtworkProvider_SetAlbumSource (slot 3).
+MediaArtworkAlbumSource_AddAlbum = { at = 0x08142798, c = "void MediaArtworkAlbumSource_AddAlbum(void *source, uint32_t slot, uint32_t album_id)" }
+# A MediaArtworkAlbumSourceRef is one word pointing to a block shaped like LibraryModelRefBlock;
+# Release deletes the MediaArtworkAlbumSource when count drops to 0.
+MediaArtworkAlbumSourceRef_Init = { at = 0x08395848, c = "void *MediaArtworkAlbumSourceRef_Init(void *reference, void *source, int synchronized)" }
+MediaArtworkAlbumSourceRef_Get = { at = 0x083ccd2c, c = "void *MediaArtworkAlbumSourceRef_Get(void *reference)" }
+MediaArtworkAlbumSourceRef_Assign = { at = 0x083958b0, c = "void *MediaArtworkAlbumSourceRef_Assign(void *destination, void *source)" }
+MediaArtworkAlbumSourceRef_Release = { at = 0x0839387c, c = "void MediaArtworkAlbumSourceRef_Release(void *reference)" }
+
+[data]
+ProgressBar_vtable = { at = 0x0899a3dc, c = "void *const ProgressBar_vtable[]" }
+# Same methods as ProgressBar_vtable except View_draw_method.
+ProgressBarStyle8_vtable = { at = 0x0899ab84, c = "void *const ProgressBarStyle8_vtable[]" }
+GLAlbumArtView_vtable = { at = 0x08990618, c = "void *const GLAlbumArtView_vtable[]" }
+MediaArtworkProvider = { at = 0x089d4c74, c = "void *MediaArtworkProvider" }
+# Four words each, one per showcase slot. AlbumsPerBlock (2, 2, 2, 3): the window size per block.
+# AlbumLimit (8, 8, 0, 12): the album count up to which a showcase takes only the blocks it needs;
+# MediaArtworkProvider_Construct sizes the total from them.
+MediaArtworkShowcaseAlbumsPerBlock = { at = 0x083ecfb0, c = "const int32_t MediaArtworkShowcaseAlbumsPerBlock[4]" }
+MediaArtworkShowcaseAlbumLimit = { at = 0x083ecfc0, c = "const int32_t MediaArtworkShowcaseAlbumLimit[4]" }
+
+[sites]
+# ProgressBar_vtable and ProgressBarStyle8_vtable + View_draw_method.
+ProgressBar_Draw_slot = { at = 0x0899a450, kind = "slot" }
+ProgressBarStyle8_Draw_slot = { at = 0x0899abf8, kind = "slot" }
+# ProgressBar_vtable and ProgressBarStyle8_vtable + ProgressBar_draw_markers_method; both draw
+# methods call it last with (view, context, bar).
+ProgressBar_DrawMarkers_slot = { at = 0x0899a514, kind = "slot" }
+ProgressBarStyle8_DrawMarkers_slot = { at = 0x0899acbc, kind = "slot" }
+ProgressBar_MarkerBlit_call = { at = 0x08205180, kind = "call", in = "ProgressBar_DrawMarkers+0x134", to = "BitmapCache_Draw" }
+NowPlaying_Action_slot = { at = 0x0899be50, kind = "slot" }
+NowPlaying_SecondaryAction_slot = { at = 0x089a2e00, kind = "slot" }
+# MediaBrowser_BuildMergedAlbums for row -1; Cover Flow's rows are final when it returns.
+CoverFlowModel_SelectAlbum_BuildMergedAlbums_call = { at = 0x08274edc, kind = "call", in = "CoverFlowModel_SelectAlbum+0x48", to = "MediaBrowser_BuildMergedAlbums" }
+CoverFlow_ClearColor_call = { at = 0x08138304, kind = "call", in = "CoverFlowView_UpdateActiveState+0x178", to = "glClearColorx" }
+AlbumArt_ClearColor_call = { at = 0x08164230, kind = "call", in = "GLAlbumArtView_UpdateActiveState+0x78", to = "glClearColorx" }
+NowPlaying_CancelAppend_call = { at = 0x0821526c, kind = "call", in = "NowPlaying_BuildAndShowContextualMenu+0x210", to = "ContextMenuItems_Append" }
+GLAlbumArtView_Draw_slot = { at = 0x0899068c, kind = "slot" }
+AlbumArt_RendererDraw_call = { at = 0x0815cd54, kind = "call", in = "GLAlbumArtAnimation_RenderCover+0x8", to = "ArtworkRenderer_Draw" }
+AlbumArt_EdgeLines_call = { at = 0x0815cd7c, kind = "call", in = "GLAlbumArtAnimation_RenderCover+0x30", to = "CoverFlowEdges_SmoothCenter" }
+MediaArtworkProvider_GetSlotArtwork_entry = { at = 0x081ac834, kind = "entry" }
+MediaArtworkProvider_LoadShowcases_entry = { at = 0x081ad33c, kind = "entry" }
+MediaArtworkProvider_LoadShowcases_ExitDiskMode_call = { at = 0x0810b5ec, kind = "call", in = "App_ExitDiskMode+0xc", to = "MediaArtworkProvider_LoadShowcases" }
+
+# The bitmap resource ids come from the style (FUN_08267404 picks them when
+# ProgressBar_CreateFromResource decodes the descriptor); each *_resource has its BitmapCache,
+# created by ProgressBar_LoadBitmapCaches or ProgressBar_DrawMarkers, in the next word. The
+# alternate_* bitmaps replace the empty track's left cap, right cap and middle while bit 0 of flags
+# is set (the orange track of style 3); the fill path compares against 0x7fff before switching.
+[offsets.ProgressBar]
+# value_method returns ProgressBar_value. set_value_method(view, value, notify) clamps the value to
+# minimum..maximum, stores it and, when it changed and notify is nonzero, calls the method at +0x130.
+value_method = 0x114
+set_value_method = 0x118
+set_minimum_method = 0x11c
+set_maximum_method = 0x120
+load_bitmap_caches_method = 0x134
+draw_markers_method = 0x138
+# Written by set_value_method, which ProgressBar_RefreshFromModel calls with ControlRange_value
+# after setting the minimum and maximum from the same range.
+value = 0xa8
+minimum = 0xac
+maximum = 0xb0
+marker_count = 0xb4
+# The marker bitmap the style picks: the chapter mark for styles 2 to 4, 0 for styles 0 to 10
+# otherwise.
+marker_resource = 0xb8
+marker_cache = 0xbc
+thumb_resource = 0xc0
+thumb_cache = 0xc4
+empty_left_resource = 0xc8
+empty_left_cache = 0xcc
+empty_right_resource = 0xd0
+empty_right_cache = 0xd4
+empty_middle_resource = 0xd8
+empty_middle_cache = 0xdc
+fill_left_resource = 0xe0
+fill_left_cache = 0xe4
+fill_right_resource = 0xe8
+fill_right_cache = 0xec
+fill_middle_resource = 0xf0
+fill_middle_cache = 0xf4
+alternate_left_resource = 0xf8
+alternate_left_cache = 0xfc
+alternate_right_resource = 0x100
+alternate_right_cache = 0x104
+alternate_middle_resource = 0x108
+alternate_middle_cache = 0x10c
+# The descriptor style; style 5 skips the thumb at the minimum and the maximum.
+style = 0x110
+# An event timer set up by ProgressBar_Construct; what it drives is not traced.
+timer = 0x114
+flags = 0x140
+# Descriptor byte +0x70; its meaning is unverified.
+descriptor_byte = 0x148
+bytes = 0x14c
+# ProgressBar_vtable through ProgressBar_draw_markers_method; the next vtable's header follows.
+vtable_bytes = 0x13c
+
+[offsets.GLAlbumArtView]
+animation = 0xac
+
+[offsets.GLAlbumArtAnimation]
+renderer = 0x128
+
+[offsets.MusicNowPlayingScreenController]
+screen_definition = 0xec
+layout = 0x11c
+
+# MediaArtworkProvider: windows holds four MediaArtworkShowcaseWindow records and showcases four
+# MediaArtworkShowcase records, both MediaArtworkShowcase_bytes apart; showcase_blocks is the total
+# block budget MediaArtworkProvider_LoadShowcases splits. lock is a Lock. state (uint8): 0 unloaded,
+# 1 loaded, 2 started by FUN_081ac4e4 (ShrinkShowcases), 3 started by FUN_081ac994
+# (ApplyShowcaseBudgets); MediaArtworkProvider_Stop returns 2 and 3 to 1. current_slot is int8, -1
+# for none. albums_total sums the window counts. album_source is a MediaArtworkAlbumSourceRef.
+# cover is the Bitmap the Service_MediaArtwork image property copies covers into. page_timer is a
+# heap EventTimer made on first paging; pending is int32[4], the paging passes left per slot.
+[offsets.MediaArtworkProvider]
+lock = 0x18
+state = 0x20
+windows = 0x24
+showcase_blocks = 0x84
+showcases = 0x88
+# uint8 flags. current_loaded: MediaArtworkProvider_PageSlot finished current_slot and notified.
+# sessions_created: FUN_081ad048 made the sessions. sessions_started: FUN_081aca60 started them.
+# advance_armed: FUN_081aca40 sets it to current_loaded && sessions_created; FUN_081ad8f0 then
+# moves the current window on (MediaArtworkShowcaseWindow_Next) and clears it.
+current_loaded = 0xe8
+sessions_created = 0xe9
+sessions_started = 0xea
+advance_armed = 0xeb
+current_slot = 0xec
+albums_total = 0xf0
+album_source = 0xf4
+cover = 0xf8
+page_timer = 0x1c0
+pending = 0x1c4
+
+# size is the number of albums loaded at once; start, end and current index the album list. count
+# is min(albums, 500). hidden (uint8) makes MediaArtworkProvider_GetSlotArtwork answer 0; the
+# provider's property handler FUN_081acaa0 sets it when size - 1 cover lookups in one pass answer 1
+# (meaning of 1 unverified).
+[offsets.MediaArtworkShowcaseWindow]
+size = 0x0
+count = 0x4
+start = 0x8
+end = 0xc
+current = 0x10
+hidden = 0x14
+
+# session is the showcase's ArtworkSession; albums is its {begin, end, capacity} vector of 12-byte
+# entries (MediaArtworkShowcase_ResizeAlbums).
+[offsets.MediaArtworkShowcase]
+session = 0x0
+albums = 0x4
+block_budget = 0x10
+name = 0x14
+bytes = 0x18
+
+# Four {begin, end, capacity} vectors of uint32 album ids, one per showcase slot.
+[offsets.MediaArtworkAlbumSource]
+slots = 0x0
+bytes = 0x30
+
+[resources]
+# 128x128 RGB565 placeholder cover.
+CoverFlow_Proxy_Image = 0x0dad0128
+CoverFlow_Backside_Border_Color = 0x0dad05d8
+NowPlaying_White_Background_View = 0x0dad08c5
+# The background template of the seven music layouts of RES_NowPlaying_Screen (Initial to
+# Shuffle), and its instance's VLyt and TEVT. Shuffle and repeat sit at the top right as a chain:
+# Repeat's right edge 5 px from the parent's, Shuffle's right edge 5 px left of Repeat's left.
+NowPlaying_Music_Background_Template = 0x0dad08c4
+NowPlaying_Music_Background_Template_Default = 0x0dad08d0
+NowPlaying_White_Repeat_ImageView = 0x0dad08c8
+NowPlaying_White_Shuffle_ImageView = 0x0dad08c9
+# Property_ShuffleImage answers the shuffle image for both shuffle modes; Property_RepeatImage
+# Classic_Repeat_Image for repeat all and Classic_Repeat_Once_Image for repeat one.
+NowPlaying_Classic_Shuffle_Image = 0x0dad0868
+NowPlaying_Classic_Repeat_Image = 0x0dad0869
+NowPlaying_Classic_Repeat_Once_Image = 0x0dad086a
+NowPlaying_Idle_Template = 0x0dad0925
+NowPlaying_ChapterArt_BackgroundImage_View = 0x0dad092d
+CoverFlow_Backside_AlbumTitle_Text = 0x0dad05e6
+CoverFlow_Backside_AlbumArtist_Text = 0x0dad05e7
+# The Cover Flow screen (TCoverFlowCntlr). Its five layouts are LayoutKind_CoverFlow. SLyt group 1
+# has CoverFlow_Template with events CoverFlow_Template_Classic, and
+# NowPlaying_StatusBarWhite_Template. Group 2 has CoverFlow_Template with events
+# CoverFlow_Template_Default, and StatusBar_Template. Both Backside layouts have group 1 only.
+CoverFlow_Screen = 0x0dad05ec
+# Takes buttons, remote and wheel. Select runs HandleFlipToAlbumBackside and switches to
+# CoverFlow_Screen_DefaultNoAlbumInfo; FlipToAlbumBacksideEnded switches to the Backside layout.
+CoverFlow_Screen_Default = 0x0dad05ed
+# CoverFlow_Template only.
+CoverFlow_Screen_DefaultNoTextNoStatusBar = 0x0dad05f0
+# Same templates and events ids as CoverFlow_Screen_Default. Its VCvs hide the two album texts. Its
+# SEVT binds Menu with no handler or action, plus the controller events.
+CoverFlow_Screen_DefaultNoAlbumInfo = 0x0dad05f1
+# CoverFlow_Template (events CoverFlow_Template_NoText), CoverFlow_Backside_Template and the
+# status bar. Menu runs HandleFlipToAlbumFrontside and switches to CoverFlow_Screen_Default.
+CoverFlow_Screen_Backside = 0x0dad05f2
+# CoverFlow_Template and CoverFlow_Backside_Template without a status bar.
+CoverFlow_Screen_BacksideForCapture = 0x0dad05f3
+# CoverFlow_GLESView and the two album texts. Its TMLT leaves with style 1 for LayoutKind_Menu.
+# Other kinds enter and leave with style 0.
+CoverFlow_Template = 0x0dad05dc
+CoverFlow_GLESView = 0x0dad05dd
+CoverFlow_AlbumTitle_Text = 0x0dad05de
+CoverFlow_AlbumArtist_Text = 0x0dad05df
+# CoverFlow_Template's SsinInstance_layout_events_id values (VLyt and TEVT ids).
+CoverFlow_Template_Default = 0x0dad05e0
+CoverFlow_Template_Classic = 0x0dad05e1
+CoverFlow_Template_NoText = 0x0dad05e2
+# Background, album texts and CoverFlow_Backside_Tracks_List. Its TMLT has no styles.
+CoverFlow_Backside_Template = 0x0dad05e3
+CoverFlow_Backside_Tracks_List = 0x0dad05e9
+CoverFlow_Backside_Template_Default = 0x0dad05eb
+# The Cover Flow status bar, with the child view ids of StatusBarWhite_Template. TMLT entry 0
+# enters and leaves with style 27.
+NowPlaying_StatusBarWhite_Template = 0x0dad05ee
+NowPlaying_StatusBarWhite_Template_Default = 0x0dad05ef
+NowPlaying_Screen = 0x0dad096c

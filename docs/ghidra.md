@@ -1,0 +1,47 @@
+# Ghidra
+
+The Ghidra project is rebuilt from your own decrypted inputs plus the committed analysis.
+
+## Requirements
+
+| | |
+|---|---|
+| Ghidra 12.1.4 | |
+| JDK 21 | |
+| [`reprise` CLI](https://github.com/RepriseOS/repriseos/tree/main/host/crates/reprise-cli) | Runs `firmware extract-efi`. Put it on `PATH` or provide its path with `--cli` |
+| Decrypted 2.0.5 inputs | `osos.bin` and `apple-loader.bin`, checked against `ghidra/profiles/firmware-2.0.5.json` |
+
+## Commands
+
+```sh
+python tools/ghidra.py import --inputs /path/to/inputs   # builds build/ghidra
+python tools/symbols.py push symbols/osos-2.0.5 --ghidra build/ghidra
+python tools/symbols.py refresh symbols/osos-2.0.5 --ghidra build/ghidra
+python tools/ghidra.py export                                      # writes ghidra/analysis
+```
+
+| Command | Does |
+|---|---|
+| `import` | builds ELF images of OSOS and every NOR module, checks them against `ghidra/programs.json`, runs auto-analysis, applies the saved analysis and verifies the result. Fails if any saved function, symbol, comment or bookmark does not apply |
+| `push` | makes the project match the symbols file: functions get name and prototype, data a label, sites a Note bookmark in category `site`. Splits out, at the symbols-file address, a function that auto-analysis merged into a tail-jumping caller |
+| `refresh` | the other way, for entries that already exist: updates `at`, `thumb` and `c` from the project and moves sites with their function |
+| `export` | writes what auto-analysis cannot reproduce to `ghidra/analysis` |
+
+Run `refresh` before `push` so edits made in Ghidra are kept. Close the project in Ghidra before running either.
+
+## Exported analysis
+
+Per program, `ghidra/analysis/2.0.5/<program>/` holds:
+
+| File | Records | Use |
+|---|---|---|
+| `program.json` | SARIF header | language, image base, Ghidra version |
+| `memory_map.jsonl` | every block | layout and permissions of the prepared image |
+| `entry_points.jsonl` | every entry | analysis seeds |
+| `functions.jsonl` | named, typed, thunk or custom-storage functions | names, prototypes and bodies; input to `verify` |
+| `symbols.jsonl` | user-defined and imported labels | data and code labels |
+| `comments.jsonl` | every comment | analyst notes |
+| `datatype.jsonl` | every data type | structures, unions, enums |
+| `bookmarks.jsonl` | Note and Info bookmarks | core sites and analyst notes |
+
+Register values, references, code ranges, defined data and analysis bookmarks come back from auto-analysis and are not kept. Files over 4 MiB are split into `<name>.NN.jsonl`.

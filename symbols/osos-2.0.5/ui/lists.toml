@@ -1,0 +1,373 @@
+# List controllers and screens: songs, albums, artists, videos, quick scroll, saved positions.
+
+# UI framework: services, controllers, views, menus, actions, events and timers.
+[functions]
+PodcastEpisodes_DispatchAction = { at = 0x0823077c, c = "int PodcastEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+PodcastEpisodes_BuildAndShowContextualMenu = { at = 0x082309d0, c = "int PodcastEpisodes_BuildAndShowContextualMenu(void *controller)" }
+ITunesUEpisodes_DispatchAction = { at = 0x08230ad8, c = "int ITunesUEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+ITunesUEpisodes_BuildAndShowContextualMenu = { at = 0x08230d2c, c = "int ITunesUEpisodes_BuildAndShowContextualMenu(void *controller)" }
+Audiobooks_BuildAndShowContextualMenu = { at = 0x0822ac40, c = "int Audiobooks_BuildAndShowContextualMenu(void *controller)" }
+# Branches to MediaListController_DispatchAction.
+Movies_DispatchAction = { at = 0x0821d860, c = "int Movies_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# Branches to MediaListController_DispatchAction.
+TVEpisodes_DispatchAction = { at = 0x0822ad5c, c = "int TVEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# Branches to NestedPlaylists_DispatchAction.
+NestedVideoPlaylists_DispatchAction = { at = 0x08254c00, c = "int NestedVideoPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# Returns 1 without a menu: the show_context_menu_method of controllers without one.
+MediaListController_ShowContextMenuDefault = { at = 0x08210674, c = "int MediaListController_ShowContextMenuDefault(void *controller, int row)" }
+# SelectionModel_current_index_method. Returns the selected row of the focused view (+0x38): with
+# interface 0x1700, FUN_0829d298 when its list is valid and non-empty, else -1; with only interface
+# 0x9080, FUN_081e0680; -1 without a view.
+SelectionModel_GetCurrentIndex = { at = 0x0817de04, c = "int SelectionModel_GetCurrentIndex(void *model)" }
+# SelectionModel_scroll_view_method: SelectionModel_ScrollViewInLayout with model +0x30.
+SelectionModel_ScrollView = { at = 0x0817cee8, c = "int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta)" }
+# Finds the view with view_id through model vtable +0x100, takes its interface 0x1180 and calls
+# View_scroll_by_method(view, 0, delta, 1, NULL). Delta 1000 and -1000 scroll by the view's height.
+# Returns 1 when the first child's View_bounds changed.
+SelectionModel_ScrollViewInLayout = { at = 0x0817d870, c = "int SelectionModel_ScrollViewInLayout(void *model, void *layout, uint32_t view_id, int delta)" }
+WheelAccumulator_Init = { at = 0x081b0efc, c = "void *WheelAccumulator_Init(void *state, int threshold, uint8_t accelerate, uint32_t interval)" }
+WheelAccumulator_ConsumeMotion = { at = 0x081b0e4c, c = "int WheelAccumulator_ConsumeMotion(void *state, int motion, uint32_t speed)" }
+WheelAccumulator_Reset = { at = 0x081b0e7c, c = "void WheelAccumulator_Reset(void *accumulator)" }
+WheelAccumulator_AccumulateMotion = { at = 0x081b0d4c, c = "int WheelAccumulator_AccumulateMotion(void *state, int motion, uint32_t speed)" }
+WheelAccumulator_SetThreshold = { at = 0x081b0d40, c = "void WheelAccumulator_SetThreshold(void *state, int threshold)" }
+WheelAccumulator_SetMaxMultiplier = { at = 0x081b0d38, c = "void WheelAccumulator_SetMaxMultiplier(void *state, int max_multiplier)" }
+# speed is WheelEvent_GetSpeed: smaller for faster turns. IsSlowTurn is 1 when the multiplier must
+# stay 1: acceleration off, speed 0, or speed above WheelAccumulator_slow_speed. Stock menu views
+# clamp the steps to one row when it is 1. IsFastTurn is 1 below WheelAccumulator_fast_speed with
+# acceleration on; the menu view shows the fast-scroll overlay then.
+WheelAccumulator_IsSlowTurn = { at = 0x081b0ebc, c = "int WheelAccumulator_IsSlowTurn(void *state, uint32_t speed)" }
+WheelAccumulator_IsFastTurn = { at = 0x081b0e9c, c = "int WheelAccumulator_IsFastTurn(void *state, uint32_t speed)" }
+# The fast-scroll overlay's model. GetProperty answers QuickScrollProperty_Visible,
+# QuickScrollProperty_Text and QuickScrollProperty_DigitsImage from QuickScrollModel_visible,
+# QuickScrollModel_text and QuickScrollModel_digits_image. SetText stores visible and text, clears
+# digits_image and notifies all three; ShowDigitsImage stores visible, empties the text and sets
+# digits_image to 1 when visible and suppress is 0.
+QuickScrollModel_Construct = { at = 0x0814fb04 }
+# QuickScrollModel_AddGlyphs is the vtable +0x54 method in QuickScrollModel_AddGlyphs_slot and the
+# derived class's QuickScrollModel_AddGlyphs_Derived_slot; it adds "ABCDEFGHIJKLMNOPQRSTUVWXYZ" to
+# the glyph BitSet and returns 1, so RES_QuickScroll_Font draws capitals only.
+QuickScrollModel_AddGlyphs = { at = 0x08292910, c = "int QuickScrollModel_AddGlyphs(void *model, uint32_t property, void *glyph_set)" }
+QuickScrollModel_GetProperty = { at = 0x0814f7e0 }
+QuickScrollModel_SetText = { at = 0x0814f94c, c = "void QuickScrollModel_SetText(void *model, int visible, const struct NativeString *text)" }
+QuickScrollModel_ShowDigitsImage = { at = 0x0814f9d0, c = "void QuickScrollModel_ShowDigitsImage(void *model, int visible, int suppress)" }
+# The overlay bucket of a label: skips leading spaces and maps the first character through the
+# collation table. A letter, accented or not, gives its base letter A..Z; a digit, or a character
+# the table leaves unmapped up to U+2E7F, gives '#'; an empty label or a character above U+2E7F
+# gives '!'.
+QuickScroll_ClassifyLabel = { at = 0x080cffd0, c = "uint32_t QuickScroll_ClassifyLabel(const struct NativeString *label)" }
+# Updates the overlay of a list (QuickScrollList): hides it when vtable +0x1f8 answers 0; otherwise
+# reads Resource_StQN QuickScrollList_label_id through ResourceService_GetResource from the overlay
+# model, upper-cases it and shows QuickScroll_ClassifyLabel's letter with QuickScrollModel_SetText,
+# the digits image for '#' or '@' (QuickScrollList_Update_ShowDigitsImage_call) and a hidden
+# overlay for '!'.
+QuickScrollList_Update = { at = 0x0827e428 }
+# Moves the selection one quick-scroll group in direction's sign: it reads labels row by row by
+# storing the row in QuickScrollModel_row of the overlay model, and a group is a run of rows whose
+# QuickScroll_ClassifyLabel results match case-insensitively; grouping comes from the labels alone.
+# It reads the first label at the row in QuickScrollModel_row at entry, probes direction*32 rows at
+# a time while the result matches, then steps one row at a time from the last match to the first
+# row whose result differs, and selects that row when direction is positive and the row after it
+# when negative (the first or last row of the list when it runs off). With a negative direction it
+# first takes the row above as the start when that row's result differs. It restores
+# QuickScrollModel_row and returns 1 when the new selection differs from the entry row, 0 for
+# direction 0. The five QuickScrollList_StepGroup_Classify*_call sites are its classify calls; r4
+# is the list and r0 the label NativeString at each.
+QuickScrollList_StepGroup = { at = 0x0827cc00, c = "int QuickScrollList_StepGroup(void *list, int direction)" }
+# Selects the artist row through LibraryBrowser_select_artist_method, stores MediaOrderSelector_Album
+# (LibraryBrowser_order_selector_3_method) and counts albums with LibraryBrowser_build_albums_method.
+# Music > Artists and Genres > genre use it (checked in the emulator for Genres).
+ArtistsController_SelectRow = { at = 0x0821faf8, c = "int ArtistsController_SelectRow(void *controller, int index, int reset_selection)" }
+# Composers > composer: LibraryBrowser_select_composer_method, then
+# LibraryBrowser_build_albums_method; emits ComposerSelected_SingleAlbum or _MultiAlbum. It leaves
+# MediaBrowser_order_selector as Composers stored it (MediaOrderSelector_Composer).
+ComposersController_SelectRow = { at = 0x082288a4, c = "int ComposersController_SelectRow(void *controller, int index, int reset_selection)" }
+# HandleViewAlbum and HandleViewArtist of the song lists and Now Playing: a heap NativeString
+# copy of the album or artist name goes into NavigatorProperties under "SelectAlbum" or
+# "SelectArtist" (NavigatorProperties_SetPointer), then Navigator_PopToMainScreenOnly. The song
+# list versions take the highlighted row's item and return 0 without one; the Now Playing ones
+# take the current item through MediaPlayer_GetItemInterface and always return 1.
+SongList_ViewAlbum = { at = 0x08218e00, c = "int SongList_ViewAlbum(void *controller)" }
+SongList_ViewArtist = { at = 0x08218f74, c = "int SongList_ViewArtist(void *controller)" }
+AlbumsController_ApplyRequestedAlbum = { at = 0x0821b744, c = "int AlbumsController_ApplyRequestedAlbum(void *controller, int entering)" }
+AlbumsController_ShowContextMenu = { at = 0x0821bfc4 }
+ArtistsController_ApplyRequestedArtist = { at = 0x0821f66c, c = "int ArtistsController_ApplyRequestedArtist(void *controller, int entering)" }
+SongList_DispatchAction = { at = 0x08218b24, c = "int SongList_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+SongList_BuildAndShowContextualMenu = { at = 0x08219478 }
+NestedPlaylists_DispatchAction = { at = 0x0822ea1c, c = "int NestedPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+NestedPlaylists_BuildAndShowContextualMenu = { at = 0x0822fdb4 }
+Genius_DispatchAction = { at = 0x0821c0e4, c = "int Genius_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+Genius_BuildAndShowContextualMenu = { at = 0x0821d0cc }
+ArtistsController_ShowContextMenu = { at = 0x0821fe9c }
+# Sets the four words of a ScreenState to 0, 0, 0 and -1. Returns state.
+ScreenState_Init = { at = 0x0827dc70, c = "void *ScreenState_Init(void *state)" }
+# SelectionGradient_Bitmap, constructed on first use. Its Bitmap_bounds are the bar bounds it was
+# last rendered for; View_DrawBackgroundAndBorder re-renders when they differ.
+SelectionGradient_GetBitmap = { at = 0x0809353c, c = "void *SelectionGradient_GetBitmap(void)" }
+
+[data]
+# QuickScrollModel and its TMenuView subclass carry no type info. MenuViewQuickScrollModel is the
+# quick-scroll model of TMenuView lists: the TMenuView vtable +0x1d4 method allocates 0x38 bytes,
+# runs QuickScrollModel_Construct, sets MenuViewQuickScrollModel_vtable and stores TMenuView +0x1e0
+# at +0x34. Its GetProperty answers 0x300..0x306 from the item at QuickScrollModel_row, 0x307 with 0
+# and 0x8204 with a fixed object (meanings unverified), the rest through
+# QuickScrollModel_GetProperty; other list views use a plain QuickScrollModel.
+QuickScrollModel_vtable = { at = 0x0898f1bc, c = "void *const QuickScrollModel_vtable[]" }
+MenuViewQuickScrollModel_vtable = { at = 0x0898f268, c = "void *const MenuViewQuickScrollModel_vtable[]" }
+ArtistsScreenController_vtable = { at = 0x089a40e4, c = "void *const ArtistsScreenController_vtable[]" }
+AlbumsScreenController_vtable = { at = 0x089a3514, c = "void *const AlbumsScreenController_vtable[]" }
+NestedPlaylistsScreenController_vtable = { at = 0x089a6380, c = "void *const NestedPlaylistsScreenController_vtable[]" }
+NestedVideoPlaylistsScreenController_vtable = { at = 0x089a6bfc, c = "void *const NestedVideoPlaylistsScreenController_vtable[]" }
+ITunesUEpisodesScreenController_vtable = { at = 0x089a67ec, c = "void *const ITunesUEpisodesScreenController_vtable[]" }
+AudiobooksScreenController_vtable = { at = 0x089a59d4, c = "void *const AudiobooksScreenController_vtable[]" }
+MoviesScreenController_vtable = { at = 0x089a3980, c = "void *const MoviesScreenController_vtable[]" }
+TVEpisodesScreenController_vtable = { at = 0x089a5b4c, c = "void *const TVEpisodesScreenController_vtable[]" }
+# The plain class vtables; each <X>ScreenController_vtable is its TSilverCntlrTransitionAddon<...>.
+AlbumsController_vtable = { at = 0x089a756c, c = "void *const AlbumsController_vtable[]" }
+ArtistsController_vtable = { at = 0x089a8130, c = "void *const ArtistsController_vtable[]" }
+AudiobooksController_vtable = { at = 0x089a9dc4, c = "void *const AudiobooksController_vtable[]" }
+ITunesUEpisodesController_vtable = { at = 0x089aaeb8, c = "void *const ITunesUEpisodesController_vtable[]" }
+MoviesController_vtable = { at = 0x089a79cc, c = "void *const MoviesController_vtable[]" }
+NestedPlaylistsController_vtable = { at = 0x089aaa58, c = "void *const NestedPlaylistsController_vtable[]" }
+NestedVideoPlaylistsController_vtable = { at = 0x089ab330, c = "void *const NestedVideoPlaylistsController_vtable[]" }
+TVEpisodesController_vtable = { at = 0x089a9f38, c = "void *const TVEpisodesController_vtable[]" }
+# Start and end colour of the selection bar gradient the RAM renderer of View_DrawBackgroundAndBorder
+# blends. It reads both through SelectionBar_Gradient_literal. It draws its top line in the colour
+# SelectionBar_TopLine_literal points at, the end word in stock.
+SelectionBar_RamGradientStart = { at = 0x089d4ee8, c = "uint8_t SelectionBar_RamGradientStart[4]" }
+SelectionBar_RamGradientEnd = { at = 0x089d4eec, c = "uint8_t SelectionBar_RamGradientEnd[4]" }
+SelectionGradient_Bitmap = { at = 0x08a82324, c = "uint8_t SelectionGradient_Bitmap[]" }
+
+[sites]
+PodcastEpisodes_CancelAppend_call = { at = 0x08230a10, kind = "call", in = "PodcastEpisodes_BuildAndShowContextualMenu+0x40", to = "ContextMenuItems_Append" }
+PodcastEpisodes_Action_slot = { at = 0x089a67a0, kind = "slot" }
+ITunesUEpisodes_CancelAppend_call = { at = 0x08230d6c, kind = "call", in = "ITunesUEpisodes_BuildAndShowContextualMenu+0x40", to = "ContextMenuItems_Append" }
+ITunesUEpisodes_Action_slot = { at = 0x089a6900, kind = "slot" }
+Audiobooks_CancelAppend_call = { at = 0x0822ac80, kind = "call", in = "Audiobooks_BuildAndShowContextualMenu+0x40", to = "ContextMenuItems_Append" }
+Audiobooks_Action_slot = { at = 0x089a5ae8, kind = "slot" }
+Movies_ShowContextMenu_slot = { at = 0x089a3ac8, kind = "slot" }
+Movies_Action_slot = { at = 0x089a3a94, kind = "slot" }
+TVEpisodes_ShowContextMenu_slot = { at = 0x089a5c94, kind = "slot" }
+TVEpisodes_Action_slot = { at = 0x089a5c60, kind = "slot" }
+NestedVideoPlaylists_Action_slot = { at = 0x089a6d10, kind = "slot" }
+QuickScrollModel_AddGlyphs_slot = { at = 0x0898f210, kind = "slot" }
+QuickScrollModel_AddGlyphs_Derived_slot = { at = 0x0898f2bc, kind = "slot" }
+QuickScrollList_StepGroup_ClassifyStart_call = { at = 0x0827cc38, kind = "call", in = "QuickScrollList_StepGroup+0x38", to = "QuickScroll_ClassifyLabel" }
+QuickScrollList_StepGroup_ClassifyBack_call = { at = 0x0827cca0, kind = "call", in = "QuickScrollList_StepGroup+0xa0", to = "QuickScroll_ClassifyLabel" }
+QuickScrollList_StepGroup_ClassifyBackKey_call = { at = 0x0827ccb8, kind = "call", in = "QuickScrollList_StepGroup+0xb8", to = "QuickScroll_ClassifyLabel" }
+QuickScrollList_StepGroup_ClassifyProbe_call = { at = 0x0827ccfc, kind = "call", in = "QuickScrollList_StepGroup+0xfc", to = "QuickScroll_ClassifyLabel" }
+QuickScrollList_StepGroup_ClassifyWalk_call = { at = 0x0827cd68, kind = "call", in = "QuickScrollList_StepGroup+0x168", to = "QuickScroll_ClassifyLabel" }
+# In QuickScrollList_Update. At the classify call r4 is the list and r0 the upper-cased label
+# NativeString at sp+8. The ShowDigitsImage call is also the end of the +0x1f8 hide path: on the
+# digits path r3 = vtable +0x9c, r1 = 1, r2 = 0 and r4 = the list; on the hide path r3 = vtable
+# +0x98 (SetText), r1 = 0, r2 = an empty string at sp+8 and r4 = the overlay model. At the SetText
+# call r4 is the overlay model.
+QuickScrollList_Update_ClassifyLabel_call = { at = 0x0827e474, kind = "call", in = "QuickScrollList_Update+0x4c", to = "QuickScroll_ClassifyLabel" }
+QuickScrollList_Update_ShowDigitsImage_call = { at = 0x0827e4a0, kind = "call", in = "QuickScrollList_Update+0x78", to = "QuickScrollModel_ShowDigitsImage" }
+QuickScrollList_Update_SetText_call = { at = 0x0827e4f0, kind = "call", in = "QuickScrollList_Update+0xc8", to = "QuickScrollModel_SetText" }
+SongList_CancelAppend_call = { at = 0x082195ec, kind = "call", in = "SongList_BuildAndShowContextualMenu+0x174", to = "ContextMenuItems_Append" }
+NestedPlaylists_CancelAppend_call = { at = 0x0822ffb8, kind = "call", in = "NestedPlaylists_BuildAndShowContextualMenu+0x204", to = "ContextMenuItems_Append" }
+Genius_CancelAppend_call = { at = 0x0821d26c, kind = "call", in = "Genius_BuildAndShowContextualMenu+0x1a0", to = "ContextMenuItems_Append" }
+Artists_CancelAppend_call = { at = 0x0821fee8, kind = "call", in = "ArtistsController_ShowContextMenu+0x4c", to = "ContextMenuItems_Append" }
+SongList_DispatchAction_entry = { at = 0x08218b24, kind = "entry" }
+NestedPlaylists_DispatchAction_entry = { at = 0x0822ea1c, kind = "entry" }
+Genius_DispatchAction_entry = { at = 0x0821c0e4, kind = "entry" }
+Artists_Action_slot = { at = 0x089a41f8, kind = "slot" }
+Albums_Action_slot = { at = 0x089a3628, kind = "slot" }
+# beq to the renderer that draws from SelectionBar_RamGradientStart and SelectionBar_RamGradientEnd.
+# The byte it tests is set at run time (emulator), so stock falls through to the branch that
+# renders the bar from the SelectionBarColor_* immediates; a replacement bar has to force the branch.
+SelectionBar_StyleBranch_word = { at = 0x08263704, kind = "word", in = "View_DrawBackgroundAndBorder+0x1d4" }
+SelectionBar_TopLine_literal = { at = 0x08263e10, kind = "literal" }
+SelectionBar_Gradient_literal = { at = 0x08263e14, kind = "literal" }
+
+# Times are milliseconds. Init sets max_multiplier 16 and the speed limits 17000/20000, or
+# 10000/15000 when a device check in Init fails. ConsumeMotion returns 0 without accumulating
+# while last_event_time is 0, the state Reset leaves, so the first event after Reset is swallowed.
+[offsets.WheelAccumulator]
+last_event_time = 0x0
+acceleration_deadline = 0x4
+gesture_deadline = 0x8
+multiplier = 0xc
+last_motion = 0x10
+remainder = 0x14
+threshold = 0x18
+max_multiplier = 0x1c
+last_result = 0x20
+accelerate = 0x24
+multiplier_disabled = 0x25
+fast_speed = 0x28
+slow_speed = 0x2c
+interval = 0x30
+bytes = 0x34
+
+[offsets.SelectionModel]
+current_index_method = 0x168
+scroll_view_method = 0x140
+find_view_method = 0xf8
+# uint8, SelectionModel_GlyphsReady. The constructor and SelectionModel_StartGlyphPreload with
+# deferred set store 0. UI_PreloadScreenGlyphs writes 0 after each deferred step and 1 when the
+# pass finishes its last stage.
+glyphs_ready = 0x118
+
+# row is the index QuickScrollModel_GetProperty passes, with source, to
+# ResourceService_GetIndexedResource for any other property, so labels are read for that row.
+[offsets.QuickScrollModel]
+row = 0x18
+source = 0x1c
+visible = 0x24
+text = 0x28
+digits_image = 0x30
+
+# The list objects whose vtables hold QuickScrollList_Update (0x089895b0, 0x089946d4, 0x089ae944,
+# 0x089aebb8). label_id is the Resource_StQN id QuickScrollList_Update asks for; the constructor at
+# 0x0827f730 copies it from word +0x68 of its fifth argument and sets +0x168 when it is nonzero.
+# The answer is the label of the overlay model's QuickScrollModel_row.
+[offsets.QuickScrollList]
+model = 0xe8
+label_id = 0x1a0
+
+[offsets.MediaListController]
+# Set to 1 by MediaListController_Init when it had no model to take and created one over the main
+# browser, else 0; no reader of it is identified.
+created_model = 0xb2
+show_context_menu_method = 0x148
+map_visible_row_method = 0x130
+model = 0xb4
+# Stored by MediaListController_InitList; the activation 0x08257210 passes category and
+# list_option to MediaListSelection_SetList.
+category = 0xc7
+list_option = 0xc8
+reset_selection = 0xc9
+# Called with the map_visible_row_method row by MediaListController_HandleSelect (row, changed),
+# MediaListController_HandleHilite, MediaListController_AddSelectionToOnTheGo and
+# MediaListController_HandlePlayPause.
+select_row_method = 0x134
+hilite_row_method = 0x138
+add_to_on_the_go_method = 0x13c
+play_row_method = 0x140
+
+[offsets.SongListController]
+context_row = 0xd4
+
+[offsets.SongListScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.GeniusController]
+context_row = 0xd4
+
+[offsets.GeniusScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.NestedPlaylistsController]
+context_row = 0xe8
+
+[offsets.NestedPlaylistsScreenController]
+screen_definition = 0xf0
+layout = 0x120
+
+[offsets.ArtistsScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.AlbumsScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.PodcastEpisodesScreenController]
+screen_definition = 0xd0
+layout = 0x100
+
+[offsets.ITunesUEpisodesScreenController]
+screen_definition = 0xd0
+layout = 0x100
+
+[offsets.AudiobooksScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.MoviesScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.TVEpisodesScreenController]
+screen_definition = 0xd0
+layout = 0x100
+
+[offsets.NestedVideoPlaylistsController]
+context_row = 0xe8
+
+[offsets.NestedVideoPlaylistsScreenController]
+screen_definition = 0xf4
+layout = 0x124
+
+# One remembered list position; ScreenState_Init sets {0, 0, 0, -1}, MenuList_SaveState fills it
+# from a list and MenuList_RestoreState applies it.
+[offsets.ScreenState]
+# List vtable +0x1a8 result at save time, handed to list vtable +0x1a0 on restore. In the list
+# vtables holding FUN_0827ca00 that is word +0x100 of the list plus a value derived from the scroll
+# position, or 0; meaning unverified. ScreenState_Init sets 0.
+top_row = 0x0
+# The 'prID' indexed resource (property 0x287) of the row MenuList_SaveState saves. When nonzero,
+# MenuList_RestoreState searches the list's rows (list +0x100 up to list +0x104) for the same value
+# and selects that row, plus ScreenState_row_offset when not negative, instead of ScreenState_index.
+row_id = 0x4
+# The row MenuList_RestoreState selects when ScreenState_row_id is 0 or not found;
+# MenuList_SaveState stores the current row index. UI_ShowContextMenuItems passes
+# ContextMenuModel_GetRememberedIndex here.
+index = 0x8
+# The saved row's 'dyID' indexed resource (property 0x287); MenuList_RestoreState adds it to the row
+# found through ScreenState_row_id when it is not negative. ScreenState_Init sets -1.
+row_offset = 0xc
+bytes = 0x10
+
+[constants]
+# QuickScrollModel properties; the QuickScroll_Template views bind 0x281..0x283, which
+# QuickScrollModel forwards to these.
+QuickScrollProperty_Visible = 0x284
+QuickScrollProperty_Text = 0x285
+QuickScrollProperty_DigitsImage = 0x286
+# The stock list selection bar, as RGB immediates in View_DrawBackgroundAndBorder: a top line, a
+# vertical gradient and a bottom line, rendered into SelectionGradient_Bitmap.
+SelectionBarColor_TopLine = 0x96c5da
+SelectionBarColor_GradientStart = 0x09a4e1
+SelectionBarColor_GradientEnd = 0x0063d3
+SelectionBarColor_BottomLine = 0x004386
+
+[resources]
+# The fast-scroll overlay: a 74x70 System_QuickScroll_Image background, the 'text' view
+# QuickScroll_Text in QuickScroll_Font (Helvetica) and QuickScroll_Text_Color, and the image view
+# QuickScroll_123 showing System_QuickScroll_123_Image.
+QuickScroll_Template = 0x0dad01aa
+QuickScroll_Background = 0x0dad01ab
+QuickScroll_123 = 0x0dad01ac
+QuickScroll_Text = 0x0dad01ad
+QuickScroll_Font = 0x0dad0007
+QuickScroll_Text_Color = 0x0dad00d0
+# The Podcasts root, TSilverMediaListCntlr_Podcasts, a media list without an item table. The main
+# layout pushes it with MediaLists_Podcasts_WithEpisodeCount_Layout (Apple's
+# "MediaLists_Podcasts_Screen_WithEpisodeCount") for PodcastsSelected.
+MediaLists_Podcasts_Screen = 0x0dad07f6
+MediaLists_Podcasts_WithEpisodeCount_Layout = 0x0dad07f7
+MediaLists_PodcastEpisodes_Screen = 0x0dad07f8
+MediaLists_iTunesUEpisodes_Screen = 0x0dad07fc
+MediaLists_Audiobooks_Screen = 0x0dad07e1
+MediaLists_Movies_Screen = 0x0dad0804
+MediaLists_Movies_WithTime_Layout = 0x0dad0805
+MediaLists_TVEpisodes_Screen = 0x0dad0802
+MediaLists_TVEpisodes_Plain_Layout = 0x0dad0803
+# Contents of a video playlist (TSilverMediaListCntlr_NestedVideoPlaylists).
+MediaLists_MixedVideoTracks_Screen = 0x0dad0812
+MediaLists_MixedVideoTracks_WithSubInfo_Layout = 0x0dad0813
+MediaLists_Songs_Screen = 0x0dad07e9
+MediaLists_Songs_Plain_Layout = 0x0dad07ea
+# Songs list with artwork, pushed for one-album artists and music videos; no press-and-hold binding.
+MediaLists_Songs_WithArtistAndArtwork_Layout = 0x0dad07ec
+MediaLists_NestedPlaylists_Screen = 0x0dad0808
+MediaLists_Genius_Screen = 0x0dad0844
+MediaLists_GeniusPlaylist_Screen = 0x0dad0848
+MediaLists_Artists_Screen = 0x0dad07f0
+MediaLists_VariousArtists_String = 0x0dad06f4
+MediaLists_Artists_Screen_Default = 0x0dad07f1
+MediaLists_Albums_Screen = 0x0dad07ed

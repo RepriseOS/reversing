@@ -1,0 +1,218 @@
+# Kernel (RTXC v3.2b): tasks, priorities, semaphores. Lower priority numbers run first; the idle
+# task is task 0 at priority 0x7f.
+
+[functions]
+# Splits arguments into argv and starts main on a new task through Thread_Create. priority 0, 1 to
+# 0xf, 0x10, 0x18, 0x20, 0x40, 0x80, 0xc0, 0x100 select class 0..8; other values from 0x10 up give
+# class 3. with_queue stores MessageQueue_Create(queue_entries) at ProcessRecord_queue, else 0.
+# When main returns, Process_RunMain hands the task to the reaper, which frees it. Returns the
+# ProcessHandle, which is also the task's context. Heap tags: handle 5, name 7, ProcessRecord 8,
+# argv 9. UITask_Create passes priority 16, UITask_stack_bytes and a queue of 100.
+Process_Spawn = { at = 0x080dee9c, c = "void *Process_Spawn(const char *name, int (*main)(int argc, char **argv), const char *arguments, uint32_t priority, uint32_t stack_bytes, int with_queue, uint32_t queue_entries)" }
+# Process_Spawn without arguments or queue, used by the MeCCA tasks (decode, I/O, video, recording)
+# and WaveFileDebugTask. level 0 counts as 1, above 11 as 11. Level 1 gives priority 8 (class 1,
+# RTXC 0x3c), 7 gives 0x40 (class 5, RTXC 0x30), 10 gives 0x100 (class 8, RTXC 8), any other 0x80
+# (class 6, RTXC 10). Returns Process_Spawn's handle.
+Process_SpawnTaskLevel = { at = 0x080c7ee8, c = "void *Process_SpawnTaskLevel(const char *name, int (*main)(int argc, char **argv), uint32_t stack_bytes, uint32_t level)" }
+# Process_Spawn without arguments or queue. level 1..10 (0 counts as 1, above 10 as 10): 1 gives priority 8 (class
+# 1, RTXC 0x3c), 2..9 give 0xb8..0xbf (class 3), 10 gives 0xc0 (class 7). StreamCacheReadTask runs
+# at level 1 with 0x5000 stack bytes.
+Process_SpawnLevel = { at = 0x080bb938, c = "void *Process_SpawnLevel(const char *name, int (*main)(int argc, char **argv), uint32_t stack_bytes, uint32_t level)" }
+# Calls main(argc, argv); when it returns, posts the process to the reaper task (0x080b0d50),
+# signals it and suspends its own task through Kernel_SuspendCurrentTask.
+Process_RunMain = { at = 0x080a7844 }
+# Posts kernel service 0x1b {task, priority}. Task 0 is the calling task (Kernel_current_task);
+# any other number indexes Kernel_tasks. A priority outside 1..0x7e becomes 0x7e. The service runs
+# Kernel_ApplyPriority.
+Kernel_SetPriority = { at = 0x22003bec, c = "void Kernel_SetPriority(uint32_t task, uint32_t priority)" }
+# Kernel_SetPriority_thunk(0, priority). MeCCADecodeTask_Run and FrameDoneTask_Run (IRAM thunk
+# 0x220035c8) and MeCCAIOTask_Run call it on entry; 0x08088768 and AVSManager_WorkerMain call it too.
+Kernel_SetCurrentPriority = { at = 0x080d94d4, c = "void Kernel_SetCurrentPriority(uint32_t priority)" }
+# Kernel side of service 0x1b (task, priority): stores KernelTask_priority. The running task moves
+# off the ready list when the next ready task outranks its new priority. A ready task that is out of
+# order for its new priority is unlinked from the ready list. Both go onto the list at 0x2200adb8;
+# the dispatcher exit calls 0x220034e8 (0x082dd2a8) while that list holds tasks. A task waiting on a
+# priority-ordered list (status & 0xaa) is re-sorted there (0x0835e428). Other blocked tasks keep
+# only the value.
+Kernel_ApplyPriority = { at = 0x082b9c04 }
+Kernel_SetPriority_thunk = { at = 0x0802cff8, c = "void Kernel_SetPriority_thunk(uint32_t task, uint32_t priority)" }
+# KernelTask_priority of task, or of the calling task for 0.
+Kernel_GetPriority = { at = 0x22003e64, c = "uint32_t Kernel_GetPriority(uint32_t task)" }
+Kernel_GetPriority_thunk = { at = 0x0802cff0, c = "uint32_t Kernel_GetPriority_thunk(uint32_t task)" }
+# KernelTask_number of Kernel_current_task.
+Kernel_GetCurrentTask = { at = 0x22003ed0, c = "uint32_t Kernel_GetCurrentTask(void)" }
+Kernel_GetCurrentTask_thunk = { at = 0x0802cf88, c = "uint32_t Kernel_GetCurrentTask_thunk(void)" }
+# RTXC resource lock: takes resource for the calling task, nesting when it already owns it (returns
+# 10); otherwise waits in the kernel (service 0xe). UnlockResource drops one nesting level. While
+# KernelResource_inherit is 1, a waiter that outranks the owner raises the owner to its priority;
+# the owner's own priority is kept in KernelResource_saved_priority. The unlock of the last level
+# (service 0xf) restores it and hands the resource to the first waiter.
+Kernel_LockResource = { at = 0x22003ff0, c = "int Kernel_LockResource(uint32_t resource)" }
+Kernel_LockResource_thunk = { at = 0x0802cf30, c = "int Kernel_LockResource_thunk(uint32_t resource)" }
+Kernel_UnlockResource = { at = 0x220042d4, c = "int Kernel_UnlockResource(uint32_t resource)" }
+Kernel_UnlockResource_thunk = { at = 0x0802cf38, c = "int Kernel_UnlockResource_thunk(uint32_t resource)" }
+# RTXC mailbox send without waiting (kernel service 4, wait word 0). Links message into mailbox at
+# priority (0 takes the sender's KernelTask_priority) and returns at once. The receiver's
+# Kernel_AckMessage signals semaphore. message starts with a KernelMessage header; the payload
+# follows at KernelMessage_payload. DiskHoldTask_Run posts heap records to mailbox 4 with it;
+# System_QueueTone posts to mailbox 2.
+Kernel_SendMessage = { at = 0x22004174, c = "void Kernel_SendMessage(uint32_t mailbox, void *message, uint32_t priority, uint32_t semaphore)" }
+Kernel_SendMessage_thunk = { at = 0x0802d058, c = "void Kernel_SendMessage_thunk(uint32_t mailbox, void *message, uint32_t priority, uint32_t semaphore)" }
+# Kernel_SendMessage with the wait word 1: the calling task blocks on semaphore (status 0x40) until
+# the receiver's Kernel_AckMessage. The TaskMessage_* posts send stack records to mailbox 1 with
+# semaphore 6; DiskHoldTask_Run sends to mailbox 4 with semaphore 0x3a.
+Kernel_SendMessageWait = { at = 0x220041ac, c = "void Kernel_SendMessageWait(uint32_t mailbox, void *message, uint32_t priority, uint32_t semaphore)" }
+Kernel_SendMessageWait_thunk = { at = 0x0802cf40, c = "void Kernel_SendMessageWait_thunk(uint32_t mailbox, void *message, uint32_t priority, uint32_t semaphore)" }
+# Kernel service 5 with the wait word 1: unlinks the first message of mailbox (or the first from
+# task sender when sender is nonzero) and returns it. With none the calling task blocks (status
+# 0x20) until one arrives. DiskPowerTask_Run receives mailbox 4 with it.
+Kernel_ReceiveMessageWait = { at = 0x2200411c, c = "void *Kernel_ReceiveMessageWait(uint32_t mailbox, uint32_t sender)" }
+Kernel_ReceiveMessageWait_thunk = { at = 0x0802d1a8, c = "void *Kernel_ReceiveMessageWait_thunk(uint32_t mailbox, uint32_t sender)" }
+# Kernel_ReceiveMessageWait that gives up after ticks. *out_status is 0 when a message arrived and
+# nonzero otherwise; DiskHoldTask_Run treats 5 as the timeout. DiskHoldTask_Run passes
+# milliseconds from TaskMessage_PostEndAfter. The tick period is unverified (see
+# Kernel_StartTickTimer).
+Kernel_ReceiveMessageTimeout = { at = 0x220040cc, c = "void *Kernel_ReceiveMessageTimeout(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
+Kernel_ReceiveMessageTimeout_thunk = { at = 0x0802d3b0, c = "void *Kernel_ReceiveMessageTimeout_thunk(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
+# Signals KernelMessage_semaphore of message (kernel service 2). This releases a sender blocked in
+# Kernel_SendMessageWait.
+Kernel_AckMessage = { at = 0x22003b84, c = "int Kernel_AckMessage(void *message)" }
+Kernel_AckMessage_thunk = { at = 0x0802d1b0, c = "int Kernel_AckMessage_thunk(void *message)" }
+# Kernel service 0x23: stores the kernel tick count in *stamp and returns it minus the old *stamp.
+Kernel_Elapsed = { at = 0x22003dc8, c = "uint32_t Kernel_Elapsed(uint32_t *stamp)" }
+Kernel_Elapsed_thunk = { at = 0x0802d390, c = "uint32_t Kernel_Elapsed_thunk(uint32_t *stamp)" }
+# Kernel service 0x17: pops a task from the kernel's free task list and returns its number, 0 when
+# the list is empty. Thread_Create calls it and does not test for 0.
+Kernel_AllocateTask = { at = 0x22003b8c, c = "uint32_t Kernel_AllocateTask(void)" }
+Kernel_AllocateTask_thunk = { at = 0x0802cf50, c = "uint32_t Kernel_AllocateTask_thunk(void)" }
+# Kernel service 0x18: sets KernelTask_status to 0x100 and takes task off the ready or wait list. A
+# task numbered above the boot table's count goes back on the free task list at priority 0x7e.
+# ThreadRecord_Destroy calls it.
+Kernel_TerminateTask = { at = 0x2200429c, c = "void Kernel_TerminateTask(uint32_t task)" }
+Kernel_TerminateTask_thunk = { at = 0x0802d0a8, c = "void Kernel_TerminateTask_thunk(uint32_t task)" }
+# Kernel service 0x19: sets bit 0 of KernelTask_status of task (0 is the calling task). A ready task
+# leaves the ready list. Service 0x1a clears the bit. Nothing frees the task's stack or slot.
+Kernel_SuspendTask = { at = 0x22004280, c = "void Kernel_SuspendTask(uint32_t task)" }
+Kernel_SuspendTask_thunk = { at = 0x0802cfc0, c = "void Kernel_SuspendTask_thunk(uint32_t task)" }
+# Kernel_SuspendTask_thunk(0). Process_RunMain ends with it after posting the process to the
+# reaper. The "SearchHelperThread" task ends with it through 0x08074834.
+Kernel_SuspendCurrentTask = { at = 0x0804ba50, c = "void Kernel_SuspendCurrentTask(void)" }
+# Counting semaphore: 8 heap bytes {int32_t count, kernel semaphore}. Post signals through the
+# kernel service thunk 0x0802cfa0, PostFromInterrupt through Event_Signal. WaitTimeout returns 1
+# on timeout (0 ticks waits 1). Ticks are Kernel_tick_count ticks; TimeManager_Run passes
+# milliseconds.
+Semaphore_Create = { at = 0x0804b8b0, c = "void *Semaphore_Create(void)" }
+# Semaphore_Post(*handle), or Semaphore_PostFromInterrupt's path when from_interrupt is 1. IRAM
+# jump thunk at 0x220035d8.
+Semaphore_PostHandle = { at = 0x080cfefc, c = "void Semaphore_PostHandle(void **handle, int from_interrupt)" }
+Semaphore_Post = { at = 0x0804b8fc, c = "void Semaphore_Post(void *semaphore)" }
+Semaphore_PostFromInterrupt = { at = 0x0804b924, c = "void Semaphore_PostFromInterrupt(void *semaphore)" }
+Semaphore_Wait = { at = 0x0804bad0, c = "void Semaphore_Wait(void *semaphore)" }
+Semaphore_WaitTimeout = { at = 0x0804ba58, c = "int Semaphore_WaitTimeout(void *semaphore, uint32_t ticks)" }
+# Fills bytes / 8 pairs of {Kernel_StackPaintWord, 0} from stack. Kernel service 0x16's wrapper
+# (0x22003cb8) runs it on the stack it is given through the IRAM thunk 0x22003668. Kernel init
+# (0x0838a5b8) runs it on the boot table's tasks and the 0x200-byte kernel stack at 0x08b3afb0.
+# Stacks grow down from KernelTask_stack + stack_bytes, so the first changed pair from the bottom
+# marks the deepest use.
+Kernel_PaintStack = { at = 0x08388770, c = "void Kernel_PaintStack(void *stack, uint32_t bytes)" }
+# The kernel tick handler that Kernel_StartTickTimer installs on timer 1. It returns 0 at once
+# while the byte at 0x2200adb0 is set. Otherwise it adds 1 to Kernel_tick_count. Every
+# Kernel_ticks_per_step ticks it adds 1 to the word at 0x2200adc0. While the task's byte +0x29 is
+# nonzero it counts down +0x28. When +0x28 reaches 0 it reloads it from +0x29, stores the task at
+# 0x22008b10 and returns 1. Otherwise it adds 1 to KernelTask_run_ticks and returns 1 when the
+# first kernel timeout is due, else 0.
+Kernel_HandleTick = { at = 0x22001d74 }
+# Runs SocTimer_SetRate(1, 500), sets Kernel_HandleTick (through the branch at 0x22003b58) as the
+# timer 1 handler and starts timer 1. With the 3 MHz clock SocTimer_SetRate assumes this is 500
+# Hz; the hardware tick period is unverified.
+Kernel_StartTickTimer = { at = 0x22003b28 }
+# Stops timer, then picks the smallest prescale p (1 to 0x400) for which 3000000 / (hertz x p) is
+# below 0x10000. It writes that count to register +8, p - 1 to +0x10 and 0x40 to +0, and sets bit
+# 1 of +4. Timers 0..3 sit at 0x3c700000 + timer x 0x20. The 3 MHz input clock is the firmware's
+# constant and is unverified on hardware.
+SocTimer_SetRate = { at = 0x08364648, c = "void SocTimer_SetRate(uint32_t timer, uint32_t hertz)" }
+# Stores handler for interrupt kind 0, 1 or 2 (tables 0x08a1a2f0, 0x2200ae18, 0x08a1a310) and sets
+# bit 0x4000, 0x1000 or 0x2000 of register +0.
+SocTimer_SetHandler = { at = 0x0836474c, c = "void SocTimer_SetHandler(uint32_t timer, uint32_t kind, void (*handler)(void))" }
+# Sets bit 0 of register +4.
+SocTimer_Start = { at = 0x083647c4, c = "void SocTimer_Start(uint32_t timer)" }
+
+[data]
+# Head of the priority-sorted ready list: the running task's KernelTask in task context.
+Kernel_current_task = { at = 0x2200adb4, c = "void *volatile Kernel_current_task" }
+# Indexed by task number, Kernel_task_count + 1 entries of KernelTask_bytes.
+Kernel_tasks = { at = 0x08a2cbc8, c = "uint8_t Kernel_tasks[][0x34]" }
+# Indexed by resource number, KernelResource_bytes each.
+Kernel_resources = { at = 0x08a24480, c = "uint8_t Kernel_resources[][0x20]" }
+# Highest task number in Kernel_tasks.
+Kernel_task_count = { at = 0x22008af8, c = "uint32_t Kernel_task_count" }
+# Kernel ticks since boot. Kernel_HandleTick adds 1 per tick; Kernel_Elapsed reads it.
+Kernel_tick_count = { at = 0x2200adbc, c = "volatile uint32_t Kernel_tick_count" }
+# Head of the free task list, linked through KernelTask_next. Kernel_AllocateTask pops it and
+# Kernel_TerminateTask pushes onto it.
+Kernel_free_tasks = { at = 0x22008b04, c = "void *Kernel_free_tasks" }
+# Number of tasks in the boot task table at 0x083ea5d0 (0x10 bytes each, from 1); 0 in 2.0.5.
+Kernel_boot_task_count = { at = 0x083ea5c8, c = "const uint32_t Kernel_boot_task_count" }
+# Task slots after the boot tasks, all on Kernel_free_tasks after kernel init; 0x50 in 2.0.5.
+# Kernel init (0x0838a5b8) sets Kernel_task_count to Kernel_boot_task_count +
+# Kernel_spare_task_count.
+Kernel_spare_task_count = { at = 0x083ea5cc, c = "const uint32_t Kernel_spare_task_count" }
+# Ticks per step of the word at 0x2200adc0 in Kernel_HandleTick: 1000. That the step is one second
+# is unverified.
+Kernel_ticks_per_step = { at = 0x083e4cc4, c = "const uint32_t Kernel_ticks_per_step" }
+
+[offsets.KernelTask]
+next = 0x0
+previous = 0x4
+# The task's start routine; tasks from Thread_Create start at 0x0809c67c.
+entry = 0xc
+# The saved frame (stack pointer) of a task that is not running. Kernel calls (0x0802dca8 into the
+# dispatcher) and interrupts that switch tasks (0x22001d10) push 16 words on the task's stack and
+# store that address here.
+context = 0x10
+# Kernel service 0x16 (0x22003cb8, called by Thread_Create) sets them: the stack rounded up to 8
+# bytes and its usable size. Kernel_PaintStack fills the stack first.
+stack = 0x14
+stack_bytes = 0x18
+# 0 when ready; the other values are unverified.
+status = 0x1c
+number = 0x20
+priority = 0x24
+# The ThreadRecord Thread_Create stores through kernel service 0x29; its name and stack_base
+# identify the task.
+thread = 0x2c
+# Read and cleared by CpuSpeed_RunGovernor on every pass.
+run_ticks = 0x30
+bytes = 0x34
+
+# The header every RTXC mailbox message starts with. The send call fills sender, priority and
+# semaphore.
+[offsets.KernelMessage]
+next = 0x0
+# KernelTask_number of the sending task.
+sender = 0x4
+priority = 0x8
+# Signalled by Kernel_AckMessage.
+semaphore = 0xc
+payload = 0x10
+
+[offsets.KernelResource]
+# The owning KernelTask, NULL when free.
+owner = 0x0
+# 16-bit nesting count.
+nesting = 0x4
+# Tasks waiting for the resource.
+waiters = 0x8
+# The owner's priority before a waiter raised it; 0 when none was raised.
+saved_priority = 0x10
+# 1 enables priority inheritance. Kernel service 0x27 (0x22003c48) sets it while the resource is
+# free. The resources behind Audio_DecodeLock and Audio_DecodePendingLock read 1 after boot.
+inherit = 0x14
+# Counts of lock calls and of calls that found another owner.
+locks = 0x18
+conflicts = 0x1c
+bytes = 0x20
+
+[constants]
+# The word Kernel_PaintStack writes at every 8-byte step of a new stack.
+Kernel_StackPaintWord = 0x5da35da3

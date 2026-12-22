@@ -1,0 +1,6 @@
+RepriseOS Reversing
+Copyright (C) RepriseOS contributors. GPL-3.0-only.
+Contributors are credited in the README and this repository's git history.
+
+No Apple firmware ships in this repository. The tools rebuild the Ghidra
+project from firmware files the user supplies.

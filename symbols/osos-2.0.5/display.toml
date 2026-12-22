@@ -1,0 +1,377 @@
+# LCD display pipe: RGB windows and a scaled YUV window composited by the display controller.
+
+[functions]
+# Runs only while DisplayLayer_dirty is set. Moves DisplayLayer_pending_surface into
+# DisplayLayer_committed_surface and writes the window registers through the display vtable. With
+# DisplayLayer_tv_out and byte +0x34 set it returns without a change while the committed surface
+# differs from DisplayLayer_held_surface. GraniteLayerManager_Update clears DisplayLayer_dirty
+# after the call either way.
+DisplayLayer_Commit = { at = 0x08114be4 }
+DisplayPipe_ConfigureWindow = { at = 0x08143c30 }
+DisplayPipe_SetWindowSource = { at = 0x081445cc }
+DisplayPipe_SetWindowEnable = { at = 0x081440b8 }
+DisplayPipe_SetWindowBlendMode = { at = 0x0814472c }
+DisplayPipe_SetWindowAlpha = { at = 0x08144410 }
+DisplayPipe_SetOrder = { at = 0x0814482c }
+# Copies three DisplayGamma_Entries tables to DisplayPipe_gamma_red, _green and _blue.
+DisplayPipe_SetGammaTables = { at = 0x08088abc, c = "int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green, const uint32_t *blue)" }
+# Body of the display object's vtable +8 method, which runs at the display's first use and again
+# from Power_EnterLightSleep on wake from a requested sleep. Loads the identity gamma ramp each time.
+DisplayPipe_Init = { at = 0x08144158, c = "int DisplayPipe_Init(void *display)" }
+# Singleton DisplayPipe_instance, constructed by 0x08144ea0 (vtable 0x0898e580).
+DisplayPipe_Get = { at = 0x0814435c, c = "void *DisplayPipe_Get(void)" }
+# Vtable +8. Turns clock gates 0x2080 on, then runs DisplayPipe_Init. It sets LCD +0x78 to
+# 0x5000a, sets a full-screen window, sets +0x74 to 0x014000f0 and +0x70 to 1 (meanings
+# unverified).
+DisplayPipe_Open = { at = 0x08144e04, c = "int DisplayPipe_Open(void *display)" }
+# Vtable +0x68. A nonzero semaphore installs the GPIO interrupt of LcdPanel_GetSyncPin with
+# handler DisplayPipe_OnSyncInterrupt, argument display and that semaphore. 0 removes it.
+DisplayPipe_SetSyncInterrupt = { at = 0x08144d50, c = "void DisplayPipe_SetSyncInterrupt(void *display, void *semaphore)" }
+# Vtable +0x78: sets DisplayPipeDriver_frame_pending.
+DisplayPipe_RequestFrame = { at = 0x08144d44, c = "void DisplayPipe_RequestFrame(void *display)" }
+# Vtable +0x5c. from_interrupt nonzero runs LCD_StartFrame(0); 0 runs LCD_StartFrame(1).
+DisplayPipe_StartFrame = { at = 0x08144d38, c = "int DisplayPipe_StartFrame(void *display, int from_interrupt)" }
+# The GPIO interrupt handler. With display and the word at 0x089d4fcc nonzero it branches to
+# DisplayPipe_HandleSyncInterrupt. The word is 1 in the image and no store to it was found. The
+# interrupt dispatcher 0x22002ee0 posts the semaphore after it.
+DisplayPipe_OnSyncInterrupt = { at = 0x080cc2b4, c = "void DisplayPipe_OnSyncInterrupt(void *display)" }
+# Interrupt context. While DisplayPipeDriver_frame_pending is set it calls vtable +0x5c with 1
+# (DisplayPipe_HandleSyncInterrupt_StartFrame_call). It clears the flag when that answers 0, so a
+# busy pipe starts the frame on a later interrupt.
+DisplayPipe_HandleSyncInterrupt = { at = 0x08144488, c = "void DisplayPipe_HandleSyncInterrupt(void *display)" }
+# Output 0 is the LCD, 1 TV out. Constructs the manager on first call
+# (GraniteLayerManager_Construct).
+GraniteLayerManager_Get = { at = 0x081ce7a0, c = "void *GraniteLayerManager_Get(uint32_t output)" }
+GraniteLayerManager_Construct = { at = 0x081cf1d4, c = "void *GraniteLayerManager_Construct(void *manager, uint32_t output)" }
+# Layer 0 to 5 of manager. The 0x1d8-byte layer object is created on first use.
+GraniteLayerManager_GetLayer = { at = 0x081cef94, c = "void *GraniteLayerManager_GetLayer(void *manager, uint32_t layer)" }
+# Creates GraniteLayerManager_sync_semaphore and passes it to DisplayPipe_SetSyncInterrupt. Spawns
+# the "GraniteLayerManager_DriverUpdateThread" task (entry 0x081cec04, which runs
+# GraniteLayerManager_RunDriverUpdate; priority 0x100, 0x1000 stack bytes).
+GraniteLayerManager_StartDriverTask = { at = 0x081ce6c8 }
+# Runs DisplayLayer_Commit for each layer with byte +0x1bc set. Then it sets the layer order
+# through display (GraniteLayerManager_display) vtable +0x6c on the LCD, +0x74 and +0x70 on TV
+# out. When a layer was committed or the order changed it requests a frame through display vtable
+# +0x78 (GraniteLayerManager_Update_RequestFrame_call). While GraniteLayerManager_suspended is set
+# it commits only layers of kind 5 and requests no frame. UI_RunMessageLoop calls it per output
+# (UI_RunMessageLoop_CommitLcd_call); 17 other sites call it too, among them the game task and the
+# video frame task.
+GraniteLayerManager_Update = { at = 0x081cea28, c = "void GraniteLayerManager_Update(void *manager)" }
+# The DriverUpdate task: waits on GraniteLayerManager_sync_semaphore, then runs
+# GraniteLayerManager_SyncSurfaces and GraniteLayerManager_driver_callback. It ends when byte
+# +0x30 is set while GraniteLayerManager_suspended is clear.
+GraniteLayerManager_RunDriverUpdate = { at = 0x081ceeb4 }
+# DisplayLayer_Lock on each of the six layers in order. GraniteLayerManager_SyncSurfaces holds the
+# locks for its whole run. GraniteLayerManager_Update holds them unless
+# GraniteLayerManager_suspended is set.
+GraniteLayerManager_LockLayers = { at = 0x081ce8d8, c = "void GraniteLayerManager_LockLayers(void *manager)" }
+# DisplayLayer_Unlock on each layer. GraniteLayerManager_Update ends with a branch to it.
+GraniteLayerManager_UnlockLayers = { at = 0x081ce974, c = "void GraniteLayerManager_UnlockLayers(void *manager)" }
+# One pass per sync interrupt under GraniteLayerManager_LockLayers. On the LCD with
+# GraniteLayerManager_committed set it clears that byte and runs DisplayLayer_HoldSurface on each
+# layer; otherwise it runs DisplayLayer_ReleaseHeldSurface on each layer. TV out (output 1) clears
+# it and holds while byte +0x98 is set.
+GraniteLayerManager_SyncSurfaces = { at = 0x081ced74, c = "void GraniteLayerManager_SyncSurfaces(void *manager)" }
+# Sets GraniteLayerManager_suspended, then removes the sync interrupt (display vtable +0x68 with
+# 0). The sleep paths call it.
+GraniteLayerManager_Suspend = { at = 0x081ce900, c = "int GraniteLayerManager_Suspend(void *manager)" }
+# Clears GraniteLayerManager_suspended and calls display vtable +0x68. The wake paths of
+# PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep call it on both outputs
+# after Lcd_SetPowered(1), then LCD_SendFrameAndWait.
+GraniteLayerManager_Resume = { at = 0x081ce99c, c = "int GraniteLayerManager_Resume(void *manager)" }
+# Pushes the layer order on a 16-deep stack at +0x60 (count +0x5c).
+GraniteLayerManager_PushOrder = { at = 0x081cf120, c = "void GraniteLayerManager_PushOrder(void *manager)" }
+GraniteLayerManager_SetOrder = { at = 0x081cf068, c = "void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument)" }
+# Hands surface to the layer for the next DisplayLayer_Commit. Uses surface only when byte +0xb is
+# 3.
+DisplayLayer_SetSurface = { at = 0x08114f68, c = "int DisplayLayer_SetSurface(void *layer, void *surface)" }
+DisplayLayer_Disable = { at = 0x08115c24, c = "void DisplayLayer_Disable(void *layer)" }
+DisplayLayer_SetAlpha = { at = 0x081150b4, c = "void DisplayLayer_SetAlpha(void *layer, uint8_t alpha)" }
+# Saves the layer's configuration on a 4-deep stack at +0x9c, 0x48 bytes each, only while byte
+# +0x40 is set; returns 3 when the stack is full. It then releases the layer's surfaces through
+# 0x081153b0. PopState restores the configuration.
+DisplayLayer_PushState = { at = 0x081157bc, c = "int DisplayLayer_PushState(void *layer)" }
+DisplayLayer_PopState = { at = 0x081152a8, c = "int DisplayLayer_PopState(void *layer)" }
+# Lock_Acquire and Lock_Release on DisplayLayer_lock.
+DisplayLayer_Lock = { at = 0x08115bc0, c = "void *DisplayLayer_Lock(void *layer)" }
+DisplayLayer_Unlock = { at = 0x08115c0c, c = "void *DisplayLayer_Unlock(void *layer)" }
+# Keeps DisplayLayer_held_surface while the layer is enabled and the window source address read
+# back through display vtable +0x28 still matches it; otherwise releases it. With no held surface
+# it holds DisplayLayer_committed_surface. Sets byte +0x1bd.
+DisplayLayer_HoldSurface = { at = 0x08115a60, c = "void DisplayLayer_HoldSurface(void *layer)" }
+# Clears byte +0x1bd and releases DisplayLayer_held_surface. Without one it signals the condition
+# at +0x80 as Condition_Signal(..., 0) does (purpose unverified).
+DisplayLayer_ReleaseHeldSurface = { at = 0x08115a1c, c = "void DisplayLayer_ReleaseHeldSurface(void *layer)" }
+# Spins while bit 4 of LcdRegs_status is set.
+LCD_WaitWriteReady = { at = 0x080c3294, c = "void LCD_WaitWriteReady(void)" }
+# LCD_WaitWriteReady, then writes command to LcdRegs_command. 0x080cf374 is an identical copy.
+LCD_WriteCommand = { at = 0x080ccd2c, c = "void LCD_WriteCommand(uint32_t command)" }
+# LCD_WaitWriteReady, then writes data to the write FIFO at LcdRegs_data. 0x080b9ca4 is an
+# identical copy.
+LCD_WriteData = { at = 0x080b07c8, c = "void LCD_WriteData(uint32_t data)" }
+# LCD_WriteCommand(reg), then LCD_WriteData(value). The interface of panel types 2 and 3.
+LCD_WriteRegister = { at = 0x080c9ce0, c = "void LCD_WriteRegister(uint32_t reg, uint32_t value)" }
+# Writes command, then count bytes from the variadic arguments. The DCS interface of panel types 0
+# and 1.
+LCD_WriteCommandBytes = { at = 0x080bebc8, c = "void LCD_WriteCommandBytes(uint32_t command, uint8_t count, ...)" }
+# Waits for bit 1 of LcdRegs_status and delays 1 µs (0x22001f78). Then sets LcdRegs_control to
+# (control & 0x80000007) | 0xc20 for LcdPanel_GetType 0 and 1, or | 0xda8 for 2 and 3. Returns the
+# previous control word.
+LCD_EnterCommandMode = { at = 0x080d0f8c, c = "uint32_t LCD_EnterCommandMode(void)" }
+# Waits for bit 1 of LcdRegs_status, delays 1 µs and writes interface_config to LcdRegs_control.
+LCD_SetInterfaceConfig = { at = 0x080d0ff4, c = "void LCD_SetInterfaceConfig(uint32_t interface_config)" }
+# Spins while bits 0 and 1 of LcdRegs_frame_status are set. 0x080be248 is an identical copy.
+LCD_WaitFrameIdle = { at = 0x080ca2d8, c = "void LCD_WaitFrameIdle(void)" }
+# Starts one full 320 x 240 frame from the display pipe; the dirty rect only limits the redraw.
+# wait 0 returns -1 while bits 0 and 1 of LcdRegs_frame_status are set. wait 1 runs
+# LCD_WaitFrameIdle before and after. It runs LCD_ClockAcquire (not restored), sets
+# LcdRegs_frame_control to 1, runs LcdPanelDescriptor_set_window(0, 0, 0, 320, 240) and sets
+# frame_control to 0. Returns 0. Which write starts the stream is unverified. Completion shows
+# only as frame_status bits 0 and 1 clearing; no interrupt was found.
+LCD_StartFrame = { at = 0x080baf98, c = "int LCD_StartFrame(int wait)" }
+# mov r0, #1; b 0x080a488c, a copy of LCD_StartFrame. The wake paths of
+# PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep, 0x0819b5fc and
+# 0x0819c398 call it after GraniteLayerManager_Resume.
+LCD_SendFrameAndWait = { at = 0x08086388, c = "int LCD_SendFrameAndWait(void)" }
+# Answers ClockGate_IsOn(2, 0), then runs ClockGate_Set(2, 0, 1): the LCD interface clock on.
+LCD_ClockAcquire = { at = 0x080beb38, c = "uint32_t LCD_ClockAcquire(void)" }
+# ClockGate_Set(2, 0, was_on).
+LCD_ClockRestore = { at = 0x080c3284, c = "void LCD_ClockRestore(uint32_t was_on)" }
+# Writes LcdRegs_control 0x80000000 then 0x80100db1, +0x88 = 0x1000000, +0x20 = 0x33 and +0x7c =
+# 0x804 (meanings unverified).
+LCD_InitInterface = { at = 0x080c9ca4, c = "void LCD_InitInterface(void)" }
+# While LcdPanel_type is 4, sets it from GPIO LcdTypeGpio0 (bit 0) and LcdTypeGpio1 (bit 1)
+# through Gpio_ReadPin. Returns 0 to 3.
+LcdPanel_GetType = { at = 0x08099124, c = "uint32_t LcdPanel_GetType(void)" }
+# The LcdPanelDescriptor for LcdPanel_GetType: LcdPanel_descriptor_type0, _type1, _type23 for 2
+# and 3, else NULL.
+LcdPanel_GetDescriptor = { at = 0x0809ea20, c = "const void *LcdPanel_GetDescriptor(void)" }
+# Fills LcdPanel_state on first use: descriptor, lock and semaphore (0x08083458).
+LcdPanel_Setup = { at = 0x080beb64, c = "void LcdPanel_Setup(void)" }
+# LCD_ClockAcquire, LCD_InitInterface, LcdPanel_Setup, LCD_ClockRestore. Returns 0x14 without a
+# descriptor. The boot path (0x08361d4c) and state 5 of the power handler 0x083604a0 call it.
+LcdPanel_Init = { at = 0x08361be8, c = "int LcdPanel_Init(void)" }
+# Runs under the LcdPanelState_lock with the LCD clock on. State 1 or 4 runs
+# LcdPanelDescriptor_power(state, image) when unpowered and sets LcdPanelState_powered. State 2 or
+# 3 runs it when powered and clears it. After 1 or 4 it posts LcdPanelState_semaphore.
+# LcdDevice_Get vtable +0x10 passes 4 (on) or 3 (off).
+LcdPanel_SetPower = { at = 0x08361c74, c = "int LcdPanel_SetPower(uint32_t state, void *image)" }
+# Tail-calls LcdPanelDescriptor_set_mode(mode). PowerController_ApplyBacklight passes
+# LcdPanelMode_Normal or LcdPanelMode_Idle.
+LcdPanel_SetMode = { at = 0x083619f4, c = "int LcdPanel_SetMode(uint32_t mode)" }
+# Only while LcdPanelState_powered, under LcdPanelState_lock. Clips height and sets the window
+# (mode 3 while the byte at 0x089d35aa is set). Then Kernel_SendMessageWait_thunk(5, {pixels,
+# height, width}, 1, 0x3b) waits for the ack. No receiver of mailbox 5 was found.
+LcdPanel_SendRect = { at = 0x08361e98, c = "int LcdPanel_SendRect(const void *pixels, uint32_t width, uint32_t height, uint32_t x, uint32_t y)" }
+# Panel init and power sequences. Opcode 0 {command, count, bytes} writes 8-bit DCS through the
+# copies 0x080cf374 and 0x080b9ca4; 1 runs LcdPanel_Clear, or LcdPanel_WritePixels of image; 2
+# {ms} delays; 3 {reg16, val16} writes LCD_WriteCommand(reg) and LCD_WriteData(val). Opcodes 0 and
+# 3 run between LCD_EnterCommandMode and LCD_SetInterfaceConfig. Any other opcode spins forever.
+LcdPanel_RunSequence = { at = 0x080b0690, c = "void LcdPanel_RunSequence(const uint8_t *sequence, uint32_t length, const void *image)" }
+LcdPanel_Clear = { at = 0x08361b1c }
+# (pixels, stride, width, height, x, y, format). Format 2 expands 2-bit pixels through 0x089d2aa4.
+# Format 0x34 writes through LcdPanel_WriteDma.
+LcdPanel_WritePixels = { at = 0x08361d6c }
+# DMA from memory (id 28) to the LCD FIFO (DMA_PeripheralAddresses entry 0), 2-byte width.
+# Controller 0 lets DMA_ConfigureChannel pick a free channel. Runs of 0x1ffe bytes, each waited
+# with timeout 100 (0x22008768). Releases the channel after (0x220086a0). The only DMAC user on
+# the LCD side.
+LcdPanel_WriteDma = { at = 0x08361a14, c = "int LcdPanel_WriteDma(const void *pixels, uint32_t width, uint32_t height)" }
+# Stores LcdSyncGpio in *pin and 1 in *argument.
+LcdPanel_GetSyncPin = { at = 0x08361bcc, c = "void LcdPanel_GetSyncPin(uint8_t *pin, uint8_t *argument)" }
+# LcdPanelDescriptor_power of panel type 1 and of type 0. Type 1 state 4 first runs
+# LcdPanelDcs_wake_sequence. States 1 and 4 run the on sequence with image, states 2 and 3 the off
+# sequence.
+LcdPanelDcs_Power = { at = 0x080d6d24, c = "void LcdPanelDcs_Power(uint32_t state, void *image)" }
+LcdPanelDcs0_Power = { at = 0x080d1020, c = "void LcdPanelDcs0_Power(uint32_t state, void *image)" }
+# DCS 0x2a, 0x2b and 0x2c.
+LcdPanelDcs_SetWindow = { at = 0x080db398, c = "void LcdPanelDcs_SetWindow(uint32_t mode, uint32_t x, uint32_t y, uint32_t width, uint32_t height)" }
+# LcdPanelMode_Idle sends DCS 0x39 (idle on); other modes send 0x38 (idle off). Returns 0 for
+# LcdPanelMode_Idle or LcdPanelMode_Normal, else 0x13.
+LcdPanelDcs_SetMode = { at = 0x080dbb40, c = "int LcdPanelDcs_SetMode(uint32_t mode)" }
+# States 1 and 4 pulse GPIO 0x36 (0x08362178) low then high, write four zero data words and run
+# the 0x179-byte sequence at 0x089d3280 with image. States 2 and 3 run the 0x36-byte off sequence.
+LcdPanelReg_Power = { at = 0x080d1060, c = "void LcdPanelReg_Power(uint32_t state, void *image)" }
+# Registers 0x210 to 0x213, 0x200 and 0x201, then command 0x202.
+LcdPanelReg_SetWindow = { at = 0x080d2ef8, c = "void LcdPanelReg_SetWindow(uint32_t mode, uint32_t x, uint32_t y, uint32_t width, uint32_t height)" }
+LcdPanelReg_SetMode = { at = 0x080d850c, c = "int LcdPanelReg_SetMode(uint32_t mode)" }
+# LcdDevice_Get vtable +0xc. Cleans the D-cache over the source rows (0x08039d70), then runs
+# LcdPanel_SendRect. Its only caller is GraphicsManager_Update.
+LcdDevice_UpdateRect = { at = 0x081e9978 }
+# Stores LcdDevice_Get in the first word of graphics.
+GraphicsManager_Init = { at = 0x08148a50, c = "int GraphicsManager_Init(void *graphics)" }
+# Byte +0x10 picks the output: 1 the LCD (word 0), 0 word 1, 2 both. Calls the output's vtable +0xc.
+GraphicsManager_Update = { at = 0x08148ac4 }
+# The "GraphicsManager" boot task. Receives mailbox 3 in 0x0815b4f4. Message 0xaaaa0001 runs
+# GraphicsManager_Update, then Kernel_AckMessage. No sender to mailbox 3 was found.
+GraphicsManagerTask_Run = { at = 0x0815b59c }
+# Returns the LCD device singleton at 0x089d3860 (vtable 0x08997d54), created on first call.
+# Vtable +0x20 passes its argument to PMU_SetBacklightEnabled through FUN_08361c24 and
+# FUN_082dc574; +0x18 passes its argument (the percent GameBacklight_SetLevel hands to
+# Backlight_SetLevel) to PMU_SetBacklightPercent through FUN_08361c4c. +0x10 passes 4 for argument
+# 1 and 3 for 0, 2 and 3 to LcdPanel_SetPower and answers 1 for any other argument. +0xc is
+# LcdDevice_UpdateRect. GraphicsManager_Init stores it in the first word of its argument.
+LcdDevice_Get = { at = 0x081e9918, c = "void *LcdDevice_Get(void)" }
+# When on differs from the byte at 0x089d2c20: off stores 1 in Lcd_powered_off and calls
+# vtable +0x20 of the device with 0 (backlight off), on stores 0 there; both then call vtable +0x10
+# with on != 0 and store on. Returns the previous byte; with no device it changes nothing. The
+# device is the word at 0x08a1ad58, the first word of the Backlight_Get object, read through
+# FUN_08148bbc; vtable +0x10 reaches LcdPanel_SetPower. Power_EnterLightSleep,
+# PowerController_HandleIdleSleep, PowerController_HandleRequestedSleep and other state handlers
+# call it.
+Lcd_SetPowered = { at = 0x08060a4c, c = "uint32_t Lcd_SetPowered(int on)" }
+
+[data]
+DisplayLayerOrders = { at = 0x083f35ec, c = "const uint8_t DisplayLayerOrders[]" }
+DisplayBlendRegisters = { at = 0x083f35e0, c = "const uint32_t DisplayBlendRegisters[]" }
+# Lcd_SetPowered stores 1 when off and 0 when on. UI_RunMessageLoop skips its frame block
+# (animation clock, UI_CompositeRoots and both GraniteLayerManager_Update calls) while it is
+# nonzero.
+Lcd_powered_off = { at = 0x089d2c28, c = "uint32_t Lcd_powered_off" }
+# 4 until LcdPanel_GetType resolves it to 0..3.
+LcdPanel_type = { at = 0x089d31b0, c = "uint32_t LcdPanel_type" }
+LcdPanel_state = { at = 0x089d2a94, c = "uint32_t LcdPanel_state[4]" }
+# Type 0 and 1 are 8-bit DCS panels, types 2 and 3 share the 16-bit register descriptor.
+LcdPanel_descriptor_type0 = { at = 0x089d34b0, c = "uint8_t LcdPanel_descriptor_type0[0x28]" }
+LcdPanel_descriptor_type1 = { at = 0x089d3460, c = "uint8_t LcdPanel_descriptor_type1[0x28]" }
+LcdPanel_descriptor_type23 = { at = 0x089d3488, c = "uint8_t LcdPanel_descriptor_type23[0x28]" }
+# Panel type 1 sequences for LcdPanel_RunSequence. On sends 3a 06 and 35 00 (tearing-effect line
+# on, V-blank mode) before the pixels, then 11, 13 and 29.
+LcdPanelDcs_on_sequence = { at = 0x089d31bc, c = "const uint8_t LcdPanelDcs_on_sequence[0xb9]" }
+LcdPanelDcs_wake_sequence = { at = 0x089d3275, c = "const uint8_t LcdPanelDcs_wake_sequence[0xb]" }
+LcdPanelDcs_off_sequence = { at = 0x089d31b4, c = "const uint8_t LcdPanelDcs_off_sequence[8]" }
+# Panel type 0 sequences. On sends 11, 35 00 and 3a 06 before the pixels.
+LcdPanelDcs0_on_sequence = { at = 0x089d342f, c = "const uint8_t LcdPanelDcs0_on_sequence[0x14]" }
+LcdPanelDcs0_off_sequence = { at = 0x089d3443, c = "const uint8_t LcdPanelDcs0_off_sequence[10]" }
+# Panel types 2 and 3 register sequences.
+LcdPanelReg_on_sequence = { at = 0x089d3280, c = "const uint8_t LcdPanelReg_on_sequence[0x179]" }
+LcdPanelReg_off_sequence = { at = 0x089d33f9, c = "const uint8_t LcdPanelReg_off_sequence[0x36]" }
+DisplayPipe_instance = { at = 0x08acf384, c = "uint8_t DisplayPipe_instance[]" }
+
+[sites]
+DisplayPipe_Init_SetGammaTables_call = { at = 0x081441bc, kind = "call", in = "DisplayPipe_Init+0x64", to = "DisplayPipe_SetGammaTables" }
+# blx r1 through display vtable +0x78. Reached when a layer was committed or the order changed.
+GraniteLayerManager_Update_RequestFrame_call = { at = 0x081cebf4, kind = "call", in = "GraniteLayerManager_Update+0x1cc", to = "DisplayPipe_RequestFrame" }
+# blx r2 in interrupt context. r0 == 0 after the call means the frame started.
+DisplayPipe_HandleSyncInterrupt_StartFrame_call = { at = 0x081444ac, kind = "call", in = "DisplayPipe_HandleSyncInterrupt+0x24", to = "DisplayPipe_StartFrame" }
+LcdDevice_UpdateRect_SendRect_call = { at = 0x081e99d4, kind = "call", in = "LcdDevice_UpdateRect+0x5c", to = "LcdPanel_SendRect" }
+
+[constants]
+DISPLAY_PIPE_BASE = 0x38900000
+LCD_BASE = 0x38300000
+# The GPIO whose interrupt starts each frame (DisplayPipe_SetSyncInterrupt). Both DCS panel types
+# turn the tearing-effect output on in V-blank mode (DCS 35 00); no sequence sends 0x44. That the
+# register panels (types 2 and 3) drive it is unverified.
+LcdSyncGpio = 0x37
+LcdTypeGpio0 = 0x34
+LcdTypeGpio1 = 0x35
+# LcdPanel_SetMode modes: DCS idle off and idle on.
+LcdPanelMode_Normal = 0x3d
+LcdPanelMode_Idle = 0xb
+# Words per gamma table; the stock identity ramp is index × 4.
+DisplayGamma_Entries = 0x100
+DisplayLayerEnable_Layer0 = 0x40
+DisplayLayerEnable_Layer1 = 0x20
+DisplayLayerEnable_Layer2 = 0x10
+DisplayLayerEnable_Layer3 = 0x08
+DisplayLayerEnable_Layer4 = 0x04
+DisplayLayerEnable_Video = 0x80
+DisplayFormat_RGB565 = 3
+DisplayFormat_ARGB8888 = 7
+DisplayFormat_YUV420 = 8
+DisplayVideoMode_YUV420 = 0x100
+
+[offsets.DisplayPipe]
+control = 0x8
+video_mode = 0x28
+video_strides = 0x2c
+video_source_start = 0x30
+video_source_end = 0x34
+video_plane0 = 0x38
+video_plane1 = 0x3c
+video_plane2 = 0x40
+video_plane3 = 0x44
+video_scale = 0x4c
+video_position = 0x50
+video_size = 0x54
+slot0 = 0x58
+slot_step = 0x18
+order = 0xd4
+gamma_red = 0x400
+gamma_green = 0x800
+gamma_blue = 0xc00
+
+[offsets.DisplaySlot]
+stride = 0x0
+format = 0x4
+source = 0x8
+size = 0xc
+position = 0x14
+# Registers at LCD_BASE.
+[offsets.LcdRegs]
+control = 0x0
+command = 0x4
+status = 0x1c
+# The write FIFO, DMA_PeripheralAddresses entry 0.
+data = 0x40
+frame_control = 0x80
+frame_status = 0x8c
+
+# LcdPanel_state.
+[offsets.LcdPanelState]
+powered = 0x0
+descriptor = 0x4
+lock = 0x8
+semaphore = 0xc
+
+[offsets.LcdPanelDescriptor]
+width = 0x0
+height = 0x2
+mode = 0x4
+orientation = 0x5
+# (state, image).
+power = 0x8
+# (mode, x, y, width, height).
+set_window = 0xc
+# (mode).
+set_mode = 0x10
+bytes = 0x28
+
+# The DisplayPipe_Get object.
+[offsets.DisplayPipeDriver]
+# uint8, set by DisplayPipe_RequestFrame, cleared once the sync interrupt starts the frame.
+frame_pending = 0x1e8
+
+[offsets.GraniteLayerManager]
+# Posted by each sync interrupt; GraniteLayerManager_RunDriverUpdate waits on it.
+sync_semaphore = 0x4c
+# uint8, set when the layer order changed; GraniteLayerManager_Update applies the order and clears
+# it.
+order_changed = 0x24
+# uint8, set by GraniteLayerManager_Update when it commits a layer, the order or the setting
+# flagged by byte +0x1e; GraniteLayerManager_SyncSurfaces clears it on the next sync.
+committed = 0x25
+# Taken by GraniteLayerManager_GetLayer, GraniteLayerManager_PushOrder, 0x081ceff4 and 0x081cef04.
+# GraniteLayerManager_Update does not take it.
+lock = 0x28
+# Pointer to a {function, argument} pair, NULL for none; set by 0x081cef04 under
+# GraniteLayerManager_lock.
+driver_callback = 0x50
+output = 0x90
+display = 0x94
+# uint8, set by GraniteLayerManager_Suspend and cleared by GraniteLayerManager_Resume.
+suspended = 0xa5
+
+# The 0x1d8-byte layer GraniteLayerManager_GetLayer creates.
+[offsets.DisplayLayer]
+# uint8, set for the layers of output 1 (TV out).
+tv_out = 0x9
+# uint8, set by 0x08115bd8 and cleared by DisplayLayer_Disable.
+enabled = 0x41
+pending_surface = 0x50
+held_surface = 0x60
+committed_surface = 0x64
+lock = 0x78
+# uint8, set by DisplayLayer_SetSurface and layer configuration; DisplayLayer_Commit runs only
+# while it is set.
+dirty = 0x1bc

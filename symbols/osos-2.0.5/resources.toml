@@ -1,0 +1,255 @@
+# Resource bank and resource services.
+
+[functions]
+ResourceBank_InitOverrides = { at = 0x08111f00, c = "void ResourceBank_InitOverrides(void *bank)" }
+ResourceBank_SetResource = { at = 0x08111e20, c = "void ResourceBank_SetResource(void *bank, uint32_t type, uint32_t id, const void *data, uint32_t bytes)" }
+ResourceBank_GetResource = { at = 0x08111d74, c = "void *ResourceBank_GetResource(void *bank, uint32_t type, uint32_t id, uint32_t *out_bytes)" }
+ResourceBank_FirstResource = { at = 0x081120f4, c = "const void *ResourceBank_FirstResource(void *bank, uint32_t type, uint32_t *id, uint32_t *bytes)" }
+ResourceBank_NextResource = { at = 0x08112000, c = "const void *ResourceBank_NextResource(void *bank, uint32_t *id, uint32_t *bytes)" }
+ResourceBank_RemoveHeapResource = { at = 0x08111fbc, c = "void ResourceBank_RemoveHeapResource(void *bank, uint32_t type, uint32_t id)" }
+ResourceBank_Destroy = { at = 0x081124a4, c = "void *ResourceBank_Destroy(void *bank)" }
+# Sets ResourceBank_kind to ResourceBankKind_Rom, clears ResourceBank_overrides and builds the
+# RomResourceIndex over image and bytes at ResourceBank_rom_index. The index points into image, and
+# lookups outside ResourceBank_overrides return pointers into it. LanguageBanks_Build allocates ResourceBank_bytes per bank.
+ResourceBank_ConstructRom = { at = 0x08112420, c = "void *ResourceBank_ConstructRom(void *bank, const void *image, uint32_t bytes)" }
+# The language bank set at LanguageBanks_Instance. UITask_Main runs Create and then Build. Build
+# constructs one ROM bank (ResourceBank_ConstructRom) per image in LanguageBankImages, 20 in all
+# from cs_CZ to zh_TW, each with LDTm and Str resources. It stores each bank in LanguageBanks_banks
+# under its "xx_YY" locale string. Build loads the images and sizes from its literal pool; the
+# no_NO size is the immediate 0x9400. Build then constructs the UI bank over ResourceRomImage and
+# passes it to UI_SetResourceBank. UI_InitResourceProviders runs Register with the Service_String
+# service.
+LanguageBanks_Get = { at = 0x081957fc, c = "void *LanguageBanks_Get(void)" }
+LanguageBanks_Create = { at = 0x08195e2c, c = "void *LanguageBanks_Create(void)" }
+LanguageBanks_Construct = { at = 0x081964d0, c = "void *LanguageBanks_Construct(void *banks)" }
+LanguageBanks_Build = { at = 0x08195e5c, c = "int LanguageBanks_Build(void *banks)" }
+# For each locale it calls BankResourceService_register_method(service, code, bank, 0), with code
+# the language code ('csCZ') and bank the LanguageBanks_banks entry. It ends with
+# BankResourceService_select_method(service, 0).
+LanguageBanks_Register = { at = 0x08195810, c = "void LanguageBanks_Register(void *banks, void *service)" }
+# The provider base behind the Service_String service. GetResource answers from the selected bank
+# through ResourceBank_GetResource and returns 1 when that finds the resource. With no bank
+# selected, or a miss, it returns 0 and *out is 0, so ResourceService_GetResource asks the next
+# provider. SetResource runs ResourceBank_SetResource on the selected bank when FUN_0828ed90 answers
+# 0 for it and returns 1; a ROM bank needs ResourceBank_overrides for that, which only the UI bank
+# gets (ResourceBank_InitOverrides). SelectBank stores code
+# at BankResourceService_selected_code and the bank registered under it (0 for code 0) at
+# BankResourceService_selected_bank. RegisterBank adds bank under code to BankResourceService_banks
+# and selects it when select is nonzero.
+BankResourceService_Construct = { at = 0x08193f74, c = "void *BankResourceService_Construct(void *service, void *parent)" }
+BankResourceService_GetResource = { at = 0x08193ea4, c = "int BankResourceService_GetResource(void *service, uint32_t type, uint32_t id, void **out)" }
+BankResourceService_SetResource = { at = 0x08193edc, c = "int BankResourceService_SetResource(void *service, uint32_t type, uint32_t id, const void *data, uint32_t bytes)" }
+BankResourceService_SelectBank = { at = 0x08193f34, c = "void BankResourceService_SelectBank(void *service, uint32_t code)" }
+BankResourceService_RegisterBank = { at = 0x08193e6c, c = "void BankResourceService_RegisterBank(void *service, uint32_t code, void *bank, int select)" }
+# The Service_String service UI_InitResourceProviders builds, and the service UI_GetResourceService
+# returns. Its parent (ResourceService +0x14) is the UI bank provider registered as service 0x7e00,
+# a BankResourceService with code 'SLVR' and the UI bank selected. Lookups of any type (Str, FONT,
+# BMap) reach the selected language bank first and the UI bank second. GetResource answers id 0xa9
+# of any type with the byte at +0x4c8 and passes every other id to BankResourceService_GetResource.
+# SelectLanguage runs BankResourceService_SelectBank, then reloads
+# LanguageResourceService_date_strings from ResourceService_GetResource(service, 'LDTm', 0x80). With
+# no LDTm in the chain it logs and copies the built-in default table at 0x083ee84d. Vtable +0x54
+# (FUN_08290a80) collects glyphs from the Str resources of every registered bank through direct
+# ResourceBank_GetResource calls.
+LanguageResourceService_Construct = { at = 0x08122e88, c = "void *LanguageResourceService_Construct(void *service, void *parent)" }
+LanguageResourceService_GetResource = { at = 0x08122cfc, c = "int LanguageResourceService_GetResource(void *service, uint32_t type, uint32_t id, void **out)" }
+LanguageResourceService_SelectLanguage = { at = 0x08122df0, c = "void LanguageResourceService_SelectLanguage(void *service, uint32_t code)" }
+# A sorted array of {key, value} word pairs: the sorted-array class GameList also builds on (vtable
+# 0x0898c3dc, 0x28 bytes, element size 8, growth 4, GameList_keep_sorted set, a comparator on the
+# key word). BankResourceService_banks, the service registry (UI_RegisterService,
+# UI_FindServiceById) and others use it. Add inserts {key, value} in key order through
+# Array_append_method, also for a key already present. Find returns the index of key through vtable
+# +0x4c, or -1, and copies the pair to out through Array_get_method. Get stores the value for key in
+# *value and leaves *value as it was for an absent key. Set replaces the value of a present key.
+# Remove takes the pair out through vtable +0x2c (remove at index).
+KeyedArray_Construct = { at = 0x0810391c, c = "void *KeyedArray_Construct(void *array)" }
+KeyedArray_Add = { at = 0x0810377c, c = "void KeyedArray_Add(void *array, uint32_t key, uint32_t value)" }
+KeyedArray_Find = { at = 0x081036dc, c = "int KeyedArray_Find(void *array, uint32_t key, uint32_t *out)" }
+KeyedArray_Get = { at = 0x08103798, c = "void KeyedArray_Get(void *array, uint32_t key, uint32_t *value)" }
+KeyedArray_Set = { at = 0x081037c0, c = "void KeyedArray_Set(void *array, uint32_t key, uint32_t value)" }
+KeyedArray_Remove = { at = 0x08103880, c = "void KeyedArray_Remove(void *array, uint32_t key)" }
+# Zeroes the LocaleDateTime at out and fills it from a LocaleDateTimeResource: each id is read with
+# ResourceService_GetString(service, id) and copied up to its field width, and the five halfword
+# fields become single bytes. LocaleDateTime_ampm_width gets the longer of the am and pm lengths.
+LocaleDateTime_Load = { at = 0x080c7a88, c = "void LocaleDateTime_Load(void *service, const void *resource, void *out)" }
+ResourceOverrides_Find = { at = 0x0812252c, c = "int ResourceOverrides_Find(void *map, uint32_t type, uint32_t id, uint32_t **entry)" }
+ResourceOverrides_EraseEntry = { at = 0x08122574, c = "int ResourceOverrides_EraseEntry(void *map, uint32_t type, const uint32_t *entry)" }
+ResourceNames_FindOrInsertSlot = { at = 0x083d242c, c = "uint32_t *ResourceNames_FindOrInsertSlot(void *map, const void *name)" }
+ResourceBlockList_AppendBorrowedBlock = { at = 0x0817a7ec, c = "void ResourceBlockList_AppendBorrowedBlock(void *list, const void *data, uint32_t bytes, uint32_t metadata)" }
+ResourceBlockList_Load = { at = 0x0817a82c }
+ResourceBlockList_Construct = { at = 0x0817a9bc }
+# A new ResourceBlockList (ResourceBlockList_Construct with SORC) over the source id; the caller owns it.
+Source_LoadDescriptors = { at = 0x0817a50c, c = "void *Source_LoadDescriptors(uint32_t resource_id)" }
+# Copies the 10-byte 'DtTm' resource 0x80aa, the default date of games users and media items.
+ResourceDtTm_CopyDefault = { at = 0x0827b844, c = "void ResourceDtTm_CopyDefault(void *out_date)" }
+ResourceService_GetString = { at = 0x08268d94, c = "char *ResourceService_GetString(void *service, uint32_t id)" }
+ResourceService_GetBitmap = { at = 0x08268d84, c = "void *ResourceService_GetBitmap(void *service, uint32_t id)" }
+# Walks the provider chain (provider +0x14), asking each through vtable +0x64; NULL when none has
+# the resource.
+ResourceService_GetResource = { at = 0x08268b64, c = "void *ResourceService_GetResource(void *service, uint32_t type, uint32_t id)" }
+# Walks the provider chain (provider +0x14), calling vtable +0x68 with (type, id, value, bytes)
+# until one answers nonzero. Then it tail-calls Model_notify_method on that provider with type and id.
+# SettingsModel_SetLanguage, SettingsModel_ApplyLanguage, SettingsModel_SetBacklightTimer and
+# App_StoreBrightness store preferences through it.
+ResourceService_SetResource = { at = 0x08268c28, c = "void ResourceService_SetResource(void *service, uint32_t type, uint32_t id, const void *value, uint32_t bytes)" }
+UI_GetResourceBank = { at = 0x0819579c, c = "void *UI_GetResourceBank(void)" }
+UI_SetResourceBank = { at = 0x081957c0, c = "void UI_SetResourceBank(void *bank)" }
+UI_GetResourceService = { at = 0x08268d34, c = "void *UI_GetResourceService(void)" }
+UI_InitResourceProviders = { at = 0x081c7e68 }
+UI_InitializeViewTemplates = { at = 0x081af5b4 }
+ResourceName_GetId = { at = 0x08286e74, c = "uint32_t ResourceName_GetId(void *name)" }
+
+[data]
+ResourceNameMap = { at = 0x08ae02c4, c = "uint8_t ResourceNameMap[]" }
+# The ROM resource image: a ResourceRomHeader, ResourceRomHeader_type_count ResourceRomType records,
+# their ResourceRomEntry tables, and the payloads from ResourceRomHeader_index_bytes in. A payload
+# is at ResourceRomImage + ResourceRomHeader_index_bytes + ResourceRomEntry_offset.
+ResourceRomImage = { at = 0x084020dc, c = "const uint8_t ResourceRomImage[]" }
+# The 20 language bank images in LanguageBanks_Build order: cs_CZ, da_DK, de_DE, el_GR, es_ES,
+# fi_FI, fr_FR, hu_HU, it_IT, ja_JP, ko_KR, nl_NL, no_NO, pl_PL, pt_PT, ru_RU, sv_SE, tr_TR, zh_CN,
+# zh_TW. They start where ResourceRomImage ends and follow back to back: each image starts at the
+# previous one plus the size Build passes to ResourceBank_ConstructRom. Together they span
+# LanguageBankImages_bytes.
+LanguageBankImages = { at = 0x08833a00, c = "const uint8_t LanguageBankImages[]" }
+
+LanguageBanks_Instance = { at = 0x089d87e0, c = "void *LanguageBanks_Instance" }
+BankResourceService_vtable = { at = 0x08992a88, c = "void *const BankResourceService_vtable[]" }
+LanguageResourceService_vtable = { at = 0x0898ba50, c = "void *const LanguageResourceService_vtable[]" }
+
+[sites]
+# LanguageResourceService_vtable + BankResourceService_get_resource_method. ResourceService_GetString,
+# ResourceService_GetResource and the views' Service_String lookups that start at
+# UI_GetResourceService pass this slot first, for Str, FONT and every other type. The glyph
+# collection at vtable +0x54 reads the banks directly.
+LanguageResourceService_GetResource_slot = { at = 0x0898bab4, kind = "slot" }
+ResourceBlockList_AppendBorrowedBlock_call = { at = 0x0817a88c, kind = "call", in = "ResourceBlockList_Load+0x60", to = "ResourceBlockList_AppendBorrowedBlock" }
+ResourceBank_InitOverrides_call = { at = 0x081c7ea8, kind = "call", in = "UI_InitResourceProviders+0x40", to = "ResourceBank_InitOverrides" }
+ResourceBank_NextTemplate_call = { at = 0x081af75c, kind = "call", in = "UI_InitializeViewTemplates+0x1a8", to = "ResourceBank_NextResource" }
+
+[constants]
+Resource_BMap = 0x424d6170
+Resource_Draw = 0x44726177
+Resource_SORC = 0x534f5243
+Resource_ITEM = 0x4954454d
+Resource_TEVT = 0x54455654
+Resource_SEVT = 0x53455654
+Resource_CEVT = 0x43455654
+Resource_SCST = 0x53435354
+Resource_SLst = 0x534c7374
+Resource_SLyt = 0x534c7974
+Resource_SSin = 0x5353696e
+Resource_VCvs = 0x56437673
+Resource_VCrv = 0x56437276
+Resource_VLyt = 0x564c7974
+Resource_View = 0x56696577
+Resource_TMLT = 0x544d4c54
+Resource_String = 0x53747220
+Resource_FONT = 0x464f4e54
+# The label QuickScrollList_Update and QuickScrollList_StepGroup read through
+# ResourceService_GetResource from the overlay model, for its QuickScrollModel_row.
+Resource_StQN = 0x5374514e
+Resource_VSlt = 0x56536c74
+ResourceBankKind_Heap = 1
+ResourceBankKind_Rom = 2
+ResourceRomImage_bytes = 0x431924
+LanguageBankImages_bytes = 0xcc8f0
+# The lowest BMap payload in the image and the span to the end of the highest.
+BMapPayloads_address = 0x0841b158
+BMapPayloads_bytes = 0x314506
+
+[offsets.ResourceBlock]
+length = 0x0
+kind = 0x4
+data = 0x8
+
+[offsets.ResourceBlockList]
+type = 0x8
+id = 0xc
+
+[offsets.ResourceBank]
+kind = 0x0
+rom_index = 0x4
+overrides = 0x18
+bytes = 0x1c
+
+# banks maps "xx_YY" locale strings to ResourceBank pointers.
+[offsets.LanguageBanks]
+banks = 0x10
+bytes = 0x30
+
+# banks is a KeyedArray of {language code, ResourceBank pointer}. selected_code is the code SelectBank stored,
+# selected_bank its bank or 0.
+[offsets.BankResourceService]
+banks = 0x18
+selected_code = 0x40
+selected_bank = 0x44
+# int (service, type, id, void **out): 1 when this provider answered.
+get_resource_method = 0x64
+set_resource_method = 0x68
+# (service, code): LanguageResourceService_SelectLanguage in LanguageResourceService_vtable.
+select_method = 0x74
+# (service, code, bank, select)
+register_method = 0x7c
+
+# A LocaleDateTime, filled by LocaleDateTime_Load from the first LDTm resource 0x80 in the
+# provider chain.
+[offsets.LanguageResourceService]
+date_strings = 0x48
+
+# The LDTm resource 0x80 ("TLocaleDateTimeResource" in its not-found log): Resource_String ids
+# that LocaleDateTime_Load resolves through the provider chain at selection time. month_names holds
+# 12 ids, short_month_names 12, weekday_names 7, short_weekday_names 7. The halfwords at 0xdc,
+# 0xe4, 0xec, 0xf8 and 0x100 are numbers (meaning unverified). The other words from 0xa4 to 0x104
+# are ids of further strings of 64 to 4 bytes. Word 0xa0 is unread. The ROM LDTm is bytes long.
+[offsets.LocaleDateTimeResource]
+month_names = 0x0
+short_month_names = 0x30
+weekday_names = 0x60
+short_weekday_names = 0x7c
+am = 0x98
+pm = 0x9c
+bytes = 0x108
+
+# The copied strings: month_names 12 x 32 bytes, short_month_names 12 x 10, weekday_names 7 x 32,
+# short_weekday_names 7 x 10, am and pm 8 bytes each.
+[offsets.LocaleDateTime]
+month_names = 0x0
+short_month_names = 0x180
+weekday_names = 0x1f8
+short_weekday_names = 0x2d8
+am = 0x31e
+pm = 0x326
+ampm_width = 0x32e
+bytes = 0x480
+
+[offsets.ResourceOverride]
+length = 0x0
+data = 0x4
+bytes = 0x8
+
+[offsets.ResourceRomHeader]
+version = 0x0
+index_bytes = 0x4
+type_count = 0x8
+types = 0xc
+bytes = 0xc
+
+[offsets.ResourceRomType]
+type = 0x0
+count = 0x4
+entries = 0xc
+bytes = 0x10
+
+[offsets.ResourceRomEntry]
+id = 0x0
+offset = 0x4
+length = 0x8
+bytes = 0xc
+
+# The record at ResourceBank_rom_index of a ROM bank: the image, its payload base and the type
+# table, as ResourceBank_FirstResource and ResourceBank_NextResource walk them.
+[offsets.RomResourceIndex]
+index = 0x0
+data = 0x8
+type_count = 0xc
+types = 0x10

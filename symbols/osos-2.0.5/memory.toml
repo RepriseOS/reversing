@@ -1,0 +1,177 @@
+# Block cache, eApp blocks, fixed pools and heap totals.
+
+[functions]
+# FixedPool_slot_size is slot_bytes (at least 4) rounded up to 16, FixedPool_slots is slots.
+FixedPool_Create = { at = 0x08053074, c = "int FixedPool_Create(uint32_t slot_bytes, uint32_t slots, void **out_pool)" }
+# Takes a slot from the first chunk with one free, or links a new chunk of FixedPool_slots slots from
+# Heap_Allocate in front; the slot is zeroed. Null for a pool without FixedPool_Magic or when the heap
+# is full.
+FixedPool_Allocate = { at = 0x08052f6c, c = "void *FixedPool_Allocate(void *pool)" }
+# Puts slot on its chunk's free list. A chunk left with every slot free is freed
+# (FixedPool_FreeChunk) unless it is the pool's only chunk.
+FixedPool_Free = { at = 0x0803dfdc, c = "void FixedPool_Free(void *pool, void *slot)" }
+FixedPool_FreeChunk = { at = 0x080cd91c, c = "void FixedPool_FreeChunk(void *chunk)" }
+# Frees every chunk, then the pool.
+FixedPool_Destroy = { at = 0x0803e06c, c = "void FixedPool_Destroy(void *pool)" }
+FixedPool_IsValid = { at = 0x080c739c, c = "int FixedPool_IsValid(const void *pool)" }
+# A resizable heap block (offsets.HeapBuffer): a zeroed data block of bytes; capacity and length
+# start at bytes.
+HeapBuffer_Create = { at = 0x080522c0, c = "void *HeapBuffer_Create(uint32_t bytes)" }
+# HeapBuffer_Create with data from Heap_AllocateWithTag(bytes, 4), unzeroed; StringCache_Compact
+# uses it.
+HeapBuffer_CreateUnzeroed = { at = 0x0805225c, c = "void *HeapBuffer_CreateUnzeroed(uint32_t bytes)" }
+HeapBuffer_GetLength = { at = 0x0805221c, c = "uint32_t HeapBuffer_GetLength(const void *buffer)" }
+# Sets HeapBuffer_length to bytes. The data moves to a new block of exactly bytes when bytes exceeds
+# the capacity, or when bytes is below the length and 0x800 or more under the capacity or under half
+# of it, copying min(old length, bytes) through Heap_AllocateWithTag(bytes, 4) and Heap_FreeWithTag;
+# -0x6c when that allocation fails, -0x32 for a null buffer or one without HeapBuffer_Magic, else 0.
+HeapBuffer_Resize = { at = 0x080523c0, c = "int HeapBuffer_Resize(void *buffer, uint32_t bytes)" }
+# HeapBuffer_Resize to length + delta (HeapBuffer_Grow_Resize_call), zeroing added bytes;
+# HeapBuffer_Create when *buffer is null.
+HeapBuffer_Grow = { at = 0x08052334, c = "int HeapBuffer_Grow(void **buffer, int32_t delta)" }
+# Frees the data and the HeapBuffer through Heap_FreeWithTag(…, 4) when it has HeapBuffer_Magic.
+HeapBuffer_Destroy = { at = 0x08052178, c = "void HeapBuffer_Destroy(void *buffer)" }
+Memory_Zero = { at = 0x08052104, c = "void Memory_Zero(void *destination, int32_t bytes)" }
+# Zeroes bytes from a word-aligned destination: 32-byte stmia blocks, then 16, 8 and 4 bytes, then
+# up to 3 single bytes. Returns the end pointer.
+Memory_ZeroAligned = { at = 0x2200027c, c = "void *Memory_ZeroAligned(void *destination, uint32_t bytes)" }
+# ldr pc thunk from flash to Memory_ZeroAligned in IRAM.
+Memory_ZeroAligned_thunk = { at = 0x0802cee0, c = "void *Memory_ZeroAligned_thunk(void *destination, uint32_t bytes)" }
+# Writes first-level section entries for virtual_first..virtual_last (1 MiB steps) into
+# MMU_TRANSLATION_TABLE, mapping to physical upwards, with flags as the low bits.
+MMU_MapSections = { at = 0x0805c24c, c = "void MMU_MapSections(uint32_t virtual_first, uint32_t virtual_last, uint32_t physical, uint32_t flags)" }
+MMU_InvalidateTlb = { at = 0x0802cddc, c = "int MMU_InvalidateTlb(void)" }
+# Clears MMU_TRANSLATION_TABLE and maps: 0 and 0x22000000 to IRAM, the DRAM from the boot sysinfo
+# at its own address with flags 0xc1e and at | 0x80000000 with 0xc12, and 0x38000000..0x3fffffff
+# with 0xc12; then loads the table and turns the MMU on. Called on boot from IRAM and from
+# Hibernate_Resume.
+MMU_Setup = { at = 0x22004554 }
+# ldr pc thunk from flash to MMU_Setup in IRAM; Hibernate_Resume calls it.
+MMU_Setup_thunk = { at = 0x0802d0f0, c = "void MMU_Setup_thunk(void)" }
+# Ends the heap one MiB below the last MiB boundary under heap_base + *heap_bytes and records that
+# MiB in MemoryWindow at virtual 0x18000000, then maps it. FUN_080cc160 calls it once from
+# Memory_InitPlatformHeapBounds.
+MemoryWindow_Reserve = { at = 0x0809707c, c = "void MemoryWindow_Reserve(uint32_t heap_base, uint32_t *heap_bytes)" }
+# MMU_InvalidateTlb and MMU_MapSections with flags 0xc1e for an enabled MemoryWindow, between
+# FUN_22001e70 and the restore of the state it returns.
+MemoryWindow_Map = { at = 0x0808f960, c = "void MemoryWindow_Map(void *window)" }
+# MemoryWindow_Map(MemoryWindow); Hibernate_Resume calls it after MMU_Setup.
+MemoryWindow_Restore = { at = 0x0807dc10, c = "void MemoryWindow_Restore(void)" }
+Heap_GetTotalBytes = { at = 0x0809cc58, c = "uint32_t Heap_GetTotalBytes(void)" }
+BlockCache_Get = { at = 0x08180830, c = "void *BlockCache_Get(void)" }
+BlockCache_GetBlockBytes = { at = 0x0817fd4c, c = "uint32_t BlockCache_GetBlockBytes(void)" }
+BlockCache_GetTotalBlocks = { at = 0x08180628, c = "uint32_t BlockCache_GetTotalBlocks(void)" }
+BlockCache_Grow = { at = 0x080ca238, c = "int BlockCache_Grow(uint32_t bytes)" }
+BlockCache_Trim = { at = 0x080cd16c, c = "void BlockCache_Trim(void)" }
+BlockCache_PostRebalance = { at = 0x0817fd68, c = "int BlockCache_PostRebalance(void *cache, uint32_t argument)" }
+BlockCache_PostWaitPending = { at = 0x0817fdd0, c = "int BlockCache_PostWaitPending(void *cache, uint32_t argument)" }
+BlockCache_PostClientRequest = { at = 0x0817fd9c, c = "int BlockCache_PostClientRequest(void *cache, uint32_t argument)" }
+BlockCache_AddBlocks = { at = 0x081804e8, c = "uint32_t BlockCache_AddBlocks(void *cache, uint32_t count)" }
+BlockCache_PushFreeBlock = { at = 0x081801a4, c = "int BlockCache_PushFreeBlock(void *cache, void *block)" }
+BlockCache_GetAssignedBlockCount = { at = 0x08180690, c = "uint32_t BlockCache_GetAssignedBlockCount(void *cache)" }
+BlockCache_CountPendingClients = { at = 0x08180840, c = "uint32_t BlockCache_CountPendingClients(void *cache)" }
+BlockCache_IncrementPendingClientCount = { at = 0x08180700, c = "void BlockCache_IncrementPendingClientCount(void *cache)" }
+BlockCache_DecrementPendingClientCount = { at = 0x08180644 }
+BlockList_Erase = { at = 0x083cc960, c = "void BlockList_Erase(void **out_next, void *list, void **node)" }
+BlockCacheClient_SetDesiredBytes = { at = 0x081f1f50, c = "int BlockCacheClient_SetDesiredBytes(void *client, uint32_t bytes, uint32_t weight)" }
+BlockCacheClient_ReturnBlock = { at = 0x081f2888, c = "void BlockCacheClient_ReturnBlock(void *client, void *block)" }
+BlockCacheClient_CancelPending = { at = 0x081f2988, c = "int BlockCacheClient_CancelPending(void *client)" }
+EAppBlockManager_HandleMessage = { at = 0x0819d67c, c = "int EAppBlockManager_HandleMessage(void *manager, void *message)" }
+EAppBlocks_Acquire = { at = 0x0819d870, c = "void EAppBlocks_Acquire(void *manager)" }
+EAppBlocks_Release = { at = 0x0819d40c, c = "void EAppBlocks_Release(void *manager)" }
+
+[data]
+MemoryWindow = { at = 0x08a18d70, c = "uint8_t MemoryWindow[16]" }
+BlockCache = { at = 0x089d380c, c = "void *BlockCache" }
+MainHeap = { at = 0x089d2c78, c = "void *MainHeap" }
+ATA_Identify = { at = 0x08ae087c, c = "uint16_t ATA_Identify[256]" }
+
+[sites]
+FixedPool_Allocate_entry = { at = 0x08052f6c, kind = "entry" }
+FixedPool_Free_entry = { at = 0x0803dfdc, kind = "entry" }
+FixedPool_FreeChunk_entry = { at = 0x080cd91c, kind = "entry" }
+FixedPool_Destroy_entry = { at = 0x0803e06c, kind = "entry" }
+HeapBuffer_Resize_entry = { at = 0x080523c0, kind = "entry" }
+HeapBuffer_Grow_entry = { at = 0x08052334, kind = "entry" }
+HeapBuffer_Grow_Resize_call = { at = 0x0805237c, kind = "call", in = "HeapBuffer_Grow+0x48", to = "HeapBuffer_Resize" }
+# The MMU_Setup and MemoryWindow_Restore calls of Hibernate_Resume; the table is complete once
+# the second returns.
+Hibernate_MmuSetup_call = { at = 0x080d25a0, kind = "call", in = "Hibernate_Resume+0x24", to = "MMU_Setup" }
+Hibernate_MemoryWindowRestore_call = { at = 0x080d25a4, kind = "call", in = "Hibernate_Resume+0x28", to = "MemoryWindow_Restore" }
+FixedPool_SlotRoundAdd_word = { at = 0x080530b4, kind = "word", in = "FixedPool_Create+0x40" }
+FixedPool_SlotRoundMask_word = { at = 0x080530b8, kind = "word", in = "FixedPool_Create+0x44" }
+EAppBlocks_Acquire_call = { at = 0x0819d6d0, kind = "call", in = "EAppBlockManager_HandleMessage+0x54", to = "EAppBlocks_Acquire" }
+EAppBlocks_Release_call = { at = 0x0819d6d8, kind = "call", in = "EAppBlockManager_HandleMessage+0x5c", to = "EAppBlocks_Release" }
+
+[offsets.BlockCache]
+free_blocks = 0x04
+free_count = 0x14
+clients = 0x28
+block_bytes = 0x30
+total_blocks = 0x34
+trimmed = 0x38
+task_queue = 0x3c
+lock = 0x148
+core_mutex = 0x180
+pending_cond = 0x19c
+assigned_cache = 0x1bc
+pending_count = 0x1c0
+
+[offsets.BlockCacheClient]
+cache = 0x04
+blocks = 0x08
+block_count = 0x18
+assigned_blocks = 0x1c
+mutex = 0x24
+weight = 0x40
+flags = 0x44
+desired_bytes = 0x48
+
+[offsets.EAppBlockManager]
+client = 0x14
+block_list = 0x28
+block_count = 0x2c
+request_blocks = 0x34
+
+[constants]
+FixedPool_Magic = 0x46697841
+FixedPoolChunk_Magic = 0x4669784c
+# FixedPool_Allocate allocates a chunk of this plus FixedPool_slots x FixedPool_slot_size bytes.
+FixedPoolChunk_AllocationBytes = 0x24
+HeapBuffer_Magic = 0x4d656d48
+
+[offsets.FixedPool]
+magic = 0x0
+slot_size = 0x4
+slots = 0x8
+chunks = 0xc
+
+# A chunk is one Heap_Allocate block of 0x24 + FixedPool_slots x FixedPool_slot_size, the slots
+# starting at FixedPoolChunk_bytes; first and last are its first and last slot.
+[offsets.FixedPoolChunk]
+magic = 0x0
+pool = 0x4
+next = 0x8
+slots = 0xc
+free = 0x10
+first = 0x14
+last = 0x18
+free_list = 0x1c
+bytes = 0x20
+
+[offsets.MainHeap]
+free_bytes = 0x0
+total_bytes = 0x4
+used_bytes = 0x8
+
+[offsets.HeapBuffer]
+data = 0x0
+magic = 0x4
+capacity = 0x8
+length = 0xc
+
+[offsets.MemoryWindow]
+enabled = 0x0
+virtual_base = 0x4
+physical_base = 0x8
+bytes = 0xc

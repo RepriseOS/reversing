@@ -1,0 +1,114 @@
+# C++ and native strings, string caches.
+
+[functions]
+CppString_Init = { at = 0x083cf82c, c = "void *CppString_Init(void *string, const char *text)" }
+CppString_InitBytes = { at = 0x083cf87c, c = "void *CppString_InitBytes(void *string, const void *data, uint32_t bytes, void *allocator)" }
+CppString_Destroy = { at = 0x083cf7d4, c = "void CppString_Destroy(void *string)" }
+String_CompareCString = { at = 0x0838886c, c = "int String_CompareCString(const char *left, const char *right)" }
+StringInputStream_Init = { at = 0x0829e7b8, c = "void StringInputStream_Init(void *stream, void *string, uint32_t mode)" }
+StringInputStream_Destroy = { at = 0x0829e81c, c = "void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage)" }
+NativeString_InitCopy = { at = 0x0826ddd8, c = "struct NativeString *NativeString_InitCopy(struct NativeString *string, const struct NativeString *source)" }
+NativeString_InitEmpty = { at = 0x0826de38, c = "struct NativeString *NativeString_InitEmpty(struct NativeString *string)" }
+NativeString_Destroy = { at = 0x0826de7c, c = "struct NativeString *NativeString_Destroy(struct NativeString *string)" }
+NativeString_GetUtf8 = { at = 0x0829bac0, c = "char *NativeString_GetUtf8(struct NativeString *string)" }
+NativeString_InitUtf8 = { at = 0x0826dcfc, c = "struct NativeString *NativeString_InitUtf8(struct NativeString *string, const char *utf8)" }
+NativeString_AssignUtf8 = { at = 0x0826cd94, c = "void NativeString_AssignUtf8(struct NativeString *string, const char *text)" }
+NativeString_AssignUtf16 = { at = 0x0826cfa0, c = "void NativeString_AssignUtf16(struct NativeString *string, const uint16_t *text, int characters)" }
+SongText_CompareUtf16 = { at = 0x0803a574, c = "int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units)" }
+# Skips leading units below 0x21 on both sides, sorts an empty string after a nonempty one and
+# compares the rest with FUN_0803a3c4; collation is unused.
+SongText_CompareUtf16WithOptions = { at = 0x0803a5b4, c = "int SongText_CompareUtf16WithOptions(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint32_t options)" }
+StringCache_ReadToken = { at = 0x080a94ec, c = "int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes)" }
+StringCache_ReleaseToken = { at = 0x080bb0c8, c = "int StringCache_ReleaseToken(void *cache, uint32_t token)" }
+# The view points into StringCache_data. It needs StringCache_AcquireReadAccess; while
+# StringCache_readers is not 0, StringCache_Insert and StringCache_ReleaseToken refuse with -0x32.
+# The data moves only in StringCache_Insert (growth, StringCache_Compact) and StringCache_TrimData.
+StringCache_GetTokenView = { at = 0x08093598, c = "int StringCache_GetTokenView(void *cache, uint32_t token, void **data, uint32_t *bytes)" }
+StringCache_AcquireReadAccess = { at = 0x08083330, c = "int StringCache_AcquireReadAccess(void *cache)" }
+StringCache_ReleaseReadAccess = { at = 0x08094920, c = "int StringCache_ReleaseReadAccess(void *cache)" }
+StringCache_IsValid = { at = 0x0809c8e8, c = "int StringCache_IsValid(const void *cache)" }
+# HeapBuffer_Destroy of StringCache_entries, StringCache_ref_counts and StringCache_data, frees the
+# hash index and zeroes the cache.
+StringCache_Destroy = { at = 0x08093328, c = "int StringCache_Destroy(void *cache)" }
+# Zeroes the 0x58-byte cache and adds it to the registration list StringCache_FinalizeAll walks.
+# StringCacheFlags_HashIndex needs StringCacheFlags_Counted (-0x32 otherwise) and takes a 256 KiB
+# and a 128 KiB Runtime_Malloc block; without them the cache drops flags 4 and 8.
+StringCache_Initialize = { at = 0x08092fa8, c = "int StringCache_Initialize(void *cache, uint32_t flags, const char *name)" }
+# Returns the token of an equal string already present (a Counted cache searches it, adding a
+# reference), else stores a copy in a free entry. Without a free entry the entries grow by
+# StringCache_entry_step; with free_bytes under bytes the data grows by max(bytes,
+# StringCache_data_step), both through HeapBuffer_Grow. The steps double up to 0x2000
+# entries and 0x40000 bytes. 0 bytes answers token 0. -0x32 while StringCache_readers is not 0 or
+# for a ReadOnly cache.
+StringCache_Insert = { at = 0x080bac60, c = "int StringCache_Insert(void *cache, const void *data, uint32_t bytes, uint32_t *out_token)" }
+# StringCache_ReadToken from source_cache and StringCache_Insert into destination_cache.
+StringCache_CopyToken = { at = 0x080b39fc, c = "int StringCache_CopyToken(void *source_cache, uint32_t token, void *destination_cache, uint32_t *out_token)" }
+# Copies the live strings into a new buffer of StringCache_data_step bytes more than they need and
+# turns released entries into free ones. Without force only when the released bytes exceed a sixth
+# of the used data and the used data exceeds StringCache_data_step. StringCache_Insert calls it
+# with 0.
+StringCache_Compact = { at = 0x0809b698, c = "void StringCache_Compact(void *cache, int force)" }
+# HeapBuffer_GetLength(StringCache_data) - StringCache_free_bytes; 0 without a data buffer.
+StringCache_GetUsedBytes = { at = 0x080c75d0, c = "uint32_t StringCache_GetUsedBytes(const void *cache)" }
+# StringCache_ReleaseToken(*token); on success it sets *token to 0 and tail-calls StringCache_Insert
+# with token, otherwise returns that status. -0x32 for an invalid cache; token must be non-null.
+StringCache_ReplaceToken = { at = 0x080aa034, c = "int StringCache_ReplaceToken(void *cache, const void *data, uint32_t bytes, uint32_t *token)" }
+# HeapBuffer_Resize of StringCache_data to the end of its last live string; StringCache_free_bytes 0.
+StringCache_TrimData = { at = 0x0806b270, c = "int StringCache_TrimData(void *cache)" }
+# StringCache_ReadToken into out + 2 (up to 0x1fe bytes) and the length in UTF-16 units into the
+# first halfword: a counted UTF-16 string. Returns StringCache_ReadToken's status.
+StringCache_CopyCountedUtf16 = { at = 0x080b2a90, c = "int StringCache_CopyCountedUtf16(void *cache, uint32_t token, uint16_t *counted_out)" }
+# Called by Library_LoadDatabases after the import. For every registered cache it finalizes the
+# hash index and calls StringCache_TrimData; one with StringCacheFlags_Counted and flag 2 also loses its
+# reference counts and gets StringCacheFlags_ReadOnly in place of Counted. It then empties the
+# registration list.
+StringCache_FinalizeAll = { at = 0x080d799c, c = "int StringCache_FinalizeAll(void)" }
+
+[data]
+# SongText_CompareUtf16 sets it to 0x1d when 0 and passes it as options; nothing else reads it.
+SongText_CompareOptions = { at = 0x089d37fc, c = "uint32_t SongText_CompareOptions" }
+
+[constants]
+# StringCache_flags bits. Counted keeps a count per token: a new string starts at 1, a string found
+# by the linear search adds a reference, a string found through the hash index (flag 4, set while
+# the library imports) adds none, and StringCache_ReleaseToken drops one and frees the slot at 0.
+# ReadOnly caches refuse StringCache_ReleaseToken and inserts.
+StringCacheFlags_Counted = 0x1
+StringCacheFlags_HashIndex = 0x4
+StringCacheFlags_ReadOnly = 0x40
+StringInputStream_ResourceMode = 0xc
+StringInputStream_DestroyComplete = 0x2
+
+# entries, ref_counts and data are HeapBuffers. entries holds 8 bytes per token: offset into data
+# and bytes; offset 0x80000001 once released, 0x80000000 when free with the next free token in the
+# second word. ref_counts holds 4 bytes per token (Counted caches). entry_count counts the entries,
+# free_entry heads the free ones (0 for none), free_bytes is the unused tail of the data's
+# HeapBuffer_length and released_bytes the bytes of released strings. hash_index and hash_index_2 are the
+# StringCacheFlags_HashIndex blocks.
+[offsets.StringCache]
+magic = 0x0
+flags = 0x4
+entries = 0x8
+ref_counts = 0xc
+data = 0x10
+hash_index = 0x14
+hash_index_2 = 0x18
+entry_count = 0x1c
+free_entry = 0x20
+free_bytes = 0x24
+data_step = 0x28
+entry_step = 0x2c
+readers = 0x30
+released_bytes = 0x34
+name = 0x38
+bytes = 0x58
+
+[offsets.CppString]
+bytes = 0x4
+
+[offsets.NativeString]
+data = 0x4
+bytes = 0x8
+
+[offsets.StringInputStream]
+bytes = 0x7c

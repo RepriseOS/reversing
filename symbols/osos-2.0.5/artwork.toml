@@ -1,0 +1,141 @@
+# Artwork database: images, thumbnails, lookups.
+
+[functions]
+ArtworkDatabase_Import = { at = 0x08059000 }
+ArtworkDatabase_ReadImageThumbs = { at = 0x0808b578, c = "int ArtworkDatabase_ReadImageThumbs(void *reader, void *image, uint32_t count, uint32_t flags)" }
+ArtworkDatabase_FindById = { at = 0x08045534, c = "void *ArtworkDatabase_FindById(void *database, uint32_t artwork_id)" }
+ArtworkDatabase_FindByDbid = { at = 0x08045668 }
+# Returns the artwork image of a media record, or 0 when FUN_080605dc(record) answers 0. With
+# MediaRecord_artwork_id (+0xf0) nonzero it tail-calls ArtworkDatabase_FindById; otherwise it calls
+# ArtworkDatabase_FindByDbid with the record's dbid (+0x110/+0x114).
+ArtworkDatabase_FindForRecord = { at = 0x080457d8, c = "void *ArtworkDatabase_FindForRecord(void *database, void *record)" }
+# Reads the ArtworkDB mhla list: each mhba album becomes a PhotoAlbum_Create(reader database, id)
+# with its fields copied, its mhod children are skipped, and each mhia item is looked up with
+# ArtworkDatabase_FindById and appended to the album's image array (Heap_AllocateZeroed). Returns 0,
+# a reader error, -108 when an allocation fails or -208 for an unexpected chunk tag.
+ArtworkDatabase_ReadAlbumList = { at = 0x08074aac, c = "int ArtworkDatabase_ReadAlbumList(void *reader)" }
+# Reads the ArtworkDB mhli list: for each mhii image it reports load progress every 100 images
+# (LoadProgress_Report) and returns -208 when App_CancelLoadingForDiskMode answers nonzero, creates
+# the image through FUN_080531bc, copies its fields and file position, and reads its thumbs with
+# ArtworkDatabase_ReadImageThumbs. Returns 0, a reader error, -108 when an allocation fails or -208
+# for an unexpected chunk tag.
+ArtworkDatabase_ReadImageList = { at = 0x08074db8, c = "int ArtworkDatabase_ReadImageList(void *reader)" }
+# Allocates the 0x9e0-byte database with its name, transition and 20 location caches,
+# ArtworkDatabase_image_pool and ArtworkDatabase_thumb_pool (0x30-byte slots, 0x24 requested for
+# thumbs), 500 per chunk.
+ArtworkDatabase_Create = { at = 0x08053298, c = "void *ArtworkDatabase_Create(void *argument)" }
+ArtworkThumb_Destroy = { at = 0x0803e16c, c = "void ArtworkThumb_Destroy(void *thumb)" }
+# Takes a thumb from ArtworkDatabase_thumb_pool, sets image, format and dimensions, links it into
+# the image's thumbs and counts it in the image and ArtworkDatabase_thumb_count.
+ArtworkImage_AddThumb = { at = 0x08053234, c = "void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t dimensions)" }
+# A 0x48-byte album for database (id 0 takes the next id), linked at +0x18 and counted at +0x14.
+PhotoAlbum_Create = { at = 0x080530d4, c = "void *PhotoAlbum_Create(void *database, uint32_t id)" }
+# A 0x178-byte record with an "ImageLibrary::ThumbLocationCache" StringCache at +0x10;
+# ArtworkThumb_GetNameCache makes one for formats 1000 and up.
+ArtworkDatabase_AddThumbLocationCache = { at = 0x0805313c, c = "void *ArtworkDatabase_AddThumbLocationCache(void *database, uint32_t format)" }
+# Resolves the thumb's file name token to a path (':' names under the database base path) and
+# checks it with File_GetStat; -0x32 for an invalid thumb, a missing name cache or null out_path,
+# -0x2b without a name.
+ArtworkThumb_ResolveFilePath = { at = 0x08047504, c = "int ArtworkThumb_ResolveFilePath(void *thumb, void *out_path, uint8_t *out_missing)" }
+ArtworkThumb_IsValid = { at = 0x0804cd58, c = "int ArtworkThumb_IsValid(const void *thumb)" }
+ArtworkImage_IsValid = { at = 0x0804cd30, c = "int ArtworkImage_IsValid(const void *image)" }
+ArtworkDatabase_IsValid = { at = 0x0804cd80, c = "int ArtworkDatabase_IsValid(const void *database)" }
+# Destroys the albums, 22 string caches and file records, both FixedPools, then frees the database.
+ArtworkDatabase_Destroy = { at = 0x0803e1dc, c = "void ArtworkDatabase_Destroy(void *database)" }
+# Loads iPod_Control/Artwork/ArtworkDB into the browser (+0xf9c, also +0xf84); 1 on success.
+Library_LoadArtworkDatabase = { at = 0x0804d384, c = "int Library_LoadArtworkDatabase(void *browser)" }
+# ArtworkDatabase_Destroy of browser +0xf9c.
+Library_UnloadArtworkDatabase = { at = 0x08039e64, c = "void Library_UnloadArtworkDatabase(void *browser)" }
+# Stores the album at index of the kind's photo database (+0xf7c + 4 x kind) into browser +0xf8c +
+# 4 x kind; nothing for kind > 3 or without a database.
+Library_SelectPhotoAlbum = { at = 0x0805b874, c = "void Library_SelectPhotoAlbum(void *browser, uint32_t kind, uint32_t index)" }
+# Loads a photo database of kind 0..3 (kind 2 is the music ArtworkDB and returns 1) into browser
+# +0xf7c + 4 x kind, its first album into +0xf8c + 4 x kind.
+Library_LoadPhotoDatabase = { at = 0x0804d848, c = "int Library_LoadPhotoDatabase(void *browser, uint32_t kind, const char *path)" }
+# Kinds 0, 1 and 3: PhotoAlbum_ReleaseImages of the album, then ArtworkDatabase_Destroy.
+Library_UnloadPhotoDatabase = { at = 0x08039eb8, c = "void Library_UnloadPhotoDatabase(void *browser, uint32_t kind)" }
+# Drops one reference of each image first..last (clamped); at 0 it destroys the image's thumbs.
+PhotoAlbum_ReleaseImages = { at = 0x08061144, c = "int PhotoAlbum_ReleaseImages(void *album, uint32_t first, uint32_t last)" }
+ArtworkThumb_GetNameCache = { at = 0x080475cc, c = "void *ArtworkThumb_GetNameCache(void *thumb)" }
+# Fills out for artwork format format_id from a switch over 0x3f1..0x42d: height, width, row bytes,
+# a uint16 at +0xc (0 or 0x10e), bits per pixel and the 16-bit pixel code at +0x1c, with +0x10 and
+# +0x14 always 0. The record is built on the stack and all 0x20 bytes are copied to out, so +0xe,
+# +0xf, +0x1e and +0x1f are stale stack bytes, and ids the switch does not fill copy uninitialised
+# stack words.
+ArtworkFormat_Describe = { at = 0x080fad38, c = "void ArtworkFormat_Describe(struct GameImageFormat *out, int16_t format_id)" }
+
+[sites]
+ArtworkDatabase_Import_call = { at = 0x0804d458, kind = "call", in = "Library_LoadArtworkDatabase+0xd4", to = "ArtworkDatabase_Import" }
+ArtworkDatabase_ReadImageThumbs_call = { at = 0x08074f34, kind = "call", in = "ArtworkDatabase_ReadImageList+0x17c", to = "ArtworkDatabase_ReadImageThumbs" }
+ArtworkDatabase_FindById_PhotoAlbum_call = { at = 0x08074d44, kind = "call", in = "ArtworkDatabase_ReadAlbumList+0x298", to = "ArtworkDatabase_FindById" }
+ArtworkDatabase_FindByDbid_0804581c_call = { at = 0x0804581c, kind = "call", in = "ArtworkDatabase_FindForRecord+0x44", to = "ArtworkDatabase_FindByDbid" }
+ArtworkDatabase_FindByDbid_08046494_call = { at = 0x08046494, kind = "call", in = "MediaBrowser_FindArtworkByDbid+0x20", to = "ArtworkDatabase_FindByDbid" }
+
+[constants]
+# Artwork format ids the format table (ArtworkFormat_Describe) describes as 16-bit RGB565, the ids
+# the GameMetadata GetFormat entries accept without Runtime_Abort. Trailing comment: height x width,
+# row bytes, and the pixel code when it is 0x2565 instead of 0x565. Ids 1019, 1022, 1064 and 1067
+# describe other pixel formats and every unlisted id leaves the record uninitialised; both abort.
+# What each id is used for is not in the table.
+ArtworkFormatId_1009 = 0x3f1 # 30x41, row 84
+ArtworkFormatId_1013 = 0x3f5 # 220x176, row 352
+ArtworkFormatId_1015 = 0x3f7 # 88x130, row 260
+ArtworkFormatId_1016 = 0x3f8 # 140x140, row 280
+ArtworkFormatId_1017 = 0x3f9 # 56x56, row 112
+ArtworkFormatId_1020 = 0x3fc # 220x176, row 352, 0x2565
+ArtworkFormatId_1021 = 0x3fd # 69x92, row 184
+ArtworkFormatId_1023 = 0x3ff # 132x176, row 352, 0x2565
+ArtworkFormatId_1024 = 0x400 # 240x320, row 640
+ArtworkFormatId_1027 = 0x403 # 100x100, row 200
+ArtworkFormatId_1028 = 0x404 # 100x100, row 200
+ArtworkFormatId_1029 = 0x405 # 200x200, row 400
+ArtworkFormatId_1031 = 0x407 # 42x42, row 84
+ArtworkFormatId_1032 = 0x408 # 37x41, row 84
+ArtworkFormatId_1035 = 0x40b # 56x56, row 112
+ArtworkFormatId_1036 = 0x40c # 41x50, row 100
+ArtworkFormatId_1050 = 0x41a # 56x56, row 112
+ArtworkFormatId_1051 = 0x41b # 90x90, row 180
+ArtworkFormatId_1052 = 0x41c # 216x320, row 640
+ArtworkFormatId_1053 = 0x41d # 108x176, row 352
+ArtworkFormatId_1054 = 0x41e # 156x320, row 640
+ArtworkFormatId_1055 = 0x41f # 128x128, row 256
+ArtworkFormatId_1060 = 0x424 # 320x320, row 640
+ArtworkFormatId_1061 = 0x425 # 55x55, row 112
+ArtworkFormatId_1065 = 0x429 # 160x160, row 320
+ArtworkFormatId_1066 = 0x42a # 64x64, row 128
+ArtworkFormatId_1068 = 0x42c # 128x128, row 256
+ArtworkFormatId_1069 = 0x42d # 142x142, row 284
+
+[offsets.ArtworkDatabase]
+image_count = 0x8
+first_image = 0xc
+last_image = 0x10
+thumb_count = 0x24
+image_pool = 0x2c
+thumb_pool = 0x30
+
+[offsets.ArtworkImage]
+next = 0x0
+id = 0xc
+dbid = 0x10
+thumb_count = 0x22
+thumbs = 0x24
+
+[offsets.ArtworkReader]
+database = 0x10
+
+[offsets.ArtworkThumb]
+next = 0x0
+image = 0x4
+format = 0x8
+dimensions = 0xc
+padding = 0x10
+offset = 0x18
+size = 0x1c
+file = 0x20
+bytes = 0x24
+
+[offsets.PhotoAlbum]
+# Copied from ArtworkDB mhba +0x1f by ArtworkDatabase_ReadAlbumList (libgpod playmusic). The
+# slideshow plays the album's music only when it is set.
+play_music = 0x27

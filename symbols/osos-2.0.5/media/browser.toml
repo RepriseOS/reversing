@@ -1,0 +1,598 @@
+# Media browser: selections, grouped values and the library browser.
+
+[functions]
+# MediaBrowser_list_receiver callback; returns at once.
+MediaBrowser_HandleListEvent = { at = 0x080d1924 }
+MediaBrowser_HasListMatchCache = { at = 0x08049858, c = "uint32_t MediaBrowser_HasListMatchCache(struct MediaList *list, void *browser)" }
+# Sets the list match cache flag and match state 1 (accepted) for every track entry in order_mode;
+# MediaPlayer_PlayBrowserSelection calls it.
+MediaBrowser_AcceptAllListEntries = { at = 0x08051e90, c = "void MediaBrowser_AcceptAllListEntries(void *browser, struct MediaList *list, uint32_t order_mode, uint32_t reverse)" }
+# The browser's two-bit match state in MediaEntry_flags: browser +1 (low 7 bits) is the slot.
+# 0 unevaluated, 1 accepted, 2 rejected.
+MediaBrowser_GetEntryMatchState = { at = 0x080495b0, c = "uint32_t MediaBrowser_GetEntryMatchState(struct MediaEntry *entry, void *browser)" }
+MediaBrowser_SetEntryMatchState = { at = 0x0805c3a8, c = "void MediaBrowser_SetEntryMatchState(uint32_t state, struct MediaEntry *entry, void *browser)" }
+# Sets an unevaluated match state to 1 (accepted), then answers whether the state is 1. A rejected
+# entry stays rejected.
+MediaBrowser_IsEntryAccepted = { at = 0x080567e0, c = "int MediaBrowser_IsEntryAccepted(struct MediaEntry *entry, void *browser)" }
+# 1 - MediaBrowser_IsEntryAccepted.
+MediaBrowser_IsEntryRejected = { at = 0x080566b8, c = "int MediaBrowser_IsEntryRejected(struct MediaEntry *entry, void *browser)" }
+# One 16-byte row per parent group of the accepted podcast tracks (MediaBrowser_podcast_rows);
+# rebuilt when empty or force.
+MediaBrowser_BuildPodcastRows = { at = 0x08092d64, c = "int MediaBrowser_BuildPodcastRows(void *browser, uint32_t force)" }
+MediaBrowser_CountPodcastRows = { at = 0x08049328, c = "uint32_t MediaBrowser_CountPodcastRows(void *browser, uint32_t force)" }
+# Readers of row index of MediaBrowser_podcast_rows (PodcastRow_bytes each); -50 outside the rows.
+# ReadPodcastName copies PodcastRow_name from the podcast list's string cache (+0xcc) as counted
+# UTF-16.
+MediaBrowser_ReadPodcastName = { at = 0x080481cc, c = "int MediaBrowser_ReadPodcastName(void *browser, int index, uint16_t *counted_out)" }
+MediaBrowser_ReadPodcastEpisodeCount = { at = 0x08048100, c = "int MediaBrowser_ReadPodcastEpisodeCount(void *browser, int index, uint32_t *out)" }
+MediaBrowser_ReadPodcastHasNewEpisodes = { at = 0x08048144, c = "int MediaBrowser_ReadPodcastHasNewEpisodes(void *browser, int index, uint8_t *out)" }
+MediaBrowser_ReadPodcastHasVideo = { at = 0x08048188, c = "int MediaBrowser_ReadPodcastHasVideo(void *browser, int index, uint8_t *out)" }
+# Sets MediaBrowser_selected_podcast to index and copies the row's name into
+# MediaBrowser_podcast_group_filter; -1 empties the filter. Then MediaBrowser_ClearSongs and
+# MediaBrowser_InvalidateEntryMatches. -50 for an index outside the rows.
+# LibraryBrowser_SelectPodcastValue and 0x0810696c call it.
+MediaBrowser_SelectPodcastIndex = { at = 0x0805b938, c = "int MediaBrowser_SelectPodcastIndex(void *browser, int index)" }
+# The MediaBrowser_BuildPodcastRows rows for the MediaListKindFlags_Kind22 list
+# (MediaBrowser_kind22_rows), without the flags_8f bit 0 test.
+MediaBrowser_BuildKind22Rows = { at = 0x080930f0, c = "int MediaBrowser_BuildKind22Rows(void *browser, uint32_t force)" }
+MediaBrowser_CountKind22Rows = { at = 0x0804940c, c = "uint32_t MediaBrowser_CountKind22Rows(void *browser, uint32_t force)" }
+# Copies into MediaBrowser_audiobooks every library-list entry (order mode 5) with
+# MediaItem_HasKind8, without MediaItem_HasRecordFlag8F01 and accepted by the browser filters.
+MediaBrowser_BuildAudiobooks = { at = 0x0809f66c, c = "int MediaBrowser_BuildAudiobooks(void *browser)" }
+# Builds MediaBrowser_audiobooks when null, then returns its track count.
+MediaBrowser_CountAudiobooks = { at = 0x08049024, c = "uint32_t MediaBrowser_CountAudiobooks(void *browser)" }
+# LibraryBrowser reset_method: MediaBrowser_SelectListIndex(LibraryBrowser_browser, 0) by a tail
+# branch.
+LibraryBrowser_Reset = { at = 0x0813137c, c = "int LibraryBrowser_Reset(void *model)" }
+MediaBrowser_GetOwner = { at = 0x08046ee0, c = "void *MediaBrowser_GetOwner(void *browser)" }
+MediaBrowser_GetCurrentList = { at = 0x08046e00, c = "struct MediaList *MediaBrowser_GetCurrentList(void *browser)" }
+MediaBrowser_CreateRoot = { at = 0x0804d6e4, c = "int MediaBrowser_CreateRoot(void *system, void **out_browser)" }
+MediaBrowser_CreateChild = { at = 0x0804d80c, c = "int MediaBrowser_CreateChild(void *owner, void **out)" }
+MediaBrowser_EvaluateEntryFilters = { at = 0x080d7a98, c = "int MediaBrowser_EvaluateEntryFilters(void *browser, struct MediaEntry *entry, struct MediaList *list_override)" }
+MediaBrowser_CopyMatchingEntries = { at = 0x0803bf78, c = "void MediaBrowser_CopyMatchingEntries(void *browser, struct MediaList *source, uint32_t order_mode, uint32_t reverse, struct MediaList *destination, int apply_skip_flags, uint32_t selected_index, struct MediaEntry **selected_out)" }
+# Copies the entry at filtered_index among the entries MediaBrowser_EvaluateEntryFilters accepts,
+# walked in order_mode and reverse, into destination.
+MediaBrowser_CopyMatchingEntry = { at = 0x0803b2a8, c = "void MediaBrowser_CopyMatchingEntry(void *browser, struct MediaList *source, uint32_t order_mode, uint32_t reverse, uint32_t filtered_index, struct MediaList *destination)" }
+MediaBrowser_InvalidateEntryMatches = { at = 0x0804ec24, c = "int MediaBrowser_InvalidateEntryMatches(void *browser)" }
+# Heap_Frees MediaBrowser_artist_tokens (and MediaBrowser_artist_jump only when tokens is set) and
+# every row's ArtistGroup_artwork, then empties MediaBrowser_artists keeping its storage, sets
+# MediaBrowser_selected_artist to -1 and clears MediaBrowser_artist_filter.
+MediaBrowser_ClearArtists = { at = 0x0804e850, c = "void MediaBrowser_ClearArtists(void *browser)" }
+MediaBrowser_ClearAlbums = { at = 0x0804e794, c = "void MediaBrowser_ClearAlbums(void *browser)" }
+MediaBrowser_ClearSongs = { at = 0x0804ebe8, c = "void MediaBrowser_ClearSongs(void *browser)" }
+MediaBrowser_ClearGenres = { at = 0x0804e9c0, c = "void MediaBrowser_ClearGenres(void *browser)" }
+MediaBrowser_ClearComposers = { at = 0x0804e970, c = "void MediaBrowser_ClearComposers(void *browser)" }
+# The clears of the high field-mask groups: +0xe90 and MediaBrowser_podcast_rows; +0xea0 and the
+# series rows at +0xed4; +0xea8 and the season rows at +0xee0; MediaBrowser_kind22_rows.
+# Heap_Frees the block at browser +0xe90, empties MediaBrowser_podcast_rows keeping its storage,
+# sets browser +0x1c to -1 and clears MediaBrowser_podcast_group_filter.
+# MediaBrowser_BuildPodcastRows, the MediaBrowser_Select* functions and System_PrepareDiskMode call
+# it.
+MediaBrowser_ClearPodcasts = { at = 0x080b3300, c = "void MediaBrowser_ClearPodcasts(void *browser)" }
+MediaBrowser_ClearSeries = { at = 0x0804eb54, c = "void MediaBrowser_ClearSeries(void *browser)" }
+MediaBrowser_ClearSeasons = { at = 0x0804eacc, c = "void MediaBrowser_ClearSeasons(void *browser)" }
+# As MediaBrowser_ClearPodcasts for MediaBrowser_kind22_rows: Heap_Frees browser +0xe98, sets
+# browser +0x20 to -1 and clears MediaBrowser_kind22_group_filter. MediaBrowser_BuildKind22Rows and
+# MediaBrowser_SelectListIndex call it.
+MediaBrowser_ClearKind22 = { at = 0x080b3394, c = "void MediaBrowser_ClearKind22(void *browser)" }
+# MediaBrowser_songs readers; each returns -50 for an index not below MediaBrowser_song_count.
+# ReleaseDate reads SongRecordExtension_release_date when the record has a private extension and
+# the date is 1970 or later; 0x08048738 is a copy of it.
+MediaBrowser_ReadSongReleaseDate = { at = 0x08047e6c, c = "int MediaBrowser_ReadSongReleaseDate(void *browser, int index, void *date)" }
+# Writes 1 unless the record is unplayed by the PlayCounts_Write status rule.
+MediaBrowser_ReadSongPlayed = { at = 0x080484f8, c = "int MediaBrowser_ReadSongPlayed(void *browser, int index, uint8_t *played)" }
+MediaBrowser_ReadSongTitle = { at = 0x080485ac, c = "int MediaBrowser_ReadSongTitle(void *browser, int index, uint16_t *counted_out)" }
+MediaBrowser_IsSongNowPlaying = { at = 0x08048674, c = "int MediaBrowser_IsSongNowPlaying(void *browser, int index, uint8_t *now_playing)" }
+MediaBrowser_GetRecordArtworkId = { at = 0x080464b0, c = "uint32_t MediaBrowser_GetRecordArtworkId(void *owner, void *record)" }
+MediaBrowser_AccumulateArtistGroup = { at = 0x080c6bf0, c = "int MediaBrowser_AccumulateArtistGroup(void *browser, void *callback, uint32_t field_low, uint32_t field_high, uint32_t index, struct MediaEntry *entry, void *record, int first)" }
+MediaBrowser_AccumulateAlbumGroup = { at = 0x080bf518, c = "int MediaBrowser_AccumulateAlbumGroup(void *browser, void *callback, uint32_t field_low, uint32_t field_high, uint32_t index, struct MediaEntry *entry, void *record, int first)" }
+# Builds the ArtistGroup rows at MediaBrowser_artists through MediaBrowser_BuildGroupedValues with
+# MediaBrowser_AccumulateArtistGroup (ArtistGroup_literal) and returns the row count, 0 on error.
+# Reached from MediaBrowser_BuildArtists_RefreshCounts_call, MediaBrowser_BuildArtists_SecondaryInit_call
+# and LibraryBrowser_BuildArtists_slot.
+MediaBrowser_BuildArtists = { at = 0x08048fe8, c = "uint32_t MediaBrowser_BuildArtists(void *browser)" }
+# Builds the AlbumGroup rows at MediaBrowser_albums and returns the row count, 0 on error: with
+# MediaBrowser_compilation_albums set it tail-calls MediaBrowser_BuildCompilationAlbums, otherwise
+# it runs MediaBrowser_BuildGroupedValues on field mask 2
+# (MediaBrowser_BuildGroupedValues_Albums_call). Reached from
+# MediaBrowser_BuildAlbums_RefreshCounts_call, MediaBrowser_BuildAlbums_SecondaryInit_call and
+# LibraryBrowser_BuildAlbums_slot.
+MediaBrowser_BuildAlbums = { at = 0x08048f98, c = "uint32_t MediaBrowser_BuildAlbums(void *browser)" }
+# The same on field mask 0x80000000 (MediaBrowser_BuildGroupedValues_Compilations_call). Reached
+# from MediaBrowser_BuildAlbums, MediaBrowser_BuildCompilationAlbums_RefreshCounts_call and
+# MediaBrowser_BuildCompilationAlbums_Merged_call.
+MediaBrowser_BuildCompilationAlbums = { at = 0x08049080, c = "uint32_t MediaBrowser_BuildCompilationAlbums(void *browser)" }
+# Called only from CoverFlowModel_SelectAlbum (for row -1, on App_browser). With rows already in
+# MediaBrowser_albums it returns their count at once. Otherwise it builds the non-compilation
+# albums in MediaOrderMode_Artist (MediaBrowser_compilation_albums 0, +0xefa 1,
+# MediaBrowser_order_selector 1; MediaBrowser_BuildGroupedValues_MergedAlbums_call), keeps them,
+# clears, builds the compilation albums with MediaBrowser_order_selector 3, merges the two vectors
+# after restoring +0xef9 and +0xefa, sets +0xe8c, replaces every row with AlbumGroup_flags bit 1
+# (placeholder album) by one row and returns the row count.
+MediaBrowser_BuildMergedAlbums = { at = 0x080490e0, c = "uint32_t MediaBrowser_BuildMergedAlbums(void *browser)" }
+# Album jump label of row index, as MediaBrowser_ReadArtistJumpLabel does for artists: the letter
+# from the owner's MediaBrowser_album_jump, or the album name when it has none.
+MediaBrowser_ReadAlbumJumpLabel = { at = 0x08047aa0, c = "int MediaBrowser_ReadAlbumJumpLabel(void *browser, int index, uint16_t *counted_out)" }
+# A jump index with room for capacity entries (12 + 8 * capacity bytes); MediaJumpIndex_count holds
+# capacity until the builder resets it. MediaBrowser_ClearAlbums frees MediaBrowser_album_jump with
+# Heap_Free.
+MediaJumpIndex_Allocate = { at = 0x0805366c, c = "void *MediaJumpIndex_Allocate(uint32_t capacity)" }
+# Runs callback with blx for each entry MediaBrowser_EvaluateEntryFilters accepts, as (browser,
+# callback, field_low, field_high, index, entry, record, first); a callback that returns 0 is not
+# called again. Returns 0, -50 without a current list or -108 when out of memory. Returns 0 at once
+# when the group is already built (MediaBrowser_artist_tokens or MediaBrowser_album_tokens set).
+# Albums and compilations walk MediaOrderMode_Artist when MediaBrowser_order_selector is 1 (what
+# LibraryBrowser_artist_sort_method stores) and MediaOrderMode_Album otherwise, artists
+# MediaOrderMode_Artist; the whole group is built in one pass.
+MediaBrowser_BuildGroupedValues = { at = 0x08082088, c = "int MediaBrowser_BuildGroupedValues(void *browser, uint32_t unused, uint32_t field_low, uint32_t field_high, void *callback)" }
+# Stores index at MediaBrowser_selected_artist and the artist's name in MediaBrowser_artist_filter;
+# -1 clears both. Clears albums, the groups MediaBrowser_ClearPodcasts clears, songs and the
+# entry matches. Returns 0 or -50.
+MediaBrowser_SelectArtistIndex = { at = 0x0805b5ac, c = "int MediaBrowser_SelectArtistIndex(void *browser, int index)" }
+# Registers the browser in the first free BrowserRegistry slot and stores that slot at
+# MediaBrowser_registry_slot.
+MediaBrowser_Initialize = { at = 0x080d0050, c = "int MediaBrowser_Initialize(void *browser, uint8_t kind)" }
+MediaBrowser_BuildSongs = { at = 0x0807b858, c = "int MediaBrowser_BuildSongs(void *browser)" }
+# MediaBrowser_BuildSongs (MediaBrowser_CountSongs_BuildSongs_call), then MediaBrowser_song_count.
+# LibraryBrowser_BuildSongs, LibraryBrowser_Init, App_RefreshSongCount and FUN_08108778 call it.
+# Music > Songs, Videos > Music Videos, its All Albums and artist lists and Music > Artists > artist
+# > All Songs build through LibraryBrowser_BuildSongs (checked in the emulator).
+MediaBrowser_CountSongs = { at = 0x080493e8, c = "uint32_t MediaBrowser_CountSongs(void *browser)" }
+# MediaBrowser_BuildSongs (MediaBrowser_FindSongRowByDbid_BuildSongs_call), then the first row whose
+# record MediaRecord_dbid equals dbid, -1 for none. FUN_08101864 calls it.
+MediaBrowser_FindSongRowByDbid = { at = 0x0804a050, c = "int MediaBrowser_FindSongRowByDbid(void *browser, uint32_t unused, uint64_t dbid)" }
+# OnTheGo_AddSelection(browser, row, MediaBrowser_GetCurrentList(browser)). Its only caller is
+# OnTheGo_AddBrowserSelection (OnTheGo_AddBrowserSelection_AddToOnTheGo_call), which
+# MediaListController_AddBrowserToOnTheGo calls.
+MediaBrowser_AddToOnTheGo = { at = 0x08056e3c, c = "int MediaBrowser_AddToOnTheGo(void *browser, int row)" }
+MediaBrowser_ReadArtistName = { at = 0x08047b54, c = "int MediaBrowser_ReadArtistName(void *browser, int index, uint16_t *counted_out)" }
+MediaBrowser_ReadArtistJumpLabel = { at = 0x08047bc8, c = "int MediaBrowser_ReadArtistJumpLabel(void *browser, int index, uint16_t *counted_out)" }
+# Album name as counted UTF-16, up to 255 units; the first halfword is the count.
+MediaBrowser_ReadAlbumName = { at = 0x08047a34, c = "int MediaBrowser_ReadAlbumName(void *browser, int index, uint16_t *counted_out)" }
+# Selects an album group for the songs list; -1 clears. Returns 0 or -50.
+MediaBrowser_SelectAlbumIndex = { at = 0x0805b528, c = "int MediaBrowser_SelectAlbumIndex(void *browser, int index)" }
+MediaBrowser_GetOrderMode = { at = 0x0804af48, c = "uint32_t MediaBrowser_GetOrderMode(void *browser)" }
+# Writes MediaBrowser_order_selector; LibraryBrowser_artist_sort_method and the other
+# LibraryBrowser_order_selector_*_methods branch here.
+MediaBrowser_SetOrderSelector = { at = 0x0805ce08, c = "void MediaBrowser_SetOrderSelector(void *browser, uint32_t selector)" }
+# Writes and reads the byte MediaBrowser_order_flag, the reverse argument MediaBrowser_BuildSongs and
+# the playback copies pass with MediaBrowser_GetOrderMode.
+MediaBrowser_SetOrderFlag = { at = 0x0805ce00, c = "void MediaBrowser_SetOrderFlag(void *browser, uint8_t flag)" }
+MediaBrowser_GetOrderFlag = { at = 0x0804edb0, c = "uint8_t MediaBrowser_GetOrderFlag(void *browser)" }
+# Stores include_kinds and exclude_kinds in MediaBrowser_include_kinds and
+# MediaBrowser_exclude_kinds and returns 0; LibraryBrowser_kind_masks_method maps its
+# GameMediaKind_* arguments with MediaKind_FromGameMediaKind and branches here.
+MediaBrowser_SetKindMasks = { at = 0x080c10a0, c = "int MediaBrowser_SetKindMasks(void *browser, uint32_t include_kinds, uint32_t exclude_kinds)" }
+# MediaBrowser_BuildGroupedValues on MediaField_Genre (MediaBrowser_BuildGroupedValues_Genres_call);
+# returns the row count of the 12-byte genre rows at +0xe58, 0 on error. LibraryBrowser
+# build_genres_method and App_RefreshLibraryCounts reach it.
+MediaBrowser_BuildGenres = { at = 0x08049288, c = "uint32_t MediaBrowser_BuildGenres(void *browser)" }
+# MediaBrowser_BuildGroupedValues on MediaField_Composer with no callback
+# (MediaBrowser_BuildGroupedValues_Composers_call); returns the composer count at +0xe78, 0 on
+# error. LibraryBrowser_build_composers_method and App_RefreshLibraryCounts reach it.
+MediaBrowser_BuildComposers = { at = 0x080490b8, c = "uint32_t MediaBrowser_BuildComposers(void *browser)" }
+# As MediaBrowser_SelectArtistIndex for genres: stores index at MediaBrowser_selected_genre and the
+# genre name (MediaBrowser_ReadGenreName) in MediaBrowser_genre_filter, -1 clears both. Clears
+# artists, composers (MediaBrowser_ClearComposers), albums, the groups MediaBrowser_ClearPodcasts
+# clears, songs and the entry matches. Returns 0 or -50.
+MediaBrowser_SelectGenreIndex = { at = 0x0805b6e8, c = "int MediaBrowser_SelectGenreIndex(void *browser, int index)" }
+# The same for composers: MediaBrowser_selected_composer and MediaBrowser_composer_filter
+# (MediaBrowser_ReadComposerName); clears albums, the MediaBrowser_ClearPodcasts groups, songs
+# and the entry matches, and keeps the artists.
+MediaBrowser_SelectComposerIndex = { at = 0x0805b668, c = "int MediaBrowser_SelectComposerIndex(void *browser, int index)" }
+# Sets MediaBrowser_compilation_albums to 1 and clears albums, the MediaBrowser_ClearPodcasts
+# groups, songs and the entry matches; LibraryBrowser vtable +0x64 and App_RefreshLibraryCounts
+# reach it.
+MediaBrowser_SelectCompilations = { at = 0x0805b634, c = "int MediaBrowser_SelectCompilations(void *browser)" }
+# Name of row index of the genre rows, of the composer rows, as counted UTF-16 like
+# MediaBrowser_ReadArtistName; -50 for a bad index. The composer names come from the TrackData string
+# cache at TrackData_artist_cache, the genre names from TrackData_genre_cache.
+MediaBrowser_ReadGenreName = { at = 0x08047f64, c = "int MediaBrowser_ReadGenreName(void *browser, int index, uint16_t *counted_out)" }
+MediaBrowser_ReadComposerName = { at = 0x08047dac, c = "int MediaBrowser_ReadComposerName(void *browser, int index, uint16_t *counted_out)" }
+# Song jump label of row index: the letter from the owner's MediaBrowser_song_jump when it has one
+# (MediaOrderMode_Title only), returning 0, else the row's MediaRecord_title (owner's
+# MediaBrowser_songs) through StringCache_CopyCountedUtf16 from TrackData_title_cache, returning its
+# status; -50 for a bad index. Every return pops pc. Its only direct caller is
+# LibraryBrowser_CopySongJumpLabel.
+MediaBrowser_ReadSongJumpLabel = { at = 0x0804860c, c = "int MediaBrowser_ReadSongJumpLabel(void *browser, int index, uint16_t *counted_out)" }
+# LibraryBrowser_song_jump_label_method: an empty string outside MediaBrowser_song_count, else
+# MediaBrowser_ReadSongJumpLabel into a NativeString.
+LibraryBrowser_CopySongJumpLabel = { at = 0x08132d84, c = "void LibraryBrowser_CopySongJumpLabel(void *model, int index, struct NativeString *out)" }
+# Inserts the AlbumGroup rows [begin, end) at position, growing the vector when needed.
+# MediaBrowser_BuildMergedAlbums inserts its non-compilation rows before the compilation rows.
+AlbumGroupVector_InsertRange = { at = 0x083d8954, c = "void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end)" }
+AlbumGroupVector_Append = { at = 0x083d8b74, c = "void AlbumGroupVector_Append(void *vector, const void *row)" }
+LibraryBrowser_Create = { at = 0x0825012c, c = "void *LibraryBrowser_Create(uint32_t ownership)" }
+# Initializes a 0x48-byte model with LibraryBrowser_vtable for a LibraryBrowserOwnership. The first
+# model with ownership Secondary creates the cached secondary browser and builds its artists and
+# albums.
+LibraryBrowser_Init = { at = 0x08133ae0, c = "void *LibraryBrowser_Init(void *model, uint8_t item_flags, uint32_t ownership)" }
+# LibraryBrowser vtable +0x22c: out is an empty item, filled from MediaBrowser_songs when index is
+# below MediaBrowser_song_count.
+LibraryBrowser_ReadSongItem = { at = 0x08130f04, c = "void LibraryBrowser_ReadSongItem(void *out, void *model, int index)" }
+# Selects library list index (MediaBrowser_list, MediaBrowser_list_index) and clears every group,
+# songs and the entry matches; -50 for an index outside the owner's lists. The artist and album
+# row vectors keep their storage.
+MediaBrowser_SelectListIndex = { at = 0x0805b8a0, c = "int MediaBrowser_SelectListIndex(void *browser, uint32_t index)" }
+# Calls ArtworkDatabase_FindByDbid on the browser's artwork database (+0xf9c) with the dbid and 1 as
+# the stack argument; returns 0 without a database.
+MediaBrowser_FindArtworkByDbid = { at = 0x08046474, c = "void *MediaBrowser_FindArtworkByDbid(void *browser, uint32_t unused, uint32_t dbid_low, uint32_t dbid_high)" }
+LibraryBrowser_InitBorrowed = { at = 0x08133be8, c = "void *LibraryBrowser_InitBorrowed(void *model, uint8_t item_flags, void *browser)" }
+# Held in LibraryBrowser_BuildAlbums_slot; loads LibraryBrowser_browser and branches to
+# MediaBrowser_BuildAlbums.
+LibraryBrowser_BuildAlbums = { at = 0x08130e20, c = "uint32_t LibraryBrowser_BuildAlbums(void *model)" }
+# Held in LibraryBrowser_BuildSongs_slot; loads LibraryBrowser_browser and branches to
+# MediaBrowser_CountSongs (LibraryBrowser_BuildSongs_CountSongs_branch).
+LibraryBrowser_BuildSongs = { at = 0x08130e3c, c = "uint32_t LibraryBrowser_BuildSongs(void *model)" }
+# Held in LibraryBrowser_BuildArtists_slot; loads LibraryBrowser_browser and branches to
+# MediaBrowser_BuildArtists.
+LibraryBrowser_BuildArtists = { at = 0x08130e44, c = "uint32_t LibraryBrowser_BuildArtists(void *model)" }
+# Destroys the browser only for ownership Child.
+LibraryBrowser_Destroy = { at = 0x08133c30, c = "void *LibraryBrowser_Destroy(void *model)" }
+# LibraryBrowser_album_value_method: a BrowserValue of row index's album name
+# (MediaBrowser_ReadAlbumName) and the index.
+LibraryBrowser_GetAlbumValue = { at = 0x08130e4c, c = "void LibraryBrowser_GetAlbumValue(void *value, void *model, int index)" }
+# LibraryBrowser_select_value_method: with a positive value index whose row's album name equals the
+# value's text it selects that row with MediaBrowser_SelectAlbumIndex. Otherwise an empty text
+# selects -1, any other text the first row whose name equals it, and no match selects nothing.
+LibraryBrowser_SelectAlbumValue = { at = 0x08130fec, c = "void LibraryBrowser_SelectAlbumValue(void *model, const void *value)" }
+# LibraryBrowser_album_name_method: MediaBrowser_ReadAlbumName of row index, empty text out of
+# range.
+LibraryBrowser_CopyAlbumName = { at = 0x08132508, c = "void LibraryBrowser_CopyAlbumName(void *model, int index, struct NativeString *out)" }
+# LibraryBrowser_album_artwork_method: an ArtworkValue for AlbumGroup_artwork of row index of the
+# owner browser's MediaBrowser_albums, with the index bounded by the model's own
+# LibraryBrowser_build_albums_method count alone; it reads the owner's rows past
+# MediaBrowser_albums_end when those are empty. GameMetadata_LibraryGetAlbumImage calls it.
+LibraryBrowser_GetOwnerAlbumArtwork = { at = 0x08132c28, c = "void LibraryBrowser_GetOwnerAlbumArtwork(void *artwork_out, void *model, uint32_t index)" }
+# LibraryBrowser_album_subtitle_method (AlbumSubtitle_slot): AlbumGroup_display_artist, or
+# AlbumGroup_artist when it is 0, of row index.
+# LibraryBrowser_jump_label_method: MediaBrowser_ReadAlbumJumpLabel of row index as text, empty out
+# of range. MediaListSelection_GetIndexedProperty serves it as a row string property.
+LibraryBrowser_CopyAlbumJumpLabel = { at = 0x08132d1c, c = "void LibraryBrowser_CopyAlbumJumpLabel(void *model, int index, struct NativeString *out)" }
+LibraryBrowser_CopyAlbumArtistSubtitle = { at = 0x08133168, c = "void LibraryBrowser_CopyAlbumArtistSubtitle(void *model, int index, struct NativeString *out)" }
+# LibraryBrowser_build_podcasts_method: MediaBrowser_CountPodcastRows(LibraryBrowser_browser, 0).
+LibraryBrowser_BuildPodcasts = { at = 0x081314dc, c = "uint32_t LibraryBrowser_BuildPodcasts(void *model)" }
+# LibraryBrowser_podcast_name_method: MediaBrowser_ReadPodcastName of row index below the
+# LibraryBrowser_build_podcasts_method count, else empty text.
+LibraryBrowser_CopyPodcastName = { at = 0x081328f4, c = "void LibraryBrowser_CopyPodcastName(void *model, int index, struct NativeString *out)" }
+# LibraryBrowser_podcast_value_method: a BrowserValue of row index's podcast name and the index.
+LibraryBrowser_GetPodcastValue = { at = 0x08131a00, c = "void LibraryBrowser_GetPodcastValue(void *value, void *model, int index)" }
+# LibraryBrowser_select_podcast_method. Returns at once when LibraryBrowser_item_flags is 2
+# (meaning unverified). Otherwise 0x0805b9b8 makes the MediaListKindFlags_Podcasts list current
+# and clears the other groups. A nonzero value index whose row name equals the value's text
+# selects that row with MediaBrowser_SelectPodcastIndex. Otherwise an empty text selects -1, any
+# other text the first row whose name equals it, and no match selects nothing.
+LibraryBrowser_SelectPodcastValue = { at = 0x08131b48, c = "void LibraryBrowser_SelectPodcastValue(void *model, const void *value)" }
+# PodcastRow_episode_count, PodcastRow_new_episodes and PodcastRow_video of row index; 0 outside the
+# rows.
+LibraryBrowser_GetPodcastEpisodeCount = { at = 0x081336cc, c = "int LibraryBrowser_GetPodcastEpisodeCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetPodcastHasNewEpisodes = { at = 0x08133558, c = "int LibraryBrowser_GetPodcastHasNewEpisodes(void *model, int index, uint8_t *out)" }
+LibraryBrowser_GetPodcastHasVideo = { at = 0x0813332c, c = "int LibraryBrowser_GetPodcastHasVideo(void *model, int index, uint8_t *out)" }
+LibraryModelRef_Init = { at = 0x0839576c, c = "void *LibraryModelRef_Init(void *reference, void *model, int synchronized)" }
+LibraryModelRef_InitCopy = { at = 0x083957d4, c = "void *LibraryModelRef_InitCopy(void *reference, const void *source)" }
+LibraryModelRef_Assign = { at = 0x08395818, c = "void *LibraryModelRef_Assign(void *destination, void *source)" }
+LibraryModelRef_Release = { at = 0x083937cc, c = "void LibraryModelRef_Release(void *reference)" }
+LibraryModelRef_Get = { at = 0x083ccd1c, c = "void *LibraryModelRef_Get(void *reference)" }
+# Builds the groups of the App's main browser and stores their counts in the App; App_ExitDiskMode
+# runs it after the library reload.
+App_RefreshLibraryCounts = { at = 0x081067cc, c = "void App_RefreshLibraryCounts(void *app)" }
+
+[data]
+BrowserRegistry = { at = 0x08a1a6dc, c = "uint8_t BrowserRegistry[]" }
+# Shared state of the group builders; MediaGroupAccumulator_* names the fields
+# MediaBrowser_AccumulateAlbumGroup uses. MediaBrowser_AccumulateArtistGroup and other code use
+# further offsets of the block, unnamed.
+MediaGroupAccumulator = { at = 0x089d2bcc, c = "uint8_t MediaGroupAccumulator[]" }
+LibraryBrowser_vtable = { at = 0x0898ca84, c = "void *const LibraryBrowser_vtable[]" }
+
+[sites]
+AlbumSubtitle_slot = { at = 0x0898cbf4, kind = "slot" }
+MediaBrowser_CopyMatchingEntries_CopyEntryAtPosition_call = { at = 0x0803c0c4, kind = "call", in = "MediaBrowser_CopyMatchingEntries+0x14c", to = "MediaList_CopyEntryAtPosition" }
+# The only exit of MediaBrowser_CopyMatchingEntries: a tail branch to TrackData_ReleaseStringCaches.
+MediaBrowser_CopyMatchingEntries_ReleaseStringCaches_branch = { at = 0x0803c104, kind = "branch", in = "MediaBrowser_CopyMatchingEntries+0x18c", to = "TrackData_ReleaseStringCaches" }
+MediaBrowser_SelectListIndex_entry = { at = 0x0805b8a0, kind = "entry" }
+MediaBrowser_AccumulateArtistGroup_CompareArtist_call = { at = 0x080c6cb8, kind = "call", in = "MediaBrowser_AccumulateArtistGroup+0xc8", to = "SongText_CompareUtf16" }
+MediaBrowser_AccumulateArtistGroup_CompareAlbum_call = { at = 0x080c6dc8, kind = "call", in = "MediaBrowser_AccumulateArtistGroup+0x1d8", to = "SongText_CompareUtf16" }
+LibraryBrowser_Reset_SelectListIndex_branch = { at = 0x08131384, kind = "branch", in = "LibraryBrowser_Reset+0x8", to = "MediaBrowser_SelectListIndex" }
+MediaBrowser_BuildGroupedValues_CompareUtf16_call = { at = 0x080823dc, kind = "call", in = "MediaBrowser_BuildGroupedValues+0x354", to = "SongText_CompareUtf16" }
+MediaBrowser_BuildArtists_entry = { at = 0x08048fe8, kind = "entry" }
+MediaBrowser_ClearArtists_entry = { at = 0x0804e850, kind = "entry" }
+MediaBrowser_BuildAlbums_RefreshCounts_call = { at = 0x08106814, kind = "call", in = "App_RefreshLibraryCounts+0x48", to = "MediaBrowser_BuildAlbums" }
+MediaBrowser_BuildAlbums_SecondaryInit_call = { at = 0x08133bb4, kind = "call", in = "LibraryBrowser_Init+0xd4", to = "MediaBrowser_BuildAlbums" }
+# Vtable +0x110, LibraryGrouping_Albums in MainMediaMenu_ConfigureLibraryBrowser (blx).
+LibraryBrowser_BuildAlbums_slot = { at = 0x0898cb94, kind = "slot" }
+# Vtable +0x108 (LibraryBrowser_build_songs_method), LibraryGrouping_Songs in
+# MainMediaMenu_ConfigureLibraryBrowser.
+LibraryBrowser_BuildSongs_slot = { at = 0x0898cb8c, kind = "slot" }
+LibraryBrowser_BuildSongs_CountSongs_branch = { at = 0x08130e40, kind = "branch", in = "LibraryBrowser_BuildSongs+0x4", to = "MediaBrowser_CountSongs" }
+# The calls that fill MediaBrowser_albums. In MediaBrowser_BuildAlbums and
+# MediaBrowser_BuildCompilationAlbums the vector is complete when they return 0;
+# MediaBrowser_BuildMergedAlbums keeps rewriting it after both of its builds.
+MediaBrowser_BuildGroupedValues_Albums_call = { at = 0x08048fc8, kind = "call", in = "MediaBrowser_BuildAlbums+0x30", to = "MediaBrowser_BuildGroupedValues" }
+MediaBrowser_BuildGroupedValues_Compilations_call = { at = 0x08049098, kind = "call", in = "MediaBrowser_BuildCompilationAlbums+0x18", to = "MediaBrowser_BuildGroupedValues" }
+MediaBrowser_BuildGroupedValues_MergedAlbums_call = { at = 0x08049138, kind = "call", in = "MediaBrowser_BuildMergedAlbums+0x58", to = "MediaBrowser_BuildGroupedValues" }
+MediaBrowser_BuildGroupedValues_Genres_call = { at = 0x080492a0, kind = "call", in = "MediaBrowser_BuildGenres+0x18", to = "MediaBrowser_BuildGroupedValues" }
+MediaBrowser_BuildGroupedValues_Composers_call = { at = 0x080490cc, kind = "call", in = "MediaBrowser_BuildComposers+0x14", to = "MediaBrowser_BuildGroupedValues" }
+MediaBrowser_BuildSongs_GetOrderMode_call = { at = 0x0807b8d4, kind = "call", in = "MediaBrowser_BuildSongs+0x7c", to = "MediaBrowser_GetOrderMode" }
+# The reverse arguments next to the GetOrderMode calls. MediaBrowser_BuildSongs reads
+# MediaBrowser_order_flag inline (MediaBrowser_BuildSongs_OrderFlag_word, an ldrb).
+MediaBrowser_BuildSongs_OrderFlag_word = { at = 0x0807b8e0, kind = "word", in = "MediaBrowser_BuildSongs+0x88" }
+# The three calls of MediaBrowser_BuildSongs.
+MediaBrowser_CountSongs_BuildSongs_call = { at = 0x080493f0, kind = "call", in = "MediaBrowser_CountSongs+0x8", to = "MediaBrowser_BuildSongs" }
+MediaBrowser_FindSongRowByDbid_BuildSongs_call = { at = 0x0804a060, kind = "call", in = "MediaBrowser_FindSongRowByDbid+0x10", to = "MediaBrowser_BuildSongs" }
+OnTheGo_AddBrowserSelection_AddToOnTheGo_call = { at = 0x0810960c, kind = "call", in = "OnTheGo_AddBrowserSelection+0x14", to = "MediaBrowser_AddToOnTheGo" }
+MediaBrowser_ReadSongJumpLabel_entry = { at = 0x0804860c, kind = "entry" }
+LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call = { at = 0x08132dc0, kind = "call", in = "LibraryBrowser_CopySongJumpLabel+0x3c", to = "MediaBrowser_ReadSongJumpLabel" }
+MediaBrowser_BuildCompilationAlbums_RefreshCounts_call = { at = 0x08106840, kind = "call", in = "App_RefreshLibraryCounts+0x74", to = "MediaBrowser_BuildCompilationAlbums" }
+MediaBrowser_BuildCompilationAlbums_Merged_call = { at = 0x08049188, kind = "call", in = "MediaBrowser_BuildMergedAlbums+0xa8", to = "MediaBrowser_BuildCompilationAlbums" }
+MediaBrowser_ReadAlbumJumpLabel_entry = { at = 0x08047aa0, kind = "entry" }
+MediaBrowser_BuildArtists_RefreshCounts_call = { at = 0x08106808, kind = "call", in = "App_RefreshLibraryCounts+0x3c", to = "MediaBrowser_BuildArtists" }
+MediaBrowser_BuildArtists_SecondaryInit_call = { at = 0x08133bac, kind = "call", in = "LibraryBrowser_Init+0xcc", to = "MediaBrowser_BuildArtists" }
+# Vtable +0x10c, LibraryGrouping_Artists in MainMediaMenu_ConfigureLibraryBrowser (blx): a stub that
+# loads LibraryBrowser_browser and branches to MediaBrowser_BuildArtists.
+LibraryBrowser_BuildArtists_slot = { at = 0x0898cb90, kind = "slot" }
+# Vtable +0x128, LibraryGrouping_Podcasts; MediaListSelection_GetProperty's row count of
+# Property_PodcastName.
+LibraryBrowser_BuildPodcasts_slot = { at = 0x0898cbac, kind = "slot" }
+# The only call of MediaBrowser_BuildPodcastRows. MediaBrowser_CountPodcastRows returns the
+# MediaBrowser_podcast_rows count when it answers 0, else 0.
+MediaBrowser_CountPodcastRows_BuildPodcastRows_call = { at = 0x0804933c, kind = "call", in = "MediaBrowser_CountPodcastRows+0x14", to = "MediaBrowser_BuildPodcastRows" }
+MediaBrowser_ReadArtistName_entry = { at = 0x08047b54, kind = "entry" }
+MediaBrowser_ReadArtistJumpLabel_entry = { at = 0x08047bc8, kind = "entry" }
+# The album filter compare, as MediaBrowser_ArtistFilterCompare_call: r4 is the browser, r5 the
+# entry, the record's album against MediaBrowser_album_filter.
+MediaBrowser_AlbumFilterCompare_call = { at = 0x080d7c90, kind = "call", in = "MediaBrowser_EvaluateEntryFilters+0x1f8", to = "SongText_CompareUtf16" }
+MediaBrowser_ArtistFilterCompare_call = { at = 0x080d7bd8, kind = "call", in = "MediaBrowser_EvaluateEntryFilters+0x140", to = "SongText_CompareUtf16" }
+# MediaBrowser_AccumulateAlbumGroup, loaded by MediaBrowser_BuildAlbums+0x1c. The image holds it in
+# two more pools, AlbumGroup_Compilations_literal and AlbumGroup_MergedAlbums_literal, and no code
+# calls it directly.
+AlbumGroup_literal = { at = 0x08048fe4, kind = "literal" }
+# Loaded by MediaBrowser_BuildCompilationAlbums+0x4.
+AlbumGroup_Compilations_literal = { at = 0x080490b4, kind = "literal" }
+# Loaded by MediaBrowser_BuildMergedAlbums+0x3c for its MediaBrowser_BuildGroupedValues call.
+AlbumGroup_MergedAlbums_literal = { at = 0x0804927c, kind = "literal" }
+# MediaBrowser_AccumulateArtistGroup, loaded by MediaBrowser_BuildArtists+0x4.
+ArtistGroup_literal = { at = 0x08049020, kind = "literal" }
+LibraryBrowser_Destroy_entry = { at = 0x08133c30, kind = "entry" }
+
+# voice_memos is the "New Voice Memos" list Library_LoadDatabases creates (kind 'file');
+# game_audio_files a 'file' list created on first use when GameAudio_ApplyMediaSelection adds a
+# file.
+[offsets.MediaBrowser]
+preferences = 0xf00
+list_receiver = 0xf04
+# The On-The-Go MediaList, created on the owner browser by FUN_08056820 (MediaList_Create,
+# receiver MediaBrowser_list_receiver, Library_AddList); Library_AddList keeps it last in
+# MediaBrowser_library.
+on_the_go = 0xf40
+voice_memos = 0xf50
+game_audio_files = 0xf5c
+library = 0xf64
+# Number of lists in MediaBrowser_library; Library_AddList keeps the On-The-Go list (+0xf40) last.
+library_count = 0xf68
+# The Genius Mix lists Library_LoadDatabases collects (MediaListKindFlags_GeniusMix) and their
+# count.
+genius_mixes = 0xf74
+genius_mix_count = 0xf78
+# BitSet of every character imported (tag 0x31; ITunesDB_ImportLibrary ORs the reader's set into
+# it), made by MediaBrowser_CreateRoot and cleared by System_PrepareDiskMode.
+library_charset = 0xfa0
+audiobooks = 0xf58
+filtered_playlists = 0xf6c
+filtered_playlist_count = 0xf70
+# Counted UTF-16 filters: the parent group's name for podcast and Kind22 lists, the series name,
+# and (unless -1) the word at MediaRecord_extension +0x20.
+podcast_group_filter = 0x82c
+kind22_group_filter = 0xa2c
+series_name_filter = 0xc2c
+season_filter = 0xe2c
+# Row vectors (begin, end, capacity), 16 bytes per row.
+podcast_rows = 0xebc
+podcast_rows_end = 0xec0
+podcast_rows_capacity = 0xec4
+kind22_rows = 0xec8
+kind22_rows_end = 0xecc
+kind22_rows_capacity = 0xed0
+track_data = 0xf60
+# artists and albums are row vectors: begin, end, capacity. The rows grow in Runtime_OperatorNew
+# storage that only the growth path frees (Runtime_OperatorDelete); a fresh browser has all three
+# words 0.
+artists = 0xe64
+artists_end = 0xe68
+artists_capacity = 0xe6c
+albums = 0xeb0
+# AlbumGroupVector_Append advances this by AlbumGroup_bytes per row.
+albums_end = 0xeb4
+albums_capacity = 0xeb8
+artist_tokens = 0xe4c
+artist_jump = 0xe50
+artist_count = 0xe54
+# Set by MediaBrowser_BuildGroupedValues for albums, as the artist fields are for artists;
+# MediaBrowser_ClearAlbums frees and clears them.
+album_tokens = 0xe7c
+album_jump = 0xe80
+album_count = 0xe88
+# MediaBrowser_BuildGroupedValues on MediaField_Genre and MediaField_Composer;
+# MediaBrowser_ClearGenres and MediaBrowser_ClearComposers free them (ClearGenres leaves
+# genre_count). MediaBrowser_ReadGenreName reads its own rows at +0xe58, not genre_tokens.
+genre_tokens = 0xe40
+genre_jump = 0xe44
+genre_count = 0xe48
+composer_tokens = 0xe70
+composer_jump = 0xe74
+composer_count = 0xe78
+# Byte; when set MediaBrowser_BuildAlbums builds compilation albums and
+# MediaBrowser_EvaluateEntryFilters accepts only MediaRecordFlags15_Compilation records.
+# MediaBrowser_ClearAlbums clears it.
+compilation_albums = 0xef9
+# Byte; when set MediaBrowser_EvaluateEntryFilters rejects MediaRecordFlags15_Compilation records.
+exclude_compilations = 0xefa
+# Slot in BrowserRegistry, a byte.
+registry_slot = 0x1
+# The explicit MediaList and its index in the owner's libraries. With no list,
+# MediaBrowser_GetCurrentList answers the owner's +0xf44 (the MediaListKindFlags_Podcasts list
+# Library_LoadDatabases stores), or +0xf48 (the Kind22 list) when that is null.
+list = 0x4
+list_index = 0x8
+# Index into MediaBrowser_albums, -1 for none (MediaBrowser_SelectAlbumIndex).
+selected_album = 0x18
+# Index into MediaBrowser_artists, -1 for none.
+selected_artist = 0x10
+# Index into the genre rows (MediaBrowser_SelectGenreIndex) and the composer rows
+# (MediaBrowser_SelectComposerIndex), -1 for none.
+selected_genre = 0xc
+selected_composer = 0x14
+# Index into MediaBrowser_podcast_rows, -1 for none (MediaBrowser_SelectPodcastIndex,
+# MediaBrowser_ClearPodcasts).
+selected_podcast = 0x1c
+# Counted UTF-16 filters (count halfword, up to 255 units) MediaBrowser_EvaluateEntryFilters
+# compares with the record's genre, artist, composer and album; a zero count disables a filter.
+genre_filter = 0x2c
+artist_filter = 0x22c
+composer_filter = 0x42c
+album_filter = 0x62c
+order_flag = 0xe3c
+# The track-list sort selector MediaBrowser_GetOrderMode maps to a MediaList order mode.
+order_selector = 0xe38
+# MediaKind_* masks MediaBrowser_EvaluateEntryFilters applies to MediaRecord_media_kind
+# (MediaBrowser_SetKindMasks); a zero mask disables its test. The Music menu rows store
+# MediaKind_Music | MediaKind_MusicVideo and 0.
+include_kinds = 0xe30
+exclude_kinds = 0xe34
+# MediaBrowser_BuildSongs' result: the MediaEntry pointers in order, the MediaJumpIndex built for
+# MediaOrderMode_Title from that mode's MediaList_jump_index entry (null otherwise), and the count.
+songs = 0xeec
+song_jump = 0xef0
+song_count = 0xef4
+
+[offsets.LibraryBrowser]
+# LibraryModelRef_Release deletes the model through delete_method. reset_method selects the
+# owner's first library as MediaBrowser_list and clears every group, returning 0 or -50.
+# kind_masks_method takes (model, include_kinds, exclude_kinds) in the GameMediaKind_* bits and
+# stores them in MediaBrowser_include_kinds and MediaBrowser_exclude_kinds
+# (MediaKind_FromGameMediaKind maps them); the LibraryGrouping_* and LibrarySort_* methods take the
+# model only; order_flag_method stores its byte in MediaBrowser_order_flag. LibrarySort_Artist is
+# artist_sort_method; order_selector_3_method stores 3 in MediaBrowser_order_selector (LibrarySort
+# 3 and 8).
+delete_method = 0x1c
+reset_method = 0x38
+select_value_method = 0x44
+kind_masks_method = 0x5c
+artist_sort_method = 0xd8
+order_selector_3_method = 0xdc
+# Methods that only store a MediaBrowser_order_selector value (the number in the name).
+# MainMediaMenu_ConfigureLibraryBrowser maps LibrarySort 1 to 4, 4 to 0, 5 to 2, 6 to 7 (0xf8),
+# 7 to 5 (0xf0).
+order_selector_0_method = 0xe0
+order_selector_2_method = 0xe4
+order_selector_9_method = 0xe8
+order_selector_4_method = 0xec
+order_selector_5_method = 0xf0
+order_selector_8_method = 0xf4
+order_selector_7_method = 0xf8
+order_selector_6_method = 0xfc
+# (model, value): select the artist, genre and composer rows by BrowserValue
+# (MediaBrowser_SelectArtistIndex, MediaBrowser_SelectGenreIndex, MediaBrowser_SelectComposerIndex).
+select_artist_method = 0x40
+select_genre_method = 0x48
+select_composer_method = 0x4c
+# Run MediaBrowser_CountSongs (returning MediaBrowser_song_count), MediaBrowser_BuildGenres and
+# MediaBrowser_BuildComposers; LibraryGrouping 1, 6 and 7.
+build_songs_method = 0x108
+build_genres_method = 0x114
+build_composers_method = 0x118
+# Tail-calls MediaBrowser_CountPodcastRows(LibraryBrowser_browser, 0); LibraryGrouping_Podcasts.
+build_podcasts_method = 0x128
+select_podcast_method = 0x54
+podcast_value_method = 0x154
+podcast_name_method = 0x19c
+podcast_episode_count_method = 0x258
+podcast_video_method = 0x25c
+podcast_new_episodes_method = 0x260
+order_flag_method = 0x100
+build_artists_method = 0x10c
+build_albums_method = 0x110
+album_value_method = 0x13c
+album_name_method = 0x16c
+album_subtitle_method = 0x170
+album_artwork_method = 0x234
+jump_label_method = 0x24c
+# LibraryBrowser_CopySongJumpLabel.
+song_jump_label_method = 0x240
+# The browser a LibraryBrowser model forwards to; shared with the music menus.
+browser = 0x40
+item_flags = 0x44
+# A LibraryBrowserOwnership byte.
+ownership = 0x45
+bytes = 0x48
+
+# A LibraryModelRef is one word pointing to this block; LibraryModelRef_Release deletes the model
+# when count drops to 0. lock is set only for synchronized references.
+[offsets.LibraryModelRefBlock]
+model = 0x0
+count = 0x4
+lock = 0x8
+bytes = 0xc
+
+# Rows of the MediaBrowser_artists {begin, end, capacity} vector, built by
+# MediaBrowser_AccumulateArtistGroup. artwork is a heap array of up to 10 artwork ids
+# (MediaBrowser_GetRecordArtworkId), artwork_count its length. albums counts changes to a non-empty
+# album name while artwork_count is below 10; each counted change appends the record's artwork id
+# when it is nonzero.
+[offsets.ArtistGroup]
+token = 0x0
+display_token = 0x4
+artwork = 0x8
+artwork_count = 0xc
+albums = 0x10
+bytes = 0x14
+
+# Rows of the MediaBrowser_albums {begin, end} vector, built by MediaBrowser_BuildAlbums.
+[offsets.AlbumGroup]
+token = 0x0
+artist = 0x4
+display_artist = 0x8
+artwork = 0xc
+tracks = 0x10
+flags = 0x14
+bytes = 0x18
+
+# Rows of MediaBrowser_podcast_rows, one per parent group, built by MediaBrowser_BuildPodcastRows.
+# name is the parent entry's string token (MediaEntry +0x28). artwork_id is +0xc of the
+# ArtworkDatabase_FindForRecord entry of the first episode. new_episodes is 1 when any episode's
+# MediaRecord_flags_8f lacks bit 0x8, which ITunesDB_ImportTrackDataset sets when iTunesDB mhit
+# +0xb2 is 1 (libgpod's mark_unplayed, played) and PlayCounts_Read sets for Play Counts status
+# byte 1. video is 1 when any episode has bit 0x20, which ITunesDB_ImportTrackDataset copies from
+# mhit +0xb1 (libgpod's movie_flag) and GameAudio_AddFile sets for a video path.
+# Property_PodcastGroupStatus shows "Podcasts_new_item_video_Image" for both,
+# "Podcasts_new_item_Image" for new_episodes alone, "Podcasts_video_solo_Image" for video alone
+# and "Podcasts_spacer_Image" for neither.
+[offsets.PodcastRow]
+name = 0x0
+episode_count = 0x4
+artwork_id = 0x8
+new_episodes = 0xc
+video = 0xd
+bytes = 0x10
+[offsets.MediaGroupAccumulator]
+compilation = 0x0
+various_artists = 0xc
+row = 0x14
+album = 0x18
+artist = 0x1c
+
+# count entries of MediaJumpEntry_bytes from entries; each holds the label character and the first
+# group (or entry) index it covers, in ascending index order.
+[offsets.MediaJumpIndex]
+count = 0x0
+entries = 0x4
+
+[constants]
+# AlbumGroup_flags as MediaBrowser_AccumulateAlbumGroup sets them from the row's first record:
+# MediaRecordFlags15_Compilation and MediaRecordFlags8F_PlaceholderAlbum.
+AlbumGroupFlags_Compilation = 0x1
+AlbumGroupFlags_PlaceholderAlbum = 0x2
+LibraryBrowserOwnership_Main = 0
+LibraryBrowserOwnership_Secondary = 1
+LibraryBrowserOwnership_Child = 2
+LibraryBrowserOwnership_Borrowed = 3

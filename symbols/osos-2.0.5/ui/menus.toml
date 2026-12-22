@@ -1,0 +1,478 @@
+# Menus and Settings: menu lists, rows, context menus and the menu controllers.
+
+[functions]
+# The Service_PhotoBrowse object, created on first use: 0x8fc bytes named "PhotoBrowse/Slideshow"
+# (constructor 0x081c3064). The slideshow, the Photos menu and the Main menu Photos handlers use
+# it.
+PhotoBrowseService_Get = { at = 0x081c165c, c = "void *PhotoBrowseService_Get(void)" }
+# The photo count of album index album of the kind-0 photo database; album 0 is the whole library.
+# Returns 0 when that database is missing or has no albums. service is not read.
+PhotoBrowseService_GetAlbumPhotoCount = { at = 0x081c2268, c = "int PhotoBrowseService_GetAlbumPhotoCount(void *service, uint32_t album)" }
+# HandlePhotosSelected and HandlePhotosHilited of the Main menu.
+# PhotoBrowseService_GetAlbumPhotoCount of album 0 picks PhotosSelected or EmptyPhotosSelected
+# (PhotosHilited or EmptyPhotosHilited). The main layout pushes PhotosMenu_Screen or
+# No_Photos_Screen for the Selected events. For the Hilited ones it switches to Apple's
+# "MainMenus_Main_Screen_Photos" or "MainMenus_Main_Screen_NoPhotos" layout.
+MainMediaMenu_HandlePhotosSelected = { at = 0x08225574 }
+MainMediaMenu_HandlePhotosHilited = { at = 0x082250a4 }
+# HandlePodcastsSelected: MainMediaMenu_ConfigureLibraryBrowser(controller, GameMediaKind_Podcast,
+# 0, 1, LibraryGrouping_Podcasts, 0, 0), then PodcastsSelected when the podcast row count is
+# nonzero.
+MainMediaMenu_HandlePodcastsSelected = { at = 0x08226040 }
+# TPhotosMenuCntlr's action method: HandleHiliteAlbum, HandleBrowseAlbum and HandlePlayPause.
+PhotosMenu_DispatchAction = { at = 0x081933d0, c = "int PhotosMenu_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# Each reads SelectionModel_GetCurrentIndex. Row 1 is the Settings row and returns at once. Any
+# other row selects album row - 1 (row 0 selects album 0) through FUN_081c16a0.
+PhotosMenu_HandleHiliteAlbum = { at = 0x081936bc }
+PhotosMenu_HandleBrowseAlbum = { at = 0x08193640 }
+PhotosMenu_HandlePlayPause = { at = 0x08193550 }
+# TPhotosMenuCntlr factories, registered for "TPhotosMenuCntlr" with
+# UI_RegisterControllerFactories. Construct runs ScreenController_Construct and installs
+# PhotosMenuController_vtable. CreateNamed allocates 0xb0 bytes and runs Construct. CreateScreen
+# allocates PhotosMenuScreenController_bytes, runs Construct, installs
+# PhotosMenuScreenController_vtable and builds the ScreenDefinition at
+# PhotosMenuScreenController_screen_definition with UI_ConstructScreenDefinition. A
+# PhotosMenu_Screen push goes through CreateScreen.
+PhotosMenuController_CreateNamed = { at = 0x081934a0, c = "void *PhotosMenuController_CreateNamed(const char *name)" }
+PhotosMenuController_CreateScreen = { at = 0x08193738, c = "void *PhotosMenuController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
+PhotosMenuController_Construct = { at = 0x08193790, c = "void *PhotosMenuController_Construct(void *memory, const char *name)" }
+# TSilverMediaListCntlr_Podcasts's action method: HandleRemotePlayPauseForVideo through vtable
+# +0x128; any other action tail-calls MediaListController_DispatchAction.
+Podcasts_DispatchAction = { at = 0x08227614, c = "int Podcasts_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# TSilverMediaListCntlr_Podcasts's MediaListController_select_row_method. Runs
+# LibraryBrowser_order_selector_6_method and LibraryBrowser_order_flag_method(1), selects row's
+# LibraryBrowser_podcast_value_method value through LibraryBrowser_select_podcast_method, titles
+# the next list with it (MediaListSelection_SetTitle), runs
+# 0x0816d27c(MediaListSelection_GetInstance(), row), which stores row at selection +0x2c and moves
+# the list artwork session, and continues in 0x08210438.
+Podcasts_SelectRow = { at = 0x08227900, c = "int Podcasts_SelectRow(void *controller, int row, int changed)" }
+# MediaListController_add_to_on_the_go_method and play_row_method: select row's
+# LibraryBrowser_podcast_value_method value through LibraryBrowser_select_podcast_method, then add
+# the selection to On-The-Go (with 1), or play it when 0x0820ff08 answers nonzero. Both return 1.
+Podcasts_AddRowToOnTheGo = { at = 0x08227a10, c = "int Podcasts_AddRowToOnTheGo(void *controller, int row)" }
+Podcasts_PlayRow = { at = 0x08227ab8, c = "int Podcasts_PlayRow(void *controller, int row)" }
+# MediaListController_show_context_menu_method: Add to On-The-Go and Cancel.
+Podcasts_BuildAndShowContextualMenu = { at = 0x08227b68, c = "int Podcasts_BuildAndShowContextualMenu(void *controller)" }
+MenuList_RebuildVisibleItems = { at = 0x081946fc, c = "void MenuList_RebuildVisibleItems(void *menu_list, void *view, int refresh_subscriptions)" }
+MenuList_SetItemTable = { at = 0x08194d1c, c = "int MenuList_SetItemTable(void *menu_list, uint32_t table_id, void *view)" }
+# The row model MenuList_GetRowProperty asks for a text row. It keeps, for the last row with
+# MenuRow_title_from_model it answered, the row pointer and a block list from
+# Source_LoadDescriptors over the row's MenuRow_title source, reused while the row pointer matches.
+TextMenuRow_Initialize = { at = 0x0820f2c4, c = "void *TextMenuRow_Initialize(void *row, int submenu)" }
+MenuItems_RegisterResourceType = { at = 0x08194df0, c = "void MenuItems_RegisterResourceType(uint32_t type)" }
+ContextMenuModel_Get = { at = 0x081debd0, c = "void *ContextMenuModel_Get(void)" }
+ContextMenuModel_SetItems = { at = 0x081decd0, c = "void ContextMenuModel_SetItems(void *model, const void *items)" }
+ContextMenuModel_GetRememberedIndex = { at = 0x081dec00, c = "uint32_t ContextMenuModel_GetRememberedIndex(void *model)" }
+ContextMenuModel_GetProperty = { at = 0x081dec28, c = "int ContextMenuModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
+ContextMenuModel_GetIndexedProperty = { at = 0x081ded30, c = "int ContextMenuModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, int index, uintptr_t *out)" }
+ContextMenuController_DispatchAction = { at = 0x081de6f8, c = "int ContextMenuController_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+ContextMenuController_ForwardAction = { at = 0x081dea30 }
+MenuList_QueryProperty = { at = 0x08194c2c, c = "int MenuList_QueryProperty(void *menu_list, uint32_t type, uint32_t property, uint32_t *out)" }
+MenuItem_SetVisible = { at = 0x08194ff0, c = "int MenuItem_SetVisible(uint32_t item_id, uint32_t visible)" }
+# One-word b MenuItem_SetVisible that every caller of MenuItem_SetVisible uses.
+MenuItem_SetVisible_thunk = { at = 0x0827e3a8, c = "int MenuItem_SetVisible_thunk(uint32_t item_id, uint32_t visible)" }
+ContextMenuItems_Append = { at = 0x08162390, c = "void ContextMenuItems_Append(void *items, uint32_t item_id, const char *action, uint32_t flags)" }
+ContextMenuItems_Init = { at = 0x081624e8, c = "void *ContextMenuItems_Init(void *items, uint8_t flag)" }
+ContextMenuItems_Destroy = { at = 0x0816250c, c = "void *ContextMenuItems_Destroy(void *items)" }
+VideosMenu_InitController = { at = 0x0822a8ec }
+# Videos: answers HandleRemotePlayPauseForVideo through vtable +0x124 unless the argument is
+# 0xdeadbeef, and tail-calls MainMediaMenu_DispatchCommonAction for every other action.
+VideosMenu_DispatchAction = { at = 0x0822a780, c = "int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+MainMediaMenu_DispatchCommonAction = { at = 0x08223d20, c = "int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uint32_t argument)" }
+# Configures the main browser through a temporary LibraryBrowser: reset selects list 0, include and
+# exclude are GameMediaKind_* masks (LibraryBrowser_kind_masks_method), grouping and sort pick
+# LibraryGrouping and LibrarySort methods, and the result of the grouping method (the group count,
+# 0 for an empty library) is cached at +0xc0 for equal arguments.
+# Clears MainMediaMenu_library_cache_valid, the cached arguments and MainMediaMenu_library_cache_result,
+# so the next MainMediaMenu_ConfigureLibraryBrowser runs its methods again. MusicMenu_Activate and the
+# activate at 0x0822a818 call it on every activation, MainMenu_Activate when it does not
+# redirect to another screen, and the menu constructor at 0x08226f34.
+MainMediaMenu_InvalidateLibraryBrowserCache = { at = 0x08224a9c, c = "void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller)" }
+MainMediaMenu_ConfigureLibraryBrowser = { at = 0x08223ab8, c = "uint32_t MainMediaMenu_ConfigureLibraryBrowser(void *controller, uint32_t include_kinds, uint32_t exclude_kinds, int reset, uint32_t grouping, uint32_t sort, uint32_t option)" }
+# The Music menu rows: MainMediaMenu_ConfigureLibraryBrowser with include 0x11 and reset, then
+# (grouping, sort) Songs (1, 1), Artists (4, 2), Albums (5, 3), Genres (6, 4), Composers (7, 5).
+MainMediaMenu_HandleSongsSelected = { at = 0x08225134 }
+MainMediaMenu_HandleArtistsSelected = { at = 0x082258f4 }
+MainMediaMenu_HandleAlbumsSelected = { at = 0x08225298 }
+MainMediaMenu_HandleGenresSelected = { at = 0x08225400 }
+MainMediaMenu_HandleComposersSelected = { at = 0x082261d8 }
+# Activation of the main menu, the Music menu, Albums and Artists (vtable +0xec of their screen
+# classes, through a thunk). The two menus run the base activation first (through FUN_08224998),
+# Albums and Artists last; all four return 1. With "SelectArtist",
+# "SelectAlbum", "SelectCompilation" or "StartGenius" pending in NavigatorProperties, the two menus
+# select the Music row or the matching Music menu row through UI_SetScreenState, set
+# LayoutManager_saved_transition to Transition_Hidden and emit the event that pushes the next screen
+# (MusicSelected from the main menu). The Music menu checks the keys only when entering, and for
+# StartGenius selects the Playlists row without Transition_Hidden and lets FUN_082264b4 emit.
+# AlbumsController_ApplyRequestedAlbum takes and removes SelectAlbum or SelectCompilation
+# (switching the model to compilations for the latter), selects the first album whose name equals
+# the text code point by code point, sets Transition_Hidden, titles the list, emits AlbumSelected
+# even without a match and deletes the NativeString. ArtistsController_ApplyRequestedArtist does the
+# same for SelectArtist, matching through SongText_CompareUtf16, and emits
+# ArtistSelected_HasOneAlbum or ArtistSelected_HasManyAlbums by the artist's album count.
+MainMenu_Activate = { at = 0x08226fb0, c = "int MainMenu_Activate(void *controller, int entering)" }
+MusicMenu_Activate = { at = 0x08228290, c = "int MusicMenu_Activate(void *controller, int entering)" }
+ExtrasMenu_DispatchAction = { at = 0x0811a664, c = "int ExtrasMenu_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# Runs from the Contacts list controller's activation (0x082007d4, called by 0x083a02bc). It
+# returns at once while the byte at 0x089d83bc is set. It compares PreferencesService_GetSortBy
+# minus SortBy_First with model +0x9c and +0xa0, and Preferences_GetLanguage with +0x98. A change
+# at +0x9c runs 0x081a6ff8 over the entries. A change at +0xa0 or in the language runs 0x081a7cd4.
+# Each change clears the byte at +0x94. Unless that byte is set it then sends Model_Notify 'VMax'
+# 0x6d0d, 0x6d0e and 0x6d08 and sets the byte. The class name is unverified.
+ContactsModel_ApplySortPreference = { at = 0x081a756c, c = "void ContactsModel_ApplySortPreference(void *model)" }
+SettingsMenuListScreenController_Deactivate = { at = 0x083a4a90, c = "uint32_t SettingsMenuListScreenController_Deactivate(void *controller, uint32_t leaving)" }
+# The ScreenController_activate_method of SettingsMenuListScreenController_vtable, the counterpart of
+# ResourceScreen_Activate with the screen definition at
+# SettingsMenuListScreenController_screen_definition: activates the base controller, stores
+# Navigator_CountControllers on entering, subscribes to the layout manager and shows the stored
+# layout through ResourceScreenController_show_layout_method.
+SettingsMenuListScreenController_Activate = { at = 0x083a4878, c = "uint32_t SettingsMenuListScreenController_Activate(void *controller, uint32_t entering)" }
+GamesMenuScreenController_Deactivate = { at = 0x0839736c, c = "uint32_t GamesMenuScreenController_Deactivate(void *controller, uint32_t leaving)" }
+# The ScreenController_activate_method of GameScreenController_vtable (TCGameScreen). It
+# subscribes to the layout manager and to the games service at controller +0xb0, and sets byte
+# +0xb5. When entering it stores Navigator_CountControllers. Then it shows the stored layout as
+# ResourceScreen_Activate does. It does not start the game.
+GameScreen_Activate = { at = 0x08397bcc, c = "uint32_t GameScreen_Activate(void *controller, uint32_t entering)" }
+# The ScreenController_deactivate_method of GameScreenController_vtable. Drops the layout manager
+# subscription and runs GameScreen_StopGame. When leaving, it copies the controller's transition
+# (+0xee) into LayoutManager_saved_transition while that is 0.
+GameScreen_Deactivate = { at = 0x08397de4, c = "uint32_t GameScreen_Deactivate(void *controller, uint32_t leaving)" }
+# Runs GamesService_StopGame while byte +0xb4 is set, then GamesService_AbortGame. It drops both
+# subscriptions, clears +0xb5 and deactivates the base. Then FUN_08174ba8(layout manager, 1) and
+# FUN_08119a50(1) take back the memory region the game used; what the UI keeps there is
+# unverified.
+GameScreen_StopGame = { at = 0x0811a940, c = "uint32_t GameScreen_StopGame(void *controller, uint32_t leaving)" }
+BrightnessController_HandleEvent = { at = 0x081ec9d4, c = "int BrightnessController_HandleEvent(void *controller, void *event)" }
+BrightnessController_HandleWheel = { at = 0x081ec864, c = "int BrightnessController_HandleWheel(void *controller, void *event)" }
+MenuList_GetRowProperty = { at = 0x08194ecc, c = "int MenuList_GetRowProperty(void *list_model, uint32_t type, uint32_t property, int index, void *out)" }
+MenuList_HandleNotification = { at = 0x08195120 }
+MenuItems_RegisterAll = { at = 0x081951cc, c = "void MenuItems_RegisterAll(void)" }
+SportTimerChosenDispatcher_Activate = { at = 0x0821abc4 }
+MenuList_RestoreState = { at = 0x0827d77c }
+MenuList_SelectRow = { at = 0x0827d1b4 }
+# Fills a ScreenState from a list: ScreenState_top_row from list vtable +0x1a8, ScreenState_row_id
+# and ScreenState_row_offset from the 'prID' and 'dyID' indexed resources (property 0x287) of the
+# current row, and ScreenState_index from the current row index. The counterpart of
+# MenuList_RestoreState.
+MenuList_SaveState = { at = 0x0827d4cc, c = "void MenuList_SaveState(void *state, void *list)" }
+MenuListView_HandleInput = { at = 0x081613fc }
+MenuView_DrawRow = { at = 0x0827c6f4 }
+# BitmapView subclass for menu row icons: a highlighted row (ViewFlags_Highlighted) draws a second
+# bitmap context when it has one; otherwise as BitmapView_Draw.
+MenuRowBitmapView_Draw = { at = 0x081911f8, c = "void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+
+[data]
+PhotosMenuController_vtable = { at = 0x08992760, c = "void *const PhotosMenuController_vtable[]" }
+PhotosMenuScreenController_vtable = { at = 0x0899f3c0, c = "void *const PhotosMenuScreenController_vtable[]" }
+# The Photos menu model, service 0x8400 (FUN_081937d4). Indexed property 0x8403 is the album name,
+# 0x8404 the photo count text.
+PhotosMenuModel_vtable = { at = 0x0899288c, c = "void *const PhotosMenuModel_vtable[]" }
+SportTimerChosenDispatcher_vtable = { at = 0x089a72dc, c = "void *const SportTimerChosenDispatcher_vtable[]" }
+SettingsMenuListScreenController_vtable = { at = 0x089a3ae0, c = "void *const SettingsMenuListScreenController_vtable[]" }
+ExtrasMenuScreenController_vtable = { at = 0x0899cb30, c = "void *const ExtrasMenuScreenController_vtable[]" }
+GamesMenuScreenController_vtable = { at = 0x0899c798, c = "void *const GamesMenuScreenController_vtable[]" }
+# TSilverCntlrTransitionAddon<TCGameScreen>, installed by the TCGameScreen resource factory
+# 0x0811ab10.
+GameScreenController_vtable = { at = 0x0899cc68, c = "void *const GameScreenController_vtable[]" }
+ExtrasMenuController_vtable = { at = 0x0898ad40, c = "void *const ExtrasMenuController_vtable[]" }
+GamesMenuController_vtable = { at = 0x08988dbc, c = "void *const GamesMenuController_vtable[]" }
+SettingsMenuListController_vtable = { at = 0x089a7b28, c = "void *const SettingsMenuListController_vtable[]" }
+MenuList_vtable = { at = 0x08992c60, c = "void *const MenuList_vtable[]" }
+TextMenuRow_vtable = { at = 0x0899b904, c = "void *const TextMenuRow_vtable[]" }
+MenuListModel_vtable = { at = 0x08992c70, c = "void *const MenuListModel_vtable[]" }
+
+[sites]
+# TPhotosMenuCntlr's two ScreenController_action_method slots hold PhotosMenu_DispatchAction.
+# Photos_Action_slot is PhotosMenuScreenController_vtable +0x114, installed by
+# PhotosMenuController_CreateScreen on the controller of every PhotosMenu_Screen push.
+# Photos_SecondaryAction_slot is PhotosMenuController_vtable +0x114, installed by
+# PhotosMenuController_Construct.
+Photos_Action_slot = { at = 0x0899f4d4, kind = "slot" }
+Photos_SecondaryAction_slot = { at = 0x08992874, kind = "slot" }
+# blx r1 (0xe12fff31) to SelectionModel_current_index_method; the handler maps the row to an album.
+PhotosMenu_HiliteAlbum_Index_call = { at = 0x081936cc, kind = "call", in = "PhotosMenu_HandleHiliteAlbum+0x10", to = "SelectionModel_GetCurrentIndex" }
+PhotosMenu_BrowseAlbum_Index_call = { at = 0x08193650, kind = "call", in = "PhotosMenu_HandleBrowseAlbum+0x10", to = "SelectionModel_GetCurrentIndex" }
+PhotosMenu_PlayPause_Index_call = { at = 0x08193560, kind = "call", in = "PhotosMenu_HandlePlayPause+0x10", to = "SelectionModel_GetCurrentIndex" }
+# TSilverMediaListCntlr_Podcasts: screen class vtable 0x089a4cbc +0x114, and the base vtable
+# 0x089a8fc0 +0x114 that the constructor 0x08227c38 installs.
+Podcasts_Action_slot = { at = 0x089a4dd0, kind = "slot" }
+Podcasts_SecondaryAction_slot = { at = 0x089a90d4, kind = "slot" }
+# Screen class vtable +0x130, MediaListController_MapVisibleRow.
+Podcasts_MapVisibleRow_slot = { at = 0x089a4dec, kind = "slot" }
+# The one-word `b MenuItem_SetVisible` thunk that every caller of
+# MenuItem_SetVisible branches to: (item_id, visible).
+MenuItem_SetVisible_branch = { at = 0x0827e3a8, kind = "branch", to = "MenuItem_SetVisible" }
+SettingsMenuListScreenController_Deactivate_slot = { at = 0x089a3bd0, kind = "slot" }
+GamesMenuScreenController_Deactivate_slot = { at = 0x0899c888, kind = "slot" }
+Music_Action_slot = { at = 0x089a940c, kind = "slot" }
+Music_SecondaryAction_slot = { at = 0x089a507c, kind = "slot" }
+# TSilverMainMediaListCntlr_Videos: the controller-factory vtable (VideosMenu_InitController) and the
+# screen-factory vtable; both slots hold VideosMenu_DispatchAction.
+Videos_Action_slot = { at = 0x089a9da8, kind = "slot" }
+Videos_SecondaryAction_slot = { at = 0x089a59b4, kind = "slot" }
+Main_Action_slot = { at = 0x089a4c9c, kind = "slot" }
+Main_SecondaryAction_slot = { at = 0x089a8fa4, kind = "slot" }
+ContextMenuModel_Property_slot = { at = 0x08997648, kind = "slot" }
+ContextMenuModel_IndexedProperty_slot = { at = 0x08997664, kind = "slot" }
+ContextMenu_ScreenActionCompare_call = { at = 0x081de7b0, kind = "call", in = "ContextMenuController_DispatchAction+0xb8", to = "String_CompareCString" }
+Extras_Action_slot = { at = 0x0899cc44, kind = "slot" }
+MenuRowBitmapView_TileBlit_call = { at = 0x0819136c, kind = "call", in = "MenuRowBitmapView_Draw+0x174", to = "GraphicsContext_CopyRect" }
+MenuRowBitmapView_Blit_call = { at = 0x081913b8, kind = "call", in = "MenuRowBitmapView_Draw+0x1c0", to = "GraphicsContext_CopyRect" }
+
+[offsets.MenuRow]
+id = 0x30
+style = 0x60
+visible = 0x64
+title = 0x68
+title_from_model = 0x94
+
+[offsets.ExtrasMenuScreenController]
+screen_definition = 0xb8
+bytes = 0xf4
+
+[offsets.PhotosMenuScreenController]
+screen_definition = 0xb0
+bytes = 0xec
+
+[offsets.MainMediaMenuScreenController]
+screen_definition = 0xc8
+bytes = 0x104
+
+[offsets.SettingsMenuListController]
+# SettingsModel_GetInstance(), stored by the constructor. Settings_HandleAction passes it to
+# SettingsModel_* calls (SettingsModel_ToggleClicker, SettingsModel_NotifyClicker).
+settings_model = 0xb0
+
+[offsets.SettingsMenuListScreenController]
+screen_definition = 0xc0
+bytes = 0xfc
+
+[offsets.MenuList]
+item_blocks = 0x18
+
+[offsets.ContextMenuModel]
+items = 0x18
+remembered_item = 0x30
+
+[offsets.ContextMenuItems]
+bytes = 0x18
+
+[offsets.ContextMenuItem]
+item = 0x0
+action = 0x4
+flags = 0x8
+bytes = 0xc
+
+# Main and Music menu controllers. The highlighted row's preview kind, 1 for music artwork, chosen
+# by the Hilited handlers and before MainMediaMenu_ConfigureLibraryBrowser. ScreenController ends
+# before 0xb0; what follows belongs to each subclass.
+[offsets.MainMediaMenu]
+preview_kind = 0xb0
+# MainMediaMenu_ConfigureLibraryBrowser's cache on the menu controller: valid byte, the arguments at
+# +0xb4..+0xbf, and the grouping method's result, returned without running the methods when the
+# arguments repeat.
+library_cache_valid = 0xb1
+library_cache_result = 0xc0
+
+[constants]
+GamesProperty_CountText = 0x6613
+GamesProperty_SelectedName = 0x6612
+# Indexed, per list row (GamesService_GetIndexedProperty).
+GamesProperty_Name = 0x6604
+GamesProperty_Artwork = 0x6610
+GamesProperty_PlayedText = 0x6614
+MenuRowStyle_ModelLayout = 1
+MenuRowStyle_Text = 2
+MenuRowStyle_Check = 3
+MenuRowStyle_CheckIndented = 4
+MenuRowStyle_Submenu = 5
+MenuRowStyle_TwoLine = 6
+MenuRowStyle_TwoLineSubmenu = 7
+MenuRowStyle_Artwork = 13
+MenuRowStyle_ArtworkSubmenu = 14
+MenuRowStyle_InlineValue = 12
+# SsinInstance_enter_style and _leave_style values, decoded in UI_AnimateInstanceIn and
+# UI_AnimateInstanceOut.
+# The view shows or hides at once.
+InstanceStyle_InPlace = 0
+# The view shows or hides when a 270 ms timer started with the slides ends.
+InstanceStyle_InPlaceAfterSlides = 1
+# Each visible status bar child enters from 240 px above in 310 ms. It leaves 240 px up in 270 ms.
+InstanceStyle_StatusBarFromAbove = 5
+# UI_MoveViewToLayer moves the view into compositor layer 2 without a slide. Sets the
+# LayoutManager byte +0x9f. After 270 ms the view leaves the layer. A leaving view also hides.
+InstanceStyle_StillLayer2 = 12
+# UI_MoveViewToLayer moves the view into compositor layer 1 without a slide. After 270 ms the view
+# leaves the layer. A leaving view also hides.
+InstanceStyle_StillLayer1 = 13
+# ResourceScreenController_show_reason values.
+ShowReason_Push = 0
+ShowReason_Return = 1
+ShowReason_Switch = 2
+# MainMediaMenu_ConfigureLibraryBrowser selectors: Artists runs MediaBrowser_BuildArtists, Albums
+# MediaBrowser_BuildAlbums; Artist sorts through LibraryBrowser_SetArtistSort.
+LibraryGrouping_Songs = 1
+# MainMediaMenu_HandlePodcastsSelected passes GameMediaKind_Podcast; LibraryBrowser_build_podcasts_method
+# counts the podcast rows.
+LibraryGrouping_Podcasts = 2
+LibraryGrouping_Artists = 4
+LibraryGrouping_Albums = 5
+LibraryGrouping_Genres = 6
+LibraryGrouping_Composers = 7
+LibrarySort_Title = 1
+LibrarySort_Artist = 2
+LibrarySort_Album = 3
+LibrarySort_Genre = 4
+LibrarySort_Composer = 5
+
+[resources]
+Menu_Checked_Bitmap = 0x0dad0c08
+Menu_CheckedSelected_Bitmap = 0x0dad0c09
+Menu_Playing_Bitmap = 0x0dad072c
+Menu_PlayingSelected_Bitmap = 0x0dad072d
+Menu_Chevron_Bitmap = 0x0dad0125
+SettingsList_Template = 0x0dad01b2
+SettingsList_View = 0x0dad01b3
+Settings_DateTime_NumericDay = 0x0dad0607
+Settings_DateTime_Preivew_NumericDay = 0x0dad061e
+Settings_Legal_Template = 0x0dad0041
+# Extras > Games: the TCGamesMenu list and the TCGameScreen it pushes for a chosen game.
+Games_Menu_Screen = 0x0dad065c
+Games_Menu_Layout = 0x0dad065d
+Game_Screen = 0x0dad065e
+Game_Screen_Layout = 0x0dad065f
+Game_Running_Layout = 0x0dad0664
+GamesMenu_Title_String = 0x0dad063d
+GamesMenu_NoGames_String = 0x0dad063e
+GamesMenu_OneGame_String = 0x0dad063f
+GamesMenu_GameCount_String = 0x0dad0640
+GamesMenu_NeverPlayed_String = 0x0dad0641
+GamesMenu_PlayedOnce_String = 0x0dad0642
+GamesMenu_PlayedTimes_String = 0x0dad0643
+# The Extras layout shown while the Games row is highlighted and its pane: a template of its own
+# (every Extras row has one), a fixed 142 x 87 picture and a caption bound to GamesProperty_CountText.
+ExtrasMenu_Games_Layout = 0x0dad01dc
+# The other Extras row layouts with their own pane templates and pictures (identified by the art):
+# Alarms, an alarm clock with three hidden time texts; Contacts, a book with a caption; Calendars,
+# a calendar page with the day and month over it plus a second template for the title line and
+# caption; Notes, a notepad with a caption.
+ExtrasMenu_Alarms_Layout = 0x0dad01d7
+ExtrasMenu_Contacts_Layout = 0x0dad01dd
+ExtrasMenu_Calendars_Layout = 0x0dad01e0
+ExtrasMenu_Notes_Layout = 0x0dad01e5
+# Lock: the picture is drawn by the screen-lock service (Service_ScreenLock property 0x579e), the
+# caption is its property 0x579d, each in a template of its own.
+ExtrasMenu_Lock_Layout = 0x0dad01e8
+# Clocks: a live analog clock over a 4-bit overlay on the backdrop, the city and region strings and
+# the date line from the world-clock service.
+ExtrasMenu_Clocks_Layout = 0x0dad01f0
+# Main > Videos (TSilverMainMediaListCntlr_Videos): rows, the default layout and the Movies row
+# layout. Music and Videos rows share one pane template, a 119 x 119 picture with a caption and two
+# hidden detail lines; each row layout's VCvs rebinds the picture and caption.
+VideosMenu_Screen = 0x0dad0816
+VideosMenu_Items = 0x00000033
+VideosMenu_Movies_Item = 0x0dad0817
+VideosMenu_Rentals_Item = 0x0dad0818
+VideosMenu_TVShows_Item = 0x0dad0819
+VideosMenu_MusicVideos_Item = 0x0dad081a
+VideosMenu_VideoPlaylists_Item = 0x0dad081b
+VideosMenu_Settings_Item = 0x0dad081c
+VideosMenu_Layout = 0x0dad081d
+VideosMenu_Movies_Layout = 0x0dad0820
+MusicMenu_Layout = 0x0dad07d5
+MusicMenu_Songs_Layout = 0x0dad07dc
+# The Main menu's Radio row layout and its own pane template (Main rows do not share one): a radio
+# picture, the frequency text from the radio service and a small badge left of it.
+MainMenus_Main_Radio_Layout = 0x0dad0799
+MainMenu_Items = 0x0000001a
+MusicMenu_Items = 0x0000001b
+MainMenus_Main_Screen = 0x0dad076e
+MainMenus_Main_Layout = 0x0dad0798
+# Main menu row layouts of MainMenus_Main_Screen (LayoutKind_SplitList).
+MainMenus_Main_Screen_NikePlus = 0x0dad079c
+MainMenus_Main_Screen_Speakers = 0x0dad07a1
+MainMenus_Main_Screen_VoiceMemos = 0x0dad07a4
+MainMenus_Main_Screen_Shuffle = 0x0dad07c1
+MainMenus_Main_Screen_Backlight = 0x0dad07c2
+MainMenus_Main_Screen_Sleep = 0x0dad07c3
+# The panes of those layouts. VoiceMemoIcon and the PreviewArea templates use style 12 beside a
+# LayoutKind_Menu layout. SpeakersIcon_Template adds enter 7 and leave 15 beside a
+# LayoutKind_FullScreen layout. The NikePlus templates have no View or TMLT resource.
+VoiceMemoIcon_Template = 0x0dad01f6
+SpeakersIcon_Template = 0x0dad07a2
+PreviewArea_MainMenu_Shuffle_Template = 0x0dad074a
+PreviewArea_MainMenu_Backlight_Template = 0x0dad074f
+PreviewArea_MainMenu_Sleep_Template = 0x0dad0754
+NikePlus_Swoosh_Icon_Template = 0x0dad079d
+NikePlus_Apple_Icon_Template = 0x0dad079f
+NikePlusBackground_Template = 0x0dad01f9
+MainMenus_Music_Screen = 0x0dad07c8
+ContextMenu_Screen = 0x0dad01c9
+ContextMenu_Layout = 0x0dad01ca
+ContextMenu_Items = 0x00000001
+ContextMenu_Item = 0x0dad01cb
+ContextMenu_StartGenius_String = 0x0dad0117
+ContextMenu_BrowseArtist_String = 0x0dad0118
+ContextMenu_BrowseAlbum_String = 0x0dad0119
+ContextMenu_BrowseCompilation_String = 0x0dad011a
+ContextMenu_AddToOnTheGo_String = 0x0dad011b
+ContextMenu_RemoveFromOnTheGo_String = 0x0dad011c
+ContextMenu_Cancel_String = 0x0dad011d
+ContextMenu_Title_String = 0x0dad011e
+ExtrasMenu_Screen = 0x0dad01cc
+ExtrasMenu_Layout = 0x0dad01d6
+ExtrasMenu_Stopwatch_Layout = 0x0dad01ed
+MainMenu_Music_Item = 0x0dad076f
+MainMenu_CoverFlow_Item = 0x0dad0770
+MainMenu_GeniusMixes_Item = 0x0dad0771
+MainMenu_Playlists_Item = 0x0dad0772
+MainMenu_Artists_Item = 0x0dad0773
+MainMenu_Albums_Item = 0x0dad0774
+MainMenu_Compilations_Item = 0x0dad0775
+MainMenu_Songs_Item = 0x0dad0776
+MainMenu_Radio_Item = 0x0dad0792
+MainMenu_Genres_Item = 0x0dad0777
+MainMenu_Composers_Item = 0x0dad0778
+MainMenu_Audiobooks_Item = 0x0dad0779
+MainMenu_Search_Item = 0x0dad077a
+MainMenu_Photos_Item = 0x0dad0781
+MainMenu_Podcasts_Item = 0x0dad0784
+MainMenu_iTunesU_Item = 0x0dad0785
+MainMenu_Videos_Item = 0x0dad077b
+MainMenu_VideoPlaylists_Item = 0x0dad077c
+MainMenu_Movies_Item = 0x0dad077d
+MainMenu_TVShows_Item = 0x0dad077e
+MainMenu_MusicVideos_Item = 0x0dad077f
+MainMenu_Rentals_Item = 0x0dad0780
+MainMenu_Extras_Item = 0x0dad0786
+MainMenu_Clocks_Item = 0x0dad0787
+MainMenu_Alarms_Item = 0x0dad0788
+MainMenu_Calendars_Item = 0x0dad0789
+MainMenu_Contacts_Item = 0x0dad078a
+MainMenu_Games_Item = 0x0dad078b
+MainMenu_Notes_Item = 0x0dad078c
+MainMenu_ScreenLock_Item = 0x0dad078d
+MainMenu_Stopwatch_Item = 0x0dad078e
+MainMenu_ShuffleSongs_Item = 0x0dad0794
+MainMenu_Sleep_Item = 0x0dad0796
+MusicMenu_CoverFlow_Item = 0x0dad07c9
+MusicMenu_GeniusMixes_Item = 0x0dad07ca
+MusicMenu_Playlists_Item = 0x0dad07cb
+MusicMenu_Artists_Item = 0x0dad07cc
+MusicMenu_Albums_Item = 0x0dad07cd
+MusicMenu_Compilations_Item = 0x0dad07ce
+MusicMenu_Songs_Item = 0x0dad07cf
+MusicMenu_Radio_Item = 0x0dad07d0
+MusicMenu_Genres_Item = 0x0dad07d1
+MusicMenu_Composers_Item = 0x0dad07d2
+MusicMenu_Audiobooks_Item = 0x0dad07d3
+MusicMenu_Search_Item = 0x0dad07d4
+ExtrasMenu_Clocks_Item = 0x0dad01cd
+ExtrasMenu_Calendars_Item = 0x0dad01ce
+ExtrasMenu_Contacts_Item = 0x0dad01cf
+ExtrasMenu_Alarms_Item = 0x0dad01d0
+ExtrasMenu_Games_Item = 0x0dad01d1
+ExtrasMenu_Notes_Item = 0x0dad01d2
+ExtrasMenu_ScreenLock_Item = 0x0dad01d3
+ExtrasMenu_Stopwatch_Item = 0x0dad01d4
+ExtrasMenu_Items = 0x00000002

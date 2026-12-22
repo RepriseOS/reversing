@@ -1,0 +1,859 @@
+# Startup, heap, files, preferences, clock and synchronisation.
+
+[functions]
+Heap_AllocateZeroed = { at = 0x0805232c, c = "void *Heap_AllocateZeroed(uint32_t byte_count)" }
+Heap_Free = { at = 0x080521c0, c = "void Heap_Free(void *allocation)" }
+# Heap_Free unless allocation is null; TrackData_FreeRecordIndex calls it.
+Heap_FreeIfSet = { at = 0x0803e69c, c = "void Heap_FreeIfSet(void *allocation)" }
+# MainHeap blocks carry a tag: Heap_Allocate and Heap_AllocateZeroed 4, Runtime_Malloc 1.
+# Heap_Allocate leaves the block unzeroed.
+Heap_Allocate = { at = 0x08052324, c = "void *Heap_Allocate(uint32_t byte_count)" }
+Heap_AllocateWithTag = { at = 0x080e085c, c = "void *Heap_AllocateWithTag(uint32_t byte_count, uint32_t tag)" }
+# Heap_Free (tag 4), Runtime_Free (tag 1) and HeapBuffer_Destroy branch to it. It passes MainHeap,
+# allocation and tag to FUN_08192ec8, which does not read the tag and aborts on a block header that
+# is 0 or has bit 0 set. Runtime_Realloc frees a moved block through FUN_08192ec8 directly, as do
+# Bitmap_ReleaseOwnedPixels and a few others with their own heap pointer.
+Heap_FreeWithTag = { at = 0x080dcb50, c = "void Heap_FreeWithTag(void *allocation, uint32_t tag)" }
+Runtime_Malloc = { at = 0x08023ed4, c = "void *Runtime_Malloc(uint32_t byte_count)" }
+Runtime_Free = { at = 0x08023ef0, c = "void Runtime_Free(void *allocation)" }
+# Runtime_Free for byte_count 0, Runtime_Malloc for a null allocation.
+Runtime_Realloc = { at = 0x08023f14, c = "void *Runtime_Realloc(void *allocation, uint32_t byte_count)" }
+Runtime_OperatorNew = { at = 0x082a17e0, c = "void *Runtime_OperatorNew(uint32_t byte_count)" }
+# Heap_FreeWithTag(allocation, 2) unless null.
+Runtime_OperatorDelete = { at = 0x082a1730, c = "void Runtime_OperatorDelete(void *allocation)" }
+# Runtime_OperatorNew; on null calls the runtime error hook FUN_0825d448(3) and returns null.
+Runtime_OperatorNewChecked = { at = 0x0825d5fc, c = "void *Runtime_OperatorNewChecked(uint32_t byte_count)" }
+Mutex_Lock = { at = 0x08258b34, c = "int Mutex_Lock(void *mutex)" }
+Mutex_Unlock = { at = 0x08258b38, c = "int Mutex_Unlock(void *mutex)" }
+Mutex_Init = { at = 0x08258b3c, c = "void *Mutex_Init(void *mutex)" }
+# Sets the attribute type to 2 (recursive: the lock counts an owner's relocks at +0x12) and
+# builds the 'MUTX' object; the status goes to mutex +0x18. 0x08258774 is the type-0 variant.
+Mutex_InitRecursiveCore = { at = 0x08258afc, c = "void Mutex_InitRecursiveCore(void *mutex, void *attributes)" }
+# A Lock is {handle, word}; the handle points at an RTXC resource number. Init gets the handle
+# from 0x0804b878 (kernel queue 1 through service 0xd). Acquire and Release run
+# Kernel_LockResource and Kernel_UnlockResource on that resource, so a Lock is recursive and
+# follows KernelResource_inherit. Destroy frees it. Acquire and Release do nothing while the handle
+# or the resource number is 0.
+Lock_Init = { at = 0x08069668, c = "void Lock_Init(void *lock)" }
+Lock_Acquire = { at = 0x08074788, c = "void Lock_Acquire(void *lock)" }
+Lock_Release = { at = 0x08074864, c = "void Lock_Release(void *lock)" }
+Lock_Destroy = { at = 0x08074814, c = "void Lock_Destroy(void *lock)" }
+# Element count of a {begin, end, capacity} vector of 4-byte elements.
+U32Vector_Size = { at = 0x083ce718, c = "uint32_t U32Vector_Size(const void *vector)" }
+HoldSwitch_GetLogicalState = { at = 0x0807c010, c = "int HoldSwitch_GetLogicalState(void)" }
+HoldSwitch_ReadHardwareBit = { at = 0x082dc010, c = "int HoldSwitch_ReadHardwareBit(uint32_t *out_raw_bit)" }
+Platform_InitMicrosecondCounter = { at = 0x083619c4, c = "int Platform_InitMicrosecondCounter(void)" }
+SystemUI_HandleHoldChange = { at = 0x08108c14, c = "void SystemUI_HandleHoldChange(void *system, int locked)" }
+Platform_HasRegionalVolumeLimit = { at = 0x0804b17c }
+File_OpenLegacyPath = { at = 0x0804f784, c = "int File_OpenLegacyPath(void *path, uint32_t fork, int mode, void **out_handle)" }
+# Fills a 0x48-byte stat block for a legacy path; +8 is the modification time from the volume's
+# vtable +0x6c (create, modify, access), as DateTime_ToUnixSeconds.
+File_GetStat = { at = 0x0804fa34, c = "int File_GetStat(void *path, void *stat, uint16_t *out)" }
+# Volume vtable +0x6c of the FAT and HFS+ drivers: creation, modification and access times of a
+# path as broken-down dates. FAT reads the directory entry's create, write and access fields
+# (DateTime_FromFat); HFS+ reads the catalog record's createDate and contentModDate, the latter
+# for both modify and access (DateTime_FromHfs).
+FatVolume_GetTimes = { at = 0x081b2668 }
+HfsVolume_GetTimes = { at = 0x081b4070 }
+# Sector transfers. With the LBA48 byte at drive +0x28 set they use the EXT commands; without it a
+# transfer ending past LBA 0x10000000 returns 0x20. With the byte at drive +0x29 set, a
+# 4-byte-aligned buffer and 2 or more sectors they go by DMA through ATA_SetupDma in runs of up to
+# 0x100 sectors, otherwise by PIO in runs of 0x100 (0x10000 with LBA48). Read: 0xc8/0x25 DMA,
+# 0x20/0x24 PIO; write: 0xca/0x35, 0x30/0x34.
+ATA_ReadSectors = { at = 0x08362f1c, c = "int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer)" }
+ATA_WriteSectors = { at = 0x083638ec, c = "int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer)" }
+# ATA_DriverTable +0: pulses bit 0 of the controller word at 0x38700000 (set,
+# Scheduler_YieldOrDelay(10), clear, Scheduler_YieldOrDelay(10)), runs ATA_ResetDrive, sets bit 0
+# again and writes 0x40 to 0x38700018. Returns 0.
+ATA_Init = { at = 0x08362c94, c = "int ATA_Init(void)" }
+# ATA_DriverTable +0x30. Sets bit 0 of 0x3870000c, drives GPIO 0x52 low, Scheduler_YieldOrDelay(50),
+# drives it high again, then clears the bit.
+ATA_ResetDrive = { at = 0x08362a30, c = "void ATA_ResetDrive(void)" }
+# ATA_DriverTable +4. Finds the drive for unit; 5 when none, 0xe when ATADrive_open is set. Calls
+# 0x082b3754(1) (close through ATA_DriverTable +8, then the power method +0x24 with 1), sets the PIO
+# timing (0x080d1108) and waits through ATA_WaitNotBusy for up to 10000 ms
+# (ATA_Open_WaitNotBusy_call). Any answer other than 3 returns 0x5b with ATADrive_open left clear;
+# ATA_ReadSectors then returns 7 until an ATA_Open succeeds. Then IDENTIFY (0x08362a80, into
+# ATA_Identify), SMART and SET FEATURES. A failed timing or IDENTIFY step returns its error with
+# ATADrive_open cleared. On success it sets ATADrive_open and stores the drive in *out_drive.
+ATA_Open = { at = 0x08362d18, c = "int ATA_Open(uint32_t unit, void **out_drive)" }
+# ATA_DriverTable +0x20: sends STANDBY IMMEDIATE (0xe0) to the drive. With reopen nonzero it
+# sends it only while Disk_GetPowerState reports power, around its own ATA_Open and close.
+# Returns 0 without a drive.
+ATA_Standby = { at = 0x083637d8, c = "int ATA_Standby(int reopen)" }
+# Polls the status register (ATARegisters_status of ATADrive_registers) through ATA_ReadRegister
+# until BSY clears or milliseconds pass (timer E at 1 MHz), calling Scheduler_YieldOrDelay(10) per
+# poll once 10 ms have passed. Returns 2
+# when ERR is set (tested before BSY, so a bus reading 0xff fails at once), 1 on timeout, 4 with
+# DRQ set, else 3. DRDY goes untested.
+ATA_WaitNotBusy = { at = 0x080ccd48, c = "int ATA_WaitNotBusy(void *drive, uint32_t milliseconds)" }
+# A PIO register read: waits for bit 1 of 0x38700078, reads reg once to start the bus cycle, waits
+# for bit 0 and stores the latched byte from 0x3870007c in *out_value. Returns 0.
+ATA_ReadRegister = { at = 0x080b07e4, c = "int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value)" }
+# Programs one DMA run on the ATA controller at 0x38700000: buffer & 0x7fffffff to +0x3c and
+# sectors x 0x200 to +0x40 for a read, +0x44 and +0x48 for a write. Both callers pass mode 0.
+ATA_SetupDma = { at = 0x0808748c, c = "void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, int mode)" }
+# A FAT date and time word as broken-down fields: seconds = 2 x (time & 0x1f); no time zone.
+DateTime_FromFat = { at = 0x0809f90c, c = "void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out)" }
+# HFS+ seconds since 1904 as broken-down fields; with local set and RTC_GetZoneOffsets returning 1
+# it adds 60 x (zone + DST minutes).
+DateTime_FromHfs = { at = 0x0809fb30, c = "void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local)" }
+# Broken-down fields as seconds since 1970 counted from those fields with no time zone; 0 for a
+# date before 1970-01-01.
+DateTime_ToUnixSeconds = { at = 0x08088dfc, c = "int DateTime_ToUnixSeconds(const void *date, int unused)" }
+# Broken-down fields as HFS+ seconds since 1904 (DateTime_ToUnixSeconds plus 2082844800); with local
+# set and RTC_GetZoneOffsets returning 1 it subtracts 60 x (zone + DST minutes), giving UTC.
+# MediaItem_RecordPlay and MediaItem_RecordSkip call it.
+DateTime_ToHfsSeconds = { at = 0x0809ff40, c = "uint32_t DateTime_ToHfsSeconds(const void *date, int local)" }
+# File_GetStat modification time of iPod_Control/iTunes/iTunesDB. The saved Genius playlist reader
+# and writer use it, minus 3600 x (zone + DST minutes) on an HFS+ volume when RTC_GetZoneOffsets
+# returns 1.
+ITunesDB_GetFileTime = { at = 0x080471ac, c = "uint32_t ITunesDB_GetFileTime(void)" }
+File_ReadLegacyHandle = { at = 0x0804f838, c = "int File_ReadLegacyHandle(void *handle, void *buffer, uint32_t bytes, uint32_t flags, uint32_t *out_read)" }
+File_WriteLegacyHandle = { at = 0x0804ff68, c = "int File_WriteLegacyHandle(void *handle, const void *buffer, uint32_t bytes, uint32_t flags, uint32_t *out_written)" }
+File_CloseLegacyHandle = { at = 0x0804f6e4, c = "int File_CloseLegacyHandle(void *handle)" }
+File_SeekLegacyHandle = { at = 0x0804f88c, c = "int File_SeekLegacyHandle(void *handle, uint64_t offset)" }
+# What File_SeekLegacyHandle wraps: returns a native status, 0 on success.
+File_SeekLegacyHandle64 = { at = 0x0826f1b0, c = "int File_SeekLegacyHandle64(void *handle, int64_t offset, int whence)" }
+File_GetLegacyHandleSize = { at = 0x0829be28, c = "int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes)" }
+BufferedFile_GetPosition = { at = 0x08037f98, c = "int BufferedFile_GetPosition(void *file, uint64_t *position)" }
+Preferences_LoadFile = { at = 0x0809c69c, c = "void Preferences_LoadFile(void *preferences)" }
+Preferences_LoadAndMigrate = { at = 0x080587f4 }
+Startup_CopyImageToRuntimeRegions = { at = 0x22004700 }
+Platform_ImportBootSysInfo = { at = 0x08360668 }
+Platform_GetImportedSysInfo = { at = 0x08360620 }
+Platform_GetHeapRegion = { at = 0x0804b448 }
+Memory_InitPlatformHeapBounds = { at = 0x0806bf34 }
+System_CreateAndStartConfiguredTasks = { at = 0x0805d5f4 }
+# Returns at once unless PreferencesFile_dirty is set. When the check 0x08082c88 of
+# iPod_Control\Device\Preferences answers 0 it first creates iPod_Control (and, while the byte at
+# 0x089d37e8 is set, iPod_Control\iTunes and its firsttime file) and iPod_Control\Device with
+# Directory_CreateWithParents, returning on a failure. It writes a heap copy of the 0xb90 bytes
+# from +4 whose word +8 is Volume_Get's vtable +0x5c answer. It clears PreferencesFile_dirty once
+# File_OpenLegacyPath succeeds, whatever File_WriteLegacyHandle answers. It takes no disk hold and
+# no lock and reads no other dirty flag.
+Preferences_FlushIfDirty = { at = 0x08063760, c = "void Preferences_FlushIfDirty(void *preferences)" }
+Preferences_MarkDirty = { at = 0x080537bc, c = "void Preferences_MarkDirty(void *preferences)" }
+# PreferencesFile_play_counts_dirty. Mark runs from MediaList_HandleTrackDataEvent for 'mtri'
+# notifications (SongRecord_PostChanged and others) whose field mask covers play count, last played,
+# rating, skip count or last skipped, for every 'mtbt' (bookmark) notification, and from
+# FUN_08266764.
+Preferences_MarkPlayCountsDirty = { at = 0x080537c8, c = "void Preferences_MarkPlayCountsDirty(void *preferences)" }
+Preferences_GetPlayCountsDirty = { at = 0x08060604, c = "uint8_t Preferences_GetPlayCountsDirty(void *preferences)" }
+Preferences_ClearPlayCountsDirty = { at = 0x08059a60, c = "void Preferences_ClearPlayCountsDirty(void *preferences)" }
+Preferences_SetClickerRoute = { at = 0x0805bef0, c = "void Preferences_SetClickerRoute(void *browser, uint32_t route)" }
+Preferences_GetClickerRoute = { at = 0x080465fc, c = "uint32_t Preferences_GetClickerRoute(void *browser)" }
+# PreferencesService_SetResource's Preference_Shuffle store. mode 0 off, 1 songs, 2 albums.
+# PreferencesFile_shuffle becomes mode != 0 and PreferencesFile_shuffle_albums mode == 2. When either
+# changes it runs Preferences_MarkDirty. Then, unless MediaPlayer_IsStopped, it calls
+# MediaPlayer_SetPlaybackOrder(player, 3) and tail-calls MediaPlayer_vtable +0x88 (0x08172f34, which
+# recomputes the current index and rebuilds the artwork).
+Preferences_SetShuffleMode = { at = 0x0805c7dc, c = "void Preferences_SetShuffleMode(void *browser, uint32_t mode)" }
+# 0 off, 1 songs, 2 albums. MediaPlayer_ResolveShuffleFlags and PreferencesService_SyncFromFile read it.
+Preferences_GetShuffleMode = { at = 0x08049f28, c = "uint32_t Preferences_GetShuffleMode(void *browser)" }
+# The Preference_Repeat store. mode 0 off, 1 one, 2 all. PreferencesFile_repeat holds one and all
+# swapped. On a change it stores the value. Unless MediaPlayer_IsStopped it runs
+# MediaPlayer_SetRepeatMode(player, 3). Then it marks PreferencesFile_dirty.
+Preferences_SetRepeatMode = { at = 0x0805c700, c = "void Preferences_SetRepeatMode(void *browser, uint32_t mode)" }
+# 0 off, 1 one, 2 all. MediaPlayer_SetRepeatMode mode 3 and PreferencesService_SyncFromFile read it.
+Preferences_GetRepeatMode = { at = 0x08049c14, c = "uint32_t Preferences_GetRepeatMode(void *browser)" }
+# The Preference_SortBy store. It stores PreferencesFile_sort_by and runs Preferences_MarkDirty when
+# the value changes. Returns 0.
+Preferences_SetSortBy = { at = 0x0805c02c, c = "int Preferences_SetSortBy(void *browser, uint32_t index)" }
+Preferences_GetSortBy = { at = 0x08046c7c, c = "uint32_t Preferences_GetSortBy(void *browser)" }
+# The Preference_SoundCheck store. On a change it stores PreferencesFile_sound_check and calls
+# 0x080b3cc4. That calls MediaPlayer_vtable +0xc0 with the new state. Then it marks
+# PreferencesFile_dirty.
+Preferences_SetSoundCheck = { at = 0x0805cbbc, c = "void Preferences_SetSoundCheck(void *browser, uint32_t enabled)" }
+# The Preference_BacklightTimer store. It stores PreferencesFile_backlight_timer and marks
+# PreferencesFile_dirty when the value changes.
+Preferences_SetBacklightTimer = { at = 0x0805bf94, c = "void Preferences_SetBacklightTimer(void *browser, int32_t index)" }
+# The Preference_Brightness store. It stores PreferencesFile_brightness and marks
+# PreferencesFile_dirty when the value changes.
+Preferences_SetBrightness = { at = 0x0805bfb0, c = "void Preferences_SetBrightness(void *browser, uint32_t brightness)" }
+# The store Volume_SetLimit calls. It stores PreferencesFile_volume_limit and marks PreferencesFile_dirty
+# when the value changes.
+Preferences_SetVolumeLimit = { at = 0x0805cec4, c = "void Preferences_SetVolumeLimit(void *browser, uint32_t limit)" }
+# It stores PreferencesFile_time_flags and marks PreferencesFile_dirty when the value changes.
+Preferences_SetTimeFlags = { at = 0x0805bfe8, c = "void Preferences_SetTimeFlags(void *browser, uint32_t flags)" }
+# The Preference_AudiobookSpeed store. When speed differs from PreferencesFile_audiobook_speed it
+# stores it and runs Preferences_MarkDirty. Then it tail-calls MediaPlayer_vtable +0x90 with 0xff
+# for -1, 1 for 1 and 0 for any other value.
+Preferences_SetAudiobookSpeed = { at = 0x0805bf18, c = "void Preferences_SetAudiobookSpeed(void *browser, int speed)" }
+PreferencesService_Get = { at = 0x08167a54, c = "void *PreferencesService_Get(void)" }
+# Preference_60BC through Preferences_get_method, as uint16.
+PreferencesService_Get60BC = { at = 0x08168574, c = "uint32_t PreferencesService_Get60BC(void *service)" }
+# Preferences_get_typed_method of Preference_Brightness as PreferenceType_Uint32: the 0..100
+# Settings > Brightness value.
+PreferencesService_GetBrightness = { at = 0x0816790c, c = "uint32_t PreferencesService_GetBrightness(void *service)" }
+# Stores Preference_Brightness through Preferences_set_typed_method as PreferenceType_Uint32 and
+# sends three notifications through Model_notify_method. SettingsModel_AdjustBrightness and
+# App_StoreBrightness call it.
+PreferencesService_SetBrightness = { at = 0x08167934, c = "void PreferencesService_SetBrightness(void *service, uint32_t brightness)" }
+# Preferences_get_method(service, Preference_SortBy, Service_Preferences) as uint16: SortBy_First
+# or SortBy_Last. Its only caller is ContactsModel_ApplySortPreference.
+PreferencesService_GetSortBy = { at = 0x081684fc, c = "uint32_t PreferencesService_GetSortBy(void *service)" }
+# Sets the menu bit of a 0x8214..0x823f menu-item preference when visible is nonzero, else clears
+# it. 0x080c73c4 gives the bit. 0x080d7228 answers group 1 for 0x8237 and 0x823f and group 0 for
+# every other id. Group 0 is PreferencesFile_main_menu_items and group 1
+# PreferencesFile_main_menu_items_group1. It marks PreferencesFile_dirty on a change.
+# SettingsModel_ResetMainMenu calls it. SettingsModel_ToggleMainMenuItem tail-calls it.
+# PreferencesService_SetResource calls it for 0x8214, 0x8215, 0x8218..0x821f and 0x8221..0x8237
+# except 0x8225..0x8227, 0x822b, 0x822d and 0x8234.
+PreferencesService_SetMenuItemVisible = { at = 0x08167f40, c = "void PreferencesService_SetMenuItemVisible(void *service, uint32_t preference, int visible)" }
+File_DeleteLegacyPath = { at = 0x0804f99c, c = "int File_DeleteLegacyPath(void *path)" }
+Runtime_Abort = { at = 0x0802606c, c = "void Runtime_Abort(void)" }
+# Writes "CPU exception handler" through swi 0x123456 (r0 = 4, r1 = the string) and branches to
+# ResetSocAndWait.
+Runtime_Panic = { at = 0x0803930c, c = "void Runtime_Panic(void)" }
+Runtime_ReportUncaughtException = { at = 0x0825de34, c = "void Runtime_ReportUncaughtException(int kind, const char *what)" }
+DirectoryIterator_Init = { at = 0x081e57dc, c = "struct DirectoryIterator *DirectoryIterator_Init(struct DirectoryIterator *iterator, const char *path, uint8_t recursive, uint32_t volume)" }
+DirectoryIterator_Next = { at = 0x081e54e8, c = "int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath *path, uint8_t *is_directory)" }
+DirectoryIterator_Destroy = { at = 0x081e5928, c = "void DirectoryIterator_Destroy(struct DirectoryIterator *iterator)" }
+Directory_CreateWithParents = { at = 0x08090840, c = "int Directory_CreateWithParents(const char *path, uint32_t volume)" }
+NativePath_InitEmpty = { at = 0x0826fcc4, c = "struct NativePath *NativePath_InitEmpty(struct NativePath *path)" }
+NativePath_Destroy = { at = 0x0826fcf4, c = "struct NativePath *NativePath_Destroy(struct NativePath *path)" }
+NativePath_InitFromString = { at = 0x0826fc94, c = "struct NativePath *NativePath_InitFromString(struct NativePath *path, const struct NativeString *string)" }
+# The destination path holds a name inside the source's parent; GameFileService_PerformRename passes one.
+File_RenameNativePaths = { at = 0x080e9d4c, c = "int File_RenameNativePaths(struct NativePath *source, struct NativePath *destination, uint32_t volume)" }
+# Allocates a kernel task through Kernel_AllocateTask, stack_bytes of stack and the 0x44-byte
+# ThreadRecord through Heap_AllocateWithTag(bytes, 0), copies up to 0x31 bytes of name and stores
+# entry and argument. priority_class 0..8 maps through Thread_PriorityForClass. It defines the
+# task through 0x22003cb8, which paints the stack and then issues kernel service 0x16. It stores
+# the record (service 0x29), adds task and name to a 0x50-entry name table and starts the task
+# (service 0x15). It does not test for a 0 task number. The kernel starts the task at 0x0809c67c,
+# which tail-calls entry with ThreadRecord_context. The start frame's lr is 0xeeeeee00 + task
+# number, so entry must not return. Its only caller is Process_Spawn's start helper 0x0806f320.
+Thread_Create = { at = 0x0804b4f4, c = "void *Thread_Create(void (*entry)(void *argument), uint32_t priority_class, uint32_t stack_bytes, void *argument, const char *name)" }
+# Stores context at ThreadRecord_context of the calling task's ThreadRecord.
+Thread_SetContext = { at = 0x0804ba24, c = "void Thread_SetContext(void *context)" }
+# Stores {task, name} in the first Thread_names entry holding task or 0, without a lock. Returns 0
+# when all 0x50 are used.
+Thread_RegisterName = { at = 0x08058460, c = "int Thread_RegisterName(uint32_t task, const char *name)" }
+# NULL while the byte at 0x089d2e94 is clear. Otherwise ThreadRecord_context of the calling task.
+# When that is NULL on a task with a ThreadRecord, it makes a context through 0x080560c0 and reads
+# it again. 0x080560c0 also stores MessageQueue_Create(100) at ProcessRecord_queue.
+Process_GetCurrentContext = { at = 0x08089610, c = "void *Process_GetCurrentContext(void)" }
+# ProcessHandle_record of Process_GetCurrentContext, NULL without a context.
+Process_GetCurrent = { at = 0x080c09f4, c = "void *Process_GetCurrent(void)" }
+# Allocates MessageQueue_bytes + entries x MessageNode_bytes (heap tag 10) and puts the nodes on
+# MessageQueue_free_nodes.
+MessageQueue_Create = { at = 0x0806f244, c = "void *MessageQueue_Create(int32_t entries)" }
+# Takes a node from source's free list and links it with message onto destination's message list,
+# then signals destination. With none free it waits when wait_for_node is set and returns 1
+# otherwise. synchronous blocks until the receiver runs MessageQueue_ReleaseNode. With synchronous
+# 0, drop_when_pending returns the node to source and gives 1 when destination already holds
+# messages. Returns 0 when sent. The node carries the message pointer, not a copy.
+MessageQueue_Send = { at = 0x08093d34, c = "int MessageQueue_Send(void *source, void *destination, void *message, int wait_for_node, int synchronous, int drop_when_pending)" }
+# Blocks until queue holds a message and returns it in out[1], with MessageNode_time_us in out[0];
+# *out_node is the node of a synchronous send, else 0. It releases and skips nodes whose
+# MessageNode_used byte is 0.
+MessageQueue_ReceiveWait = { at = 0x0806f4ac, c = "int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node)" }
+# MessageQueue_ReceiveWait that returns 2 when the queue is empty.
+MessageQueue_TryReceive = { at = 0x080747b8, c = "int MessageQueue_TryReceive(void *queue, void *out, void **out_node)" }
+# Returns node to its queue's free list and wakes a sender blocked in a synchronous
+# MessageQueue_Send.
+MessageQueue_ReleaseNode = { at = 0x080e2b38, c = "int MessageQueue_ReleaseNode(void *node)" }
+# Calls match(node, argument) on each used node of queue under its lock until one returns nonzero;
+# returns 1 then.
+MessageQueue_FindPending = { at = 0x0809bde8, c = "int MessageQueue_FindPending(void *queue, int (*match)(void *node, void *argument), void *argument)" }
+# Creates a 0x20-entry message queue at 0x089d2940, which TimeManager_Run sends from. It also
+# creates the list lock at 0x089d2954 with the condition 0x08a18d64 and the semaphore at
+# 0x089d294c. Then it starts the "TimeManager" task (priority 0x20, queue 5).
+TimeManager_Init = { at = 0x080b3100 }
+# Takes the timers whose EventTimer_deadline_us has passed off the list at 0x089d293c. It calls
+# EventTimer_callback when set; otherwise it sends the timer to EventTimer_port. It then waits on
+# the semaphore at 0x089d294c through Semaphore_WaitTimeout for the milliseconds to the next
+# deadline, or 0x20c49b with none. Callbacks and sends run while it holds the list lock.
+TimeManager_Run = { at = 0x08084884 }
+# Returns at once when EventTimer_armed is set. Otherwise, under the lock at 0x089d2954, it takes
+# the timer off the list. With a nonzero EventTimer_period_ms it sets EventTimer_deadline_us, sets
+# EventTimer_manager_state to EventTimer_Running, puts the timer on the list by deadline and sets
+# EventTimer_armed. It then signals TimeManager_Run.
+TimeManager_Arm = { at = 0x0806f3ec, c = "void TimeManager_Arm(void *timer)" }
+# Runs Kernel_TerminateTask on ThreadRecord_kernel_thread and frees ThreadRecord_stack_base and the
+# record. Its only caller is the reaper task (0x080b0d50), for processes whose main has returned.
+ThreadRecord_Destroy = { at = 0x080a9e20, c = "void ThreadRecord_Destroy(void *record)" }
+# 0..8 to RTXC priority 0x7e, 0x3c, 0x34, 0x33, 0x31, 0x30, 10, 9, 8; other values pass through.
+Thread_PriorityForClass = { at = 0x080d951c, c = "uint32_t Thread_PriorityForClass(uint32_t priority_class)" }
+Thread_GetCurrentRecord = { at = 0x0804b744, c = "void *Thread_GetCurrentRecord(void)" }
+# The current kernel thread's 'PTHR' object (0x238 bytes, Runtime_Malloc), created on first use.
+Thread_GetCurrentPthread = { at = 0x08099044, c = "void *Thread_GetCurrentPthread(void)" }
+# Waits on the owner-tracked kernel lock *handle (relocking by the owner counts); 0x1a for a 0
+# handle, 0xf for an owner relock. 0x08098e80 is the timed variant.
+KernelLock_Wait = { at = 0x08098e58, c = "int KernelLock_Wait(int *handle)" }
+# 0 yields the task; any other value blocks it through kernel service 0x14 for delay
+# Kernel_tick_count ticks.
+Scheduler_YieldOrDelay = { at = 0x0804ba3c, c = "void Scheduler_YieldOrDelay(uint32_t delay)" }
+IRQ_Entry = { at = 0x22003080 }
+IRQ_Dispatch = { at = 0x22008150, c = "void *IRQ_Dispatch(uint32_t *frame)" }
+Clock_GetMicroseconds = { at = 0x0804b7ac, c = "uint32_t Clock_GetMicroseconds(void)" }
+# The RTC keeps local time: changing the zone or DST shifts the stored time. RTC_ReadDateTime fills
+# second to year and the weekday and returns 1; GameSystem_GetDateTime wraps it. RTC_GetZoneOffsets
+# gives the offsets the stored time includes: zone minutes east of UTC (kept in quarter hours) and
+# DST minutes, 0 or 60; both are 0 until a zone is set, and either pointer may be null.
+# RTC_GetZoneOffsets returns 1 when a zone is set, else 0.
+RTC_ReadDateTime = { at = 0x08083ba4, c = "int RTC_ReadDateTime(struct DateTime *out)" }
+RTC_GetZoneOffsets = { at = 0x080a072c, c = "int RTC_GetZoneOffsets(int16_t *zone_minutes, uint8_t *dst_minutes)" }
+# DateTimeSettings_ToggleDaylightSaving, the zone setter 0x08165048 and 0x0817cf2c call it. It
+# passes zone and dst (0 or 60) to 0x0804b954 with flags 0x180, which stores zone / 15 at
+# 0x08a6e938 +6 and dst / 60 at +7 through 0x0806205c. It calls the hook at 0x089d293c +0xc when
+# set. Then it rewrites the RTC time shifted by the change in zone plus DST minutes (0x0808d7bc),
+# so the local clock moves with it. It does not write the preferences file. Returns 1.
+RTC_SetZoneOffsets = { at = 0x080d15bc, c = "int RTC_SetZoneOffsets(int zone_minutes, int dst_minutes)" }
+# Stores a 0x14-byte alarm record (date at +0, +0xf set, semaphore 9, 10 or 11 at +0x10) for kind
+# 0, 1 or 2 in slot 2, 3 or 4 through WakeAlarm_SetSlot. Returns -50 for another kind.
+WakeAlarm_Set = { at = 0x0805aeb8, c = "int WakeAlarm_Set(uint32_t kind, const void *date)" }
+# Clears slot (0 to 5) and runs WakeAlarm_ProgramEarliest; -3 when it was not set, -1 for a slot
+# above 5.
+WakeAlarm_Clear = { at = 0x080393fc, c = "int WakeAlarm_Clear(uint32_t slot)" }
+# Copies the 0x14-byte record into slot under kernel resource 4, sets +0xb and +0xe (active) and
+# runs WakeAlarm_ProgramEarliest. -1 for a slot above 5.
+WakeAlarm_SetSlot = { at = 0x0805c668, c = "int WakeAlarm_SetSlot(uint32_t slot, const void *record)" }
+# Index of the earliest active slot among 0 to 4, -1 for none.
+WakeAlarm_FindEarliest = { at = 0x080bfbf4, c = "int WakeAlarm_FindEarliest(void)" }
+# Under kernel resource 3, writes the WakeAlarm_FindEarliest slot to the PMU alarm through
+# RTC_ApplyDateTime(1, ...) and stores its index in the word at 0x089d30dc. Returns 1 when that
+# slot's time equals the last programmed time at 0x08a6e938; otherwise it copies the time there
+# and returns 0.
+WakeAlarm_ProgramEarliest = { at = 0x080d6eec, c = "int WakeAlarm_ProgramEarliest(void)" }
+# 1 when the earliest slot's time is not after the current time.
+WakeAlarm_IsDue = { at = 0x08039b6c, c = "int WakeAlarm_IsDue(void)" }
+# Slot 1 at the current time plus delay (unit unverified) with semaphore 0x11.
+# PowerController_HandleIdleSleep calls it before Power_EnterLightSleep with the nonzero word at
+# 0x089d35d4, 240 in place of 30 while 0x08189ab8 answers nonzero.
+WakeAlarm_SetSleepTimeout = { at = 0x0805d654, c = "void WakeAlarm_SetSleepTimeout(uint32_t delay)" }
+# Run by 0x080e585c: creates kernel resources 3 and 4, clears the active byte of slots 0 to 4 and,
+# while bit 0 of byte +0xb at 0x08a6e938 is set, runs WakeAlarm_ProgramEarliest.
+WakeAlarm_ResetSlots = { at = 0x0804d658 }
+# BCD-encodes date. Bank 0 stores date minus the PMU_ReadRtc(0) time as the clock offset at
+# 0x089d30e4; the PMU clock is never written. Bank 1 writes date minus that offset with
+# PMU_WriteRtc(1). Returns 0, -6 for status 0x15 (no path found returns it), -5 for any other
+# nonzero status.
+RTC_ApplyDateTime = { at = 0x080639a8, c = "int RTC_ApplyDateTime(uint32_t bank, const void *date)" }
+# The "RTCTimerMgr" task: waits on kernel semaphore 8, then under kernel resource 4 handles the
+# slot in the word at 0x089d30dc while that slot is active. It clears the slot, restarts the idle
+# timer (120000 ms) when +0xf is set, signals the semaphore at +0x10 and runs
+# WakeAlarm_ProgramEarliest, repeating while that answers 1.
+RtcTimerMgrTask_Run = { at = 0x0838a3e4 }
+# The "AlarmTask" task. Kernel semaphores 9, 10 and 11 post HardwareEvent_PostWithArgument(7, 0, 1
+# or 2). Semaphore 9 also plays two System_QueueTone tones while bits 0 and 1 of the halfword at
+# 0x089d2bd0 are clear. Semaphore 10, with bits 2 and 3 of that halfword equal to 8, waits 1000
+# ticks and runs 0x08039fe0. Semaphore 0x11 runs PowerController_SetSleepAfterWake, or the
+# shutdown 0x082b34bc while byte 0x089d359f is set. Each then signals kernel semaphore 0x12.
+AlarmTask_Run = { at = 0x083898b4 }
+# Standard-time minutes east of UTC for a TimeZone_zone_id, from TimeZones and TimeZoneOffsets;
+# 0x7fffffff for an unknown id.
+TimeZone_GetOffsetMinutes = { at = 0x080f4ed0, c = "int TimeZone_GetOffsetMinutes(uint32_t zone_id)" }
+# 1 while the zone's DST rule covers the current RTC time. The rules come from
+# /iPod_Control/Device/dst, or a built-in table without it, loaded by Library_LoadDatabases.
+TimeZone_IsDSTActive = { at = 0x080f5080, c = "int TimeZone_IsDSTActive(uint32_t zone_id)" }
+SetWarmBootModeTag = { at = 0x082b3a44, c = "char *SetWarmBootModeTag(uint32_t mode)" }
+ResetSocAndWait = { at = 0x0835e934, c = "void ResetSocAndWait(void)" }
+Timer_Stop = { at = 0x081219d0, c = "void Timer_Stop(void *timer)" }
+
+# The native file object behind the File_*LegacyHandle API and the eApp file services. Open takes a
+# UTF-8 path, OpenString a NativeString; both register the object in the open-handle tree, then
+# OpenNative resolves sharing against that tree (FileStatus_OpenForRead, FileStatus_OpenForWrite)
+# and calls the volume's open, which fills FileHandle_descriptor and FileHandle_size and stores its
+# result in FileHandle_status. A sharing conflict returns before FileHandle_status is written, so
+# the field keeps whatever the heap held while FileHandle_descriptor stays -1; Read and Write then
+# answer that stale status without touching the buffer. Close a handle even when its open failed.
+FileHandle_Open = { at = 0x0826f7bc, c = "void *FileHandle_Open(void *handle, const char *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument)" }
+FileVolumeTable_Get = { at = 0x0813f6f8, c = "void *FileVolumeTable_Get(void)" }
+FileVolumeTable_IsMounted = { at = 0x0813f788, c = "int FileVolumeTable_IsMounted(void *table, uint32_t index)" }
+# The volume in slot index once the table is ready (+0x28), or FileVolume_GetNull's null volume for
+# an empty slot or an index of 7 or more. Opens during a drain get the null volume's file system.
+FileVolumeTable_Lookup = { at = 0x0813f79c }
+FileVolumeTable_Mount = { at = 0x0813f82c }
+FileVolume_GetNull = { at = 0x0813f69c, c = "void *FileVolume_GetNull(void)" }
+# A reference on volume index, joined to the volume's reference list (+0x24); every open file holds
+# one (FileHandle_Open).
+FileVolumeRef_Init = { at = 0x0817faac, c = "void *FileVolumeRef_Init(void *ref, uint32_t index, uint8_t flag)" }
+FileVolumeRef_Destroy = { at = 0x0817fae4, c = "void *FileVolumeRef_Destroy(void *ref)" }
+# Sets volume +0x19 (new opens go to the null volume), marks every reference and polls with
+# Scheduler_YieldOrDelay(100), no timeout, until ref is the only reference left; then calls the file
+# system's vtable +0x4c and restores +0x19. On FAT that is FatVolume_Unmount, which unmounts the
+# FAT drive and frees its sector buffers.
+FileVolume_DrainAndFlush = { at = 0x0828dc30, c = "int FileVolume_DrainAndFlush(void *volume, void *ref)" }
+FileVolume_Flush = { at = 0x0806aaa4, c = "int FileVolume_Flush(uint32_t index)" }
+# 0 for an empty slot. When mounted: FileVolume_Flush, then deletes the volume and empties its slot
+# if no reference is left (0x12 otherwise).
+FileVolume_Unmount = { at = 0x080c8704, c = "int FileVolume_Unmount(uint32_t index)" }
+FileVolume_Mount = { at = 0x080718e8 }
+# Builds the FileVolume for a table slot and its file system by kind: 1 HFS+, 2 FatVolume
+# (FatVolume_Construct), other kinds a 0xc-byte object (0x081b2408).
+FileVolume_Construct = { at = 0x0828dcf0 }
+# Under the volume's lock: the file system's vtable +0x48 (FatVolume_Mount on FAT). 0x1c when ref is
+# stale.
+FileVolume_MountFileSystemRef = { at = 0x0828dbc8, c = "int FileVolume_MountFileSystemRef(void *volume, void *ref)" }
+# FileVolume_MountFileSystemRef through a FileVolumeRef on index.
+FileVolume_MountFileSystem = { at = 0x080e4694, c = "int FileVolume_MountFileSystem(uint32_t index)" }
+# FileVolume vtable +8 and +0xc: FileVolume_TransferSectors with write 0 and 1. Fat_ReadSectors
+# and DiskReaderTask_Run read through +8.
+FileVolume_ReadSectors = { at = 0x0828d850, c = "int FileVolume_ReadSectors(void *volume, uint32_t sector, uint32_t count, void *buffer, uint32_t flags)" }
+FileVolume_WriteSectors = { at = 0x0828d880, c = "int FileVolume_WriteSectors(void *volume, uint32_t sector, uint32_t count, const void *buffer, uint32_t flags)" }
+# FileVolume vtable +0x14: moves count 0x200-byte sectors between buffer and the device at
+# FileVolume_device, in device blocks of +0x1c bytes (+0x20 sectors) from the first block at
+# +0x10. Sectors that do not fill a device block go through FileVolume_scratch_sector. It takes no
+# lock. Returns 2 without a device, 0x15 for a write while byte +0x18 is set.
+FileVolume_TransferSectors = { at = 0x0828d970 }
+# Allocates the system state, mounts the data volume's file system (FileVolume_MountFileSystem of
+# FileVolume_Disk, System_Create_MountFileSystem_call), opens iPod_Control\Device\SysInfo, runs
+# Preferences_LoadAndMigrate and creates the TrackData. Runs on the UI task after
+# UI_InitResourceProviders, so the boot's first FatVolume_Mount comes after ResourceBank_InitOverrides
+# (checked in the emulator).
+System_Create = { at = 0x0804d9a8, c = "int System_Create(void **out_state)" }
+FileVolume_MountIfMissing = { at = 0x080bb9b8 }
+# FileVolume_MountIfMissing(FileVolume_BuiltIn, 'rsrc', 0, 2); Library_LoadDatabases calls it after
+# its TaskMessage posts.
+Library_MountBuiltInVolume = { at = 0x080585a0, c = "int Library_MountBuiltInVolume(void)" }
+FileHandle_OpenString = { at = 0x0826f884, c = "void *FileHandle_OpenString(void *handle, struct NativeString *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument)" }
+FileHandle_OpenNative = { at = 0x0826ec48, c = "int FileHandle_OpenNative(void *handle)" }
+# Writes out the handle's buffered data and calls the file system's vtable +0x2c with the
+# descriptor; returns its status, or FileHandle_status for a closed handle. File_WriteLegacyHandle
+# calls it after a write with flags bit 0.
+FileHandle_Flush = { at = 0x0826f330, c = "int FileHandle_Flush(void *handle)" }
+FileHandle_IsOpen = { at = 0x0829be9c, c = "int FileHandle_IsOpen(void *handle)" }
+FileHandle_Read = { at = 0x0826eecc, c = "int FileHandle_Read(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count, uint32_t flags)" }
+FileHandle_Write = { at = 0x0826f3b0, c = "int FileHandle_Write(void *handle, uint32_t byte_count, const void *buffer, uint32_t *out_count, uint32_t flags)" }
+# FileHandle_Read and FileHandle_Write with flags 0.
+FileHandle_ReadDefault = { at = 0x0826eeb0, c = "int FileHandle_ReadDefault(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count)" }
+FileHandle_WriteDefault = { at = 0x0826f394, c = "int FileHandle_WriteDefault(void *handle, uint32_t byte_count, const void *buffer, uint32_t *out_count)" }
+# FileHandle_Read with flags 2. File_ReadLegacyHandle uses it for flags bit 1, MediaFile_Read
+# always; 0x0829d4b4 and 0x0812cb28 also call it.
+FileHandle_ReadFlags2 = { at = 0x0826e66c, c = "int FileHandle_ReadFlags2(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count)" }
+# Under FileVolume_lock: writes back the handle's dirty buffers (0x0826eac4), closes the
+# descriptor through the file system's vtable +0x18 and, while FileHandle_read_only is 0, calls
+# the file system's vtable +0x30. Sets the descriptor to -1 and FileHandle_status to 8 and returns
+# the +0x18 status. A closed handle returns FileHandle_status. The FileHandle destructor
+# 0x0826f958 and 0x081d7d54 call it.
+FileHandle_Close = { at = 0x0826f28c, c = "int FileHandle_Close(void *handle)" }
+File_StoreLegacyHandleSize = { at = 0x0806d198, c = "void File_StoreLegacyHandleSize(void *handle, uint32_t *out_bytes)" }
+# Preferences_get_typed_method of Preference_Language on PreferencesService_Get.
+# Preference_LanguageFirst when the lookup answers NULL. It reads the service without a null check.
+# PreferencesService_Start sets PreferencesService_language_index to 0 (Preference_LanguageFirst).
+# The saved language arrives with PreferencesService_SyncFromFile.
+Preferences_GetLanguage = { at = 0x0816748c, c = "uint32_t Preferences_GetLanguage(void)" }
+# PreferencesFile_language_index of MediaBrowser_preferences.
+Preferences_GetLanguageIndex = { at = 0x08048968, c = "int32_t Preferences_GetLanguageIndex(void *browser)" }
+# Stores PreferencesFile_language_index and marks the preferences dirty when it changes.
+Preferences_SetLanguageIndex = { at = 0x0805c230, c = "void Preferences_SetLanguageIndex(void *browser, int32_t index)" }
+# Service vtable +0x94. Sets PreferencesService_browser and PreferencesService_language_index 0
+# (en_US). Other fields unverified.
+PreferencesService_Start = { at = 0x08167bb8, c = "void PreferencesService_Start(void *service)" }
+# Copies changed preference file fields into the service and posts their changes. A changed
+# language runs SettingsModel_ApplyLanguage. Fields other than the language are unverified.
+PreferencesService_SyncFromFile = { at = 0x0816859c, c = "void PreferencesService_SyncFromFile(void *service)" }
+# Service vtable +0x64 and +0x68: get and set by preference id. GetResource answers computed
+# values through PreferencesService_scratch, so *out is valid only until the next call. A 'prID'
+# get of a choice answers the stored id, for example Preference_ShuffleSongs. A boolean answers
+# Preference_On or Preference_Off. SetResource is the store behind Preferences_set_method and
+# set_typed_method. It updates the service copy and calls the Preferences_* store for the id. That
+# store marks PreferencesFile_dirty; Preferences_FlushIfDirty writes the file only from
+# System_SaveAll. Preference_Toggle cycles a choice and flips a boolean. A boolean is 1 for
+# Preference_On and 0 for any other value. Some ids send Model_Notify from inside, among them
+# Shuffle, Repeat, Preference_TimeFormat, Preference_TimeInTitle, Preference_AudiobookSpeed and
+# the menu items. Other ids notify only when stored through ResourceService_SetResource. It
+# returns 0 for an unknown id.
+PreferencesService_GetResource = { at = 0x08165198, c = "int PreferencesService_GetResource(void *service, uint32_t type, uint32_t id, void **out)" }
+PreferencesService_SetResource = { at = 0x08166180, c = "int PreferencesService_SetResource(void *service, uint32_t type, uint32_t id, const void *value, uint32_t bytes)" }
+# Runs PreferencesService_SyncFromFile and applies other preferences to the App.
+# System event 0x6380002d runs it. App_FinishLibraryLoad posts that event through the callback it
+# stores at MediaBrowser +0xf3c. SettingsModel_ResetAllSettings calls it through FUN_081081e8.
+App_ApplyPreferences = { at = 0x0810c0f4, c = "void App_ApplyPreferences(void *app)" }
+# Stores a brightness value in the App and the preference file; the games service calls it with the GameBacklight record.
+App_StoreBrightness = { at = 0x081069b0, c = "void App_StoreBrightness(void *app, int value)" }
+
+# Array_get_method and Array_element_method of the generic array class.
+Array_GetAt = { at = 0x0829b720, c = "int Array_GetAt(void *array, int index, void *out)" }
+Array_ElementAt = { at = 0x0829b708, c = "void *Array_ElementAt(void *array, int index)" }
+
+[sites]
+# The 10000 ms not-busy wait in ATA_Open after power-up.
+ATA_Open_WaitNotBusy_call = { at = 0x08362e00, kind = "call", in = "ATA_Open+0xe8", to = "ATA_WaitNotBusy" }
+# The back edge of FileVolume_DrainAndFlush's wait loop; r5 is the volume.
+FileVolume_DrainAndFlush_Retry_branch = { at = 0x0828dce4, kind = "branch", in = "FileVolume_DrainAndFlush+0xb4" }
+Heap_FreeWithTag_entry = { at = 0x080dcb50, kind = "entry" }
+System_Create_MountFileSystem_call = { at = 0x0804da28, kind = "call", in = "System_Create+0x80", to = "FileVolume_MountFileSystem" }
+Preferences_LoadFile_call = { at = 0x08058808, kind = "call", in = "Preferences_LoadAndMigrate+0x14", to = "Preferences_LoadFile" }
+HeapRegionBase_literal = { at = 0x0804b478, kind = "literal" }
+RuntimeHeapBase_literal = { at = 0x0807c048, kind = "literal" }
+Panic_entry = { at = 0x0803930c, kind = "entry" }
+Abort_entry = { at = 0x0802606c, kind = "entry" }
+RegionalVolumeResult_word = { at = 0x0804b188, kind = "word", in = "Platform_HasRegionalVolumeLimit+0xc" }
+Runtime_ReportUncaughtException_entry = { at = 0x0825de34, kind = "entry" }
+IRQ_Dispatch_entry = { at = 0x22008150, kind = "entry" }
+HoldSwitch_GetLogicalState_entry = { at = 0x0807c010, kind = "entry" }
+
+# The generic array class behind GameList, GameUserList and the font cache lists. About 60
+# vtables share its methods. An index of 0x7fffffff means the last element.
+[offsets.Array]
+count = 0x4
+storage = 0x8
+# (array, &element): copies the element in. With vtable +0x60 answering nonzero (GameList with
+# keep_sorted) it inserts in sort order through vtable +0x20. With +0x60 answering 0 it appends at
+# index count and returns that index.
+append_method = 0x1c
+# int get(array, index, void *out): copies element index to out through vtable +0xa4 and returns 1.
+# It returns 0 for an index outside 0..count - 1.
+get_method = 0x3c
+# void *element(array, index): storage + index * the element size from vtable +0x18, without a
+# bounds check.
+element_method = 0x40
+
+# The drive record ATA_Open hands out and ATA_ReadSectors takes.
+[offsets.ATADrive]
+# Base of the PIO task file registers, 0x38700054 in the image.
+registers = 0x3c
+# 1 while open: ATA_Open sets it, close (ATA_DriverTable +8) clears it. ATA_ReadSectors also checks
+# the magic 'Ide1' and returns 7 when either test fails.
+open = 0x44
+
+# The PIO task file as ATA_WaitNotBusy reads it, relative to ATADrive_registers.
+[offsets.ATARegisters]
+# The status register (0x38700070); writes go to the command register.
+status = 0x1c
+
+[offsets.Preferences]
+object = 0x378
+get_method = 0xdc
+set_method = 0xd4
+# Typed variants: get(service, property, Service_Preferences, type) returns the value;
+# set(service, property, Service_Preferences, const void *value, type, service).
+get_typed_method = 0xe0
+set_typed_method = 0xd8
+
+[offsets.PreferencesService]
+# uint8, Preference_Shuffle minus Preference_ShuffleOff.
+shuffle = 0x2c
+# uint8, Preference_Repeat minus Preference_RepeatOff.
+repeat = 0x2d
+# uint8, 1 while Sound Check is on.
+sound_check = 0x2e
+# uint32, the Preference_EQMenuIndex menu index.
+eq_menu_index = 0x30
+# int8, Preference_BacklightTimer minus BacklightTimer_AlwaysOff.
+backlight_timer = 0x34
+# uint32, the 0..100 Preference_Brightness value.
+brightness = 0x38
+# uint16, Preference_SortBy minus SortBy_First.
+sort_by = 0x4e
+# int8, Preference_Language minus Preference_LanguageFirst. PreferencesService_Start sets it to 0.
+language_index = 0x40
+# uint8, nonzero for the 24-hour clock: PreferencesService_GetResource answers
+# Preference_TimeFormat24 for Preference_TimeFormat, else Preference_TimeFormat12.
+time_format_24 = 0x44
+# uint8, Preference_TimeInTitle.
+time_in_title = 0x45
+# The word PreferencesService_GetResource answers computed values through.
+scratch = 0x98
+browser = 0xa8
+
+[offsets.PreferencesFile]
+# int32: 0 off, 1 Repeat All, 2 Repeat One.
+repeat = 0x18
+# uint8, 1 while shuffle is on.
+shuffle = 0x1c
+# uint8, 1 for shuffle by albums.
+shuffle_albums = 0x8e
+# int32, Preference_BacklightTimer minus BacklightTimer_AlwaysOff.
+backlight_timer = 0xaf4
+# int32, Preference_Language minus Preference_LanguageFirst.
+language_index = 0xafc
+clicker_route = 0xb00
+# uint16, Preference_SortBy minus SortBy_First.
+sort_by = 0xb10
+# uint8, 1 while Sound Check is on.
+sound_check = 0xb1a
+# uint32. Bit 0 is the 24-hour clock and bit 1 time in title.
+time_flags = 0xb20
+# uint32, menu bits of the group 0 Main Menu items.
+main_menu_items = 0xb30
+# int8, the Preference_AudiobookSpeed value.
+audiobook_speed = 0xb3c
+# uint8, Preference_60BC.
+preference_60bc = 0xb4c
+# uint32, Volume_limit.
+volume_limit = 0xb54
+# uint8, the 0..100 brightness.
+brightness = 0xb58
+# uint16, an EQ settings id.
+eq_settings_id = 0xb64
+# uint32, the TimeZone_zone_id chosen in Date & Time.
+time_zone_id = 0xb74
+# uint8, 1 while daylight saving is on. 0x0805cc58 stores it; the zone setter 0x08165048,
+# 0x0810a258 (system event 0x63800026), 0x081081e8 and 0x08167b08 call it.
+daylight_saving = 0xb70
+# uint32, menu bits of the Music Menu items (preferences 0x8240..0x824b). Compilations, preference
+# 0x8245, is bit 0x10.
+music_menu_items = 0xb84
+# uint32, menu bits of preferences 0x8237 (bit 2) and 0x823f (bit 1).
+main_menu_items_group1 = 0xb8c
+# uint8, 1 when the EU volume limit is on (Settings_GetEUVolumeLimit).
+eu_volume_limit = 0xb90
+dirty = 0xb94
+# Byte; Library_LoadDatabases clears it at its start and sets it at its end.
+# MediaList_LinkEntryAfterCursor posts record changes only while it is set.
+library_loaded = 0x3
+# Byte; set when the On-The-Go list changes; System_SaveAll runs OnTheGo_WritePlaylistInfo and
+# clears it.
+on_the_go_dirty = 0xb96
+play_counts_dirty = 0xb95
+
+# city_name is a Str resource id. map_x and map_y place the city's pin, in pixels, on the zone
+# picker's world map; there is no latitude or longitude. offset_key matches a TimeZoneOffset_key.
+[offsets.TimeZone]
+city_name = 0x4
+region = 0x8
+zone_id = 0xa
+map_x = 0xc
+map_y = 0xe
+offset_key = 0x10
+bytes = 0x14
+
+# TimeZoneOffset_Count entries: int16 minutes east of UTC, then the uint16 key.
+[offsets.TimeZoneOffset]
+minutes = 0x0
+key = 0x2
+bytes = 0x4
+
+[offsets.DirectoryIterator]
+bytes = 0x44
+
+[offsets.NativePath]
+bytes = 0x8
+# What File_OpenLegacyPath and File_DeleteLegacyPath take: a uint16 whose low byte is the volume,
+# then the UTF-8 path, which the opener copies, so the caller chooses the buffer length.
+[offsets.LegacyPath]
+volume = 0x0
+text = 0x2
+
+# A FileVolume (FileVolume_Construct, FileVolumeTable_Instance slots).
+[offsets.FileVolume]
+device = 0x4
+file_system = 0x8
+draining = 0x19
+references = 0x24
+# A counted lock {resource handle, 0, hold count} (init 0x08074844). FileHandle_Read,
+# FileHandle_Write, FileHandle_Flush, FileHandle_OpenNative, FileHandle_Close,
+# File_SeekLegacyHandle64, File_GetLegacyHandleSize, FileVolume_MountFileSystemRef and
+# FileVolume_DrainAndFlush hold it for the whole call, disk transfer included.
+lock = 0x44
+# One device block (+0x1c bytes) FileVolume_TransferSectors uses for sectors that do not fill a
+# block.
+scratch_sector = 0x50
+
+[offsets.ThreadRecord]
+kernel_thread = 0x0
+entry = 0x4
+context = 0x8
+name = 0xc
+stack_base = 0x40
+bytes = 0x44
+
+# What Process_Spawn returns and what Process_GetCurrentContext gives on that task.
+[offsets.ProcessHandle]
+name = 0x0
+main = 0x4
+priority = 0x8
+record = 0xc
+thread = 0x10
+start = 0x14
+bytes = 0x18
+
+[offsets.ProcessRecord]
+# uint16.
+argc = 0xc
+argv = 0x10
+queue = 0x1c
+# The {kind, handler, argument} map UI_ProcessMessage dispatches through.
+message_handlers = 0x20
+bytes = 0x54
+
+[offsets.MessageQueue]
+lock = 0x0
+free_nodes = 0x14
+nodes = 0x1c
+receive_lock = 0x2c
+arrival = 0x34
+messages = 0x40
+bytes = 0x48
+
+[offsets.MessageNode]
+next = 0x0
+queue = 0x4
+time_us = 0x8
+message = 0xc
+# uint8. Timer_Stop's matcher 0x081218ac and 0x080cf840 clear it to cancel a queued message; the
+# receiver then drops the node.
+used = 0x10
+synchronous = 0x11
+bytes = 0x14
+
+[data]
+# 0x50 pairs {task number, name}, written by Thread_RegisterName and never cleared.
+Thread_names = { at = 0x08a18ec8, c = "uint32_t Thread_names[0x50][2]" }
+# The ATA disk driver's methods: +0 ATA_Init, +4 ATA_Open, +8 close, +0xc ATA_ReadSectors, +0x10
+# ATA_WriteSectors, +0x1c flush cache (0xe7), +0x20 standby (0xe0), +0x24 power, +0x28 power state
+# (Disk_GetPowerState), +0x30 ATA_ResetDrive. The CE-ATA table for storage kind 3 follows at
+# 0x089d3170.
+ATA_DriverTable = { at = 0x089d313c, c = "void *const ATA_DriverTable[13]" }
+PreferencesService_vtable = { at = 0x08990b58, c = "void *const PreferencesService_vtable[]" }
+# Pointer to the volume table (0x40 bytes, made by FileVolumeTable_Get): volume slots +0..+0x18,
+# lock +0x1c, ready byte +0x28. A volume: +8 the file system, +0x19 draining, +0x24 reference list
+# (count +0x38).
+FileVolumeTable_Instance = { at = 0x089d3848, c = "void *FileVolumeTable_Instance" }
+ClickerRoute = { at = 0x089d2bdc, c = "uint32_t ClickerRoute" }
+# The Date & Time zone list, TimeZone_Count records in ROM order; the picker shows a sorted copy.
+TimeZones = { at = 0x083eb96c, c = "const uint8_t TimeZones[]" }
+TimeZoneOffsets = { at = 0x083eb8ec, c = "const uint8_t TimeZoneOffsets[]" }
+IRQ_Nesting = { at = 0x22008af4, c = "uint8_t IRQ_Nesting" }
+
+[offsets.IRQFrame]
+spsr = 0x0
+r0 = 0x4
+lr = 0x38
+pc = 0x3c
+bytes = 0x40
+
+[constants]
+Lock_bytes = 0x8
+# Mutex_Init writes 0x0 to 0x1b except 0x10..0x11. FUN_08180d14 lays out BlockCache_lock
+# (Mutex_Init), 0x164 and BlockCache_core_mutex (FUN_082587b4, the same layout) and
+# BlockCache_pending_cond 0x1c apart.
+Mutex_bytes = 0x1c
+# LegacyPath_volume and the volume arguments of DirectoryIterator_Init and the game readers.
+FileVolume_Disk = 0
+FileVolume_BuiltIn = 4
+# File_SeekLegacyHandle64 whence.
+FileSeek_Start = 0
+FileSeek_Current = 1
+FileSeek_End = 2
+# Legacy statuses from File_OpenLegacyPath and File_ReadLegacyHandle, as uint32_t.
+FileError_NotFound = 0xffffffd5
+FileError_EndOfFile = 0xffffffd9
+# The native filesystem statuses the File_* API maps to FileError_*; the eApp file services hand
+# them to games unmapped (GameFileRequest_result, GameDirectory_GetStatus). OpenForWrite answers any
+# open of a path another handle has open for writing, OpenForRead a write open of a path another
+# handle has open read-only. ListTruncated, NoSlot and BadRequestType are produced by the eApp
+# services themselves.
+FileStatus_Ok = 0
+FileStatus_VolumeUnavailable = 2
+FileStatus_BadHandle = 4
+FileStatus_NotFound = 7
+FileStatus_OpenForRead = 9
+FileStatus_OpenForWrite = 10
+FileStatus_ListTruncated = 0x14
+FileStatus_NotPermitted = 0x15
+FileStatus_NoSlot = 0x19
+FileStatus_BadRequestType = 0x21
+ClockRegister_Microseconds = 0x3c7000b4
+Service_Preferences = 0x6000
+Preference_Toggle = 0x60bf
+# PreferencesFile_preference_60bc; the song list, Genius and nested playlist context menus offer
+# Browse Compilation in place of Browse Album and Browse Artist for a compilation track only when
+# it is nonzero. Meaning unverified.
+Preference_60BC = 0x60bc
+Preference_Clicker = 0x608c
+# Read and written as a menu index into EQ_PresetIds through the typed methods as
+# PreferenceType_Uint32. A 'prID' get answers NULL, so Preferences_get_method gives 0.
+Preference_EQMenuIndex = 0x6063
+Preference_Language = 0x6066
+# The 25 language preferences start here; GameSettings_LanguageTable maps them to locales.
+Preference_LanguageFirst = 0x6067
+Preference_TimeFormat12 = 0x60a9
+Preference_TimeFormat24 = 0x60aa
+# Settings > Shuffle. SettingsModel_ToggleShuffle applies Preference_Toggle to it.
+# MediaPlayer_SetShufflePreference and MediaPlayer_GetShufflePreference write and read it through the
+# typed methods as Preference_ShuffleOff plus the mode.
+Preference_Shuffle = 0x6059
+# Settings > Repeat. SettingsModel_ToggleRepeat applies Preference_Toggle to it.
+# MediaPlayer_SetRepeatPreference and MediaPlayer_GetRepeatPreference write and read it through the
+# typed methods as Preference_RepeatOff plus the mode.
+Preference_Repeat = 0x605e
+# The 0..100 Settings > Brightness value, read and written as PreferenceType_Uint32.
+Preference_Brightness = 0x6056
+# PreferencesService_GetResource answers these for a boolean preference read as 'prID'.
+Preference_On = 0x602e
+Preference_Off = 0x602f
+Preference_ShuffleOff = 0x605a
+Preference_ShuffleSongs = 0x605b
+Preference_ShuffleAlbums = 0x605c
+Preference_RepeatOff = 0x605f
+Preference_RepeatOne = 0x6060
+Preference_RepeatAll = 0x6061
+# Settings > Sound Check, a boolean. SettingsModel_ToggleSoundCheck applies Preference_Toggle to it.
+Preference_SoundCheck = 0x60ba
+# Settings > Backlight. PreferencesService_SetResource keeps the value minus
+# BacklightTimer_AlwaysOff.
+Preference_BacklightTimer = 0x6031
+BacklightTimer_AlwaysOff = 0x6032
+BacklightTimer_2s = 0x6033
+BacklightTimer_5s = 0x6034
+BacklightTimer_10s = 0x6035
+BacklightTimer_20s = 0x6036
+BacklightTimer_30s = 0x6037
+BacklightTimer_AlwaysOn = 0x6038
+# Stored and timed, but not a Settings > Backlight row (SettingsBacklightRows).
+BacklightTimer_15s = 0x603a
+# Settings > Date & Time 24-hour clock. A value of Preference_TimeFormat24 sets bit 0 of
+# PreferencesFile_time_flags and any other value clears it.
+Preference_TimeFormat = 0x60a8
+# Settings > Date & Time > Time in Title, a boolean in bit 1 of PreferencesFile_time_flags.
+Preference_TimeInTitle = 0x60ac
+# Audiobook speed. As 'prID' the values 0x6046, 0x6047 and 0x6048 store -1, 0 and 1. The
+# slower/normal/faster meaning is unverified.
+Preference_AudiobookSpeed = 0x6045
+# Settings > Sort By, the name order of Contacts. PreferencesService_SetResource keeps the value
+# minus SortBy_First. The store sends no notification.
+Preference_SortBy = 0x60db
+# 0x08119328 and 0x081195cc build a contact's name. For SortBy_First the fields go in the order
+# +0x14, +0x1c, +0xc. For SortBy_Last it is +0xc, a comma, then +0x14 and +0x1c. Settings > Sort
+# By (property 0x890c) shows Settings_SortByFirstInfo_String for SortBy_First and
+# Settings_SortByLastInfo_String otherwise.
+SortBy_First = 0x60dc
+SortBy_Last = 0x60dd
+# The year the RTC reader substitutes while the clock has never been set (1 January).
+DateTime_DefaultYear = 0x7d2
+TimeZone_Count = 0xcd
+TimeZoneOffset_Count = 0x20
+# TimeZone_region values, named by the cities in each.
+TimeZoneRegion_Africa = 1
+TimeZoneRegion_Asia = 2
+TimeZoneRegion_Australia = 3
+TimeZoneRegion_Atlantic = 4
+TimeZoneRegion_Europe = 5
+TimeZoneRegion_NorthAmerica = 6
+TimeZoneRegion_Pacific = 7
+TimeZoneRegion_SouthAmerica = 8
+PreferenceType_Uint32 = 0x55693332
+# Preference_Clicker values; PreferencesService_SetResource keeps the value minus Clicker_Both.
+# Clicker_Headphones sets PreferencesFile_clicker_route to ClickerRoute_Headphones and
+# Clicker_Speaker to ClickerRoute_Speaker. Settings > Clicker labels Clicker_Headphones "Speaker",
+# Clicker_Speaker "Headphones" and Clicker_Both "On".
+Clicker_Both = 0x608d
+Clicker_Off = 0x608e
+Clicker_Headphones = 0x608f
+Clicker_Speaker = 0x6090
+ClickerRoute_Speaker = 0x1
+ClickerRoute_Headphones = 0x2
+ClockRegister_PowerGate0 = 0x3c500048
+PowerGate0_ATA = 0x20
+WarmBootTag_address = 0x2203ff00
+WarmBootMode_None = 0
+WarmBootMode_DiskMode = 1
+WarmBootMode_DiskScan = 2
+WarmBootMode_SoftwareUpdate = 3
+WarmBootMode_RetailOS = 4
+
+[offsets.FileHandle]
+filesystem = 0x4
+writable = 0x9
+path = 0xc
+read_only = 0x14
+descriptor = 0x18
+status = 0x1c
+size = 0x20
+position = 0x34
+buffered = 0x38

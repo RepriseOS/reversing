@@ -1,0 +1,842 @@
+# Media streams: the stream that reads a track through a parser, the stream table, the parser
+# factory, the WAV and AIFF parsers and the file object they read.
+
+[functions]
+# Moves a position_ms at or past MediaStream_duration_ms to MediaStream_duration_ms -
+# MediaStream_SeekEndMarginMs when the duration exceeds that margin, resets the track slots and
+# seeks the parser through MediaParser_seek_to_time_method. Returns 0 or 1, 3 on error.
+MediaStream_Seek = { at = 0x081db470, c = "int MediaStream_Seek(void *stream, uint32_t position_ms)" }
+# MediaStream_open_method. Copies path (0x1000 bytes) to MediaStream_path, creates the parser with
+# MediaParserFactory_Create into MediaStream_parser (MediaStream_Open_CreateParser_call), hands
+# params + MediaStreamOpenParams_parser_options to MediaParser_set_options_method, stores
+# MediaStreamOpenParams_start_ms in MediaStream_start_ms and tail-calls MediaStream_ReserveBlocks.
+# Returns 3 when the factory fails, with MediaStream_parser left as it was; otherwise the result of
+# MediaStream_ReserveBlocks.
+MediaStream_Open = { at = 0x081d9048, c = "int MediaStream_Open(void *stream, const char *path, const void *params)" }
+# MediaStream_destroy_method. Among other cleanup it calls MediaParser_delete_method of
+# MediaStream_parser; the stream code calls no MediaParser_close_method.
+MediaStream_Destroy = { at = 0x081dbdcc }
+# MediaStream_query_parser_method: MediaParser_query_method with the same arguments; nonzero
+# becomes 3. Its callers are unverified.
+MediaStream_QueryParser = { at = 0x081db2e0 }
+# MediaStream_get_path_method: stores stream + MediaStream_path and returns 0.
+# MediaStream_close_method, called by MediaStreamTable_Close. Does nothing once MediaStream_closed
+# is set. It stops a running Fill first (MediaStream_stop_request, then a wait of up to 0x2710).
+# With MediaStream_track_count below 1 it frees the reserved chain from MediaStream_first_block;
+# otherwise each track's chain from MediaStreamTrack_first_block up to MediaStreamTrack_after_block,
+# skipping tracks of kind 2 and 3. On success it sets MediaStream_closed and MediaStream_fill_result
+# 3 and returns 0; a failed free sets only MediaStream_fill_result 3 and returns 3.
+# MediaStream_Destroy frees no pool blocks, so a stream deleted without this leaves its blocks
+# taken.
+MediaStream_Close = { at = 0x081da168 }
+# The fetch side's block for the current track: MediaStreamTrack_read_block. Returns 3 when
+# MediaStream_current_track is not below MediaStream_track_count. When read_block equals
+# MediaStreamTrack_unfilled_block it returns 3 if MediaStream_fill_state is 4. Otherwise it waits in
+# Scheduler_YieldOrDelay(10) steps until they differ or fill_state becomes 4. It returns 3 when
+# fill_state becomes 3, MediaStream_fill_result is 3, read_block is 0xffffffff or after 1000
+# steps. With stream byte +0x1393 at 2 it waits only while read_block equals track +0x40,
+# chunk_index is 0 and fill_state is not 4, in Scheduler_YieldOrDelay(100) steps, giving up with 3
+# on fill_result 3 or after 200 steps.
+MediaStream_GetReadBlock = { at = 0x081da49c }
+# Releases a chunk of track index. Forward: MediaStreamTrack_chunk_index + 1; when it reaches the
+# block's trailer chunk count (end - 8) it moves MediaStreamTrack_read_block to the next block with
+# index 0. With stream byte +0x1393 at 2 it steps back instead: index - 1, or at index 0 the
+# previous block of the chain with index count - 1; that returns 3 at
+# MediaStreamTrack_first_block.
+MediaStream_ReleaseChunk = { at = 0x081da914, c = "int MediaStream_ReleaseChunk(void *stream, int track)" }
+# Reads a block's trailer: start ms (end - 0xc) and ms length (end - 0x10), from a 0x80000 block.
+MediaStream_ReadBlockTimes = { at = 0x081d91d8, c = "int MediaStream_ReadBlockTimes(void *stream, uint32_t block, uint32_t *out_start_ms, uint32_t *out_length_ms)" }
+# Frees the track's chain from MediaStreamTrack_unfilled_block on (MediaStream_FreeTrackBlocksFrom;
+# skipped while track byte +0x44 is set), then sets unfilled_block to MediaStreamTrack_after_block;
+# 3 when the free fails. MediaStream_Fill runs it for each track of kind 0 or 1 after a pass, so
+# blocks a pass left unwritten go back to the pool at once.
+MediaStream_TrimTrackBlocks = { at = 0x081da69c, c = "int MediaStream_TrimTrackBlocks(void *stream, int track)" }
+# Frees the track's chain from block up to MediaStreamTrack_after_block, counting them in
+# *out_count, and subtracts the count from track +0x14 and MediaStream_reserved_blocks. The block
+# before it becomes MediaStreamTrack_last_block and links to after_block; both happen only when it
+# freed at least one block. 3 when block is the track's first block or not in its chain.
+MediaStream_FreeTrackBlocksFrom = { at = 0x081da5e0, c = "int MediaStream_FreeTrackBlocksFrom(void *stream, int track, uint32_t block, int *out_count)" }
+# After a fill: MediaStreamTrack_start_ms = start ms of the track's first block,
+# MediaStreamTrack_end_ms = start ms + ms length of MediaStreamTrack_last_block
+# (MediaStreamTrack_last_filled_block while stream byte +0x13b0 is 0; MediaStream_Fill sets it to
+# 1).
+MediaStream_UpdateTrackWindow = { at = 0x081da2fc }
+# Run by the fetch while MediaStream_fill_state is 4 and the track's byte +0x44 is 0. Returns 3
+# (the fetch fails, the decoder ends the stream) when the chunk's descriptor ms is below
+# MediaStreamTrack_start_ms or above MediaStreamTrack_end_ms. A WAV stream whose last chunk
+# starts past start ms + ms length of its last block loses that chunk here, since
+# WAVParser_BytesToMs truncates both trailer values. While MediaStreamTrack_more_data is nonzero
+# and the chunk's ms is past MediaStreamTrack_end_ms minus a threshold (+0x138c), it sets
+# MediaStream_fill_state 1, starts a refill (FUN_081daa24) and returns 1. The threshold is stream
+# +0x1388; in direction 1 it is half the window, clamped to 2..15 times +0x1388. In direction 2
+# (stream byte +0x1393) it refills when the ms is below MediaStreamTrack_start_ms plus a
+# threshold. Returns 0 when no refill is needed or FUN_081daa24 fails.
+MediaStream_CheckReadWindow = { at = 0x081d9c48 }
+# MediaStream_fetch_chunk_method; the stream engine's fetch (0x0820305c) calls it for the
+# decoders. With stream byte +0x1398 at 0 it hands out the next chunk descriptor of the current
+# track (MediaStream_GetReadBlock, MediaStream_CheckReadWindow). At 1, 2 or 3 it reads through
+# MediaParser_read_mode_block_method and its neighbours instead.
+MediaStream_FetchChunk = { at = 0x081d93bc }
+# (stream, block index, request). Copies chunk MediaStreamTrack_chunk_index of the block into
+# the request by the request's kind (its vtable +8): kind 0 copies a MediaChunkDescriptor from
+# MediaBlockTrailer_FirstDescriptor + index * MediaChunkDescriptor_bytes before the block end,
+# kind 1 a 0x10-byte descriptor from 0x20 + index * 0x10 before it. Returns 3 for another kind,
+# a descriptor size above MediaStream_BlockBytes or a block not owned by the stream.
+MediaStream_CopyChunkDescriptor = { at = 0x081d9248, c = "int MediaStream_CopyChunkDescriptor(void *stream, uint32_t block, void *request)" }
+# Stores MediaChunkRequest_vtable: a request of kind 0 with three descriptor words at +4.
+MediaChunkRequest_Construct = { at = 0x0814297c, c = "void MediaChunkRequest_Construct(void *request)" }
+# Stores MediaChunkRequest16_vtable: a request of kind 1 with four descriptor words at +4.
+MediaChunkRequest16_Construct = { at = 0x08156dcc, c = "void MediaChunkRequest16_Construct(void *request)" }
+# The stream controller singleton (StreamController_vtable). Audio_StartStream and
+# MeCCADecoder_DecodeFrame reach it through the IRAM thunk 0x22003798.
+StreamController_Get = { at = 0x08200124, c = "void *StreamController_Get(void)" }
+# StreamController_vtable +0x14: stores in controller halfword +0x1c8 the index of the
+# MediaTrackKind_Audio track and in +0x1ca the index of the MediaTrackKind_Video track of the
+# MediaStreamInfo it keeps at +8. 0x0821225c sets both to -1. Returns 1 for the invalid stream id.
+StreamController_SelectTracks = { at = 0x0821229c }
+# StreamController_vtable +0x1c, the decoders' fetch of one chunk of a track. Returns 1 at once for
+# the invalid stream id. For the track index in +0x1ca it fetches through a MediaChunkRequest16 and
+# sets flags bit 0 from the descriptor's fourth word. For the index in +0x1c8 it fetches through a
+# MediaChunkRequest. That path sets bit 1 once after controller byte +0x1bd was set, and bit 0
+# when MediaStream_QueryParser (through 0x0820348c) succeeds and its answer equals the chunk's
+# start ms (MP3Parser_GetGaplessEndMs; the MP4 parser answers 3). Bit 1 is set on the first fetch
+# after a StreamController_Seek. Both decoders pass track 0. FetchFrame reads no fourth argument;
+# it passes 0 as the direction the stream engine fetch (0x0820305c) hands to MediaStream_FetchChunk
+# for stream byte +0x1393.
+# The engine fetch maps the stream's answers: 0 delivers the chunk; 1 (a refill started) wakes
+# StreamCacheReadTask and delivers it; 2 wakes the task and retries once; 3 runs 0x082036b4 and
+# fails with 1; 5 fails with 2. Once the parser answered MediaParserResult_Ended and the filled
+# blocks are read, MediaStream_GetReadBlock answers 3. FetchFrame then returns 1 with *out_bytes 0
+# and *out_data NULL, and both decoders end the stream.
+StreamController_FetchFrame = { at = 0x08212508, c = "int StreamController_FetchFrame(void *controller, uint32_t stream_id, int track, uint32_t unused, uint32_t *out_bytes, void **out_data, uint32_t *out_start_ms, uint32_t *out_flags)" }
+# StreamController_vtable +0x18 (controller, unused, position_ms); callers pass the stream id as the
+# unread second argument. Does nothing while controller +0x1cc holds the invalid stream id. It seeks
+# the stream of controller +0x1cc through 0x082001d0 and the stream engine. An answer of 0 sets
+# controller +0x1bc and +0x1bd, so the next audio fetch carries flags bit 1; 2 skips them. A stream
+# in state 3 (0x081bdf68) seeks through 0x081be070 and 0x081be294 and leaves both flags. Returns 0,
+# 1 or 2; Audio_RepositionDecoder posts end code 5 on 1. Audio_StartStream calls it with
+# AudioDecodeFormat_start_ms and Audio_RepositionDecoder with the seek position.
+StreamController_Seek = { at = 0x0821233c, c = "int StreamController_Seek(void *controller, uint32_t unused, uint32_t position_ms)" }
+# MediaStreamRef: vtable at +0, the inner lookup object 0x081cf5d0 builds from +4, with the
+# MediaStreamTable at +8 and the slot index (or -1) at +0xc. It looks up id in engine +0xa0c
+# (StreamEngine_stream_table) and holds a reference to its slot. The engine's fetch, release, seek
+# and info paths use it around each stream call.
+MediaStreamRef_Construct = { at = 0x081be228, c = "void *MediaStreamRef_Construct(void *ref, void *engine, uint32_t id)" }
+# MediaStreamSlot_stream of the slot, or NULL when the lookup failed.
+MediaStreamRef_GetStream = { at = 0x08294734, c = "void *MediaStreamRef_GetStream(void *ref)" }
+# Drops the reference through MediaStreamTable_Release; that can delete the stream.
+MediaStreamRef_Destroy = { at = 0x081be270, c = "void *MediaStreamRef_Destroy(void *ref)" }
+# StreamController_vtable +0x20, run after a decoded chunk: releases it through 0x08203708 on the
+# object at controller +4 with the stream id and a MediaChunkRequest16 when track is the index in
+# +0x1ca, a MediaChunkRequest otherwise. Returns 1 for the invalid stream id.
+StreamController_ReleaseFrame = { at = 0x08212480, c = "int StreamController_ReleaseFrame(void *controller, uint32_t stream_id, int track)" }
+MediaStream_GetPath = { at = 0x081d9110, c = "int MediaStream_GetPath(void *stream, const char **out_path)" }
+# MediaStream_fill_method; StreamCache_RunReadPass calls it on StreamCacheReadTask. It takes the
+# stream lock (Lock_Acquire on MediaStream_lock) before anything else; MediaStream_Open and
+# MediaStream_ReserveBlocks never take it. It returns 3 when MediaStream_reserve_result is 2, before
+# any parser call. The first call runs the parser's open_method with MediaStream_path,
+# get_info_method into MediaStream_info, seek_to_time_method to MediaStream_start_ms and
+# MediaStream_AllocateTrackBlocks, then sets MediaStream_opened. It reloads MediaStream_parser
+# before each of open, get_info and seek and calls through it unchecked
+# (MediaStream_Fill_LoadParser_word), so a parser still 0 from MediaStream_Create is called through
+# a null pointer there; a failure of those calls exits with 3. Later calls fill the track blocks.
+# Returns 0, 3 on failure; 6 when MediaStream_fill_state is 4; 5 when MediaStream_FillTrackBlocks
+# reports a parser answer of 2.
+MediaStream_Fill = { at = 0x081db758, c = "int MediaStream_Fill(void *stream)" }
+# MediaStream_get_info_method: calls MediaStream_is_opened_method, then Scheduler_YieldOrDelay(20),
+# up to 500 times, then copies MediaStream_info (MediaStreamInfo_bytes) to out. Returns 3 at once
+# when MediaStream_fill_result is 3 (a failed MediaStream_Fill), 3 after the 500 polls, else 0.
+# StreamEngine_GetStreamInfo calls it when a track starts, so a stream whose first Fill has not run
+# yet holds the start for up to 500 Scheduler_YieldOrDelay(20) calls.
+MediaStream_GetInfo = { at = 0x081db304, c = "int MediaStream_GetInfo(void *stream, void *out)" }
+# The stream block pool: 128 entries of StreamBlockPool_entry_bytes from the pool base, each with
+# the block address, a state byte (1 free, 3 taken), the next index of its chain (0xffffffff
+# ends it) and the owner MediaStream_id. States: 0 at construction, 1 free, 3 taken. One lock at
+# +0xa00 guards it.
+# Counts the entries in state 1.
+StreamBlockPool_CountFree = { at = 0x08202e94, c = "int StreamBlockPool_CountFree(void *pool, int *out_count)" }
+# Takes up to count free entries in index order into one chain for owner. Returns 0 with count
+# taken, 1 with fewer (at least one), 2 with none or for owner 0xffffffff.
+StreamBlockPool_Take = { at = 0x08202cc8, c = "int StreamBlockPool_Take(void *pool, int count, int *out_taken, uint32_t *out_first, uint32_t *out_last, uint32_t owner)" }
+# Frees the chain from first until stop (stop itself stays taken; 0xffffffff frees to the end):
+# owner 0xffffffff, state 1. Counts the freed entries in *out_count. Returns 2 after 128 entries or
+# at a bad next index before stop.
+StreamBlockPool_FreeChain = { at = 0x08202c10, c = "int StreamBlockPool_FreeChain(void *pool, uint32_t first, uint32_t stop, int *out_count)" }
+StreamBlockPool_GetNext = { at = 0x082029bc, c = "int StreamBlockPool_GetNext(void *pool, uint32_t index, uint32_t *out_next)" }
+# The block address of index when it is taken by owner; 2 otherwise.
+StreamBlockPool_GetBlock = { at = 0x08202ddc, c = "int StreamBlockPool_GetBlock(void *pool, void **out_block, uint32_t index, uint32_t owner)" }
+# Opens MediaStream_path as a MediaFile, reads MediaFile_size_method and closes it, before any
+# parser runs. Stores ((size >> 19) + 1) * 8 / 7 + 1 blocks, at least 4, in out_blocks; 3 when the
+# open fails.
+MediaStream_CountFileBlocks = { at = 0x081d9120, c = "int MediaStream_CountFileBlocks(void *stream, uint32_t *out_blocks)" }
+# Reserves MediaStream_CountFileBlocks blocks from MediaStream_block_pool and counts them in
+# MediaStream_reserved_blocks. Returns 0, 4 when the pool held fewer, 3 when it held fewer than 4.
+MediaStream_ReserveBlocks = { at = 0x081da73c, c = "int MediaStream_ReserveBlocks(void *stream)" }
+# Fills a track's block chain up to its tail: per block it calls MediaParser_read_samples for
+# MediaStream_BlockBytes, so one call can fill every free block of the track's reservation. Returns
+# 0, 5 when the parser answers 2, 3 on failure. A 5 makes Fill set MediaStream_fill_state 3 (without
+# storing fill_result); Fill then reads nothing more until MediaStream_Seek, and
+# MediaStream_GetReadBlock ends the track once the filled blocks are read. It passes 1 as flag when
+# the track slot byte +0x4e was nonzero on entry, else 0, MediaStream_stop_request as stop and, as
+# first, 1 once when stream byte +0x13c7 was 1 (clearing it). The stream's construction sets +0x13c7
+# to 1. MediaStream_Fill clears it after the first open when a track is MediaTrackKind_Video.
+# MediaStream_Seek leaves it alone, so first is 1 on the stream's first read_samples call only.
+MediaStream_FillTrackBlocks = { at = 0x081d9918 }
+# Stores MediaStreamInfo_track_count in MediaStream_track_count, takes every free pool block onto
+# the reserved chain (StreamBlockPool_Take with 128) and splits the chain across the tracks in
+# MediaStream_info in proportion to each MediaTrackInfo_bitrate; a file with one track gets every
+# block. The taken blocks link on after MediaStream_last_block (StreamBlockPool_Take filled it in
+# MediaStream_ReserveBlocks), and last_block moves to the new chain's end. Tracks of kind 2 and 3
+# get none. 3 when the bitrates sum to 0 or the info holds 5 tracks
+# or more.
+MediaStream_AllocateTrackBlocks = { at = 0x081db07c, c = "int MediaStream_AllocateTrackBlocks(void *stream)" }
+# Allocates the stream with Runtime_OperatorNew and fills it: MediaStream_vtable when FUN_081a6ca4
+# answers 1, which it always does, else the 0x6b8-byte stream class (vtable 0x08999580). path goes
+# unread. Stores block_pool, and at +0x1380 lock_context (the table's word +0x28c), which the lock
+# wrappers take and ignore. Initialises the stream locks at +0x13a0 and MediaStream_lock and one
+# per track slot. Sets MediaStream_parser 0, MediaStream_id, MediaStream_first_block and last_block
+# -1, and zeroes track_count, fill_state, fill_result, opened and stop_request.
+# MediaStream_reserve_result, MediaStream_start_ms and MediaStream_reserved_blocks stay as the
+# allocation left them. Returns the stream.
+MediaStream_Create = { at = 0x080d09e8, c = "void *MediaStream_Create(const char *path, void *block_pool, void *lock_context)" }
+# Opens path on a new MediaStream: MediaStream_Create, MediaStreamTable_Register,
+# MediaStream_set_id_method, MediaStream_open_method. Its only caller is StreamEngine_OpenStream.
+# Returns 0, 2 when MediaStream_Open answered 4, 1 on failure; a result of 3 from MediaStream_Open
+# releases the slot.
+MediaStreamTable_OpenStream = { at = 0x081cf934, c = "int MediaStreamTable_OpenStream(void *table, const char *path, uint32_t *out_id, const void *params)" }
+# Takes a free slot, stores the stream with MediaStreamSlot_state 1 and one reference, and answers
+# its index. The slot is visible to StreamCache_RunReadPass from here on, before
+# MediaStreamTable_OpenStream calls MediaStream_open_method.
+MediaStreamTable_Register = { at = 0x081cf8b4, c = "int MediaStreamTable_Register(void *table, void *stream, uint32_t *out_id)" }
+# Drops one reference of slot id; the last one empties the slot and deletes the stream, which
+# deletes its parser. Runs on the task that drops the reference.
+MediaStreamTable_Release = { at = 0x081cf848, c = "int MediaStreamTable_Release(void *table, uint32_t id)" }
+# Marks a state-1 slot 2 (closing) and calls MediaStreamTable_close_callback; the stream lives on
+# until its last reference goes (MediaStreamTable_Release). 1 when the stream's vtable +0x38
+# refuses.
+MediaStreamTable_Close = { at = 0x081cf690, c = "int MediaStreamTable_Close(void *table, uint32_t id)" }
+# The singleton holding a MediaStreamTable at +0xa0c and the StreamCache_RunReadPass state at
+# +0xcb0. The name follows these two fields; the object's purpose is otherwise unverified.
+StreamEngine_Get = { at = 0x081bde60, c = "void *StreamEngine_Get(void)" }
+# MediaStreamTable_OpenStream on engine +0xa0c; returns 0, 2 or 1 like it. Its only caller is
+# TrackLoader_OpenUpcoming (TrackLoader_OpenUpcoming_OpenStream_call), so every stream open, the
+# playing track's and the look-ahead's, passes there before MediaStreamTable_Register.
+StreamEngine_OpenStream = { at = 0x081be33c, c = "int StreamEngine_OpenStream(void *engine, const char *path, uint32_t *out_id, const void *params)" }
+# Opens streams for the tracks after the queued ones, starting at TrackLoader_first_index +
+# TrackLoader_entry_count and wrapping to index 0 at the end of the list whatever the repeat mode.
+# Per track it fills MediaStreamOpenParams from TrackLoader_source (methods +0x1c start_ms and
+# +0x18 path, others unverified), calls StreamEngine_OpenStream
+# (TrackLoader_OpenUpcoming_OpenStream_call) and queues the stream id in TrackLoader_entries. It
+# stops once every track of the list is queued, at an open that answered 1 (before queueing) and
+# after queueing one that answered 2. There is no other count limit: a list of short files keeps
+# opening until the block pool runs short. It reads no byte budget. Each open reserves
+# MediaStream_CountFileBlocks blocks from the file size, so compressed files reserve fewer blocks.
+# Posts TaskMessage_PostBegin (client 0x1b or 0x20) through 0x0821e8f4 at the start and
+# TaskMessage_PostEndAfter(client, 1000) at the end; DiskHoldTask_Run receives both.
+TrackLoader_OpenUpcoming = { at = 0x081f7820 }
+# The TrackLoader_source the player installs (0x3c bytes; MediaPlayer_ResetPlaybackList and
+# MediaPlayer_PlayBrowserSelection store it in MediaPlayer_playback_source).
+MediaPlaybackSource_Construct = { at = 0x082281e0, c = "void *MediaPlaybackSource_Construct(void *source)" }
+# Vtable +0xc. Loads the item at list index into MediaPlaybackSource_item
+# (MediaPlayer_item_at_index_method) and stores its address in *out_item. Returns 1. The other
+# source methods take that item.
+MediaPlaybackSource_GetItem = { at = 0x08227f30, c = "int MediaPlaybackSource_GetItem(void *source, uint32_t index, struct MediaItem **out_item)" }
+# Vtable +0x18. The item's MediaItem_path_method into MediaPlaybackSource_path; returns it as UTF-8.
+MediaPlaybackSource_GetPath = { at = 0x08227ef0, c = "const char *MediaPlaybackSource_GetPath(void *source, struct MediaItem *item)" }
+# Vtable +0x1c. Returns MediaPlaybackSource_pending_start_ms once when the item's id
+# (MediaItem vtable +0x168) matches MediaPlaybackSource_pending_start_id, clearing the id.
+# Otherwise it returns the item's bookmark_method answer when MediaItem_RemembersPosition, else
+# its start_time_method answer.
+MediaPlaybackSource_GetStartMs = { at = 0x08227fd8, c = "uint32_t MediaPlaybackSource_GetStartMs(void *source, struct MediaItem *item)" }
+# Vtable +0x20. Returns MediaPlaybackSource_pending_stop_ms once when the item's id matches
+# MediaPlaybackSource_pending_stop_id, clearing the id. Otherwise it returns the item's
+# stop_time_method answer.
+MediaPlaybackSource_GetStopMs = { at = 0x08227f70, c = "uint32_t MediaPlaybackSource_GetStopMs(void *source, struct MediaItem *item)" }
+# Vtable +0x10. Stores MediaPlayer_GetNextPlayableIndex(index) in *out_index. Returns 0 when that
+# is negative (-1 for no next entry), else 1.
+MediaPlaybackSource_GetNextIndex = { at = 0x08228088, c = "int MediaPlaybackSource_GetNextIndex(void *source, uint32_t index, int *out_index)" }
+# TrackLoader vtable +0xbc, run by MeCCA_HandleEndOfStream: asks TrackLoader_source for the index
+# after TrackLoader_current (MediaPlaybackSource_GetNextIndex) and plays it through
+# TrackLoader_play_index_method with start 0 and flag 1. It plays the stored index whatever
+# MediaPlaybackSource_GetNextIndex answers.
+TrackLoader_AdvanceToNext = { at = 0x081f7cac }
+# MeCCATrackLoader_vtable +0x68 (index, start, flag): maps index through the source's vtable +0xc
+# and does nothing when that answers 0. It takes start and end from the source
+# (MediaPlaybackSource_GetStartMs, MediaPlaybackSource_GetStopMs); an end of 0 or at most start
+# becomes 0x7fffffff. Sets the read-ahead budget from MediaPlayer_GetReadAheadBytes on its first
+# run. While loader byte +0x71 is clear it only stores index and the source's start and end
+# (+0x4c..+0x54) and flag (+0x59). Otherwise it stops the decoders (0x22005134), rebuilds the
+# output queue when the start argument is nonzero, runs TrackLoader_SelectIndex and
+# TrackLoader_StartStream with the source's start and end and restarts the decoders (0x220050bc),
+# holding CPU request 4 around it.
+MeCCATrackLoader_PlayIndex = { at = 0x0822c950 }
+# TrackLoader_select_index_method: makes index current, flushing queued streams that do not
+# continue from it, and opens the look-ahead (TrackLoader_open_upcoming_method).
+TrackLoader_SelectIndex = { at = 0x081f7450 }
+# TrackLoader_start_stream_method: hands the current queued entry (path and its words
+# +0xc..+0x1c) and the caller's start and end to Audio_StartStream, as format +0x20 and +0x24. 0
+# without doing so when TrackLoader_current is below TrackLoader_first_index, else 1. The entry
+# words go to format +0x40, +0x44, +0x48 and +0x50 (64-bit), and format +0x58 is 1 when that
+# 64-bit word is nonzero. TrackLoader_OpenUpcoming fills them from MediaItem vtable +0x148,
+# +0x14c, +0x150 and +0x154, the slots GameMetadata_TrackGetRecordWordF4, _Pregap, _Postgap and
+# _SampleCount call.
+TrackLoader_StartStream = { at = 0x081f7774 }
+# IRAM. Starts playback of the stream in Audio_CurrentStreamId: StreamEngine_GetStreamInfo
+# through the stream controller (StreamController_vtable +8, waiting in MediaStream_GetInfo),
+# then Audio_AssignDecodedStream and AudioDecoder_SelectForCodec for the audio track. A failure
+# stores end code 3, posts EndOfStreamTask_Run's semaphore and returns -1. It copies each track's
+# MediaTrackInfo_crypto_slot into crypto slot 0, 1, 2 or 3 by kind (MediaDRM_CopyTrackCryptoSlot
+# through the IRAM thunk 0x220037d8). The format gets
+# MediaStreamInfo_alac_config at +0x2c, and MediaStreamInfo_aac_ext_object_type, _sbr_present,
+# _he_aac and _ps_present at +0x30..+0x33 in that order. Only the kind 1 track's
+# MediaStreamInfo_track_configs entry is passed on (format +0x34 and +0x38).
+# Of the audio codec it reads only the copy into AudioDecodeFormat_codec and the codec 5 test that
+# clears AudioDecodeFormat_gapless_valid; the video track's codec is compared with
+# MediaTrackCodec_H264. Audio_AssignDecodedStream reads no codec.
+Audio_StartStream = { at = 0x220056f0 }
+# Copies the 0x28-byte MediaTrackInfo_crypto_slot of track index track in info's
+# MediaStreamInfo_tracks into the manager's crypto slot 0, 1, 2 or 3 (0x28 bytes each, slot 0 at
+# manager +0). Returns 0, or -1 for a slot above 3. Audio_StartStream is the only caller, through
+# the IRAM thunk 0x220037d8.
+MediaDRM_CopyTrackCryptoSlot = { at = 0x080ed1ac, c = "int MediaDRM_CopyTrackCryptoSlot(void *manager, const void *info, uint32_t slot, uint32_t track)" }
+# MediaStream_get_path_method and MediaStream_get_info_method on stream id into info. When
+# get_info fails it sets the stream's byte +0x123c through its vtable +0x28. holder's word 0 is
+# the StreamEngine. Returns 0, or 1 on failure.
+StreamEngine_GetStreamInfo = { at = 0x082034f4, c = "int StreamEngine_GetStreamInfo(void *holder, uint32_t id, void *info)" }
+# Posts StreamCache_wake_semaphore so StreamCacheReadTask runs another pass. Callers:
+# TrackLoader_OpenUpcoming after opening, the read pass on Fill 5, and the stream controller's read
+# and seek methods when the stream answers 1 or 2.
+StreamEngine_WakeReadTask = { at = 0x081bdee8, c = "int StreamEngine_WakeReadTask(void *engine)" }
+# Runs once (MeCCAPlayerState_started): sets up the audio output and stores the TrackLoader in
+# MeCCAPlayerState_track_loader. FUN_0815cb6c builds it with the name "MeCCA_MediaPlayer": the
+# 0x9c-byte subclass (MeCCATrackLoader_vtable) when FUN_081a6ca4 answers 1, which it always does,
+# else a 0x74-byte one (vtable 0x089aa7b4). MediaBrowser_CreateRoot calls it.
+MeCCAPlayer_Start = { at = 0x081a68c0, c = "void MeCCAPlayer_Start(void)" }
+# StreamCacheReadTask's loop: waits on StreamCache_wake_semaphore, runs StreamCache_RunReadPass on
+# StreamEngine_Get() + 0xcb0, repeats.
+StreamCacheReadTask_Run = { at = 0x080a1318 }
+# Visits the 32 MediaStreamTable slots once, in slot order, starting at slot 0 (or, when slot 31 is
+# open, at the first slot of the open run that ends at 31). For each slot in MediaStreamSlot_state
+# 1 it calls MediaStream_get_path_method and MediaStream_fill_method once, then moves on. A stream
+# answering 3 is closed with MediaStreamTable_Close; 5 ends the pass. The playing stream gets no
+# priority beyond its slot position. The pass starts with a disk hold (0x0821e8f4,
+# TaskMessage_PostBegin as client 0x1b or 0x20). It ends with TaskMessage_PostEndAfter of 250 ms
+# (0x0821e9a0). During playback the disk goes to standby 250 ms after a pass unless another client
+# holds it.
+StreamCache_RunReadPass = { at = 0x081a4f50, c = "int StreamCache_RunReadPass(void *state)" }
+
+# Picks the parser by the last five bytes of path (MediaParser_TypeFromPath) and constructs it with
+# Runtime_OperatorNew: MediaParserType_MP3 0x638 bytes (MP3Parser_Construct), AIFF 0x444
+# (AIFFParser_Construct), MP4 0x2e0, WAV 0x440 (WAVParser_Construct), PCM 0x40, Audible 0x38.
+# factory goes unread. Returns 0 with *out_parser set, or 1 for any other path; the constructor
+# runs on whatever the allocation returned. Callers: MediaStream_Open, and the open method of the
+# 0x6b8-byte stream class (vtable 0x08999580) that MediaStream_Create builds only when
+# FUN_081a6ca4 answers 0; it always answers 1.
+MediaParserFactory_Create = { at = 0x08200064, c = "int MediaParserFactory_Create(void *factory, const char *path, void **out_parser)" }
+# Copies the last five bytes of path, lowercases the first three of them
+# (MediaParser_TypeFromPathLowercase_word) and compares case-sensitively: "x.mp3" MP3; "x.aif",
+# "x.afc", ".aiff", ".aifc" AIFF; "x.m4a", "x.m4b", "x.m4p", "x.m4v", "x.mp4", "x.mov", "x.aax" MP4;
+# "x.wav" WAV; "x.pcm" PCM; "xx.aa"
+# Audible. Returns 0 with the MediaParserType in *out_type, else 1. Of the four-character
+# extensions only the two AIFF ones match. The lowercase pass reaches one letter of a three-letter
+# extension, two of the AIFF four-letter ones and none of ".aa"; other upper-case letters fail.
+MediaParser_TypeFromPath = { at = 0x08087148, c = "int MediaParser_TypeFromPath(const char *path, uint8_t *out_type)" }
+
+# Stores WAVParser_vtable, "WAV" at +4 and 0x400 in WAVParser_frames_per_read; WAVParser_file is 0.
+WAVParser_Construct = { at = 0x0828c33c, c = "void *WAVParser_Construct(void *parser)" }
+# MediaParser_open_method: deletes WAVParser_file, opens path as a new MediaFile (0x114 bytes,
+# 0x400-byte buffer) into WAVParser_file, copies path to WAVParser_path and runs
+# WAVParser_ParseHeader (WAVParser_Open_ParseHeader_call). Returns 0, or 3 after
+# MediaParser_close_method.
+WAVParser_Open = { at = 0x0828c214, c = "int WAVParser_Open(void *parser, const char *path)" }
+# Seeks to 0 and reads through WAVParser_file: "RIFF" and "WAVE", then up to 101 chunks. "fmt "
+# must have format 1 (PCM); it stores channels, sample_rate and bits. "data" (after "fmt ") stores
+# WAVParser_data_offset and data_bytes. Other chunks are skipped. Accepts bits up to 16 and 8000 to
+# 48000 Hz, then derives frame_bytes, bitrate, duration_ms and read_bytes. Returns 0, or 3 after
+# MediaParser_close_method.
+WAVParser_ParseHeader = { at = 0x0828be90, c = "int WAVParser_ParseHeader(void *parser)" }
+# MediaParser_seek_to_time_method. 3 without a file or unless (int32_t)position_ms <
+# (int32_t)WAVParser_duration_ms. Otherwise bytes = (uint32_t)((double)(int32_t)position_ms /
+# 1000.0 * WAVParser_sample_rate * WAVParser_frame_bytes), truncated, then rounded down to a whole
+# frame. Stores bytes in
+# WAVParser_position and seeks WAVParser_file to WAVParser_data_offset + bytes. A failed seek runs
+# MediaParser_close_method and returns 3.
+WAVParser_SeekToTime = { at = 0x0828bdb8, c = "int WAVParser_SeekToTime(void *parser, uint32_t position_ms)" }
+# MediaParser_read_samples_method. Fills one block (bytes = MediaStream_BlockBytes) from
+# WAVParser_position. With end = bytes & ~3 it writes the trailer first: end - 4 = 0, end - 8 = 0
+# (chunk count), end - 0xc = WAVParser_BytesToMs(position) (start ms), end - 0x10 = 0 (ms length).
+# WAVParser_descriptor starts at end - 0x1c. It returns 2 when *stop is 1. With R =
+# WAVParser_read_bytes, n = (bytes - 0x10) / (R + 0xc) chunks fit and total = n * R. When fewer
+# bytes are left, total = data_bytes - position and n = total / R, plus one for a remainder. It
+# reads in groups of g = 0x10000 / R chunks: WAVParser_ReadChunks(block + i * R, min(g * R, bytes
+# left), min(g, chunks left)) for i = 0, g, 2g... After each group end - 8 grows by the group's
+# chunks and end - 0x10 = WAVParser_BytesToMs(bytes read in this block). Then it returns 2 when
+# *stop is 1. Returns the last group's result: 0 more data, 1 the data ended. A failed group does
+# not end the loop: every group adds its count and length, and the groups after a failure return 3.
+# With nothing left at entry it returns 0 with an empty trailer. 3 without a file, for a nonzero
+# flag (after close_method) or a failed read. The sixth argument goes unread.
+WAVParser_ReadSamples = { at = 0x0828bc00, c = "int WAVParser_ReadSamples(void *parser, void *block, uint32_t bytes, uint32_t flag, const uint8_t *stop, uint32_t first)" }
+# Seeks WAVParser_file to WAVParser_data_offset + WAVParser_position and reads bytes raw into
+# data; a short read or failed seek runs close_method and returns 3. Then one 12-byte descriptor
+# per chunk at WAVParser_descriptor, moving it down 12 each time: {data + k * R,
+# min(bytes left, R), WAVParser_BytesToMs(position + k * R)}. So the last chunk may be short.
+# Adds bytes to WAVParser_position and returns 1 when it reached WAVParser_data_bytes, else 0.
+WAVParser_ReadChunks = { at = 0x0828ba94, c = "int WAVParser_ReadChunks(void *parser, void *data, uint32_t bytes, uint32_t chunks)" }
+# (uint32_t)((double)(bytes / WAVParser_frame_bytes) * 1000.0 / WAVParser_sample_rate), truncated.
+WAVParser_BytesToMs = { at = 0x0828c2e8, c = "uint32_t WAVParser_BytesToMs(void *parser, uint32_t bytes)" }
+# MediaParser_get_info_method. Writes MediaStreamInfo_track_count 1 and MediaStreamInfo_duration_ms
+# = WAVParser_duration_ms. Track 0: kind 0, codec MediaTrackCodec_WAV, bitrate, bits, channels,
+# sample_rate and frames_per_read from the parser, and byte +0x30 = 0. Other fields keep what the
+# info held; it clears nothing. Returns 0.
+WAVParser_GetInfo = { at = 0x0828bbac, c = "int WAVParser_GetInfo(void *parser, void *out_info)" }
+# MediaParser_close_method: closes and deletes WAVParser_file. Returns 0.
+WAVParser_Close = { at = 0x0828c2a4, c = "int WAVParser_Close(void *parser)" }
+# MediaParser_destroy_method: restores WAVParser_vtable and runs WAVParser_Close.
+WAVParser_Destroy = { at = 0x0828c3c0, c = "void *WAVParser_Destroy(void *parser)" }
+# MediaParser_delete_method: WAVParser_Destroy, then Runtime_OperatorDelete; nothing for NULL.
+WAVParser_Delete = { at = 0x0828c3a8, c = "void WAVParser_Delete(void *parser)" }
+
+# The "x.pcm" parser (MediaParserType_PCM, 0x40 bytes). Its vtable has no destroy and no
+# close_method; MediaParser_delete_method only frees it.
+PCMParser_Construct = { at = 0x082799a0, c = "void *PCMParser_Construct(void *parser)" }
+PCMParser_Delete = { at = 0x08279a18, c = "void PCMParser_Delete(void *parser)" }
+# Like WAVParser_GetInfo with codec MediaTrackCodec_PCM. It leaves MediaTrackInfo_bits unwritten.
+PCMParser_GetInfo = { at = 0x08279558, c = "int PCMParser_GetInfo(void *parser, void *out_info)" }
+
+# The AIFF parser keeps the WAVParser head (name, frames_per_read, file, path) and its own fields
+# from +0x414. Its header parser (0x080eb43c, called from AIFFParser_Open) accepts the same formats:
+# bits up to 16, 8000 to 48000 Hz. AIFFParser_GetInfo reports codec MediaTrackCodec_AIFF.
+AIFFParser_Construct = { at = 0x080eb9f8, c = "void *AIFFParser_Construct(void *parser)" }
+AIFFParser_Open = { at = 0x080eb8d0, c = "int AIFFParser_Open(void *parser, const char *path)" }
+AIFFParser_GetInfo = { at = 0x080eb148, c = "int AIFFParser_GetInfo(void *parser, void *out_info)" }
+AIFFParser_Close = { at = 0x080eb960, c = "int AIFFParser_Close(void *parser)" }
+
+# The file object the parsers and MediaStream_CountFileBlocks read: a FileHandle behind a vtable.
+# Stores MediaFile_vtable, copies path into MediaFile_path and stores buffer_bytes. flag goes
+# unstored, so MediaFile_flag keeps what the allocation held.
+MediaFile_Construct = { at = 0x081eb37c, c = "void *MediaFile_Construct(void *file, const char *path, uint32_t buffer_bytes, uint32_t flag)" }
+# MediaFile_open_method: FileHandle_Open(read-only) of MediaFile_path on volume 0 with
+# MediaFile_buffer_bytes and MediaFile_flag. When FUN_0809d594 matches the path it opens on volume
+# 4 with a 0x400-byte buffer and flag 1. Returns 0, or 3 when the descriptor stays -1.
+MediaFile_Open = { at = 0x081eb150, c = "int MediaFile_Open(void *file)" }
+MediaFile_Close = { at = 0x081eb2e8, c = "int MediaFile_Close(void *file)" }
+# MediaFile_destroy_method: restores MediaFile_vtable, deletes the handle and returns file.
+MediaFile_Destroy = { at = 0x081eb3c8, c = "void *MediaFile_Destroy(void *file)" }
+# MediaFile_delete_method: MediaFile_Destroy, then Runtime_OperatorDelete; does nothing for NULL.
+# WAVParser_Open and WAVParser_Close call it after MediaFile_close_method.
+MediaFile_Delete = { at = 0x081eb3b0, c = "void MediaFile_Delete(void *file)" }
+# MediaFile_flush_method: FileHandle_Flush on the handle. Returns 0, or 3 when it fails. The WAV and
+# AIFF parsers and MediaStream leave it uncalled.
+MediaFile_Flush = { at = 0x081eb318, c = "int MediaFile_Flush(void *file)" }
+# MediaFile_read_method: reads bytes into buffer and returns the count read (0 on an error other
+# than 5). MediaFileRead_Raw copies raw bytes. MediaFileRead_BigEndian converts 2-, 4- and 8-byte
+# reads from big-endian; any other mode loads 2- and 4-byte reads unaligned. The WAV parser reads
+# with MediaFileRead_Raw: header fields one at a time, samples in chunks of up to 64 KiB, each
+# chunk after a FileSeek_Start seek to WAVParser_data_offset + WAVParser_position; a short chunk
+# closes the parser.
+MediaFile_Read = { at = 0x081eb1e4, c = "uint32_t MediaFile_Read(void *file, void *buffer, uint32_t bytes, uint32_t mode)" }
+# MediaFile_seek_method: File_SeekLegacyHandle64 with FileSeek_Start, FileSeek_Current, and
+# FileSeek_End for any other whence. The signed offset comes in r2:r3; the second argument is
+# padding. Returns 0 or 3.
+MediaFile_Seek = { at = 0x081eb2ac, c = "int MediaFile_Seek(void *file, uint32_t unused, int64_t offset, uint32_t whence)" }
+# MediaFile_size_method: File_GetLegacyHandleSize, 0 without a handle.
+MediaFile_GetSize = { at = 0x081eb094, c = "uint32_t MediaFile_GetSize(void *file)" }
+MediaFile_GetPosition = { at = 0x081eb130, c = "uint32_t MediaFile_GetPosition(void *file)" }
+
+[data]
+MediaStream_vtable = { at = 0x08996bdc, c = "void *const MediaStream_vtable[]" }
+WAVParser_vtable = { at = 0x089af230, c = "void *const WAVParser_vtable[]" }
+PCMParser_vtable = { at = 0x089ae3d4, c = "void *const PCMParser_vtable[]" }
+AIFFParser_vtable = { at = 0x08987cb8, c = "void *const AIFFParser_vtable[]" }
+MediaFile_vtable = { at = 0x08997e94, c = "void *const MediaFile_vtable[]" }
+TrackLoader_vtable = { at = 0x08998bb4, c = "void *const TrackLoader_vtable[]" }
+MediaPlaybackSource_vtable = { at = 0x089a9298, c = "void *const MediaPlaybackSource_vtable[]" }
+StreamController_vtable = { at = 0x0899bbcc, c = "void *const StreamController_vtable[]" }
+# Request vtables for MediaStream_fetch_chunk_method; +8 writes the kind byte, 0 or 1.
+MediaChunkRequest_vtable = { at = 0x0898e4e0, c = "void *const MediaChunkRequest_vtable[]" }
+MediaChunkRequest16_vtable = { at = 0x0898f9fc, c = "void *const MediaChunkRequest16_vtable[]" }
+# The TrackLoader subclass playback uses on this model; its +0xd0 is TrackLoader_OpenUpcoming and
+# its TrackLoader_play_index_method is MeCCATrackLoader_PlayIndex.
+MeCCATrackLoader_vtable = { at = 0x089aa428, c = "void *const MeCCATrackLoader_vtable[]" }
+MeCCAPlayer_state = { at = 0x089d3888, c = "uint8_t MeCCAPlayer_state[]" }
+# Semaphore StreamCacheReadTask waits on; 0x0821eba0 posts it.
+StreamCache_wake_semaphore = { at = 0x08a123d0, c = "void *StreamCache_wake_semaphore" }
+
+[sites]
+# MediaStream_vtable + MediaStream_seek_method.
+MediaStream_Seek_slot = { at = 0x08996c00, kind = "slot" }
+# The one MediaParserFactory_Create call that runs on this model.
+MediaStream_Open_CreateParser_call = { at = 0x081d9074, kind = "call", in = "MediaStream_Open+0x2c", to = "MediaParserFactory_Create" }
+MediaParserFactory_Create_TypeFromPath_call = { at = 0x08200074, kind = "call", in = "MediaParserFactory_Create+0x10", to = "MediaParser_TypeFromPath" }
+# cmp r1,#3: the loop bound of the lowercase pass over the copied five bytes.
+MediaParser_TypeFromPathLowercase_word = { at = 0x0808718c, kind = "word", in = "MediaParser_TypeFromPath+0x44" }
+MediaStream_ReserveBlocks_CountFileBlocks_call = { at = 0x081da748, kind = "call", in = "MediaStream_ReserveBlocks+0xc", to = "MediaStream_CountFileBlocks" }
+# ldr r0,[r4,#0x7c] (r4 = stream + 0x1000): MediaStream_parser, then its vtable, unchecked.
+MediaStream_Fill_LoadParser_word = { at = 0x081db824, kind = "word", in = "MediaStream_Fill+0xcc" }
+# MeCCATrackLoader_vtable + TrackLoader_open_upcoming_method; the call passes the loader in r0.
+MeCCATrackLoader_OpenUpcoming_slot = { at = 0x089aa4f8, kind = "slot" }
+# MeCCATrackLoader_vtable + TrackLoader_start_stream_method (TrackLoader_StartStream).
+MeCCATrackLoader_StartStream_slot = { at = 0x089aa4f0, kind = "slot" }
+# MeCCATrackLoader_vtable + TrackLoader_play_index_method (MeCCATrackLoader_PlayIndex). The
+# method returns after restarting the decoders (0x0802d258) and clearing CPU request 4.
+MeCCATrackLoader_PlayIndex_slot = { at = 0x089aa490, kind = "slot" }
+TrackLoader_OpenUpcoming_OpenStream_call = { at = 0x081f7a28, kind = "call", in = "TrackLoader_OpenUpcoming+0x208", to = "StreamEngine_OpenStream" }
+WAVParser_Open_ParseHeader_call = { at = 0x0828c280, kind = "call", in = "WAVParser_Open+0x6c", to = "WAVParser_ParseHeader" }
+# WAVParser_vtable + MediaParser_open_method and + MediaParser_close_method.
+WAVParser_Open_slot = { at = 0x089af238, kind = "slot" }
+WAVParser_Close_slot = { at = 0x089af254, kind = "slot" }
+
+[offsets.MediaStream]
+# Track slots: MediaStreamTrack_bytes each from here.
+tracks = 0x1240
+first_block = 0x1064
+last_block = 0x1068
+# MediaStream_ReserveBlocks' result byte: 0 every block taken, 1 fewer (MediaStream_Open answers 4),
+# 2 when fewer than 4 blocks are free or StreamBlockPool_Take fails. A failed block count leaves it
+# unset. MediaStream_Fill returns 3 at once while it is 2.
+reserve_result = 0x106c
+# The Lock MediaStream_Fill holds while it runs; MediaStream_Close releases it at its end.
+lock = 0x13a8
+current_track = 0x1078
+track_count = 0x1080
+# 2 while a Fill runs, 4 after a completed pass (later Fills return 6 until a refill or
+# MediaStream_Seek sets 1), 3 stopped (Fill returns 0 without filling), 0 after a failure.
+fill_state = 0x1384
+closed = 0x123d
+close_method = 0x38
+destroy_method = 0x0
+delete_method = 0x4
+open_method = 0xc
+get_path_method = 0x10
+fill_method = 0x14
+get_info_method = 0x18
+fetch_chunk_method = 0x1c
+seek_method = 0x24
+query_parser_method = 0x30
+# 1 once MediaStream_Fill opened the parser (MediaStream_opened).
+is_opened_method = 0x34
+# Stores the slot index in MediaStream_id while that holds -1.
+set_id_method = 0x48
+# 0x1000 bytes.
+path = 0x58
+start_ms = 0x1058
+block_pool = 0x1060
+reserved_blocks = 0x1074
+parser = 0x107c
+# A MediaStreamInfo; duration_ms is its MediaStreamInfo_duration_ms.
+info = 0x1088
+duration_ms = 0x108c
+opened = 0x1385
+# MediaStream_Fill's result, except 5 or a stopped fill; Fill returns 3 at once while it is 3.
+fill_result = 0x1390
+# Set to stop filling; MediaStream_FillTrackBlocks hands it to read_samples as stop.
+stop_request = 0x1391
+id = 0x1394
+# Empty object MediaStream_Open passes as MediaParserFactory_Create's factory.
+parser_factory = 0x13c6
+bytes = 0x13c8
+
+# What MediaStream_Open reads from its params; the other fields are unverified.
+# TrackLoader_OpenUpcoming fills them from MediaPlaybackSource methods.
+[offsets.MediaStreamOpenParams]
+start_ms = 0x0
+parser_options = 0x18
+# Within the options: 1 when MediaItem vtable +0x154 (the slot GameMetadata_TrackGetSampleCount
+# calls) answers nonzero.
+sample_count_nonzero = 0x18
+# MediaItem vtable +0x158 (the slot GameMetadata_TrackGetGaplessData calls), 64-bit.
+gapless_data = 0x20
+
+# Methods every parser implementation provides; the MP4 one is MP4Parser_vtable.
+[offsets.MediaParser]
+destroy_method = 0x0
+# MediaStream_Destroy calls it; it must free the parser.
+delete_method = 0x4
+open_method = 0x8
+seek_to_time_method = 0x10
+# (parser, block, bytes, flag, stop, first); see MediaStream_FillTrackBlocks. A block may hold fewer
+# chunks than fit: the readers take the count from the trailer (MediaBlockTrailer_ChunkCount), as
+# for WAVParser's last block and the MP3 and MP4 parsers' 64 KiB first block.
+read_samples_method = 0x14
+get_info_method = 0x18
+# Takes params + MediaStreamOpenParams_parser_options; the WAV and AIFF parsers return 0 at once.
+set_options_method = 0x1c
+# Called through MediaStream_QueryParser; the WAV, AIFF, PCM and MP4 parsers return 3. The MP3
+# parser answers MP3Parser_GetGaplessEndMs; StreamController_FetchFrame compares it with each
+# chunk's start ms through 0x0820348c.
+query_method = 0x20
+close_method = 0x24
+# MediaStream_Seek calls it (parser, &out); the WAV, AIFF and PCM parsers return 3.
+seek_index_method = 0x38
+# MediaStream_FetchChunk calls these three while stream byte +0x1398 is
+# 1, 2 or 3, passing that as mode 0, 1 or 2: read_mode_block_method (parser, block, 0x80000,
+# &bytes, &ms, mode), mode_position_method (parser, &ms), set_mode_method (parser, mode). Their
+# purpose is unverified. Only MP4Parser_vtable implements read_mode_block_method through
+# index_value_method; every other parser (MP3, AIFF, WAV, PCM, Audible) answers 3 for each of these
+# slots and has a null index_value_method.
+read_mode_block_method = 0x28
+# MediaStream_vtable +0x6c (0x081d9bb0) calls it (parser, target, mode, &out), with stream + 0x54 as
+# out. The MP4 parser walks index_value_method to the last index whose value is at most target,
+# one lower when mode is 1. It stores that index as the one mode_position_method reads, writes the
+# word at that index of the table at parser +0x10 to *out and returns 0. Purpose unverified.
+find_index_method = 0x2c
+mode_position_method = 0x30
+set_mode_method = 0x34
+# MediaStream_vtable +0x50 (0x081d90dc) calls it after storing 0 in *out. The MP4 parser stores its
+# word +0x1bc and returns 0. Purpose unverified.
+get_value_method = 0x3c
+# (parser, index, &value). Only the MP4 parser fills it; its find_index_method and
+# mode_position_method call it; it returns 3 for an index out of range. Null in every other
+# parser.
+index_value_method = 0x40
+# A parser vtable through index_value_method; the next vtable's header follows (the MP3 parser's
+# table is followed by PCMParser_vtable).
+vtable_bytes = 0x44
+
+[offsets.MediaStreamInfo]
+track_count = 0x0
+duration_ms = 0x4
+# Up to four MediaTrackInfo.
+tracks = 0x8
+# Per track a pointer and a size: a heap copy of the MP4 sample description's codec
+# configuration (AudioSpecificConfig, 'alac' atom payload, video configuration).
+track_configs = 0x188
+# MP4 ALAC: bit depth, pb, mb and kb from MP4ALACDescription_bit_depth.
+alac_config = 0x1ac
+# MP4 AAC, from MP4_ParseAudioSpecificConfig: extension object type, SBR present, PS present
+# (2, 0xff and 0xff when the parse fails), and 1 when MP4Parser_GetInfo chose
+# MediaTrackCodec_HEAAC.
+aac_ext_object_type = 0x1b0
+aac_sbr_present = 0x1b1
+aac_ps_present = 0x1b2
+he_aac = 0x1b3
+bytes = 0x1b4
+
+[offsets.MediaTrackInfo]
+# A MediaTrackKind.
+kind = 0x0
+# A MediaTrackCodec. AudioDecoder_SelectForCodec picks the decoder from it.
+codec = 0x1
+# Bits per second.
+bitrate = 0x4
+bits = 0x8
+# The audio start copies them to the decoder format for every track. PCMDecoder_Configure uses
+# them for MediaTrackCodec_AIFF only: nonzero signed_8bit treats 8-bit samples as signed, else
+# unsigned; nonzero swap_16bit byte-swaps 16-bit samples.
+signed_8bit = 0xc
+swap_16bit = 0xd
+channels = 0x24
+sample_rate = 0x28
+frames_per_read = 0x2c
+# 0x28 bytes copied into a crypto slot by Audio_StartStream: the mode byte, at +4 a FairPlay
+# context, at +8 an AES key and at +0x18 an AES IV. Mode 3 decrypts through the FairPlay context,
+# mode 4 through the AES key and IV, 0 leaves the samples as they are. The WAV, AIFF, PCM and MP3
+# parsers write mode 0; MP4Parser_GetInfo copies MP4Track_crypto_slot.
+crypto_slot = 0x30
+bytes = 0x60
+
+# Slots start at MediaStreamTable_slots, MediaStreamTable_SlotCount of them.
+# TrackLoader_vtable's object. first_index is the list index of TrackLoader_entries' first entry;
+# TrackLoader method +0xd4 releases entries from the front and advances it.
+[offsets.MediaPlaybackSource]
+player = 0x4
+# The MediaItem MediaPlaybackSource_GetItem loaded last. Its MediaItem_record is the record of the
+# track TrackLoader_OpenUpcoming is opening.
+item = 0x8
+path = 0x20
+pending_start_id = 0x28
+pending_start_ms = 0x2c
+pending_stop_id = 0x30
+pending_stop_ms = 0x34
+
+[offsets.MediaStreamTrack]
+first_block = 0x0
+# The block after the track's chain; 0xffffffff after AllocateTrackBlocks.
+after_block = 0x4
+last_block = 0x8
+read_block = 0xc
+chunk_index = 0x10
+# The first block Fill has not written.
+unfilled_block = 0x1c
+last_filled_block = 0x24
+start_ms = 0x28
+end_ms = 0x2c
+# Nonzero while the parser has more data for the track: 2 after allocation or a seek, 1 after a
+# read, 0 at the end.
+more_data = 0x38
+# The track's MediaTrackInfo_kind.
+kind = 0x4e
+bytes = 0x50
+
+# The 0x10-byte variant adds a word at +0xc: MP4Parser_ReadPrimaryTrackSamples stores 1 there for
+# a sync sample, MediaStream_FetchChunk stores 1 on its mode path.
+[offsets.MediaChunkDescriptor]
+data = 0x0
+data_bytes = 0x4
+start_ms = 0x8
+bytes = 0xc
+
+[offsets.StreamBlockPool]
+entry_bytes = 0x14
+lock = 0xa00
+
+[offsets.StreamBlockPoolEntry]
+block = 0x0
+state = 0x8
+next = 0xc
+owner = 0x10
+
+[offsets.TrackLoader]
+play_index_method = 0x68
+advance_method = 0xbc
+start_stream_method = 0xc8
+select_index_method = 0xcc
+open_upcoming_method = 0xd0
+source = 0x18
+# List index of the playing track; -1 when the selected index has no queued stream
+# (TrackLoader_SelectIndex sets it only for a queued entry), so TrackLoader_StartStream returns 0.
+current = 0x40
+first_index = 0x20
+entries = 0x28
+entry_count = 0x2c
+
+[offsets.MeCCAPlayerState]
+# 1 once MeCCAPlayer_Start ran.
+started = 0x3
+# The TrackLoader playback runs on.
+track_loader = 0x4
+
+[offsets.StreamEngine]
+# The MediaStreamTable StreamEngine_OpenStream registers streams in; a stream id is its slot index.
+stream_table = 0xa0c
+# StreamCache_RunReadPass's state.
+read_pass = 0xcb0
+
+[offsets.MediaStreamTable]
+slots = 0x4
+block_pool = 0x284
+close_callback = 0x294
+close_callback_argument = 0x298
+
+[offsets.MediaStreamSlot]
+stream = 0x0
+# 0 free, 1 open, 2 closing.
+state = 0x4
+lock = 0x8
+references = 0x10
+bytes = 0x14
+
+[offsets.WAVParser]
+name = 0x4
+frames_per_read = 0xc
+file = 0x10
+# 0x400 bytes.
+path = 0x14
+channels = 0x414
+sample_rate = 0x418
+bits = 0x41c
+data_offset = 0x420
+data_bytes = 0x424
+duration_ms = 0x428
+# Bits per second.
+bitrate = 0x42c
+frame_bytes = 0x430
+read_bytes = 0x434
+position = 0x438
+# Where WAVParser_ReadChunks writes the next 12-byte chunk descriptor.
+descriptor = 0x43c
+bytes = 0x440
+
+[offsets.AIFFParser]
+bytes = 0x444
+
+[offsets.MediaFile]
+destroy_method = 0x0
+delete_method = 0x4
+open_method = 0x8
+close_method = 0xc
+read_method = 0x10
+seek_method = 0x14
+size_method = 0x18
+position_method = 0x1c
+flush_method = 0x20
+handle = 0x8
+# 0x100 bytes.
+path = 0xc
+buffer_bytes = 0x10c
+flag = 0x110
+bytes = 0x114
+
+[constants]
+MediaStream_SeekEndMarginMs = 5000
+MediaStreamTable_SlotCount = 32
+# One block of the stream block pool: the bytes MediaStream_FillTrackBlocks asks the parser for.
+MediaStream_BlockBytes = 0x80000
+MediaParserType_MP3 = 0
+MediaParserType_AIFF = 1
+MediaParserType_MP4 = 2
+MediaParserType_WAV = 3
+MediaParserType_PCM = 4
+MediaParserType_Audible = 5
+# MediaParser method results. read_samples: 0 more data, 1 the data ended, 2 stopped (*stop was
+# MediaStream_StopRequested). The other methods answer 0 or 3; the parsers' unused slots answer 3.
+MediaParserResult_Ok = 0
+MediaParserResult_Ended = 1
+MediaParserResult_Stopped = 2
+MediaParserResult_Failed = 3
+# StreamController_FetchFrame *out_flags bits. GaplessEnd: on the audio track, the chunk starts at
+# the parser's gapless end ms (MP3Parser_GetGaplessEndMs); on the video track
+# (MediaChunkRequest16) it is descriptor word +0xc. AfterSeek: the first audio fetch after a
+# StreamController_Seek whose stream answered 0.
+StreamFrameFlags_GaplessEnd = 1
+StreamFrameFlags_AfterSeek = 2
+# MediaParserFactory_Create's result when no parser matches the path.
+MediaParserFactory_NoParser = 1
+# StreamEngine_OpenStream and MediaStreamTable_OpenStream results. Partial: the stream holds fewer
+# blocks than it asked for and TrackLoader_OpenUpcoming queues it and stops.
+MediaStreamOpen_Opened = 0
+MediaStreamOpen_Failed = 1
+MediaStreamOpen_Partial = 2
+# TrackLoader_StartStream's result when it handed a queued entry to Audio_StartStream.
+TrackLoader_StreamStarted = 1
+# MediaStream_stop_request while a stop is requested; read_samples compares *stop with it.
+MediaStream_StopRequested = 1
+# A filled block's trailer, as byte distances from the block end (MediaStream_BlockBytes rounded
+# down to 4): a zero word, the chunk count, the block's start ms and its ms length. For requests of
+# kind 0 the chunk descriptors (MediaChunkDescriptor_bytes each) start
+# MediaBlockTrailer_FirstDescriptor bytes before the end and go downward, chunk 0 first. Blocks for
+# kind 1 requests hold 0x10-byte descriptors from 0x20 before the end
+# (MediaStream_CopyChunkDescriptor). MP4Parser_ReadPrimaryTrackSamples writes such blocks and
+# stores 1 in the zero word; its readers are unverified.
+MediaBlockTrailer_ZeroWord = 0x4
+MediaBlockTrailer_ChunkCount = 0x8
+MediaBlockTrailer_StartMs = 0xc
+MediaBlockTrailer_LengthMs = 0x10
+MediaBlockTrailer_FirstDescriptor = 0x1c
+# The most WAVParser_ReadChunks reads in one MediaFile_read_method call; WAVParser_ReadSamples
+# groups 0x10000 / WAVParser_read_bytes chunks per read.
+WAVParser_ReadGroupBytes = 0x10000
+# The buffer_bytes WAVParser_Open passes to MediaFile_Construct.
+WAVParser_FileBufferBytes = 0x400
+# The audio start (0x220056f0) takes the decoded audio from the kind 0 track. The WAV, AIFF and
+# PCM parsers report it. Kinds 2 and 3 are unnamed.
+MediaTrackKind_Audio = 0
+# MP4Parser_GetInfo reports its 'mp4v' or 'avc1' track as kind 1.
+MediaTrackKind_Video = 1
+# MP4Parser_GetInfo: 'mp4a' whose AudioSpecificConfig fails to parse or fails the
+# MediaTrackCodec_HEAAC test. MeCCADecoder_DecodeFrame decrypts only this codec.
+MediaTrackCodec_AAC = 0
+MediaTrackCodec_WAV = 2
+# MP4Parser_GetInfo: 'alac'.
+MediaTrackCodec_ALAC = 3
+MediaTrackCodec_AIFF = 4
+# MP4Parser_GetInfo: 'mp4a' with extension object type 5 and an extension rate of twice the core
+# rate, at most 48000.
+MediaTrackCodec_HEAAC = 7
+MediaTrackCodec_MPEG4Video = 8
+MediaTrackCodec_H264 = 9
+# MP4Parser_GetInfo without an audio sample description.
+MediaTrackCodec_None = 0xff
+MediaFileRead_Native = 0
+MediaFileRead_BigEndian = 1
+MediaFileRead_Raw = 2

@@ -1,0 +1,116 @@
+# Search: the search service, results and controller.
+
+[functions]
+# Stores mode at SearchService_kind_mode when it differs and sets the kind masks (mode 5 includes
+# 0x20004d and excludes 0x32, mode 6 the reverse); with a query it restarts it.
+SearchService_SetKindMode = { at = 0x08127818, c = "void SearchService_SetKindMode(void *service, uint32_t mode)" }
+# SearchService_request = 1 and wakes the helper thread; it checks every 300 items.
+SearchService_RequestStop = { at = 0x08127fe8, c = "void SearchService_RequestStop(void *service)" }
+# SearchService_request = 2, wakes the helper thread and starts the 200 ms poll timer.
+SearchService_RequestQuery = { at = 0x08128248, c = "int SearchService_RequestQuery(void *service)" }
+# SearchService_RequestStop, waits while SearchService_IsBusy, then the empty results.
+SearchService_CancelQuery = { at = 0x08128018, c = "void SearchService_CancelQuery(void *service)" }
+# Selects the album of a result row on the service's LibraryBrowser.
+SearchService_SelectAlbum = { at = 0x08128fe0, c = "void SearchService_SelectAlbum(void *value_out, void *service, int row)" }
+SearchService_HelperThreadEntry = { at = 0x0812836c }
+# The search helper thread, for request 2 with a query: an exact cached match is reused; a partial
+# match copies the current results and runs SearchService_RunQuery; no match builds new results from
+# the browser's build methods (SearchResults_Create) and runs the full pass
+# SearchService_RunFullQuery. Then SearchService_SetResults; SearchService_busy is set meanwhile.
+SearchService_HelperThread = { at = 0x081284dc, c = "void SearchService_HelperThread(void *service)" }
+SearchService_PublishResults = { at = 0x08128980 }
+SearchService_CountResults = { at = 0x081276cc, c = "int SearchService_CountResults(void *service)" }
+# Constructs the Search service in memory (Service_Search, SearchService_vtable,
+# SearchService_Instance) with a LibraryBrowser of ownership LibraryBrowserOwnership_Child, then
+# SearchService_ResetBrowser and SearchService_Prepare. The Search module (service 0x7600) builds
+# it at boot and keeps it at its +0x58.
+SearchService_Create = { at = 0x08129134, c = "void *SearchService_Create(void *memory)" }
+# Clears the query (property 0x7684), waits while SearchService_IsBusy, then
+# SearchService_ResetBrowser and match bitsets sized by the browser's song, artist and album
+# counts. Runs at boot, from App_HandleReloadTimer after the disk mode reload and from Search module
+# +0xe0.
+SearchService_Prepare = { at = 0x08128124, c = "void SearchService_Prepare(void *service)" }
+# LibraryBrowser reset (vtable +0x38: MediaBrowser_SelectListIndex(browser, 0), which clears the
+# songs, artists, albums and the other groups), the kind masks (SearchService_SetKindMode), order
+# selector 5 (vtable +0xf0), then LibraryBrowser_BuildSongs, BuildArtists and BuildAlbums (+0x108,
+# +0x10c, +0x110). The Search screen runs it on every activation (SearchController_Activate) and
+# after its row actions.
+SearchService_ResetBrowser = { at = 0x08128f1c, c = "void SearchService_ResetBrowser(void *service)" }
+# The narrowing pass of the search helper thread: re-tests the names whose match bit is still set
+# (artists through LibraryBrowser vtable +0x168, albums +0x16c, songs +0x164), clearing the bit of
+# each miss and keeping the best six hits (SearchService_InsertTopResult). Every 300 items it stops
+# when byte +0x64 is set. Returns 1 when done, 0 when stopped.
+SearchService_RunQuery = { at = 0x08126b90, c = "int SearchService_RunQuery(void *service)" }
+SearchService_InsertTopResult = { at = 0x08129040 }
+# Nonzero while the search helper thread runs a query (SearchService_busy) or a request is pending
+# (SearchService_request).
+SearchService_IsBusy = { at = 0x08126b74, c = "int SearchService_IsBusy(void *service)" }
+# The search results: bitsets of songs, artists and albums sized by the counts, and a six-entry
+# top list.
+SearchResults_Create = { at = 0x08164df4, c = "void *SearchResults_Create(void *memory, uint32_t songs, uint32_t artists, uint32_t albums)" }
+# Stores the results reference at service +0x2c and posts a change event.
+SearchService_SetResults = { at = 0x08128ec8 }
+# TSearchCntlr activation (controller +0xec): SearchService_ResetBrowser first, then on a fresh push
+# the result merge and a query restart.
+SearchController_Activate = { at = 0x08125c14 }
+# TSearchCntlr deactivate (controller +0xf0, also through the subclass wrapper 0x083988a4): stops
+# the controller timer and drops its service subscription; when leaving (argument nonzero) it also
+# asks the helper thread to stop (service byte +0x64) without waiting.
+SearchController_Deactivate = { at = 0x08125d20, c = "uint32_t SearchController_Deactivate(void *controller, uint32_t leaving)" }
+# Controller +0x13c. Artist and album rows: select, add the selection to On-The-Go (FUN_08210668),
+# SearchService_ResetBrowser; song rows: MediaListController_AddBrowserToOnTheGo(controller, the
+# first word of the row's result record, 1), no reset.
+SearchController_AddRowToOnTheGo = { at = 0x08126604, c = "int SearchController_AddRowToOnTheGo(void *controller, int row)" }
+# Controller +0x140. Song rows: play the row (FUN_0820fc54) when FUN_0820ff08 allows, no reset.
+# Artist and album rows: select, play the selection (FUN_08210420, when FUN_0820ff08 allows), then
+# SearchService_ResetBrowser unconditionally. Row -1 calls FUN_08107e8c.
+SearchController_PlayRow = { at = 0x081266a0, c = "int SearchController_PlayRow(void *controller, int row)" }
+# SearchService vtable +0x80, properties 0x7692 to 0x7698; 0x7694 to 0x7698 read a result row
+# (the song icon 0x7697 through LibraryBrowser_ReadSongItem), 0x7692 and 0x7693 go to vtable +0x64.
+SearchService_GetIndexedProperty = { at = 0x08128a90 }
+# Splits the UTF-16 query at spaces and scores each word against text with FUN_0812837c; returns 0
+# when any word scores 0, else the sum of the word scores, a first word scoring 1000 counting 10000.
+# SearchService_RunQuery and SearchService_RunFullQuery score artist, album and song names with it.
+SearchService_ScoreMatch = { at = 0x08126a54, c = "int SearchService_ScoreMatch(void *service, const struct NativeString *text, const uint16_t *query, uint32_t unused)" }
+# The full pass of the search helper thread; returns 1 at once when SearchService_query_active is
+# clear. Sizes the results (FUN_08164c74) to the sum of LibraryBrowser_build_songs_method,
+# build_artists_method and build_albums_method, then scores with SearchService_ScoreMatch every
+# artist name (vtable +0x168) when FUN_081280a0 answers nonzero, every album name
+# (LibraryBrowser_album_name_method) when FUN_0812795c does, and every song title
+# (LibraryBrowser_ReadSongItem, MediaItem_GetTitle) that FUN_081280bc does not reject when
+# FUN_081278d4 or FUN_08127978 does. A hit sets the item's result bit and goes through
+# SearchService_InsertTopResult with kind 0, 1 or 2; a miss clears the bit. Every 300 items it
+# returns 0 when SearchService_request is set; returns 1 when done.
+SearchService_RunFullQuery = { at = 0x08127a80, c = "int SearchService_RunFullQuery(void *service)" }
+# The Search module's (vtable 0x08988520) +0xbc, run by the boot broadcast after the base +0xbc,
+# and +0xdc, run by App_HandleReloadTimer: SearchService_Prepare on its service. Module +0xe0
+# (0x080f8ecc, called from module +0xb0) runs it too.
+SearchModule_PrepareService = { at = 0x080f8eb4 }
+SearchModule_ReloadService = { at = 0x080f8e04 }
+
+[data]
+SearchService_vtable = { at = 0x0898c044, c = "void *const SearchService_vtable[]" }
+SearchService_Instance = { at = 0x089d8694, c = "void *SearchService_Instance" }
+
+[sites]
+SearchService_Prepare_entry = { at = 0x08128124, kind = "entry" }
+SearchService_Prepare_Create_call = { at = 0x08129288, kind = "call", in = "SearchService_Create+0x154", to = "SearchService_Prepare" }
+SearchService_Prepare_ModulePrepare_branch = { at = 0x080f8ec8, kind = "branch", in = "SearchModule_PrepareService+0x14", to = "SearchService_Prepare" }
+SearchService_Prepare_ModuleReload_call = { at = 0x080f8e0c, kind = "call", in = "SearchModule_ReloadService+0x8", to = "SearchService_Prepare" }
+SearchController_Deactivate_entry = { at = 0x08125d20, kind = "entry" }
+SearchService_ResetBrowser_Create_call = { at = 0x08129280, kind = "call", in = "SearchService_Create+0x14c", to = "SearchService_ResetBrowser" }
+SearchService_ResetBrowser_Prepare_call = { at = 0x08128178, kind = "call", in = "SearchService_Prepare+0x54", to = "SearchService_ResetBrowser" }
+SearchController_Activate_ResetBrowser_call = { at = 0x08125c24, kind = "call", in = "SearchController_Activate+0x10", to = "SearchService_ResetBrowser" }
+SearchController_AddRowToOnTheGo_ResetBrowser_call = { at = 0x08126690, kind = "call", in = "SearchController_AddRowToOnTheGo+0x8c", to = "SearchService_ResetBrowser" }
+SearchController_PlayRow_ResetBrowser_call = { at = 0x0812679c, kind = "call", in = "SearchController_PlayRow+0xfc", to = "SearchService_ResetBrowser" }
+
+# library_browser is a LibraryModelRef to its LibraryBrowser (LibraryModelRef_Get).
+[offsets.SearchService]
+library_browser = 0x28
+query_active = 0x19
+kind_mode = 0x1a
+results = 0x2c
+empty_results = 0x30
+rows = 0x4c
+request = 0x64
+busy = 0x6c

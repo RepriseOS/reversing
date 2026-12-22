@@ -1,0 +1,509 @@
+# Audio decoders: the two decoder singletons the audio start picks by MediaTrackInfo_codec, the
+# MeCCA codec loader and the MeCCADecode task that drives them.
+
+[functions]
+# Spawns "AVSManager_WorkerThread" (AVSManager_WorkerMain, priority 0x10, 0x1000 stack bytes) with
+# the manager address formatted "%d" at +0x50 as argv[1]. It sets byte +3 and returns -5 when the
+# spawn fails, 0 otherwise.
+AVSManager_StartWorker = { at = 0x080eae14 }
+# Sets its own priority to 8 (Kernel_SetCurrentPriority), parses argv[1] (the "%d" manager address
+# AVSManager_StartWorker formats at +0x50) and, when nonzero, returns the worker loop 0x080eab00
+# run on it; -1 otherwise.
+AVSManager_WorkerMain = { at = 0x080ea710 }
+# Called from Audio_StartStream (its only caller) with the AudioDecodeFormat. It calls the current
+# decoder's close_method when AudioDecoderSlot_selected is 1. It then calls the decoder's
+# slot_34_method whatever selected holds, so *slot must hold a live decoder. It picks
+# PCMDecoder_Get for codecs 2, 4 and 6 and MeCCADecoder_Get for 0, 1, 3, 5 and 7; other codecs keep
+# the current decoder. It stores the decoder in *slot and zeroes MeCCA_UnreadWord. It
+# sets AudioDecoderSlot_selected and tail-calls AudioDecoder_configure_method.
+# The codec is read signed and only 0..7 reach the table. Any other value, 8 and up included,
+# keeps the current decoder and runs its configure. PCMDecoder_Configure accepts such a codec and
+# MeCCADecoder_Configure refuses it. The PCMDecoder_Get call goes through the IRAM thunk
+# 0x22003820 (target word 0x22003824) with the codec in r0.
+AudioDecoder_SelectForCodec = { at = 0x22005d80, c = "int AudioDecoder_SelectForCodec(void **slot, const uint8_t *format)" }
+# Spawns "EndOfStream" and "FrameDone" (0x1000 stack bytes, level 7, RTXC 0x30) and "MeCCADecode"
+# (0x4000, level 10, RTXC 8) through Process_SpawnTaskLevel and stores the slot MeCCADecodeTask_Run
+# reads; it installs MeCCADecoder_Get() as the slot's first decoder and zeroes
+# AudioDecoderSlot_selected, skip_slot_2c, paused and unused_8. MeCCA_GetState runs it once, when
+# it builds MeCCA_State. MeCCADecodeTask_Run and FrameDoneTask_Run then set
+# themselves to RTXC 7 on entry (Kernel_SetCurrentPriority through its IRAM thunk), ahead of the UI
+# task (0x34) and StreamCacheReadTask (0x3c).
+MeCCA_StartTasks = { at = 0x22005f38, c = "void *MeCCA_StartTasks(void **slot)" }
+# The MeCCADecode task. It holds Audio_DecodeLock from entry; the lock is free only while the task
+# sleeps in Condition_WaitTimeoutCore. Each pass reads the decoder from the slot again. While
+# Audio_DecodePending is above 0 it runs AudioDecoder_decode_method of the decoder in the slot. When
+# that returns 0 it calls AudioService_OutputDecodedBlock on the MeCCA state and
+# AudioDecoder_schedule_method. It then counts pending down under Audio_DecodePendingLock. The
+# decoded block reaches AudioOutputQueue on this task, so one block at a time passes through the PCM
+# ring.
+# With none pending it calls AudioDecoder_wait_method. Unless MeCCAState_audio_present is 0 and
+# MeCCAState_video_present is set, two drained timeouts (0x2200750c) with no decode between post end
+# code 4 to EndOfStreamTask_Run. Both decoders run here.
+MeCCADecodeTask_Run = { at = 0x22002f9c }
+# The EndOfStream task: waits on MeCCA_EndOfStreamSemaphore, takes and clears the end code byte and
+# runs MeCCA_HandleEndOfStream(MeCCA_State, 0, code). Codes: 0 from a decoder's decode_method after
+# its end block (both decoders post the semaphore without setting a code), 3 from a failed
+# Audio_StartStream, 4 from MeCCADecodeTask_Run when the output drained, 5 from a failed seek in
+# Audio_RepositionDecoder.
+EndOfStreamTask_Run = { at = 0x220047d0 }
+# The FrameDone task: waits on MeCCA_FrameDoneSemaphore, adds a pending frame under
+# Audio_DecodePendingLock and signals Audio_DecodeCondition. MeCCA_StartTasks creates the
+# semaphore; its handle is referenced only by that creation and this wait, so a poster through a
+# copied handle is unverified.
+FrameDoneTask_Run = { at = 0x220046ac }
+# (state, track, code). Callers: EndOfStreamTask_Run (track 0) and the video end-of-stream task
+# 0x080ab9b8 (track 1, through the DRAM thunk 0x0802d0b8). First copies MeCCAState_video_present to
+# video_ended and audio_present to audio_ended; nothing else sets those two bytes after boot. With a
+# callback registered and audio present, track 0 stores the mapped code in MeCCAState_end_result.
+# For track 0 it acts only when no video track is present. Without MeCCAState_end_callback it calls
+# the playback TrackLoader's TrackLoader_advance_method with 1. With one (MeCCA_SetEndCallback) it
+# calls the loader's vtable +0xc4, then callback(result, mapped code, end_callback_argument). The
+# code maps 3 and 5 to 2, 4 to 1, others to 0. MediaPlayer_HandleStreamEnd is registered at boot.
+# Code 0 becomes MediaPlaybackEvent_StreamEnd: the next track starts while the queue plays out. Code
+# 4 becomes MediaPlaybackEvent_StreamDrained (MediaPlayer_AdvanceTrack).
+MeCCA_HandleEndOfStream = { at = 0x22004f0c }
+# Returns MeCCA_State, constructing it on the first call (0x22005cd8 starts the MeCCA tasks with
+# its slot, builds the object at +0x28 and stores the AVSManager at MeCCAState_av_sync). It runs
+# 0x22005468 once per boot, which zeroes video_present, audio_present, video_ended and audio_ended.
+# DRAM thunk at 0x0802d0b0.
+MeCCA_GetState = { at = 0x22005038, c = "void *MeCCA_GetState(void)" }
+# Stores callback and argument in the MeCCA state (+0x1b8, +0x1bc) for MeCCA_HandleEndOfStream.
+MeCCA_SetEndCallback = { at = 0x22005334, c = "void MeCCA_SetEndCallback(void *state, void (*callback)(uint32_t value, uint32_t code, uint32_t argument), uint32_t argument)" }
+# (state, track): reached from AudioOutputQueue_Read (through AudioOutputQueue_HandlePlayedOut,
+# track 0) when the output reads a page with AudioPCMFlags_End, and from the video end-of-stream
+# task 0x080ab9b8 (track 1). For track 0 it returns at once while MeCCAState_audio_ended is 0.
+# audio_ended is cleared only once per boot, so this gate holds only until the first audio end of
+# stream after boot. With video_ended also set it runs the end callback (or the loader's
+# advance) with MeCCAState_end_result. Then it calls the played-out callback
+# (MeCCAState_played_out_callback, MediaPlaybackEvent_PlayedOut).
+MeCCA_HandlePlayedOut = { at = 0x22005254, c = "void MeCCA_HandlePlayedOut(void *state, uint32_t track)" }
+MeCCA_HandlePlayedOut_thunk = { at = 0x0802d0c0, c = "void MeCCA_HandlePlayedOut_thunk(void *state, uint32_t track)" }
+# Stores callback and argument in the MeCCA state (+0x1b0, +0x1b4) for MeCCA_HandlePlayedOut.
+MeCCA_SetPlayedOutCallback = { at = 0x2200545c, c = "void MeCCA_SetPlayedOutCallback(void *state, void (*callback)(uint32_t argument), uint32_t argument)" }
+MeCCA_SetPlayedOutCallback_thunk = { at = 0x0802d298, c = "void MeCCA_SetPlayedOutCallback_thunk(void *state, void (*callback)(uint32_t argument), uint32_t argument)" }
+MeCCA_SetEndCallback_thunk = { at = 0x0802d288, c = "void MeCCA_SetEndCallback_thunk(void *state, void (*callback)(uint32_t value, uint32_t code, uint32_t argument), uint32_t argument)" }
+
+# The decoder for the compressed codecs. The media engine (media/engine.toml) decodes its frames:
+# MeCCA_SubmitFrame loads the codec image on the first frame and hands each frame over. The
+# decoder waits for the engine inline, so one frame is in flight at a time.
+MeCCADecoder_Get = { at = 0x22006100, c = "void *MeCCADecoder_Get(void)" }
+# Also allocates the 0x1000-byte decrypt buffer (MeCCADecoder_decrypt_buffer) and installs
+# MeCCA_HandleEngineInterrupt for interrupt 18 (object at +0x90). It creates MeCCA_FrameSemaphore.
+MeCCADecoder_Construct = { at = 0x220069a8, c = "void *MeCCADecoder_Construct(void *decoder)" }
+# AudioDecoder_configure_method. Stores Audio_CurrentStreamId as MeCCADecoder_stream_id, codec,
+# rate, channels, bitrate, duration ms, end ms and frames per read from the AudioDecodeFormat.
+# Before it checks bits, channels and codec it has already reset its state fields
+# (MeCCADecoder_paused, reload_image, resync, output_samples, end_frame). Codec 3 stores the ALAC
+# config at format +0x2c..+0x2f (from MediaStreamInfo_alac_config). Codecs 0 and 7 store
+# +0x30..+0x33 at +0x5d..+0x60; MeCCADecoder_DecodeFrame and MeCCA_SubmitFrame read none of them.
+# Bits 9 to 16 set +0x3c. MeCCADecoder_HasGaplessInfo checks the gapless block at format +0x40. The
+# decoder then keeps +0x40 at +0x2c and the pregap (+0x44), postgap (+0x48) and sample count
+# (+0x50), the last three doubled for codec 7. MeCCADecoder_skip_until is pregap plus
+# MeCCADecoder_codec_delay. MeCCADecoder_tail is postgap minus that delay, at least 0. It then
+# adds a pending decode and signals Audio_DecodeCondition. Returns
+# -1 for bits above 16, channels other than 1 or 2, and codecs 2, 4, 6 and any codec outside 0..7
+# (read signed).
+MeCCADecoder_Configure = { at = 0x220065fc, c = "int MeCCADecoder_Configure(void *decoder, const uint8_t *format)" }
+# AudioDecoder_decode_method. Steps:
+# - With MeCCADecoder_state 2 (after the end block) it runs
+#   Semaphore_PostHandle(&MeCCA_EndOfStreamSemaphore, 0) and returns.
+# - StreamController_FetchFrame (call at 0x22006254, track 0) returns bytes, data, start ms and
+#   flags. Flags bit 0 marks the gapless end frame; the decoder reads no other flag bit. A failed
+#   fetch, zero bytes or a previous chunk start (MeCCADecoder_chunk_ms, 0 after configure) at or
+#   past MeCCADecoder_end_ms ends the stream (MeCCADecoder_CommitEmptyBlock with flags 2).
+# - After configure, seek or halt (MeCCADecoder_resync) it sets MeCCADecoder_position to the
+#   start ms in samples, rounded up to whole frames.
+# - Codec 0 frames pass through MediaDRM_DecryptSlotBuffer (slot 0) into
+#   MeCCADecoder_decrypt_buffer. The decrypted copy is used while MediaDRM_HasSlotMode(0) is
+#   nonzero. Codecs 1, 3, 5 and 7 go to the engine as fetched.
+# - MeCCA_SetEngineActive(1) while MeCCADecoder_engine_loaded is set, then MeCCA_SubmitFrame and up
+#   to two MeCCA_WaitFrameDone calls with Scheduler_YieldOrDelay(10) between. Both timing out ends
+#   the stream.
+# - MeCCA_TakeOutputSlot gives the PCM. Zero bytes end the stream, except for codec 1 with engine
+#   status 2, which commits an empty block (flags without bit 1) and decoding goes on.
+# - For codec 1, or with MeCCAState_video_present set, up to MeCCADecoder_MuteFrames blocks are
+#   zeroed after a decode attempt while paused.
+# - frames = bytes / channels / 2. With gapless info it drops frames before
+#   MeCCADecoder_skip_until and past MeCCADecoder_sample_count. On the end frame it sets
+#   MeCCADecoder_output_samples to sample_count + tail - 7 frames.
+# - It copies frames * 4 bytes (S16 stereo) into Audio_AcquirePCMWriteBuffer and commits it with
+#   the start ms, 1 on the first frame after configure, and the stream id. Codec 3 then calls
+#   MeCCA_AdvanceOutputSlot; MeCCA_SetEngineActive(0) follows.
+# - It releases the frame with StreamController_ReleaseFrame.
+# Returns 0, or -1 while paused, after the end and when Audio_AcquirePCMWriteBuffer returns
+# nonzero.
+MeCCADecoder_DecodeFrame = { at = 0x220061a0, c = "int MeCCADecoder_DecodeFrame(void *decoder)" }
+# Commits an empty block (null PCM, 0 frames) with flags as the second metadata word. Flags bit 1
+# also sets decoder bytes +4 and +5 to 1 and MeCCADecoder_state to 2. No reader of the audio
+# decoder's +4 and +5 was found; the +5 reads in MeCCA_HandleEndOfStream, MeCCA_HandlePlayedOut and
+# 0x220051f0 are of the AVSManager at MeCCAState_av_sync. The state 2 makes the next
+# MeCCADecoder_DecodeFrame post MeCCA_EndOfStreamSemaphore. AudioOutputQueue_Read later meets the
+# page flag and runs MeCCA_HandlePlayedOut.
+MeCCADecoder_CommitEmptyBlock = { at = 0x2200604c, c = "int MeCCADecoder_CommitEmptyBlock(void *decoder, uint32_t flags)" }
+# True when byte +0x18 is set, the 64-bit count at +0x10 is nonzero with a zero high word and +8
+# plus +0x10 fits in 32 bits (offsets from format +0x40).
+MeCCADecoder_HasGaplessInfo = { at = 0x22006954, c = "int MeCCADecoder_HasGaplessInfo(const uint8_t *gapless)" }
+# AudioDecoder_pause_method: MeCCADecoder_paused = 1.
+MeCCADecoder_Pause = { at = 0x22006948, c = "void MeCCADecoder_Pause(void *decoder)" }
+# AudioDecoder_resume_method: clears MeCCADecoder_paused. With MeCCADecoder_wake_deferred set it
+# sets MeCCADecoder_reload_image, clears +0x48 and the deferred flag, adds a pending decode and
+# signals Audio_DecodeCondition.
+MeCCADecoder_Resume = { at = 0x22006900, c = "void MeCCADecoder_Resume(void *decoder)" }
+# AudioDecoder_close_method: +5 = 1, MeCCADecoder_state = 2 and stream controller +0x10 with the
+# stream id and 0.
+MeCCADecoder_Close = { at = 0x220065c8, c = "void MeCCADecoder_Close(void *decoder)" }
+# AudioDecoder_defer_wake_method: MeCCADecoder_wake_deferred = 1 when +0x45 is set.
+MeCCADecoder_DeferWake = { at = 0x220060ec, c = "void MeCCADecoder_DeferWake(void *decoder)" }
+# AudioDecoder_wait_method: waits on Audio_DecodeCondition for up to 0xbb8; -1 on a timeout.
+MeCCADecoder_WaitForWork = { at = 0x220068d8, c = "int MeCCADecoder_WaitForWork(void *decoder)" }
+# AudioDecoder_halt_method: MeCCADecoder_paused = 1, MeCCADecoder_resync = 1,
+# MeCCADecoder_end_clamp_off = 1 for codec 1 and 0 for every other codec, and
+# MeCCADecoder_reload_image = 1 for codec 7.
+MeCCADecoder_Halt = { at = 0x22006020, c = "void MeCCADecoder_Halt(void *decoder)" }
+# AudioDecoder_schedule_method: MeCCADecoder_frames + 1, Audio_DecodePending + 1 and a signal of
+# Audio_DecodeCondition.
+MeCCADecoder_ScheduleNext = { at = 0x220068a8, c = "void MeCCADecoder_ScheduleNext(void *decoder)" }
+# AudioDecoder_unhalt_method: clears MeCCADecoder_paused, adds a pending decode and signals
+# Audio_DecodeCondition. Returns 0.
+MeCCADecoder_Unhalt = { at = 0x22006168, c = "int MeCCADecoder_Unhalt(void *decoder)" }
+# On the first frame after configure (MeCCADecoder_reload_image) it loads the codec image: ID
+# check, channel 4 setup, MediaEngine_Reset and the memory map. Then MeCCA_LoadCodecImage pass 0
+# runs, a poll of status bit 2 without a timeout, MediaEngine_WriteStatusClear(4) and pass 1. It
+# then writes MeCCA_EngineConfig (the per-codec fields are under MeCCAEngineConfig) and calls
+# MediaEngine_EnableFrameInterrupt. The memory map it writes gives each codec its X and Y ranges
+# (MeCCAMemoryMapEntry). Codec 3 writes the frame's bit count into the engine register file for
+# every frame. Every frame is copied byte by byte into MeCCA_InputBuffer and started on channel 4
+# when the channel is idle. Returns 0.
+MeCCA_SubmitFrame = { at = 0x0809a898, c = "int MeCCA_SubmitFrame(void **frame, uint32_t bytes)" }
+# (engine, image, memory map table, selector). Loads the entries whose load pass matches selector
+# byte +4 (MeCCACodecImageEntry). Each segment goes through MeCCA_MapSegment and
+# MeCCA_UploadSegment. MeCCA_SubmitFrame takes the image from MeCCA_GetAACImage,
+# MeCCA_GetMP3Image, MeCCA_GetALACImage, MeCCA_GetCodec5Image or MeCCA_GetHEAACImage by codec.
+# Returns 0.
+MeCCA_LoadCodecImage = { at = 0x080b480c }
+
+# (manager, slot). 1 when crypto slot 0..3 has a nonzero mode byte, otherwise 0.
+MediaDRM_HasSlotMode = { at = 0x080ed014, c = "int MediaDRM_HasSlotMode(void *manager, uint32_t slot)" }
+# (manager, input, output, bytes, slot). Slot mode 3 runs FairPlay_DecryptBuffer with the slot's
+# context; slot 0 in mode 4 runs AES with the slot key and IV on bytes rounded down to 16 and
+# copies the remaining 0..15 bytes. Other modes leave output untouched. Return values of both
+# decrypts are discarded.
+MediaDRM_DecryptSlotBuffer = { at = 0x080ed0e8, c = "void MediaDRM_DecryptSlotBuffer(void *manager, const void *input, void *output, uint32_t bytes, uint32_t slot)" }
+
+# The decoder for PCM: copies the stream's samples straight into the output, 16-bit as they are or
+# byte-swapped, 8-bit widened to 16.
+PCMDecoder_Get = { at = 0x081a51c4, c = "void *PCMDecoder_Get(void)" }
+PCMDecoder_Construct = { at = 0x081a5738, c = "void PCMDecoder_Construct(void *decoder)" }
+# AudioDecoder_configure_method: stores Audio_CurrentStreamId at +0x18 and the end ms at +0x1c,
+# and clears +0x3c and the pause flag +0x44, before any check.
+# It refuses codecs 0, 1, 3, 5 and 7. It accepts 2, 4, 6 and any codec outside 0..7, read signed
+# (8..0x7f and 0x80..0xff). Bits must be at most 16 and channels 1 or 2; anything else returns -1.
+# Codec 2 clears the 8-bit signed and 16-bit swap flags (+0x42, +0x43). Codec 4 sets them from
+# MediaTrackInfo_signed_8bit and swap_16bit. Codec 6 and the codecs outside 0..7 keep the flags of
+# the last configuration. It adds a pending decode without Audio_DecodePendingLock and signals
+# Audio_DecodeCondition. The decoder is a singleton.
+PCMDecoder_Configure = { at = 0x081a5580, c = "int PCMDecoder_Configure(void *decoder, const uint8_t *format)" }
+# AudioDecoder_decode_method. With +0x48 at 2 (after the end block) it runs
+# Semaphore_PostHandle(&MeCCA_EndOfStreamSemaphore, 0) and returns -1. MeCCADecodeTask_Run calls it
+# again after the end block because schedule_method adds a pending decode.
+# It fetches the next chunk with StreamController_FetchFrame (stream id
+# +0x18, track 0). It converts the chunk into Audio_AcquirePCMWriteBuffer (with
+# preserve_pointer 1), commits it and releases the chunk (StreamController_ReleaseFrame).
+# The PCM keeps the format's channel count: a mono stream commits mono 16-bit frames, and
+# frames = chunk bytes / (bytes per sample * channels). Commit gets the chunk's start ms,
+# AudioPCMFlags_First on the first decode after configure, and the stream id.
+# At the end of the stream it commits an empty buffer with AudioPCMFlags_End. A failed fetch or an
+# empty chunk ends the stream. So does a previous chunk start ms (+0xc, 0 after configure) at or
+# past the end ms (+0x1c, format +0x24).
+PCMDecoder_DecodeFrame = { at = 0x081a5264, c = "int PCMDecoder_DecodeFrame(void *decoder)" }
+# AudioDecoder_pause_method: +0x44 = 1, so PCMDecoder_DecodeFrame returns -1.
+PCMDecoder_Pause = { at = 0x081a572c, c = "void PCMDecoder_Pause(void *decoder)" }
+# AudioDecoder_resume_method: +0x44 = 0; when +0x46 is set it clears it and signals like
+# PCMDecoder_ScheduleNext. MeCCADecoder's resume and unhalt add pending the same way.
+PCMDecoder_Resume = { at = 0x081a56f0, c = "void PCMDecoder_Resume(void *decoder)" }
+# AudioDecoder_close_method: +5 = 1, +0x48 = 2 and stream controller +0x10 with the stream id
+# (+0x18) and 0.
+PCMDecoder_Close = { at = 0x081a554c, c = "void PCMDecoder_Close(void *decoder)" }
+# AudioDecoder_wait_method: Condition_WaitTimeout(Audio_DecodeCondition, 0xbb8); -1 on a timeout.
+# It reads nothing from decoder.
+PCMDecoder_WaitForWork = { at = 0x081a56c8, c = "int PCMDecoder_WaitForWork(void *decoder)" }
+# AudioDecoder_schedule_method: Audio_DecodePending + 1 and Condition_Signal(Audio_DecodeCondition,
+# 0), so the task decodes again. It takes no lock around the increment; only MeCCADecodeTask_Run's
+# decrement holds Audio_DecodePendingLock. It reads nothing from decoder.
+PCMDecoder_ScheduleNext = { at = 0x081a56a4, c = "void PCMDecoder_ScheduleNext(void *decoder)" }
+# AudioDecoder_halt_method: +0x44 = 1, the same as PCMDecoder_Pause. MeCCADecoder_Halt also writes
+# +0x8c (1 for codec 1, 0 otherwise), +0x8d = 1 and, for codec 7, +0x47 = 1.
+PCMDecoder_Halt = { at = 0x081a51a8, c = "void PCMDecoder_Halt(void *decoder)" }
+# AudioDecoder_unhalt_method: +0x44 = 0, then like PCMDecoder_ScheduleNext. Returns 0.
+PCMDecoder_Unhalt = { at = 0x081a522c, c = "int PCMDecoder_Unhalt(void *decoder)" }
+
+# The decoders' output: one ring of two slots in the manager at 0x08ae4dc0 (0x40 bytes): producer
+# index at +0, consumer index at +4, slot i at manager + i * 0x1c (fields +8..+0x20). Callers pass
+# queue 0; Audio_GetPCMBufferManager returns the manager. Acquire installs Audio_PCMBuffer0 or
+# Audio_PCMBuffer1 for slot 0 or 1 unless preserve_pointer is set. It hands out the slot's pointer,
+# marks the slot 2 and returns 0. It never waits or checks for a free slot.
+# Commit stores frames and the three words, replaces the slot's pointer when pcm is not NULL,
+# marks the slot 3 and advances the producer index. It reads neither r2 nor its second stack word.
+# Audio_OutputDecodedBlock hands start_ms on as the output queue page tag and flags as the page
+# flags (AudioPCMFlags_*).
+# PCMDecoder passes the chunk start ms, AudioPCMFlags_First on its first block after configure,
+# AudioPCMFlags_End on the empty end block, and the stream id. MeCCADecoder passes the chunk start
+# ms, AudioPCMFlags_First on the first frame after configure (AudioPCMFlags_End in
+# MeCCADecoder_CommitEmptyBlock's end block) and the stream id. IRAM jump thunks at 0x22003850 and
+# 0x22003858.
+Audio_AcquirePCMWriteBuffer = { at = 0x0820250c, c = "int Audio_AcquirePCMWriteBuffer(void *manager, uint32_t queue, int16_t **out_pcm, int preserve_pointer)" }
+Audio_CommitPCMWriteBuffer = { at = 0x08202564, c = "void Audio_CommitPCMWriteBuffer(void *manager, uint32_t queue, uint32_t unused, int16_t *pcm, uint32_t frames, uint32_t unused2, uint32_t start_ms, uint32_t flags, uint32_t stream_id)" }
+# The PCM buffer manager singleton at 0x08ae4dc0, initialised on the first call. Both decoders and
+# Audio_OutputDecodedBlock and Audio_ProcessEffectsAndOutput call it. IRAM jump thunk at
+# 0x22003848.
+Audio_GetPCMBufferManager = { at = 0x08202454, c = "void *Audio_GetPCMBufferManager(void)" }
+# The stop path's pause (decoder stop 0x22005134, Audio_RepositionDecoder): unless
+# AudioDecoderSlot_paused is set, it runs the decoder's pause_method, takes Audio_DecodeLock and
+# sets paused. The lock wait lasts until MeCCADecodeTask_Run sleeps in its condition wait. The
+# caller then holds the lock until AudioDecoderSlot_Resume.
+AudioDecoderSlot_Pause = { at = 0x22005e34, c = "int AudioDecoderSlot_Pause(void *slot)" }
+# While AudioDecoderSlot_paused is set: the decoder's resume_method, then Lock_Release of
+# Audio_DecodeLock, then paused = 0. Callers: the restart 0x220050bc and Audio_RepositionDecoder.
+AudioDecoderSlot_Resume = { at = 0x22005d48, c = "int AudioDecoderSlot_Resume(void *slot)" }
+
+# Condition variables: {Lock *lock, waiter list head, tail}; a waiter is {next, semaphore}.
+# (condition, timeout): appends a waiter with a fresh kernel semaphore, releases the lock, waits
+# on the semaphore for up to timeout, takes the lock again and unlinks the waiter. Returns 0, or 3
+# on a timeout and for timeout 0.
+Condition_WaitTimeoutCore = { at = 0x08074870, c = "int Condition_WaitTimeoutCore(void *condition, uint32_t timeout)" }
+# Condition_WaitTimeoutCore with any nonzero result mapped to -1. IRAM jump thunk at 0x220038a8.
+Condition_WaitTimeout = { at = 0x080cde64, c = "int Condition_WaitTimeout(void *condition, uint32_t timeout)" }
+# Unlinks the first waiter and posts its semaphore: through the kernel service thunk 0x0802cfa0,
+# or Event_Signal when from_interrupt is 1. Does nothing without a waiter. IRAM jump thunk at
+# 0x220036b0.
+Condition_Signal = { at = 0x080bb928, c = "void Condition_Signal(void *condition, int from_interrupt)" }
+# Posts every waiter's semaphore.
+Condition_Broadcast = { at = 0x08074790, c = "void Condition_Broadcast(void *condition)" }
+# (manager, queue, descriptor): copies the consumer slot's PCM pointer, frames and three metadata
+# words to descriptor +4, +8 and +0x10..+0x18 and marks the slot 4. It leaves the index and
+# descriptor +0 and +0xc as they are. Its caller is Audio_OutputDecodedBlock.
+Audio_AcquirePCMReadDescriptor = { at = 0x082025fc, c = "void Audio_AcquirePCMReadDescriptor(void *manager, uint32_t queue, uint32_t *descriptor)" }
+# (manager, queue, notify): marks the consumer slot 1 and advances the consumer index modulo 2.
+# With notify set it first runs 0x2200532c on the MeCCA state (AudioDecoder_slot_2c_method).
+# Audio_ProcessEffectsAndOutput calls it with 1.
+Audio_ReleasePCMReadBuffer = { at = 0x082026a0, c = "void Audio_ReleasePCMReadBuffer(void *manager, uint32_t queue, int notify)" }
+# Sets the two ring slots' buffers: Audio_PCMBuffer0 and Audio_PCMBuffer0 + 0x4000.
+Audio_BindPCMDoubleBuffers = { at = 0x0820264c }
+
+[data]
+# 0x4000 bytes each: 4096 stereo 16-bit frames. Audio_BindPCMDoubleBuffers sets Buffer1 to
+# Buffer0 + 0x4000.
+Audio_PCMBuffer0 = { at = 0x08ae4e00, c = "int16_t Audio_PCMBuffer0[0x2000]" }
+Audio_PCMBuffer1 = { at = 0x08ae8e00, c = "int16_t Audio_PCMBuffer1[0x2000]" }
+# Condition variable on Audio_DecodeLock (word 0 = lock, then a waiter list; Condition_Signal,
+# Condition_WaitTimeout). A signal reaches the first waiter only and is dropped without one;
+# Audio_DecodePending carries the work.
+# AudioDecoder_configure_method, schedule_method and the decoders' resume and unhalt add pending.
+# FrameDoneTask_Run adds pending only after a post of MeCCA_FrameDoneSemaphore; its poster is
+# unverified.
+Audio_DecodeCondition = { at = 0x220106d0, c = "uint32_t Audio_DecodeCondition[3]" }
+Audio_DecodePending = { at = 0x22008d6c, c = "int32_t Audio_DecodePending" }
+# MeCCADecodeTask_Run holds it from entry. AudioDecoderSlot_Pause takes it and
+# AudioDecoderSlot_Resume releases it. Like Audio_DecodePendingLock it is a Lock on an RTXC
+# resource whose KernelResource_inherit is 1 (read in the emulator after boot). A higher-priority
+# task that waits for it lends its priority to the holder until the holder unlocks.
+Audio_DecodeLock = { at = 0x22008d78, c = "uint32_t Audio_DecodeLock[2]" }
+# Guards Audio_DecodePending in MeCCADecodeTask_Run's decrement.
+Audio_DecodePendingLock = { at = 0x22008d80, c = "uint32_t Audio_DecodePendingLock[2]" }
+# The MeCCA state (MeCCAState offsets) that MeCCA_GetState returns.
+MeCCA_State = { at = 0x220104e8, c = "uint8_t MeCCA_State[]" }
+# The id of the playing stream: the MediaStreamTable slot index StreamEngine_OpenStream answered.
+# TrackLoader_SelectIndex hands the queued entry's id (entry +8) to the object at loader +0x1c
+# (vtable +0x10, 0x081f821c), its only writer. Audio_StartStream, Audio_RepositionDecoder and both
+# decoders' configure read it; the decoders keep a copy at +0x18. 0x22005618, 0x081b6a80 and
+# 0x08088768 read it too.
+Audio_CurrentStreamId = { at = 0x08a12380, c = "uint32_t Audio_CurrentStreamId" }
+# The end code byte EndOfStreamTask_Run takes and clears.
+MeCCA_EndCode = { at = 0x22008d60, c = "uint8_t MeCCA_EndCode" }
+# AudioDecoder_SelectForCodec zeroes it before each configure, its only access. The six literal
+# pool words for the MeCCA globals (all 0x22008d60, in IRAM) reach +8 only in that store, and no
+# code holds 0x22008d68 itself.
+MeCCA_UnreadWord = { at = 0x22008d68, c = "uint32_t MeCCA_UnreadWord" }
+# The AudioDecoderSlot MeCCA_StartTasks stores for MeCCADecodeTask_Run: MeCCA state + 0x10 (the
+# state at 0x220104e8 that 0x22005038 returns, so the word holds 0x220104f8). Audio_StartStream
+# hands the same slot to AudioDecoder_SelectForCodec, and the decoder stop 0x22005134 and
+# Audio_RepositionDecoder pause through it.
+MeCCA_DecoderSlotRef = { at = 0x22008d64, c = "void *MeCCA_DecoderSlotRef" }
+# Semaphore handles created by MeCCA_StartTasks. A post of MeCCA_EndOfStreamSemaphore with
+# MeCCA_EndCode left at 0 is the decoders' normal end of stream.
+MeCCA_EndOfStreamSemaphore = { at = 0x22008d70, c = "void *MeCCA_EndOfStreamSemaphore" }
+MeCCA_FrameDoneSemaphore = { at = 0x22008d74, c = "void *MeCCA_FrameDoneSemaphore" }
+# Blocks of PCM MeCCADecoder_DecodeFrame zeroes for codec 1 or while MeCCAState_video_present is
+# set.
+# A decode attempt while paused sets 5; the first decode after configure clears it.
+MeCCADecoder_MuteFrames = { at = 0x22008da4, c = "int32_t MeCCADecoder_MuteFrames" }
+MeCCADecoder_vtable = { at = 0x22008ab4, c = "void *const MeCCADecoder_vtable[]" }
+PCMDecoder_vtable = { at = 0x089932e0, c = "void *const PCMDecoder_vtable[]" }
+
+# The methods both decoders provide (+0x00 to +0x3c; +0x04, +0x24 and +0x28 are null). Apple reaches
+# a decoder only through these. Callers: pause and resume through AudioDecoderSlot_Pause and _Resume
+# (the decoder stop 0x22005134, the restart 0x220050bc, Audio_RepositionDecoder); close on the old
+# decoder in AudioDecoder_SelectForCodec; slot_34 before it picks; halt and unhalt around
+# Audio_RepositionDecoder's seek; wait, decode and schedule in MeCCADecodeTask_Run; defer_wake from
+# 0x2200530c; slot_2c from 0x2200532c through 0x22005ed8, only for MeCCADecoder and slot +5 != 1.
+[offsets.AudioDecoder]
+destroy_method = 0x0
+pause_method = 0x8
+resume_method = 0xc
+configure_method = 0x10
+close_method = 0x14
+# PCMDecoder: +0x46 = 1 when +0x45 is 1.
+defer_wake_method = 0x18
+wait_method = 0x1c
+decode_method = 0x20
+# Both decoders return at once; meaning unverified.
+slot_2c_method = 0x2c
+halt_method = 0x30
+# Both decoders return at once; meaning unverified.
+slot_34_method = 0x34
+schedule_method = 0x38
+unhalt_method = 0x3c
+
+# The decoder slot in the MeCCA state (+0x10) that AudioDecoder_SelectForCodec fills.
+[offsets.AudioDecoderSlot]
+decoder = 0x0
+# 1 once AudioDecoder_SelectForCodec installed a decoder (set before configure runs, whatever it
+# returns); the next call closes it first. With 0 that call skips close_method and runs only the
+# decoder's slot_34_method. The decoder stop 0x22005134 calls only pause_method on the decoder
+# (AudioDecoderSlot_Pause) and leaves selected as it is.
+selected = 0x4
+# 1 makes 0x22005ed8 skip the decoder's slot_2c_method. MeCCA_StartTasks zeroes it; no other writer
+# was found, so it stays 0.
+skip_slot_2c = 0x5
+# 1 between AudioDecoderSlot_Pause and AudioDecoderSlot_Resume. The pauser holds Audio_DecodeLock
+# meanwhile, so MeCCADecodeTask_Run stays in its wait.
+paused = 0x6
+# A word MeCCA_StartTasks zeroes; no reader was found.
+unused_8 = 0x8
+
+[offsets.MeCCADecoder]
+# Output sample position of the current frame.
+position = 0x8
+# Start ms of the current chunk.
+chunk_ms = 0xc
+channels = 0x14
+stream_id = 0x18
+end_ms = 0x1c
+# 1 when MeCCADecoder_HasGaplessInfo accepted the format.
+gapless = 0x28
+# Format +0x44, +0x48 and +0x50 (doubled for codec 7).
+pregap = 0x30
+postgap = 0x34
+sample_count = 0x38
+paused = 0x44
+wake_deferred = 0x46
+# MeCCA_SubmitFrame loads the codec image while this is set.
+reload_image = 0x47
+# 0 configured, 1 decoding, 2 ended.
+state = 0x4c
+rate = 0x50
+# AudioDecodeFormat_bitrate and AudioDecodeFormat_duration_ms; the decoder reads neither again.
+bitrate = 0x54
+codec = 0x58
+duration_ms = 0x64
+# Counted by MeCCADecoder_ScheduleNext.
+frames = 0x68
+decrypt_buffer = 0x6c
+samples_per_frame = 0x74
+codec_delay = 0x78
+skip_until = 0x7c
+tail = 0x80
+output_samples = 0x84
+end_frame = 0x88
+end_clamp_off = 0x8c
+resync = 0x8d
+interrupt = 0x90
+# Set by MeCCA_SubmitFrame on its first load.
+engine_loaded = 0x94
+
+[offsets.MeCCAState]
+# Audio_StartStream clears all four and sets one for each track kind the stream has: kind 1, kind
+# 0, kind 2, kind 3. The stop path 0x22005618 clears video_present and audio_present.
+video_present = 0x0
+audio_present = 0x1
+kind2_present = 0x2
+kind3_present = 0x3
+# MeCCA_HandleEndOfStream copies video_present and audio_present here; 0x22005468 zeroes them once
+# per boot and nothing clears them per stream. MeCCA_HandlePlayedOut acts for the audio track only
+# while audio_ended is set.
+video_ended = 0x4
+audio_ended = 0x5
+# The AudioDecoderSlot (MeCCA_DecoderSlotRef).
+decoder_slot = 0x10
+# The AVSManager singleton (0x080ea744, worker task "AVSManager_WorkerThread"). Its byte +5 is read
+# as the video end in MeCCA_HandleEndOfStream and MeCCA_HandlePlayedOut.
+av_sync = 0x1c
+played_out_callback = 0x1b0
+played_out_callback_argument = 0x1b4
+end_callback = 0x1b8
+end_callback_argument = 0x1bc
+# The mapped end code MeCCA_HandleEndOfStream stored for the audio track; MeCCA_HandlePlayedOut
+# passes it to end_callback.
+end_result = 0x1c0
+
+# The block TrackLoader_StartStream builds on its stack and Audio_StartStream fills from the
+# stream's MediaStreamInfo; Audio_AssignDecodedStream, AudioDecoder_SelectForCodec and
+# AudioDecoder_configure_method read it. The track fields come from the kind 0 track.
+[offsets.AudioDecodeFormat]
+# MediaTrackInfo_codec. Audio_StartStream also reads it to clear gapless_valid for codec 5.
+codec = 0x0
+# MediaTrackInfo_codec of the kind 1 track.
+video_codec = 0x1
+# MediaTrackInfo_sample_rate; Audio_AssignDecodedStream passes rate, bits and channels to
+# Audio_SetSourceFormat.
+rate = 0x4
+bits = 0x8
+channels = 0xc
+signed_8bit = 0x10
+swap_16bit = 0x11
+# MediaTrackInfo_bitrate.
+bitrate = 0x14
+# MediaStreamInfo_duration_ms.
+duration_ms = 0x18
+# TrackLoader_StartStream's start argument; Audio_StartStream hands it to StreamController_Seek
+# before AudioDecoder_SelectForCodec.
+start_ms = 0x20
+# TrackLoader_StartStream's end argument. The decoders end the stream at the first fetch after a
+# chunk that started at or past it; that chunk is decoded.
+end_ms = 0x24
+# MediaTrackInfo_frames_per_read. Audio_SetInputFrames gets it, and MeCCADecoder stores it as
+# MeCCADecoder_samples_per_frame.
+frames_per_read = 0x28
+# MediaStreamInfo_alac_config, four bytes.
+alac_config = 0x2c
+# MediaStreamInfo_aac_ext_object_type, _sbr_present, _he_aac and _ps_present, in that order.
+aac_config = 0x30
+# MeCCADecoder_HasGaplessInfo's argument: the queued entry's words from MediaItem vtable +0x148,
+# +0x14c (pregap), +0x150 (postgap) and +0x154 (sample count, 64-bit at +0x50).
+gapless = 0x40
+pregap = 0x44
+postgap = 0x48
+sample_count = 0x50
+# 1 when the 64-bit sample count is nonzero; Audio_StartStream clears it for codec 5.
+gapless_valid = 0x58
+
+# MediaTrackCodec_AAC, _ALAC and _HEAAC (0, 3 and 7) are in media/streams.toml,
+# MediaTrackCodec_Audible (5) in media/audible.toml.
+[constants]
+MediaTrackCodec_MP3 = 1
+MediaTrackCodec_PCM = 6
+# MeCCADecoder_codec_delay values; codecs 0, 3 and 5 use 0.
+MeCCADecoder_MP3Delay = 529
+MeCCADecoder_HEAACDelay = 962
+# Audio_CommitPCMWriteBuffer flags. First becomes page flag bit 0 (AudioOutputQueue_start_callback),
+# End page flag bit 1 (AudioOutputQueue_HandlePlayedOut).
+AudioPCMFlags_First = 1
+AudioPCMFlags_End = 2
+# The timeout both decoders' wait_method passes to Condition_WaitTimeout.
+AudioDecoder_WaitTimeout = 0xbb8
+
+[sites]
+# Start of AudioDecoder_SelectForCodec (IRAM), reached only from Audio_StartStream. The first two
+# words are stmdb sp!,{r4,r5,r6,lr} and mov r4,r0; neither depends on pc, so they run unchanged
+# from another address.
+AudioDecoder_SelectForCodec_entry = { at = 0x22005d80, kind = "entry" }

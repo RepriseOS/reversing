@@ -1,0 +1,40 @@
+# Display pipe
+
+There is no single framebuffer. The display controller at `DISPLAY_PIPE_BASE` composites RGB layers and a scaled YUV video window. These register facts come from the emulator's display model; hardware blending has not been compared.
+
+Each layer has a slot at `DisplayPipe_slot0 + layer × DisplayPipe_slot_step`:
+
+- `DisplaySlot_stride`: bytes per line.
+- `DisplaySlot_format`: format in bits 15 to 8. `DisplayFormat_ARGB8888` stores bytes B, G, R, A; `DisplayFormat_RGB565` is 16-bit.
+- `DisplaySlot_source`: pixel address.
+- `DisplaySlot_size`: width << 16 | height, signed.
+- `DisplaySlot_position`: x << 16 | y, signed.
+
+`DisplayPipe_control` enables the windows: `DisplayLayerEnable_Layer0` to `DisplayLayerEnable_Layer4` for the five RGB slots and `DisplayLayerEnable_Video` for the video window. `DisplayPipe_SetWindowEnable` sets one by window index 0 to 5, 5 being video. ARGB layers blend source-over. The Settings screen uses only layer 0: 320 × 240 ARGB, stride 1280.
+
+## Stacking and blending
+
+Three blend registers, listed in `DisplayBlendRegisters`, hold a global alpha in the low byte (`DisplayPipe_SetWindowAlpha`) and a blend mode in bits 12 to 15 and 28 to 31 (`DisplayPipe_SetWindowBlendMode`, modes 0 to 4). Window 0 uses column 0, windows 1 to 3 share column 1, and video uses column 2. Window 4 has no blend register. `DisplayPipe_SetOrder` writes `DisplayPipe_order` and keeps the order index; that row of `DisplayLayerOrders` maps each column to a blend register. During main-menu preview changes the order is 1, giving video the first blend register, and layer 0 is transparent where the video picture belongs, so video lies behind layer 0. TODO: confirm which blend register is the back one in general.
+
+During a transition with a shared background the window buffer was seen transparent where the shared background belongs, and at alpha 230 over the incoming status bar under `Transition_ScreenPush`. TODO: determine what the hardware shows behind a transparent pixel.
+
+## Video window
+
+The video window shows a planar YUV picture through a scaler, programmed by `DisplayPipe_ConfigureWindow` (window 5) and `DisplayPipe_SetWindowSource`:
+
+| Register | Contents |
+|---|---|
+| `DisplayPipe_video_mode` | `DisplayVideoMode_YUV420` for `DisplayFormat_YUV420`, else 0 |
+| `DisplayPipe_video_strides` | luma stride in bytes, chroma stride << 16 |
+| `DisplayPipe_video_source_start`, `DisplayPipe_video_source_end` | source crop, x << 16 \| y |
+| `DisplayPipe_video_plane0` to `DisplayPipe_video_plane3` | plane addresses; for `DisplayFormat_YUV420`: luma, chroma, 0, chroma |
+| `DisplayPipe_video_scale` | horizontal << 16 \| vertical step, 0x1000 = 1:1 |
+| `DisplayPipe_video_position`, `DisplayPipe_video_size` | on-screen x << 16 \| y and width << 16 \| height |
+
+The scaler filter tables at `DISPLAY_PIPE_BASE` + 0x180, + 0x31c and + 0x364 are loaded with it. Formats 9 and 10 use the same registers with two and four plane addresses and have not been seen.
+
+`DisplayLayer_Commit` applies a UI layer to its window: it releases the previous surface, takes the new one, splits a YUV surface into planes and calls the configure, source and enable methods. While the main-menu preview pane changes and while menus slide, the preview background goes to the video window. It was seen holding the Podcasts pane background as 320 × 240 YUV 4:2:0 (stride 320, chroma stride 160), and the control word went from 0x41118141 to 0x411181c1. Settled screens draw the background into layer 0 and turn video off.
+
+## Gamma
+
+The pipe has three gamma tables, one per channel, at `DisplayPipe_gamma_red`, `DisplayPipe_gamma_green` and `DisplayPipe_gamma_blue`, each `DisplayGamma_Entries` words. `DisplayPipe_SetGammaTables` copies all three. `DisplayPipe_Init` loads the identity ramp (index × 4) at `DisplayPipe_Init_SetGammaTables_call`, at the display's first use and again on every wake from a requested sleep, so tables set by other code are lost then unless that call is redirected.

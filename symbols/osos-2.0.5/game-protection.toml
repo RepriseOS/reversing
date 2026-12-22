@@ -1,0 +1,11 @@
+# Game file protection: the FairPlay entry points the game loader uses.
+
+[functions]
+FairPlay_VerifyGameFileAndCreateContext = { at = 0x082cdef4, c = "int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context)" }
+FairPlay_DecryptBuffer = { at = 0x080632a4, c = "int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes)" }
+FairPlay_ReleaseContextAdapter = { at = 0x0804bbbc, c = "int FairPlay_ReleaseContextAdapter(void *context)" }
+
+[data]
+# The storage context for iPod_Control/iTunes, created by Library_LoadDatabases and read by the
+# media parser, disk mode and the game loaders.
+FairPlay_StorageHandle = { at = 0x089d2bd4, c = "uint32_t FairPlay_StorageHandle" }

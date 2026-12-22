@@ -1,0 +1,248 @@
+# MP4 container parsing (M4A, M4B, ALAC).
+
+[functions]
+# Fails with 3 past MP4Parser_duration_ms; seeks the primary track, which may move position_ms,
+# then the audio track to the result.
+MP4Parser_SeekToTime = { at = 0x081bd1cc, c = "int MP4Parser_SeekToTime(void *parser, uint32_t position_ms)" }
+# Walks MP4Parser_audio_track one sample per pass until its presentation time reaches position_ms;
+# a backward target restarts from sample 1. Returns 0, 3 when a table window fails to load.
+MP4Parser_SeekAudioTrack = { at = 0x081bb188, c = "int MP4Parser_SeekAudioTrack(void *parser, uint32_t position_ms)" }
+# Same walk for the track kept inline in the parser; returns at once when it has no samples.
+MP4Parser_SeekPrimaryTrack = { at = 0x081bb678, c = "int MP4Parser_SeekPrimaryTrack(void *parser, uint32_t *position_ms, uint32_t flags)" }
+# MediaParser_read_samples_method. Dispatches on its fourth argument, the MediaStreamTrack_kind:
+# 0 runs MP4Parser_ReadAudioTrackSamples, 1 runs MP4Parser_ReadPrimaryTrackSamples, others
+# return 3.
+MP4Parser_ReadSamples = { at = 0x081bb0f8 }
+# (parser, block, bytes, stop, first). Packs raw MP4 samples of MP4Parser_audio_track from the
+# block start, one AAC access unit or ALAC frame each, without added headers. Each kept sample
+# gets one 12-byte MediaChunkDescriptor from MediaBlockTrailer_FirstDescriptor before the end
+# downward. Its start ms is MP4Track_presentation_time * 1000 / MP4Track_timescale before the
+# sample's stts delta is added. The trailer holds 0, the descriptor count, the block start ms and
+# the ms length. A block holds at most MP4Parser_MaxSamplesPerBlock samples and size + 0xc bytes
+# per sample after 0x10 trailer bytes. With first nonzero and MP4Parser_audio_desc set, the budget
+# is MP4Parser_FirstAACBlockBytes. A sample that does not fit stays for the next block
+# (MP4Parser_audio_track + MP4Track_sample keeps its index); a first sample larger than the block
+# returns 4. A sample whose decode time lies outside the current edit gets no descriptor and
+# adds nothing to the presentation time; empty edits only advance it. Returns 1 past the last
+# sample or the last edit, 2 when *stop is MediaStream_StopRequested. A failed table window load
+# returns 1 before MP4Parser_ReadSampleData runs, with the descriptors written so far counted.
+# Samples of a FairPlay or Audible track are stored as read; MeCCADecoder_DecodeFrame decrypts.
+MP4Parser_ReadAudioTrackSamples = { at = 0x081bbed0 }
+# Same packing for the track kept inline in the parser, with 16-byte descriptors from 0x20 before
+# the end. The fourth word is 1 when the sample is the next entry of the table at parser +0x40
+# (stss, unverified), else 0. The trailer word at end - 4 is 1. It ends with
+# MP4Parser_LoadSideTrackSamples for the block start ms and ms length.
+MP4Parser_ReadPrimaryTrackSamples = { at = 0x081bc644 }
+# (parser, block, count, sizes, offsets, stop). Reads the samples of sizes[] from the file
+# offsets[] into the block back to back, one seek and MediaFileRead_Raw read per run of
+# file-contiguous samples. Entries of size -1 are skipped and end a run. Returns 0, 2 when *stop
+# is MediaStream_StopRequested, 1 when a seek or read fails.
+MP4Parser_ReadSampleData = { at = 0x081bcfd0 }
+# (parser, start ms, length ms). Runs 0x081bd218 when 0x081b8c7c answers nonzero and 0x081bd444
+# when 0x081b935c does, each with (parser, start ms, length ms + 120000).
+# MP4Parser_ReadPrimaryTrackSamples passes the block start ms and the block's ms length. Both
+# loaders call MediaDRM_DecryptSlotBuffer. Purpose unverified.
+MP4Parser_LoadSideTrackSamples = { at = 0x081bb138 }
+# MediaParser_get_info_method. Track 0 is the audio track when MP4Parser_audio_track and its
+# MP4Track_atom_schema are set: kind 0, bits 0 and, from MP4Parser_audio_desc, codec
+# MediaTrackCodec_AAC or MediaTrackCodec_HEAAC, or from MP4Parser_alac_desc, MediaTrackCodec_ALAC.
+# With neither description it stores MediaTrackCodec_None and returns 3. AAC: bitrate from
+# MP4AudioDescription_avg_bitrate (0 becomes 128000, at least 0x8000), channels and sample rate
+# from the description, frames_per_read MP4_AACFramesPerRead. It parses the AudioSpecificConfig
+# with MP4_ParseAudioSpecificConfig into MediaStreamInfo_aac_ext_object_type, _sbr_present and
+# _ps_present (2, 0xff, 0xff when the parse fails). HE-AAC requires extension object type 5 and
+# an extension rate of twice the core rate, at most 48000; it then takes the extension rate,
+# MP4_HEAACFramesPerRead and MediaStreamInfo_he_aac 1. ALAC: bitrate from
+# MP4ALACDescription_avg_bitrate (0 becomes 940800, at least 352800), channels and sample rate
+# from the description, frames_per_read MP4_ALACFramesPerRead and the four bytes from
+# MP4ALACDescription_bit_depth to MediaStreamInfo_alac_config. The audio and video tracks get a
+# copy of their description's config blob in MediaStreamInfo_track_configs. The audio track's
+# MediaTrackInfo_crypto_slot comes from MP4Track_crypto_slot: the mode byte, the context for
+# mode 3, key and IV for mode 4. Its +0x58, +0x5c and +0x5e come from tkhd and mdhd words
+# (meaning unverified). The video track is kind 1 with codec MediaTrackCodec_MPEG4Video
+# (MP4Parser_mp4v_desc) or MediaTrackCodec_H264 (MP4Parser_avc1_desc). The duration is the audio
+# track's MP4Track_duration_ms or parser +0x5c, whichever is larger, capped at
+# MP4Parser_duration_ms.
+MP4Parser_GetInfo = { at = 0x081b9494, c = "int MP4Parser_GetInfo(void *parser, void *info)" }
+# Builds the 0xd8-byte MP4Track for the audio trak: stores MP4Parser_CreateTrackAtomSchema's tree
+# in MP4Track_atom_schema, locates elst, tkhd, mdhd, stsd, stts, stsz, stsc and stco, loads them
+# and stores MP4_ParseSampleDescription's description in
+# MP4Parser_audio_desc for 'mp4a' or MP4Parser_alac_desc for 'alac'. Any other format fails the
+# track and frees it.
+MP4Parser_ParseAudioTrack = { at = 0x081b8c8c }
+# Builds the atom tree a trak is parsed against: tkhd, edts, elst, mdia, mdhd, minf, stbl, stsd,
+# stco, co64, stsc, stsz, stts and stss, with 'drms' under stsd when the second argument is 1,
+# else 'drmi'.
+MP4Parser_CreateTrackAtomSchema = { at = 0x081b77c0 }
+# Parses the first stsd entry and returns its format (atom type read raw, so the literals are
+# byte-reversed) or -1. 'drms', 'drmi' and 'p608' go through MediaParser_LoadFairPlaySampleEntry
+# and 'aavd' through MediaParser_LoadAudibleSampleEntry first, which fill slot and return the
+# inner format. 'mp4a' fills an MP4AudioDescription from esds. It requires objectTypeIndication
+# 0x40, stream type 5, an AudioSpecificConfig starting with object type 2 or 5, a frequency index
+# of 3 to 12 or 15 and 1 or 2 channels. Channel configuration 0 passes through a short
+# program_config_element check (details unverified). 'alac' fills an MP4ALACDescription from the
+# child 'alac' atom of at most 0x100 bytes. 'mp4v', 'avc1', 'c608' and 'tx3g' are also parsed.
+MP4_ParseSampleDescription = { at = 0x0814971c, c = "uint32_t MP4_ParseSampleDescription(void *reader, void *file, uint32_t offset_low, uint32_t offset_high, void **out_description, uint8_t *slot, void *audible_context)" }
+# Finds 'sinf' after the 'p608', 'drmi', 'drms' or 'drmt' entry header and creates a FairPlay
+# media decryption context from it (0x08067e14). On success it sets the slot mode 3, stores the
+# context at slot + 4 and returns the original format (0x0806302c). A failed context creation,
+# a failed allocation or a sinf size of 0 or less returns the protected format with slot mode 0.
+# A format other than the four returns 0 without seeking; a missing sinf returns the last child
+# atom type read without seeking. Seeks to the entry offset + 0x18 after a found sinf.
+MediaParser_LoadFairPlaySampleEntry = { at = 0x0809d770, c = "uint32_t MediaParser_LoadFairPlaySampleEntry(void *file, uint32_t unused, uint32_t offset_low, int32_t offset_high, uint32_t entry_bytes, uint32_t format, uint8_t *slot)" }
+# 'aavd': finds the child 'adrm' and derives the AES key into slot + 8 and the IV into slot +
+# 0x18 (0x0803176c). On success it sets the slot mode 4 and returns 'mp4a'; otherwise -1.
+MediaParser_LoadAudibleSampleEntry = { at = 0x0809d5c8 }
+# (config, bytes, out). An ISO 14496-3 AudioSpecificConfig parser: out +0 object type, +1
+# channel configuration, +3 epConfig, +4 extension object type, +8 extension sample rate, +0xc
+# its index, +0x10 PS present, +0x14 sample rate, +0x18 its index, +0x1c SBR present, +0x20 sync
+# extension type (0x2b7, 0x548). Returns 3 on failure.
+MP4_ParseAudioSpecificConfig = { at = 0x080bde88, c = "int MP4_ParseAudioSpecificConfig(const uint8_t *config, int bytes, uint8_t *out)" }
+# Window loaders for MP4Parser_audio_track: read MP4_*Window entries starting at first_index into
+# the table's window buffer and record first_index. Sample sizes are skipped when every sample
+# has the constant size.
+MP4Parser_LoadSampleSizeWindow = { at = 0x081bac44, c = "int MP4Parser_LoadSampleSizeWindow(void *parser, uint32_t first_index)" }
+MP4Parser_LoadSampleToChunkWindow = { at = 0x081bab1c, c = "int MP4Parser_LoadSampleToChunkWindow(void *parser, uint32_t first_index)" }
+MP4Parser_LoadChunkOffsetWindow = { at = 0x081baaa0, c = "int MP4Parser_LoadChunkOffsetWindow(void *parser, uint32_t first_index)" }
+# Seeks MP4Parser_file to the 64-bit offset and reads count big-endian words, byte-swapped.
+MP4Parser_ReadBigEndianWords = { at = 0x081b940c, c = "int MP4Parser_ReadBigEndianWords(void *parser, uint32_t *buffer, uint32_t offset_low, uint32_t offset_high, uint32_t count)" }
+# Loads the edit at MP4Track_edit_index into MP4Track_edit_media_start, _end and _duration, the
+# duration converted from MP4Parser_movie_timescale to the track's; past the last edit the end
+# becomes INT64_MAX.
+MP4Parser_LoadTrackEdit = { at = 0x081ba664, c = "void MP4Parser_LoadTrackEdit(void *parser, void *track)" }
+MP4Parser_LoadPrimaryTrackEdit = { at = 0x081ba708, c = "void MP4Parser_LoadPrimaryTrackEdit(void *parser)" }
+# Unsigned 64-bit divide used for all timescale conversions.
+Runtime_UDiv64 = { at = 0x08024024, c = "uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor)" }
+
+[data]
+MP4Parser_vtable = { at = 0x08994a58, c = "void *const MP4Parser_vtable[]" }
+
+[sites]
+# MP4Parser_vtable + MediaParser_seek_to_time_method.
+MP4Parser_SeekToTime_slot = { at = 0x08994a68, kind = "slot" }
+# Two-word prologue; only the audio task runs it.
+MP4Parser_SeekAudioTrack_entry = { at = 0x081bb188, kind = "entry" }
+# Each is asr r1,r0,#31 sign-extending the low word of MP4Track_decode_time before a 64-bit
+# compare with the edit bound at r2; a correct build loads the high word instead.
+MP4Parser_SeekEditEndTest_word = { at = 0x081bb5e8, kind = "word", in = "MP4Parser_SeekAudioTrack+0x460" }
+MP4Parser_ReadEditStartTest_word = { at = 0x081bc0f4, kind = "word", in = "MP4Parser_ReadAudioTrackSamples+0x224" }
+MP4Parser_ReadEditEndTest_word = { at = 0x081bc114, kind = "word", in = "MP4Parser_ReadAudioTrackSamples+0x244" }
+
+[offsets.MP4Parser]
+file = 0x8
+# An MP4AudioDescription for an 'mp4a' audio track, else 0.
+audio_desc = 0x48
+# An MP4ALACDescription for an 'alac' audio track, else 0.
+alac_desc = 0x4c
+# Video sample descriptions for 'mp4v' and 'avc1'.
+mp4v_desc = 0x50
+avc1_desc = 0x54
+duration_ms = 0x58
+movie_timescale = 0x64
+audio_track = 0x1b8
+audio_fourcc = 0x1c0
+# The video track's crypto slot, laid out like MediaTrackInfo_crypto_slot.
+video_crypto_slot = 0x1c8
+
+# Times are 64-bit in the track's timescale. Sample, chunk and sample_in_chunk count from 1.
+# The *_atom fields are 64-bit file offsets of the stco, stsz and stsc atoms, -1 when absent;
+# MP4Parser_SeekAudioTrack returns at once when chunk_offset_atom is -1.
+[offsets.MP4Track]
+# The atom schema from MP4Parser_CreateTrackAtomSchema; MP4Parser_GetInfo and
+# MP4Parser_ReadAudioTrackSamples require it nonzero.
+atom_schema = 0x8
+sample_sizes = 0xc
+chunk_offsets = 0x10
+sample_to_chunk = 0x14
+time_to_sample = 0x18
+edits = 0x1c
+# Filled by MP4_ParseSampleDescription, laid out like MediaTrackInfo_crypto_slot.
+crypto_slot = 0x20
+chunk_offset_atom = 0x48
+sample_size_atom = 0x58
+sample_to_chunk_atom = 0x60
+sample = 0x68
+sample_to_chunk_index = 0x6c
+chunk = 0x70
+sample_in_chunk = 0x74
+chunk_byte_offset = 0x78
+timescale = 0x7c
+time_to_sample_run = 0x84
+presentation_time = 0x88
+decode_time = 0x90
+duration = 0x98
+time_to_sample_index = 0xa0
+edit_index = 0xa4
+edit_media_start = 0xa8
+edit_media_end = 0xb0
+edit_duration = 0xb8
+# mdhd duration * 1000 / timescale; the raw duration when the timescale is 0.
+duration_ms = 0xc8
+bytes = 0xd8
+
+# The 'mp4a' description (0x24 bytes). Channels and sample rate come from the entry and are then
+# replaced by the AudioSpecificConfig's. The bitrates are byte-swapped from esds.
+[offsets.MP4AudioDescription]
+channels = 0x0
+sample_rate = 0x4
+object_type = 0x9
+avg_bitrate = 0x14
+# The AudioSpecificConfig: its size and a heap copy.
+config_bytes = 0x18
+config = 0x1c
+bytes = 0x24
+
+# The 'alac' description (0x20 bytes), copied from the 'alac' atom's ALAC configuration. Only
+# sample_rate is byte-swapped; avg_bitrate keeps the file's big-endian order. bit_depth is
+# followed by the pb, mb and kb bytes.
+[offsets.MP4ALACDescription]
+bit_depth = 0x5
+channels = 0x9
+avg_bitrate = 0x10
+sample_rate = 0x14
+# The whole 'alac' atom payload, version and flags included: its size and a heap copy.
+config_bytes = 0x18
+config = 0x1c
+bytes = 0x20
+
+# stsz: constant_size is nonzero when every sample has it and the window is unused.
+[offsets.MP4SampleSizeTable]
+constant_size = 0x0
+count = 0x4
+window_first = 0x8
+window = 0xc
+
+# stco, stsc and stts share this head. The stts window is filled once when the track is opened
+# with the first MP4_TimeToSampleWindow entries and never refilled; its readers index it without
+# a window check.
+[offsets.MP4SampleTable]
+count = 0x0
+window_first = 0x4
+window = 0x8
+
+[offsets.MP4SampleToChunkEntry]
+first_chunk = 0x0
+samples_per_chunk = 0x4
+description = 0x8
+bytes = 0xc
+
+[offsets.MP4TimeToSampleEntry]
+count = 0x0
+delta = 0x4
+bytes = 0x8
+
+# elst: 24-byte entries, media time at +8.
+[offsets.MP4EditList]
+count = 0x0
+entries = 0x4
+
+[constants]
+MP4_SampleSizeWindow = 0x8000
+MP4_SampleToChunkWindow = 0x8000
+MP4_ChunkOffsetWindow = 0x4000
+MP4_TimeToSampleWindow = 0x8000
+MP4_AACFramesPerRead = 0x400
+MP4_HEAACFramesPerRead = 0x800
+MP4_ALACFramesPerRead = 0x1000
+MP4Parser_MaxSamplesPerBlock = 0x600
+MP4Parser_FirstAACBlockBytes = 0x10000

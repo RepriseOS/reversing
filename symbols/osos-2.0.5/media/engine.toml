@@ -1,0 +1,352 @@
+# Media engine: the block at 0x38500000 that decodes MeCCADecoder's compressed frames on its own
+# core. Its program and data memories are codec images from the firmware that MeCCA_SubmitFrame
+# uploads into IRAM1. The ARM hands it frames through the block's channel 4. It takes the PCM back
+# from IRAM1 after interrupt 18. Engine memory as the ARM sees it: program memory is four 16 KiB
+# lanes at IRAM1 +0, +0x4000, +0x8000 and +0xc000. The program is a stream of 32-bit words; two
+# consecutive words go to each lane in turn (lane 0, 1, 2, 3, then lane 0 again). Data memory X
+# holds 24-bit words, one per 32-bit host word at 0x22030000 + 4 * address. Data memory Y holds
+# 16-bit words at 0x22038000 + 2 * address; a few Y ranges are mapped as 32-bit host words
+# (MeCCAMemoryMapEntry). The ARM's config block is Y word MediaEngine_ConfigYAddress, the status
+# block Y word MediaEngine_StatusYAddress. While the engine owns the memory, most ARM reads of
+# 0x22030000 and 0x22038000 return one 32-bit value repeated over the whole range; the firmware
+# reads it only after the frame interrupt, with MediaEngine_SetHold at 1. The core's instruction set
+# is private. The firmware reads no PrimeCell ID. On an iPod Classic the ID words at +0xfe0..+0xffc
+# read 02 b9 0b 00 0d d0 05 b1: part MediaEngine_PrimeCellPart, designer ARM (JEP106 0x3b),
+# component class 0xd. The public x17 project (github.com/manz/x17, MIT) names that block an ARM
+# OptimoDE VLIW data engine and describes the same memory layout.
+
+[functions]
+# Fills engine object index (MediaEngine_Objects): +0 = registers, +4 = *window_base, +8 = 0.
+# Writes registers +0xa90 = 0x7ffffff and +0xb10 = 0xffffffff. MeCCA_SubmitFrame passes 0,
+# MediaEngine_Registers, 1, a pointer to a zero stack word (unread) and a pointer to a stack copy
+# of the MediaEngine_WindowBase value.
+MediaEngine_Init = { at = 0x0809d094 }
+# Index 0 reads +0xa98 masked to 27 bits, index 1 reads +0xb18. Returns 0, or 0xffffff06 for an
+# index above 1.
+MediaEngine_ReadStatus = { at = 0x080c1818, c = "int MediaEngine_ReadStatus(int16_t engine, uint32_t index, uint32_t *out)" }
+# Writes value & 0x7fff to +0xc48. MeCCA_SubmitFrame and MediaEngine_ClearFrameDone write 4 after
+# status bit 2 was seen; nothing reads +0xa98 back, so write-one-to-clear is unverified.
+MediaEngine_WriteStatusClear = { at = 0x080c1860, c = "void MediaEngine_WriteStatusClear(int16_t engine, uint32_t value)" }
+# Writes 4 to +0xc48 of the engine in MeCCA_EngineState byte 0.
+MediaEngine_ClearFrameDone = { at = 0x080bac4c, c = "void MediaEngine_ClearFrameDone(void)" }
+# Writes 4 to MediaEngine_Registers +0xa8c once, from MeCCA_SubmitFrame before the first frame
+# starts on channel 4. The value matches the frame-done status bit; interrupt enable is unverified.
+MediaEngine_EnableFrameInterrupt = { at = 0x0802eb0c, c = "void MediaEngine_EnableFrameInterrupt(void)" }
+# Reads +0xc80. MeCCA_SubmitFrame compares it with MediaEngine_IdMagic and spins on a mismatch.
+MediaEngine_ReadId = { at = 0x0808ecd0, c = "uint32_t MediaEngine_ReadId(int16_t engine)" }
+# Hold 0 writes +0x400 = 0 and returns 0. Hold 1 writes +0x400 = 1 and polls up to 10 times for
+# it to read 1. It returns 0 once it reads 1, else 3. Other values return 1. What +0x400 controls
+# in the core is unverified.
+MediaEngine_SetHold = { at = 0x080c8b6c, c = "int MediaEngine_SetHold(int16_t engine, int hold)" }
+# Reads +0x400 & 3.
+MediaEngine_GetHold = { at = 0x080d0788, c = "uint32_t MediaEngine_GetHold(int16_t engine)" }
+# Writes the control words +0x1004, +0x1008 and +0x100c by request bits: 1 sets +0x1008, 2 clears
+# it, 4 writes 1 to +0x100c, 8 clears it, 0x100 writes 3, 1, 1 and 0x200 writes 0, 0, 0. Bits 0x10
+# to 0x80 edit +0x1004 (0x10 ORs 1, 0x20 ANDs 2, 0x40 ORs 2, 0x80 ANDs 1). Only requests 1, 2, 4
+# and 8 have callers, so +0x1004 stays unwritten in 2.0.5. +0x100c is an ownership word: the ARM
+# writes 0 before it hands a frame over (MeCCA_SetEngineActive 1) and 1 once it has read the PCM
+# (MeCCA_SetEngineActive 0). +0x1008 is cleared before a frame and set by the interrupt handler
+# after one. The hardware meaning of both words is unverified; the x17 project describes +0x100c
+# as a lock that holds host writes while the engine owns it.
+MediaEngine_SetPowerControl = { at = 0x080ab564, c = "void MediaEngine_SetPowerControl(int16_t engine, uint32_t request)" }
+# Writes the 18 memory map entries of a 0x120-byte table through MediaEngine_WriteMapEntry.
+MediaEngine_WriteMemoryMap = { at = 0x080963dc, c = "void MediaEngine_WriteMemoryMap(int16_t engine, const uint8_t *table)" }
+# Packs one MeCCAMemoryMapEntry into register +0x938 + index * 4. Bits 31, 30 and 29 are valid,
+# halfword and window. Bits 28:18 are dest, bits 17:9 end and bits 8:0 start.
+MediaEngine_WriteMapEntry = { at = 0x080d0840 }
+# Channel command and state poll. Commands 0x10 and 0x70 write 4 to channel +0x10 and poll
+# channel +0x14 & 7 up to 10 times for 7 (else result -0xec). They then write 0x10, and 0x70
+# writes 0x60 after it. Commands 1, 2, 4, 8, 0x20, 0x40 and 0x80 have their own sequences.
+MediaEngine_SetChannelState = { at = 0x080d476c }
+# Reads channel +0x14 & 7; 0 means idle.
+MediaEngine_GetChannelState = { at = 0x080d2474, c = "uint32_t MediaEngine_GetChannelState(int16_t engine, uint32_t channel)" }
+# Channel register block: base + channel * 0x20 for 0..3, +0x100 for 4, +0x180 for 5, +0x200 for
+# 6 and +0x230 for 7; 0 for others.
+MediaEngine_ChannelBase = { at = 0x080d6e9c, c = "uint32_t MediaEngine_ChannelBase(uint32_t base, uint32_t channel)" }
+# With MediaEngine_GetHold at 1, copies the 16 words +0x420..+0x45c to out. Returns 0, 0xffffff13
+# when +0x404 bit 8 is set, 3 for any other hold value and 0xffffff0b for a null out.
+MediaEngine_ReadRegisterFile = { at = 0x080ab490, c = "int MediaEngine_ReadRegisterFile(int16_t engine, uint32_t *out)" }
+# The writing counterpart of MediaEngine_ReadRegisterFile, with the same checks and results.
+MediaEngine_WriteRegisterFile = { at = 0x080c16e8, c = "int MediaEngine_WriteRegisterFile(int16_t engine, const uint32_t *words)" }
+# Window 0..3 of the engine memory: out[0] = object +4 + register +0xa48 + window * 0x14, out[1] =
+# register +0xa44 + window * 0x14 (length). Returns 0, or 0xffffff05 for a window above 3. This
+# is the only firmware access to +0xa48; every memory map entry selects window 0.
+MediaEngine_GetWindow = { at = 0x080ab6d0, c = "int MediaEngine_GetWindow(int16_t engine, uint32_t window, uint32_t *out)" }
+# Returns address - the engine's window base (object +4) | 2 when the address lies in window
+# <engine> of MediaEngine_GetWindow, which it reads up to three times. Any other address returns
+# address | 1. MediaEngine_AppendDescriptor and MediaEngine_StartChannel store chain addresses
+# in this form.
+MediaEngine_TranslateAddress = { at = 0x080cd0f0 }
+# Claims one of 16 channel descriptors of the engine object (+0xc, 0x18 bytes each) and clears it.
+# It stores the channel register block at +0x10 and the engine at byte +0x14. Returns the
+# descriptor or 0.
+MediaEngine_AllocChannelDescriptor = { at = 0x080d07a8, c = "void *MediaEngine_AllocChannelDescriptor(int16_t engine, uint32_t channel)" }
+# (kind, node, request, source, destination). Kind 4 requires request +4 = 0x7fffffff. It stores
+# source at node +8. Its control word at node +4 is (request byte +0xc & 0x1f) << 7 | request +0 &
+# 1 | request +0x10 << 16 | request +8 & 0x40. Every kind also copies bits 0x10 and 0x20 of
+# request +8 into the control word. Kind 5 stores destination at node +8. Kinds 0..3, 6 and 7
+# need 4-byte aligned addresses. Returns 0 or 0xffffff0d.
+MediaEngine_BuildDescriptor = { at = 0x080d463c }
+# Appends node (4-byte aligned) to the channel descriptor's chain and counts it. Returns 0 or
+# 0xffffff0d.
+MediaEngine_AppendDescriptor = { at = 0x080d9c80, c = "int MediaEngine_AppendDescriptor(void *descriptor, uint32_t *node)" }
+# Writes the translated chain head to the channel's register +0. Returns 0, 0xffffff0e while the
+# channel state is nonzero and 0xffffff0f with an empty chain.
+MediaEngine_StartChannel = { at = 0x0808ecec, c = "int MediaEngine_StartChannel(void *descriptor)" }
+# Reads +0x15c into out while +0x160 & 0xf is nonzero, up to count words, and stores the number
+# read. Returns 0, or 0xffffff01 when the FIFO ran empty.
+MediaEngine_DrainFifo = { at = 0x080d9ce4, c = "int MediaEngine_DrainFifo(int16_t engine, uint32_t *out, uint32_t count, uint32_t *out_read)" }
+# Writes mode & 3 to +0x99c, runs reset steps for each bit of +0x860 & 0x1f and writes 7 to
+# +0x858.
+MediaEngine_Reset = { at = 0x080a30bc, c = "void MediaEngine_Reset(int16_t engine, uint32_t mode)" }
+# Writes value & 0xffff to +0x984. MeCCA_SubmitFrame writes 0 after the pass 0 load; meaning
+# unverified.
+MediaEngine_Write984 = { at = 0x080d76f0, c = "void MediaEngine_Write984(int16_t engine, uint32_t value)" }
+# Writes value & 0xffff to +0x988. MeCCA_SubmitFrame writes 0 after the codec configuration;
+# meaning unverified.
+MediaEngine_Write988 = { at = 0x080cc780, c = "void MediaEngine_Write988(int16_t engine, uint32_t value)" }
+# Writes 1 to +0x98c. MeCCA_SubmitFrame calls it for every frame; meaning unverified.
+MediaEngine_Write98C = { at = 0x080ab650, c = "void MediaEngine_Write98C(int16_t engine)" }
+# Writes value & 0x1fff to +0x40c. MeCCA_SubmitFrame writes 0x801 for codec 3; meaning unverified.
+MediaEngine_Write40C = { at = 0x080cc75c, c = "void MediaEngine_Write40C(int16_t engine, uint32_t value)" }
+
+# (engine, memory type, word address, words, map table, ...): called by MeCCA_LoadCodecImage for
+# each segment. Builds the window copies of the segment through the memory map table
+# (MeCCAMemoryMapEntry). Type 0 uses entries 0 and 1, type 1 entries 2 to 9, type 2 entries 10 to
+# 17. A copy through an entry covers the overlap of the segment with the entry's start..end range.
+# Its offset is dest << 8 (<< 6 for type 0) plus the address scaled: << 1 when halfword is 1
+# (types 1 and 2 only), else << 2. The sum is masked to 0x7ffff. A segment no entry covers lands
+# at 0 (type 0), 0x10000 (type 1) or 0x18000 (type 2) + address * 4. Type 0 entries stay zero, so
+# program segments take that path. The template and every MeCCA_SubmitFrame codec put type 2
+# entry 10 at 0x18000 + address * 2; the later type 2 entries are word addressed. Codec 7's
+# entries 3, 4 and 14 carry dests above 0x7ff; MediaEngine_WriteMapEntry keeps their low 11 bits
+# and the host copy masks the sum to 0x7ffff. The HE-AAC image has four Y segments between words
+# 0x2f51 and 0x3420 in entry 14's range.
+MeCCA_MapSegment = { at = 0x0809a5fc }
+# Hands one mapped copy to MeCCA_UploadBankedSegment for type 0 (program) and to
+# MeCCA_CopySegmentToWindow for the data types.
+MeCCA_UploadSegment = { at = 0x0802e6bc }
+# Splits a program copy at 16 KiB pages. The segment's index in its entry (0..3) selects the lane
+# through address bits 14 and 15; the page index starts at bit 16. Every image's program entries
+# hold four segments at word address 0, one per lane, whose word counts differ by 0 or 2: the
+# instruction stream is split two words per lane in turn.
+MeCCA_UploadBankedSegment = { at = 0x0802e710 }
+# Copies a segment's words to MediaEngine_GetWindow + the mapped offset.
+MeCCA_CopySegmentToWindow = { at = 0x0802e5ec }
+# The codec image getters MeCCA_SubmitFrame picks by MeCCADecoder codec.
+MeCCA_GetAACImage = { at = 0x080bb4bc, c = "const void *MeCCA_GetAACImage(void)" }
+MeCCA_GetMP3Image = { at = 0x080a91a4, c = "const void *MeCCA_GetMP3Image(void)" }
+MeCCA_GetALACImage = { at = 0x080b29c0, c = "const void *MeCCA_GetALACImage(void)" }
+# Codec 5 is MediaTrackCodec_Audible (media/audible.toml).
+MeCCA_GetCodec5Image = { at = 0x080bb4c8, c = "const void *MeCCA_GetCodec5Image(void)" }
+MeCCA_GetHEAACImage = { at = 0x080bb4b0, c = "const void *MeCCA_GetHEAACImage(void)" }
+# Returned for codecs 2, 4, 6 and others; MeCCADecoder_Configure rejects those codecs first.
+MeCCA_GetDefaultImage = { at = 0x080cbf28, c = "const void *MeCCA_GetDefaultImage(void)" }
+# Sets MeCCAEngineState_input to MeCCA_InputBuffer | 0x80000000 and MeCCAEngineState_chain to
+# MeCCA_InputChain | 0x80000000. No caller in the firmware.
+MeCCA_InitEngineBuffers = { at = 0x082a7db4 }
+# The interrupt 18 handler, installed by MeCCADecoder_Construct (object at MeCCADecoder +0x90).
+# With status bit 2 (MediaEngine_ReadStatus index 0) it sets MediaEngine_SetHold 1, waits for
+# MediaEngine_GetHold 1, calls MediaEngine_SetPowerControl 1 and posts MeCCA_FrameSemaphore
+# through Semaphore_PostFromInterrupt. It always ends with MediaEngine_ClearFrameDone.
+MeCCA_HandleEngineInterrupt = { at = 0x0802eb20 }
+# Active 1 (before each submit while MeCCADecoder +0x94 is set): MediaEngine_SetPowerControl 8
+# and 2, MediaEngine_SetHold 0, then waits for MediaEngine_GetHold 0. Active 0 (after the PCM
+# copy) writes 1 to +0x100c.
+MeCCA_SetEngineActive = { at = 0x0809f1c0, c = "void MeCCA_SetEngineActive(int active)" }
+# With status bit 12 set it first writes 1 to +0x804 and 1 to +0x858 (meaning unverified). Then
+# it waits on MeCCA_FrameSemaphore for up to MeCCA_FrameWaitTicks. Returns 1 when posted, 0 on a
+# timeout.
+MeCCA_WaitFrameDone = { at = 0x080a4814, c = "int MeCCA_WaitFrameDone(void)" }
+# (&pcm, &bytes). Requires MeCCAEngineStatus_flags bit 0 (bit 1 for codec 6), _error 0 and the
+# ready halfword of slot MeCCAEngineState_slot at 1. It returns pcm = MeCCA_OutputPCM + slot *
+# MeCCAOutputSlots_samples_per_slot * 2 and bytes = the slot's sample count * 2. For codecs 0, 1,
+# 5 and 7 it clears the ready halfword and moves to the next slot modulo _slot_count. Returns
+# MeCCAEngineStatus_error; *bytes keeps its value when a check fails.
+MeCCA_TakeOutputSlot = { at = 0x080bdda8, c = "uint16_t MeCCA_TakeOutputSlot(int16_t **pcm, uint32_t *bytes)" }
+# Clears the ready halfword of MeCCAEngineState_slot and moves to the next slot modulo
+# MeCCAOutputSlots_slot_count. MeCCADecoder_DecodeFrame calls it after the PCM copy for codec 3.
+MeCCA_AdvanceOutputSlot = { at = 0x080cf2e8, c = "void MeCCA_AdvanceOutputSlot(void)" }
+
+[data]
+MediaEngine_Registers = { at = 0x38500000, c = "volatile uint32_t MediaEngine_Registers[]" }
+# One 0x18c-byte object per engine: +0 register base, +4 window base, then 16 channel descriptors.
+MediaEngine_Objects = { at = 0x08b37ca0, c = "uint8_t MediaEngine_Objects[]" }
+# 0x22020000, the start of IRAM1.
+MediaEngine_WindowBase = { at = 0x08927968, c = "const uint32_t MediaEngine_WindowBase" }
+# 18 entries of 0x10 bytes. MeCCA_SubmitFrame copies it, patches per-codec bounds and writes it
+# with MediaEngine_WriteMemoryMap.
+MeCCA_MemoryMapTemplate = { at = 0x0892796c, c = "const uint8_t MeCCA_MemoryMapTemplate[0x120]" }
+# Static: engine 0, status, config, slot table and PCM pointers into IRAM1.
+MeCCA_EngineState = { at = 0x08a172b4, c = "uint8_t MeCCA_EngineState[0x28]" }
+# The frame copy the engine reads through channel 4, used through its uncached alias. 0x6000
+# bytes up to MeCCA_InputDescriptor.
+MeCCA_InputBuffer = { at = 0x08b29864, c = "uint8_t MeCCA_InputBuffer[0x6000]" }
+# The channel 4 descriptor node: next, control, source, destination.
+MeCCA_InputChain = { at = 0x08b29854, c = "uint32_t MeCCA_InputChain[4]" }
+# Request for MediaEngine_BuildDescriptor: {0, 0x7fffffff, 0, 0x1f, bytes}.
+MeCCA_InputDescriptor = { at = 0x08b2f864, c = "uint32_t MeCCA_InputDescriptor[5]" }
+# Copies of the engine's data memory that MeCCA_SubmitFrame saves after a load. The restore
+# branch needs MeCCADecoder +0x48 set; Configure and Resume write it, both with 0. The first
+# copy is the MeCCA_OutputSlots header: 0x12 bytes (two slots) for codecs 0 and 5, 0x100 for
+# codec 1 and 0xe (one slot) for codec 3. Codec 0 adds 0x8d4 bytes from 0x2203a100 and 0x511c
+# from 0x22030000. Codec 1 adds 0x200 from 0x2203a500 and 0xb00 from 0x22031c00. Codec 5 adds
+# 0x22d2 from 0x2203a700, 0x88 from 0x2203ac00 and 0x33c from 0x22030200.
+MeCCA_EngineBackup = { at = 0x08b2f878, c = "uint8_t MeCCA_EngineBackup[]" }
+# Engine memory in IRAM1 that the ARM reads and writes directly (type 2 memory).
+MeCCA_OutputSlots = { at = 0x22038000, c = "volatile uint16_t MeCCA_OutputSlots[]" }
+MeCCA_OutputPCM = { at = 0x22038100, c = "volatile int16_t MeCCA_OutputPCM[]" }
+# Written by MeCCA_SubmitFrame on the first frame of a configuration: halfwords +0, +4 to +0xa.
+# The same IRAM as BOOT_DESCRIPTOR (firmware.toml) and WarmBootTag_address (runtime.toml):
+# BootROM fills the boot descriptor before the firmware starts, SetWarmBootModeTag writes the
+# 8-byte tag before a reset, the engine uses the bytes while a codec runs.
+MeCCA_EngineConfig = { at = 0x2203ff00, c = "volatile uint16_t MeCCA_EngineConfig[]" }
+# Written by the engine; read by MeCCA_TakeOutputSlot.
+MeCCA_EngineStatus = { at = 0x2203ff28, c = "volatile uint16_t MeCCA_EngineStatus[]" }
+# Handle of the counting semaphore MeCCA_HandleEngineInterrupt posts once per frame. Created by
+# MeCCADecoder_Construct.
+MeCCA_FrameSemaphore = { at = 0x22008da8, c = "void *MeCCA_FrameSemaphore" }
+# Codec images, contiguous from 0x089418c4 to 0x0897f5dc. Pass 0 holds a small boot program (17
+# to 26 word pairs, nearly the same in every image) and the data memories, pass 1 the main
+# program. Both passes load at program row 0. Program words (pass 0 / pass 1), X words, Y words:
+# Default 52 / 380, none, 4121; MP3 36 / 6056, 1295, 1178; AAC 38 / 8150, 1669, 7620; HE-AAC
+# 38 / 11244, none, 8253; ALAC 34 / 3052, none, 6; codec 5 38 / 4076, 128, 4511.
+MeCCA_CodecImage_Default = { at = 0x089418c4, c = "const uint32_t MeCCA_CodecImage_Default[2]" }
+MeCCA_CodecImage_MP3 = { at = 0x089460f4, c = "const uint32_t MeCCA_CodecImage_MP3[2]" }
+MeCCA_CodecImage_AAC = { at = 0x0894ea90, c = "const uint32_t MeCCA_CodecImage_AAC[2]" }
+MeCCA_CodecImage_HEAAC = { at = 0x089602bc, c = "const uint32_t MeCCA_CodecImage_HEAAC[2]" }
+MeCCA_CodecImage_ALAC = { at = 0x08973834, c = "const uint32_t MeCCA_CodecImage_ALAC[2]" }
+MeCCA_CodecImage_Codec5 = { at = 0x08976990, c = "const uint32_t MeCCA_CodecImage_Codec5[2]" }
+
+# Register offsets from MediaEngine_Registers.
+[offsets.MediaEngineRegisters]
+# Channel 4 register block (MediaEngine_ChannelBase); +0 takes the descriptor chain.
+channel4 = 0x100
+channel_command = 0x10
+channel_state = 0x14
+fifo = 0x15c
+fifo_count = 0x160
+hold = 0x400
+register_file = 0x420
+memory_map = 0x938
+# Only written by MediaEngine_EnableFrameInterrupt (4); enable meaning unverified.
+interrupt_enable = 0xa8c
+# Bit 2: frame done. Bit 12: checked by MeCCA_WaitFrameDone; meaning unverified.
+status = 0xa98
+# Only written by MediaEngine_WriteStatusClear (4); clear meaning unverified.
+status_clear = 0xc48
+id = 0xc80
+# Written only through MediaEngine_SetPowerControl; see there for the three words.
+power_control = 0x1004
+# 0 while the ARM fills the input, 1 after it has read the PCM (MeCCA_SetEngineActive).
+owner = 0x100c
+
+[offsets.MeCCAEngineState]
+engine = 0x0
+result = 0x2
+status = 0x4
+config = 0x8
+slots = 0xc
+pcm = 0x10
+slot = 0x14
+descriptor = 0x18
+input = 0x20
+chain = 0x24
+
+# MeCCA_OutputSlots halfwords: a 10-byte header, then a 4-byte entry per slot from byte 0xa. No ARM
+# code writes the header, so the engine program presumably does (unverified). No codec image
+# initialises Y words 0 to 8; MeCCA_CodecImage_Default writes Y words 0 to 2 and 4 to 12. Slot k's
+# PCM starts at MeCCA_OutputPCM + k * samples_per_slot * 2. MeCCA_EngineBackup shows two slots for
+# codecs 0 and 5 and one for codec 3. Read on an iPod Classic during playback: ALAC 1 slot of 0x2000
+# samples (4096 stereo frames), MP3 2 slots of 0x900 samples (1152 stereo frames): one codec frame
+# per slot (ALAC frame length 4096, MP3 1152; unverified).
+[offsets.MeCCAOutputSlots]
+slot_count = 0x2
+samples_per_slot = 0x4
+# 0x10 during ALAC and MP3 playback; meaning unverified.
+word_8 = 0x8
+# Plus slot * 4. 1 when the slot holds PCM.
+ready = 0xa
+# Plus slot * 4. 16-bit samples in the slot.
+samples = 0xc
+
+[offsets.MeCCAEngineStatus]
+# Bit 0: PCM ready (bit 1 for codec 6).
+flags = 0x0
+error = 0x2
+# 2 during ALAC and MP3 playback; meaning unverified.
+word_4 = 0x4
+# Changes between reads during ALAC and MP3 playback; meaning unverified.
+word_6 = 0x6
+
+# Halfwords MeCCA_SubmitFrame writes (Y words from MediaEngine_ConfigYAddress). flags gets 1 for
+# every codec, 6 more for codec 0, 0x1e for codecs 3 and 7, 2 for codec 5. Codec 0 writes
+# aac_rate_index: 96000 0, 88200 1, 64000 2, 48000 3, 32000 5, 24000 6, 22050 7, 16000 8, 12000 9,
+# 11025 10, 8000 11, 4 for 44100 and every other rate. Codec 3 writes alac_params +0, +2, +4, +6 =
+# format +0x2c, +0x2d, +0x2f, +0x2e (bit depth first, per the "alac: bit depth" log line). Codec
+# 5 writes audible_rate = 2 when format +0x14 is 6000, 1 when it is 8444 and 0 otherwise; 8444 is
+# the AudibleCodecTag_8kHz bit rate, so +0x14 is presumably MediaTrackInfo_bitrate (copy
+# unverified). media/audible.toml has the tags. Codec 7 writes heaac_rate_high and heaac_rate_low,
+# the halves of rate / 2. Codec 1 writes only flags, so during MP3 playback on an iPod Classic
+# params to +0xa still held the ALAC values of the track before. flags read 0 during ALAC and MP3
+# playback.
+[offsets.MeCCAEngineConfig]
+flags = 0x0
+# 0x2d2d during ALAC and MP3 playback; meaning unverified.
+word_2 = 0x2
+params = 0x4
+alac_params = 0x4
+audible_rate = 0x4
+heaac_rate_high = 0x4
+aac_rate_index = 0x6
+heaac_rate_low = 0x6
+
+[offsets.MeCCACodecImage]
+entry_count = 0x0
+entries = 0x4
+
+# 12 bytes per entry. Bytes 2 and 3 are 0 in every image.
+[offsets.MeCCACodecImageEntry]
+# 0 program, 1 the 24-bit X data memory, 2 the 16-bit Y data memory.
+memory = 0x0
+# 0 loads before the boot wait, 1 after it.
+load_pass = 0x1
+words = 0x4
+segments = 0x8
+
+[offsets.MeCCACodecSegment]
+# Engine word address; type 0 segments all start at 0.
+address = 0x0
+next = 0x4
+words = 0x8
+# One 32-bit host word per engine word; X values are sign-extended 24-bit, Y values 16-bit.
+data = 0xc
+
+# One 0x10-byte entry of the 18-entry table MeCCA_MemoryMapTemplate and MeCCA_SubmitFrame build
+# and MediaEngine_WriteMemoryMap writes. MeCCA_MapSegment reads it for the host copies.
+[offsets.MeCCAMemoryMapEntry]
+# 1 when the entry is in use.
+valid = 0x0
+# 1 when the range is 16-bit Y memory, copied as halfwords; 0 for 32-bit host words.
+halfword = 0x1
+# Window index for MediaEngine_GetWindow; 0 in every entry 2.0.5 writes.
+window = 0x2
+# Placement of the range in 256-byte units of the engine window (64-byte units for type 0).
+dest = 0x4
+# First and last 128-word block of the engine address range, inclusive.
+start = 0x8
+end = 0xc
+
+[constants]
+MediaEngine_IdMagic = 0x004e7309
+# Part number in the PrimeCell peripheral ID words +0xfe0/+0xfe4, read on hardware.
+MediaEngine_PrimeCellPart = 0x902
+MediaEngine_Interrupt = 18
+MediaEngine_StatusFrameDone = 0x4
+MeCCA_FrameWaitTicks = 500
+MediaEngine_ProgramLanes = 4
+MediaEngine_ProgramLaneBytes = 0x4000
+# Y word addresses of MeCCA_EngineConfig and MeCCA_EngineStatus; every codec's memory map puts Y
+# words 0xfd80..0xfdff at 0x2203ff00.
+MediaEngine_ConfigYAddress = 0xfd80
+MediaEngine_StatusYAddress = 0xfd94

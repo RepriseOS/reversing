@@ -1,0 +1,278 @@
+# Click wheel and buttons.
+
+[functions]
+Wheel_HandleInterrupt = { at = 0x0805f688 }
+Wheel_RunTask = { at = 0x0805f738 }
+Wheel_DispatchButtonChanges = { at = 0x0807443c, c = "int Wheel_DispatchButtonChanges(int force_center)" }
+Input_HandleButton = { at = 0x08056900, c = "void Input_HandleButton(uint32_t button, uint32_t pressed)" }
+HoldSwitch_NotifyRawChange = { at = 0x080c75f8 }
+Event_Signal = { at = 0x0802cfa8, c = "void Event_Signal(uint32_t event)" }
+IRQ_RestoreState = { at = 0x083924d8, c = "void IRQ_RestoreState(uint32_t cpsr)" }
+IRQ_DisableSave = { at = 0x083924e0, c = "uint32_t IRQ_DisableSave(void)" }
+InputWheel_AccumulateMotion = { at = 0x08093718 }
+# WheelState_touch as GameInput_ReadWheel reports it: the angle in the low byte (right 0, up 64),
+# WheelTouch_Down while touched.
+InputWheel_ConvertPosition = { at = 0x080a7bec, c = "uint32_t InputWheel_ConvertPosition(uint32_t touch)" }
+# Takes the motion since the last take: delta = WheelState_position - WheelState_reported_position,
+# then reported_position = position and notify_pending = 0. Also returns the converted touch and
+# WheelState_touch_count. Every reader shares reported_position, so whoever takes first gets the
+# motion; GameInput_ReadWheel calls it directly.
+InputWheel_ConsumeMotion = { at = 0x080dae38, c = "void InputWheel_ConsumeMotion(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count)" }
+# InputWheel_ConsumeMotion plus the motion of a second counter when the word at 0x089d3538 is
+# nonzero (no writer of it was found). The UI-side reader: WheelEvent_DecodeMotion, the discard in
+# EventManager_ForwardMessage and the pre-startup discard in InputWheel_PostNotification.
+InputWheel_ConsumeMotionAndExtra = { at = 0x080d1a78, c = "void InputWheel_ConsumeMotionAndExtra(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count)" }
+# Called by InputWheel_AccumulateMotion on a step, touch-down or lift while
+# WheelState_notify_pending is 0: sets it and continues into InputWheel_PostNotification.
+InputWheel_NotifyMotion = { at = 0x0807c9f4 }
+# Before startup sets input posting (the byte at 0x089d2eb2) it discards the motion through
+# InputWheel_ConsumeMotionAndExtra; afterwards it posts an EventMessage_Wheel message with
+# EventManager_PostMessage.
+InputWheel_PostNotification = { at = 0x08056a10 }
+# Writes a 0x1c-byte EventMessage to the EventManager ring for EventManager_Run, which hands it to
+# WindowManager_Run. Returns 1, or 0 and drops it when the ring is full (a dropped wheel message
+# leaves WheelState_notify_pending set, so no motion is lost). priority_queue 0 takes the ring's
+# lock. Nonzero writes the second ring without a lock and signals through Event_Signal.
+EventManager_PostMessage = { at = 0x08121764, c = "int EventManager_PostMessage(const void *message, int priority_queue)" }
+# Copies a message into an event from the event manager's pool and posts it to a task. With the pool
+# empty it drops the message, and for EventMessage_Wheel consumes the motion first through
+# InputWheel_ConsumeMotionAndExtra, so that motion is lost.
+EventManager_ForwardMessage = { at = 0x081213a4 }
+# Sets up EventManager with EventManager_EventCount events of EventManagerEvent_bytes on the free
+# list and starts the EventManager and TimerEventManager tasks.
+EventManager_Init = { at = 0x0812113c }
+# The "EventManager" task: reads 0x1c-byte messages from the ring at EventManager_queue, the
+# priority_queue ring first. 'kDwn' and 'kUp ' messages first go to 0x08192448, which starts or
+# stops a timer (purpose unverified). It stamps EventMessage_time_us, clears the word at +8 and
+# runs the routers in EventManager_handlers.
+EventManager_Run = { at = 0x081217ec }
+# Appends router to EventManager_handlers; returns 1 when full.
+EventManager_AddRouter = { at = 0x0812187c, c = "int EventManager_AddRouter(int (*router)(void **out_queue, const void *message))" }
+# Creates WindowManager's 100-entry queue, starts the "WindowManager" task and adds
+# WindowManager_RouteMessage.
+WindowManager_Init = { at = 0x0813e10c }
+# The only EventManager router: claims every message for the WindowManager queue.
+WindowManager_RouteMessage = { at = 0x0813e460 }
+# Forwards 'kDwn', 'kUp ', 'kD&H', 'kP&H', 'kQ&H', 'kDbl', 'kTpl', 'kAut', EventMessage_Wheel and
+# EventMessage_SendEvent to UI_GetRootOwner() +0x14 without waiting. It drops other kinds, and
+# every message while the owner or its +0x14 is NULL.
+WindowManager_Run = { at = 0x0813e354 }
+# Adds {kind, handler, argument} to ProcessRecord_message_handlers of the calling task's process.
+Process_AddMessageHandler = { at = 0x081217a0 }
+Process_AddMessageHandlers = { at = 0x08121854 }
+# Takes an event from EventManager_free_events under EventManager_free_lock, or NULL when none is
+# free; FreeEvent puts one back under the same lock.
+EventManager_AllocEvent = { at = 0x081212b8, c = "void *EventManager_AllocEvent(void)" }
+EventManager_FreeEvent = { at = 0x081214d4, c = "void EventManager_FreeEvent(void *event)" }
+# The length of EventManager_free_events, counted under EventManager_free_lock.
+EventManager_CountFreeEvents = { at = 0x08121734, c = "uint32_t EventManager_CountFreeEvents(void)" }
+# Builds the "<source>.<key>.<kind>" name ScreenController_DispatchNamedEvent dispatches: the key code
+# (bits 16 to 23 of InputEvent_key) is looked up in the UIKeyNames tables, the kind becomes the suffix
+# (down, up, pressandhold, ...).
+InputEvent_BuildName = { at = 0x0826c1b8 }
+# ScreenController_action_method of TSilverGlobalCntlr. Compares action with the plain Handle* names
+# (PlayPause, Next, Previous) and the Remote, Audio, Video and Mikey Handle* names and calls the
+# handler for the matching name: HandlePlayPausePressAndHold calls PowerController_PostSleepEvent,
+# HandleRemoteMute Volume_toggle_mute_method on Volume_Get, HandleRemoteOn
+# PowerController_RestartIdleTimer on PowerController_Get with 120000, HandleRemoteBacklight posts
+# power event 0x29, HandleRemoteBacklightOff 0x2a, and HandleRemotePlayPausePressAndHold and
+# HandleRemoteOff 0x2b; the Remote Menu, Select, UpArrow and DownArrow names go to FUN_08192538 with
+# key 0x6e, 0x6f, 0x57 or 0x58, 1 for Down and 0 for Up. Answers 1 for a known action
+# (HandleRemoteEvent and the Video frame and caption names do nothing) and 0 for any other; with
+# argument ActionSupportQuery it answers 1 without acting.
+GlobalController_HandleAction = { at = 0x081c3a1c, c = "int GlobalController_HandleAction(void *controller, const char *action, uint32_t argument)" }
+
+[sites]
+HoldSwitch_NotifyRawChange_call = { at = 0x08055b44, kind = "call", in = "HardwareEvent_HandleChanges+0x168", to = "HoldSwitch_NotifyRawChange" }
+InputWheel_ConsumeMotionAndExtra_entry = { at = 0x080d1a78, kind = "entry" }
+# Vtable of TSilverCntlrTransitionAddon<TSilverGlobalCntlr> (0x0899feb0), the object FUN_081c5f5c
+# builds for TSilverGlobalCntlr, + ScreenController_action_method; holds
+# GlobalController_HandleAction, which matches the action name against "HandlePlayPause",
+# "HandleNext", "HandleRemoteMute" and the other Handle* actions.
+GlobalController_Action_slot = { at = 0x0899ffc4, kind = "slot" }
+
+[data]
+WindowManager = { at = 0x089d3944, c = "uint8_t WindowManager[]" }
+EventManager = { at = 0x089d38c0, c = "uint8_t EventManager[]" }
+WheelController = { at = 0x3c200000, c = "volatile uint32_t WheelController[]" }
+WheelState = { at = 0x089d2b8c, c = "uint8_t WheelState[]" }
+ButtonKeyCodes = { at = 0x089d2ec5, c = "const uint8_t ButtonKeyCodes[5]" }
+# Zero-terminated UIKeyName pairs, one table per event source, read by InputEvent_BuildName.
+UIKeyNames_Button = { at = 0x083e46d0, c = "const uint8_t UIKeyNames_Button[]" }
+UIKeyNames_Remote = { at = 0x083e4710, c = "const uint8_t UIKeyNames_Remote[]" }
+UIKeyNames_Video = { at = 0x083e47f8, c = "const uint8_t UIKeyNames_Video[]" }
+UIKeyNames_Image = { at = 0x083e4868, c = "const uint8_t UIKeyNames_Image[]" }
+UIKeyNames_Audio = { at = 0x083e48b0, c = "const uint8_t UIKeyNames_Audio[]" }
+UIKeyNames_Mikey = { at = 0x083e4958, c = "const uint8_t UIKeyNames_Mikey[]" }
+# The words of an event name: button, up, down, pressandhold, longpressandhold, doubleclick,
+# doubleclickandhold, tripleclick, remote, video, image, audio, mikey, wheel.
+InputEventNameWords = { at = 0x089d2e48, c = "const char *const InputEventNameWords[14]" }
+
+[offsets.UIKeyName]
+code = 0x0
+name = 0x4
+bytes = 0x8
+
+[offsets.WheelState]
+notify_pending = 0x0
+reported_buttons = 0x18
+buttons = 0x20
+skip_packet = 0x1
+threshold = 0x4
+motion = 0x8
+position = 0xc
+reported_position = 0x10
+touch_count = 0x14
+previous_touch = 0x1c
+touch = 0x24
+
+[constants]
+WheelController_Ready = 1
+WheelController_Acknowledge = 7
+WheelPacket_Mask = 0xbc0000ff
+WheelPacket_Value = 0x8000001a
+WheelPacket_ButtonsMask = 0x8000ffff
+WheelPacket_ButtonsValue = 0x8000023a
+WheelButton_Center = 0x1
+WheelButton_Next = 0x2
+WheelButton_Previous = 0x4
+WheelButton_Play = 0x8
+WheelButton_Menu = 0x10
+InputEvent_ButtonDown = 0x6
+# The further button phases, named after the suffix the event name builder behind
+# ScreenController_DispatchNamedEvent appends ("pressandhold", "longpressandhold", ...); a held button
+# raises ButtonDown, then ButtonPressAndHold, and no ButtonUp. Every other kind is named "up".
+InputEvent_ButtonPressAndHold = 0x8
+InputEvent_ButtonLongPressAndHold = 0x9
+InputEvent_ButtonDoubleClick = 0xa
+InputEvent_ButtonDoubleClickAndHold = 0xb
+InputEvent_ButtonTripleClick = 0xc
+InputEvent_ButtonUp = 0xd
+InputEvent_Wheel = 0x15
+# One key-code space for every input source; the source only picks the UIKeyNames table and the
+# first word of the event name. The physical keys (UIKeyNames_Button) stay bare.
+UIKey_Play = 0x10
+UIKey_UpArrow = 0x57
+UIKey_DownArrow = 0x58
+UIKey_Previous = 0x59
+UIKey_Next = 0x5a
+UIKey_Menu = 0x6e
+UIKey_Center = 0x6f
+# Wired and dock remotes (UIKeyNames_Remote).
+UIKey_RemotePlayPause = 0x1c
+UIKey_RemotePrevious = 0x1d
+UIKey_RemoteNext = 0x1e
+UIKey_RemoteVolumeDown = 0x1f
+UIKey_RemoteVolumeUp = 0x20
+UIKey_RemoteEvent = 0x30
+UIKey_RemoteNextAlbum = 0x38
+UIKey_RemotePreviousAlbum = 0x39
+UIKey_RemoteStop = 0x3a
+UIKey_RemotePlay = 0x3b
+UIKey_RemotePause = 0x3c
+UIKey_RemoteMute = 0x3d
+UIKey_RemoteNextChapter = 0x3e
+UIKey_RemotePreviousChapter = 0x3f
+UIKey_RemoteNextPlaylist = 0x40
+UIKey_RemotePreviousPlaylist = 0x41
+UIKey_RemoteShuffle = 0x42
+UIKey_RemoteRepeat = 0x43
+UIKey_RemoteOn = 0x44
+UIKey_RemoteOff = 0x45
+UIKey_RemoteBacklight = 0x46
+UIKey_RemoteFastForward = 0x47
+UIKey_RemoteRewind = 0x48
+UIKey_RemoteMenu = 0x49
+UIKey_RemoteCenter = 0x4a
+UIKey_RemoteUpArrow = 0x4b
+UIKey_RemoteDownArrow = 0x4c
+UIKey_RemoteBacklightOff = 0x4d
+# Image playback transport (UIKeyNames_Image).
+UIKey_ImagePlayPause = 0x1
+UIKey_ImageNext = 0x2
+UIKey_ImagePrevious = 0x3
+UIKey_ImageStop = 0x4
+UIKey_ImagePlay = 0x5
+UIKey_ImagePause = 0x6
+UIKey_ImageShuffle = 0x7
+UIKey_ImageRepeat = 0x8
+# Video playback transport (UIKeyNames_Video).
+UIKey_VideoPlayPause = 0x9
+UIKey_VideoNext = 0xa
+UIKey_VideoPrevious = 0xb
+UIKey_VideoStop = 0xc
+UIKey_VideoPlay = 0xd
+UIKey_VideoPause = 0xe
+UIKey_VideoFastForward = 0xf
+UIKey_VideoRewind = 0x11
+UIKey_VideoNextChapter = 0x12
+UIKey_VideoPreviousChapter = 0x13
+UIKey_VideoNextFrame = 0x14
+UIKey_VideoPreviousFrame = 0x15
+UIKey_VideoCaption = 0x16
+# Audio playback transport (UIKeyNames_Audio).
+UIKey_AudioPlayPause = 0x17
+UIKey_AudioVolumeUp = 0x18
+UIKey_AudioVolumeDown = 0x19
+UIKey_AudioNext = 0x1a
+UIKey_AudioPrevious = 0x1b
+UIKey_AudioNextAlbum = 0x21
+UIKey_AudioPreviousAlbum = 0x22
+UIKey_AudioStop = 0x23
+UIKey_AudioPlay = 0x24
+UIKey_AudioPause = 0x25
+UIKey_AudioMute = 0x26
+UIKey_AudioNextChapter = 0x27
+UIKey_AudioPreviousChapter = 0x28
+UIKey_AudioNextPlaylist = 0x29
+UIKey_AudioPreviousPlaylist = 0x2a
+UIKey_AudioShuffle = 0x2b
+UIKey_AudioRepeat = 0x2c
+UIKey_AudioFastForward = 0x2d
+UIKey_AudioRewind = 0x2e
+UIKey_AudioRecord = 0x2f
+# Three-button headset remote, "mikey" in the firmware (UIKeyNames_Mikey).
+UIKey_MikeyCenter = 0x79
+UIKey_MikeyVolumeDown = 0x7a
+UIKey_MikeyVolumeUp = 0x7b
+UIKey_MikeyAll = 0x7e
+WheelPositions = 96
+WheelTouch_Down = 0x40000000
+WheelEvent_Signal = 5
+EventMessage_Wheel = 0x5765656c
+EventManager_EventCount = 100
+
+[offsets.InputEvent]
+kind = 0x4
+wheel_delta = 0xc
+wheel_speed = 0x14
+key = 0x10
+
+# events is the block of EventManager_EventCount events; free_events and free_events_tail are the
+# head and tail of the free list, linked through EventManagerEvent_next.
+[offsets.EventManager]
+# Source queue for messages the routers forward.
+port = 0x0
+# TimerEventManager's queue; also the source queue of Timer_PostExpiry.
+timer_port = 0x4
+events = 0x8
+handler_capacity = 0xc
+handler_count = 0x10
+handlers = 0x14
+queue = 0x18
+free_events = 0x1c
+free_events_tail = 0x20
+free_lock = 0x24
+# The lock Timer_Stop and Timer_PostExpiry take around a timer's expiry message.
+timer_lock = 0x2c
+
+[offsets.EventManagerEvent]
+next = 0x0
+# The 0x1c-byte message the event carries.
+message = 0x4
+bytes = 0x20
+
+[offsets.WheelController]
+status = 0xc
+acknowledge = 0x14
+packet = 0x18

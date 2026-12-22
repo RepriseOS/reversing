@@ -1,0 +1,60 @@
+# Audible parser: the "xx.aa" parser MediaParserFactory_Create builds (MediaParserType_Audible).
+# It reads the file header, maps the Audible codec tag to AudibleParser_codec_class and reports
+# MediaTrackCodec_Audible for the two speech tags and MediaTrackCodec_MP3 for the MP3 tag. The
+# media engine decodes the speech codec with MeCCA_CodecImage_Codec5.
+
+[functions]
+# Stores AudibleParser_vtable, zeroes the fields and initialises the file object at +0x30.
+AudibleParser_Construct = { at = 0x0812da18, c = "void *AudibleParser_Construct(void *parser)" }
+# MediaParser_open_method body: reads the header through Audible_CodecTagParams into
+# AudibleParser_sample_rate, _bits, _bitrate, _tag_param and _samples_per_frame;
+# AudibleParser_frame_ms is samples_per_frame * 1000 / sample_rate. AudibleParser_codec_class
+# becomes 2 for AudibleCodecTag_8kHz, 1 for AudibleCodecTag_16kHz and 0 for AudibleCodecTag_MP3;
+# any other tag returns 3. It then reads the header table into AudibleParser_duration_ms,
+# allocates a 0x1900-byte read buffer and the 0x16c-byte header object at +0x24; a failed header
+# parse closes the file and returns 3.
+AudibleParser_Open = { at = 0x0812d89c, c = "int AudibleParser_Open(void *parser)" }
+# MediaParser_get_info_method: MediaStreamInfo_track_count 1, MediaStreamInfo_duration_ms =
+# AudibleParser_duration_ms and one track of MediaTrackKind_Audio with MediaTrackInfo_codec =
+# MediaTrackCodec_Audible when AudibleParser_codec_class is nonzero, else MediaTrackCodec_MP3;
+# bitrate = AudibleParser_bitrate, bits 0, channels 1, sample_rate = AudibleParser_sample_rate,
+# frames_per_read = AudibleParser_samples_per_frame and crypto_slot mode 0.
+AudibleParser_GetInfo = { at = 0x0812d680, c = "int AudibleParser_GetInfo(void *parser, uint8_t *info)" }
+# (bytes, seconds, params): both callers pass 0 and 1. params[0] holds the codec tag on entry. It
+# fills params[1] bit rate, [2], [3] samples per frame, [4] sample rate and [5] bits:
+# AudibleCodecTag_8kHz 8444, 0x13, 144, 8000, 16; AudibleCodecTag_16kHz 16000, 0x14, 160, 16000,
+# 16; AudibleCodecTag_MP3 31850, 0x68, 576, 22050, 16; tag 1 bytes * 8 / seconds * 100 / 99, -1,
+# 240, 8000, 16; tag 0xc013 16000, -1, 0x400, 16000, 16. Other tags get bytes * 8 / seconds and
+# -1 elsewhere. The meaning of params[2] is unverified.
+Audible_CodecTagParams = { at = 0x0804c0f4 }
+
+[data]
+AudibleParser_vtable = { at = 0x0898c8c0, c = "void *const AudibleParser_vtable[]" }
+
+[offsets.AudibleParser]
+sample_rate = 0x4
+bits = 0x8
+# Bits per second: 8444, 16000 or 31850.
+bitrate = 0xc
+# Audible_CodecTagParams params[2]; meaning unverified.
+tag_param = 0x10
+# Duration of one frame in ms: samples_per_frame * 1000 / sample_rate.
+frame_ms = 0x14
+# Samples per frame: 144, 160 or 576; reported as MediaTrackInfo_frames_per_read.
+samples_per_frame = 0x18
+# 2 for AudibleCodecTag_8kHz, 1 for AudibleCodecTag_16kHz, 0 for AudibleCodecTag_MP3.
+codec_class = 0x1c
+header = 0x24
+# Track duration in ms from the data bytes and the bit rate; MediaStreamInfo_duration_ms.
+duration_ms = 0x28
+read_buffer = 0x2c
+
+[constants]
+# MediaTrackCodec of Audible's speech codec; decoded by the engine's codec 5 image.
+MediaTrackCodec_Audible = 5
+# Audible codec tags from the file header: 8444 bit/s at 8 kHz, 16000 bit/s at 16 kHz, and the
+# 31850 bit/s MP3 variant at 22050 Hz.
+AudibleCodecTag_8kHz = 0xc010
+AudibleCodecTag_16kHz = 0xc00c
+AudibleCodecTag_MP3 = 0xc00d
+AudibleParser_ReadBufferBytes = 0x1900

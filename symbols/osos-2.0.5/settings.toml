@@ -1,0 +1,372 @@
+# Settings model, menu settings and Reset All Settings.
+
+[functions]
+# The ShowSetting_Shuffle handler and the last step of SettingsModel_ToggleShuffle. Model_Notify
+# '****' 0x891d, then 0x8905 (the Settings pane icon and detail line).
+SettingsModel_NotifyShuffle = { at = 0x081e2360, c = "void SettingsModel_NotifyShuffle(void *model)" }
+# The ShowSetting_Repeat handler and the last step of SettingsModel_ToggleRepeat. Model_Notify
+# '****' 0x891c, then 0x8907.
+SettingsModel_NotifyRepeat = { at = 0x081e2120, c = "void SettingsModel_NotifyRepeat(void *model)" }
+# Settings_HandleAction's ToggleSetting_Shuffle. Preferences_set_method on the model's
+# Preferences_object with Preference_Shuffle, Service_Preferences and Preference_Toggle. Then it
+# tail-calls SettingsModel_NotifyShuffle.
+SettingsModel_ToggleShuffle = { at = 0x081e3040, c = "void SettingsModel_ToggleShuffle(void *model)" }
+# ToggleSetting_Repeat. The same with Preference_Repeat, then SettingsModel_NotifyRepeat.
+SettingsModel_ToggleRepeat = { at = 0x081e2b44, c = "void SettingsModel_ToggleRepeat(void *model)" }
+# ToggleSetting_SortBy. The same with Preference_SortBy, then SettingsModel_NotifySortBy.
+SettingsModel_ToggleSortBy = { at = 0x081e2b78, c = "void SettingsModel_ToggleSortBy(void *model)" }
+# The ShowSetting_SortBy handler. Model_Notify '****' 0x8926, then 0x890c.
+SettingsModel_NotifySortBy = { at = 0x081e216c, c = "void SettingsModel_NotifySortBy(void *model)" }
+Settings_RegisterControllerFactories = { at = 0x08167508 }
+Settings_HandleAction = { at = 0x0821daf4, c = "int Settings_HandleAction(void *controller, const char *action, uint32_t argument)" }
+Settings_CollectPropertyResources = { at = 0x08295174 }
+SettingsModel_GetInstance = { at = 0x081e0ff4, c = "void *SettingsModel_GetInstance(void)" }
+SettingsModel_Construct = { at = 0x081e4010 }
+# ToggleSetting_Clicker. Preferences_set_method with Preference_Clicker, Service_Preferences and
+# Preference_Toggle, then it tail-calls SettingsModel_NotifyClicker. The toggle gives Clicker_Off
+# after Clicker_Both and Clicker_Both after any other value.
+SettingsModel_ToggleClicker = { at = 0x081e300c, c = "void SettingsModel_ToggleClicker(void *model)" }
+# The ShowSetting_Clicker handler. Model_Notify '****' SettingsProperty_ClickerImage, then
+# SettingsProperty_ClickerValue and SettingsProperty_ClickerDescription.
+SettingsModel_NotifyClicker = { at = 0x081e22f8, c = "void SettingsModel_NotifyClicker(void *model)" }
+# ToggleSetting_SoundCheck. The same with Preference_SoundCheck, then
+# SettingsModel_NotifySoundCheck.
+SettingsModel_ToggleSoundCheck = { at = 0x081e37e0, c = "void SettingsModel_ToggleSoundCheck(void *model)" }
+# The ShowSetting_SoundCheck handler. Model_Notify '****' 0x8924 (a BMap of 0x0dad0c01 or
+# 0x0dad0c02), then 0x8911 (Settings_SoundCheckOffDetailed_String or
+# Settings_SoundCheckOnDetailed_String by Preference_SoundCheck).
+SettingsModel_NotifySoundCheck = { at = 0x081e33e0, c = "void SettingsModel_NotifySoundCheck(void *model)" }
+SettingsModel_GetProperty = { at = 0x081e11f4, c = "int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
+SettingsModel_GetIndexedProperty = { at = 0x081e30ac, c = "int SettingsModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out)" }
+SettingsModel_ToggleMainMenuItem = { at = 0x081e3460, c = "void SettingsModel_ToggleMainMenuItem(void *model, uint32_t index)" }
+SettingsModel_ToggleMusicMenuItem = { at = 0x081e36ac, c = "void SettingsModel_ToggleMusicMenuItem(void *model, uint32_t index)" }
+SettingsModel_ApplyMainMenuPreferences = { at = 0x081e2a50, c = "void *SettingsModel_ApplyMainMenuPreferences(void *model)" }
+SettingsModel_ApplyMusicMenuPreferences = { at = 0x081e2e48, c = "void *SettingsModel_ApplyMusicMenuPreferences(void *model)" }
+SettingsModel_ResetMainMenu = { at = 0x081e1024, c = "void *SettingsModel_ResetMainMenu(void *model)" }
+SettingsModel_ResetMusicMenu = { at = 0x081e1134, c = "void *SettingsModel_ResetMusicMenu(void *model)" }
+SettingsModel_LoadPreferences = { at = 0x081e3f00 }
+SettingsModel_GetEQPresetPreview = { at = 0x081e0f74, c = "void *SettingsModel_GetEQPresetPreview(void *model, uint32_t menu_index)" }
+SettingsModel_GetEQPresetName = { at = 0x081e0fc0, c = "void *SettingsModel_GetEQPresetName(void *model, uint32_t menu_index)" }
+MainMenuSettings_HandleSelection = { at = 0x081d2200 }
+MusicMenuSettings_HandleSelection = { at = 0x081dd6c8 }
+SettingsModel_ResetAllSettings = { at = 0x081e1e6c, c = "void SettingsModel_ResetAllSettings(void *model)" }
+SettingsController_ConfirmResetAll = { at = 0x08212820 }
+# When EQ_MenuIndexToSettingsId(menu_index) differs from PreferencesFile_eq_settings_id of
+# MediaBrowser_preferences it stores it, marks the preferences dirty and applies it through
+# MediaPlayer_apply_eq_settings_id_method. Returns 0. It leaves the PreferencesService copy that
+# Preference_EQMenuIndex answers unchanged. menu_index is not bounds-checked.
+Settings_SetEQPreset = { at = 0x0805c0b8, c = "int Settings_SetEQPreset(void *browser, uint32_t menu_index)" }
+# PreferencesFile_eu_volume_limit of MediaBrowser_preferences. Set stores the byte, marks the
+# preferences dirty and, when enabling, reapplies the current volume through Volume_apply_method.
+Settings_GetEUVolumeLimit = { at = 0x0804b06c, c = "uint8_t Settings_GetEUVolumeLimit(void *browser)" }
+Settings_SetEUVolumeLimit = { at = 0x0805ce10, c = "void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled)" }
+# Handles Settings_HandleAction's ToggleSetting_RecommendedVolumeLimit: with the limit on it turns
+# it off; with it off it emits GotoScreen_EUVolumeLimitConfirmation, which the
+# SettingsMenus_VolumeLimitEU_Screen_Default SEVT maps to a push of
+# SettingsMenus_EUVolume_Confirmation_Screen.
+Settings_ToggleRecommendedVolumeLimit = { at = 0x0821e714, c = "int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument)" }
+# TCSettings_EULimitConfirmation, registered by Settings_RegisterControllerFactories with Create
+# (0xbc bytes) and CreateForScreen (0xf8 bytes, the one screen pushes use). Activate sets
+# OptionBarView_selected of DialogNotice_SettingsOptions to 1 (Dialog_Off_String). HandleEvent
+# passes an InputEvent_ButtonUp of UIKey_Center to ApplyChoice and everything else to
+# ScreenController_HandleEvent. ApplyChoice reads SelectionModel_current_index_method, calls
+# Settings_SetEUVolumeLimit(App_browser, 1) for index 0 and 0 for any other index, then
+# ScreenController_pop_self_method with 0x10; it returns 1.
+EULimitConfirmation_Create = { at = 0x08223210 }
+EULimitConfirmation_CreateForScreen = { at = 0x082232f8 }
+EULimitConfirmation_Activate = { at = 0x0822322c, c = "int EULimitConfirmation_Activate(void *controller)" }
+EULimitConfirmation_HandleEvent = { at = 0x08223350, c = "int EULimitConfirmation_HandleEvent(void *controller, void *event)" }
+EULimitConfirmation_ApplyChoice = { at = 0x08223264, c = "int EULimitConfirmation_ApplyChoice(void *controller, void *event)" }
+# SettingsEQ_ApplySelection's store. Preferences_set_typed_method(model Preferences_object,
+# Preference_EQMenuIndex, Service_Preferences, &menu_index, PreferenceType_Uint32).
+# PreferencesService_SetResource keeps the index and calls Settings_SetEQPreset. No notification.
+SettingsModel_SelectEQMenuIndex = { at = 0x081e4008, c = "void SettingsModel_SelectEQMenuIndex(void *model, uint32_t menu_index)" }
+SettingsModel_SetPreviewIndex = { at = 0x081e11d4, c = "void SettingsModel_SetPreviewIndex(void *model, uint32_t index)" }
+SettingsEQ_HandleAction = { at = 0x081345e4, c = "int SettingsEQ_HandleAction(void *controller, const char *action, uint32_t argument)" }
+SettingsEQ_ApplySelection = { at = 0x081347b0, c = "int SettingsEQ_ApplySelection(void *controller)" }
+SettingsEQ_ShowPreview = { at = 0x08134690, c = "int SettingsEQ_ShowPreview(void *controller)" }
+SettingsMainMenu_HandleAction = { at = 0x081d2144, c = "int SettingsMainMenu_HandleAction(void *controller, const char *action, uint32_t argument)" }
+SettingsEQ_HandleEvent = { at = 0x08398e78, c = "int SettingsEQ_HandleEvent(void *controller, void *event)" }
+SettingsEQ_SelectCurrentRow = { at = 0x08134750, c = "int SettingsEQ_SelectCurrentRow(void *controller, uint32_t deferred)" }
+# A TCEQSetting method; the SettingsEQ_* functions belong to TCSettings_EQ.
+EQSetting_SelectCurrentRow = { at = 0x08100d88, c = "int EQSetting_SelectCurrentRow(void *controller, uint32_t deferred)" }
+SettingsMusicMenu_HandleAction = { at = 0x081dd60c, c = "int SettingsMusicMenu_HandleAction(void *controller, const char *action, uint32_t argument)" }
+SettingsModel_AdjustBrightness = { at = 0x081e2ee8, c = "void SettingsModel_AdjustBrightness(void *model, int delta)" }
+# ResourceService_SetResource(model Preferences_object, 'prID', Preference_BacklightTimer, &value, 0),
+# then Model_Notify '****' 0x8920 on the model. Then PowerController_PostEvent(PowerController_Get(),
+# PowerEvent_BacklightTimerChanged). value is a BacklightTimer_* id.
+# SettingsBacklight_Save calls it. The Brightness screen also calls it: activation (0x081ec8b4) and
+# BrightnessScreen_Deactivate (through 0x081ec948).
+SettingsModel_SetBacklightTimer = { at = 0x081e3848, c = "void SettingsModel_SetBacklightTimer(void *model, uint32_t value)" }
+# The wheel step of SettingsVolumeLimit_HandleWheel. model is not read. It loads App. A positive
+# delta branches to App_StepVolumeLimitUp and a negative one, negated, to App_StepVolumeLimitDown,
+# both with click 1.
+SettingsModel_AdjustVolumeLimit = { at = 0x081e3314, c = "void SettingsModel_AdjustVolumeLimit(void *model, int delta)" }
+# The ShowSetting_VolumeLimit handler. Model_Notify 'Cntl' 0x63fb, then '****' 0x891f.
+SettingsModel_NotifyVolumeLimit = { at = 0x081e3620, c = "void SettingsModel_NotifyVolumeLimit(void *model)" }
+# The ShowSetting_Brightness handler. Stores PreferencesService_GetBrightness of model +0x378 in
+# model +0x34 (SettingsProperty_Brightness), then Model_Notify 'Cntl' SettingsProperty_Brightness
+# and '****' 0x8921.
+SettingsModel_NotifyBrightness = { at = 0x081e3388, c = "void SettingsModel_NotifyBrightness(void *model)" }
+# The GotoVolumeLimit_or_Lock_Screen action. With ScreenLockService_GetLockState of controller
+# +0xb8 at ScreenLockState_Locked it sets ScreenLockService_relock to 1, stores 1 at service +0xa0
+# and 0 in ScreenLockService_focused_digit (0x08276074) and emits
+# GotoScreen_VolumeLimitLock_Locked. Otherwise it clears ScreenLockService_relock and emits
+# GotoScreen_VolumeLimit. Returns 1.
+Settings_OpenVolumeLimitOrLock = { at = 0x0821e584, c = "int Settings_OpenVolumeLimitOrLock(void *controller)" }
+# The GotoVolumeLimit_or_Lock_or_EU_Screen action. It emits GotoScreen_VolumeLimitEU when
+# Platform_UsesVolumeWarningPolicy answers nonzero, else it does what
+# Settings_OpenVolumeLimitOrLock does.
+Settings_OpenVolumeLimitOrLockOrEU = { at = 0x0821e634, c = "int Settings_OpenVolumeLimitOrLockOrEU(void *controller)" }
+# TCSettings_VolumeLimit. Controller +0xb4 is App and +0xb8 the ScreenLockService. HandleEvent
+# passes InputEvent_Wheel to HandleWheel and InputEvent_ButtonUp of UIKey_Center, UIKey_Menu and
+# UIKey_Play to HandleCenter, HandleMenu and HandlePlay. Everything else goes to
+# ScreenController_HandleEvent.
+SettingsVolumeLimit_HandleEvent = { at = 0x081f9164, c = "int SettingsVolumeLimit_HandleEvent(void *controller, void *event)" }
+# WheelEvent_DecodeMotion, then WheelInput_QuantizeMotion(event +0xc, 0x10) and
+# SettingsModel_AdjustVolumeLimit on controller +0xb0 (SettingsModel_GetInstance). Returns 1.
+SettingsVolumeLimit_HandleWheel = { at = 0x081f8f00, c = "int SettingsVolumeLimit_HandleWheel(void *controller, void *event)" }
+# Done: App_CommitVolumeLimitEdit, then App_StartVolumeLimitTimer. Returns 1.
+SettingsVolumeLimit_HandleCenter = { at = 0x081f8fb0, c = "int SettingsVolumeLimit_HandleCenter(void *controller, void *event)" }
+# App_CancelVolumeLimitEdit. With ScreenLockService_relock at 1 it calls
+# ScreenLockService_SetLockState with ScreenLockState_Locked. Then App_StartVolumeLimitTimer.
+# Returns 1.
+SettingsVolumeLimit_HandleMenu = { at = 0x081f8f34, c = "int SettingsVolumeLimit_HandleMenu(void *controller, void *event)" }
+# Sets controller byte +0xbd to 1 unless App_IsVolumeLimitOff, then does what
+# SettingsVolumeLimit_HandleCenter does.
+SettingsVolumeLimit_HandlePlay = { at = 0x081f90d8, c = "int SettingsVolumeLimit_HandlePlay(void *controller, void *event)" }
+# With entering nonzero it clears controller byte +0xbd and calls App_BeginVolumeLimitEdit. Then
+# it tail-calls 0x08103118.
+SettingsVolumeLimit_Activate = { at = 0x081f8f80, c = "int SettingsVolumeLimit_Activate(void *controller, uint32_t entering)" }
+# Run from App_FinishVolumeLimitEdit. With controller byte +0xbd set and App_IsVolumeLimitOff 0 it
+# emits GotoScreen_VolumeLimitLock_Unlocked. With +0xbd set and the limit off it emits nothing.
+# Otherwise it emits "DoneEU" when Platform_UsesVolumeWarningPolicy answers nonzero, else "Done".
+# Returns 1.
+SettingsVolumeLimit_Finish = { at = 0x081f9034, c = "int SettingsVolumeLimit_Finish(void *controller)" }
+# The TCSettings_BacklightTimer action handler (vtable slots 0x0899a7b0, 0x089a20b8).
+# SetBacklight_AlwaysOff, _2sec, _5sec, _10sec, _15sec, _20sec, _30sec and _AlwaysOn store
+# BacklightTimer_AlwaysOff, _2s, _5s, _10s, _15s, _20s, _30s and _AlwaysOn at word 0x089d49f4 + 4.
+# SaveBacklight runs SettingsBacklight_Save. CancelBacklight calls controller vtable +0xb8 with
+# 0x10. ShowSetting_Backlight calls 0x08208a08 with the argument. An argument of 0xdeadbeef skips
+# the action. It returns 0 for an unknown action.
+SettingsBacklight_HandleAction = { at = 0x082086a0, c = "int SettingsBacklight_HandleAction(void *controller, const char *action, uint32_t argument)" }
+# SettingsModel_SetBacklightTimer(controller +0xb0, word 0x089d49f4 + 4), then controller vtable +0xb8
+# with 0x10. Returns 1.
+SettingsBacklight_Save = { at = 0x0820896c, c = "int SettingsBacklight_Save(void *controller)" }
+# The object behind Settings_HandleAction's Date & Time toggles, kept at 0x089d49e0. It is created on
+# first use with 0x48 bytes (constructor 0x081fa288). Word +0x44 is the PreferencesService. The
+# class is unverified.
+DateTimeSettings_Get = { at = 0x081fa208, c = "void *DateTimeSettings_Get(void)" }
+# ToggleSetting_24HourClock. Preferences_set_method(settings +0x44, Preference_TimeFormat,
+# Service_Preferences, Preference_Toggle), then Model_Notify 'Str ' 0x8e8a on settings.
+DateTimeSettings_Toggle24HourClock = { at = 0x081fa0f8, c = "void DateTimeSettings_Toggle24HourClock(void *settings)" }
+# ToggleSetting_TimeInTitle. The same with Preference_TimeInTitle, then 'Str ' 0x8e8b.
+DateTimeSettings_ToggleTimeInTitle = { at = 0x081fa144, c = "void DateTimeSettings_ToggleTimeInTitle(void *settings)" }
+# ToggleSetting_DaylightSavings. It reads RTC_GetZoneOffsets and calls RTC_SetZoneOffsets with the
+# zone minutes and 60 when the daylight-saving minutes are 0, or 0 otherwise. Then Model_Notify
+# 'Str ' 0x8e89 and 0x8e82 on settings.
+DateTimeSettings_ToggleDaylightSaving = { at = 0x081fa190, c = "void DateTimeSettings_ToggleDaylightSaving(void *settings)" }
+# Index of the Preference_Language value in Settings_LanguageTable. -1 when the value is outside
+# the 21 or the lookup answers NULL.
+SettingsModel_GetLanguageIndex = { at = 0x081e21e0, c = "int SettingsModel_GetLanguageIndex(void *model)" }
+# Selects Settings_LanguageTable[menu_index] in Service_String and stores Preference_Language.
+# Then it refreshes the root view and reloads the cached video library strings.
+SettingsModel_SetLanguage = { at = 0x081e226c, c = "void SettingsModel_SetLanguage(void *model, uint32_t menu_index)" }
+# The body of SettingsModel_SetLanguage, looked up by preference id. An id outside
+# Settings_LanguageTable applies and stores English. PreferencesService_SyncFromFile calls it when
+# PreferencesFile_language_index differs from PreferencesService_language_index.
+SettingsModel_ApplyLanguage = { at = 0x081e38a8, c = "void SettingsModel_ApplyLanguage(void *model, uint32_t preference)" }
+# ResourceService_GetString(UI_GetResourceService(), SettingsLanguage_name of row index). Any index
+# reads Settings_LanguageTable + index * SettingsLanguage_bytes.
+SettingsModel_GetLanguageName = { at = 0x081e1ea8, c = "char *SettingsModel_GetLanguageName(void *model, uint32_t index)" }
+# The "HandleLanguage" action of Settings_HandleAction: SettingsModel_SetLanguage with
+# SelectionModel_current_index_method as menu_index, then controller vtable +0xb8 with 0x10.
+Settings_HandleLanguage = { at = 0x0821e360, c = "int Settings_HandleLanguage(void *controller)" }
+# The current language as a packed ISO 639-2 code, (c0 - 0x60) << 10 | (c1 - 0x60) << 5 |
+# (c2 - 0x60), the MP4 mdhd language format. The SettingsLanguage_preference at
+# SettingsModel_GetLanguageIndex picks one of 20 codes such as "eng", "jpn" or "chi" (zh_CN and
+# zh_TW both "chi"). An index of -1 reads entry -1 and gives -1. The MediaItem vtable +0x188 method
+# (0x08299f5c) tail-calls it when preference 0x60f2 is 0 and answers the item's own language
+# halfword otherwise.
+SettingsModel_GetPackedLanguageCode = { at = 0x081e3b4c, c = "int SettingsModel_GetPackedLanguageCode(void *model)" }
+
+[data]
+# EULimitConfirmation_Create's objects. EULimitConfirmation_CreateForScreen's (screen pushes) use
+# EULimitConfirmationScreen_vtable, which keeps HandleEvent (through a thunk at +0x30), Activate
+# (called from its own +0xec) and the shared overrides.
+EULimitConfirmation_vtable = { at = 0x089a89c0, c = "void *const EULimitConfirmation_vtable[]" }
+EULimitConfirmationScreen_vtable = { at = 0x089a47dc, c = "void *const EULimitConfirmationScreen_vtable[]" }
+MainMenuSettingsRows = { at = 0x08a815f0, c = "uint32_t MainMenuSettingsRows[]" }
+MusicMenuSettingsRows = { at = 0x08a81898, c = "uint32_t MusicMenuSettingsRows[]" }
+# 21 Settings > Language rows in menu order, English first.
+Settings_LanguageTable = { at = 0x089d4a24, c = "const uint8_t Settings_LanguageTable[]" }
+# 7 Settings > Backlight rows in menu order, each a Str and a BMap id: Off, 2, 5, 10, 20 and 30
+# seconds, Always On. 0x081e358c and 0x081e3074 read the row at model +0x2c for property 0x891b.
+SettingsBacklightRows = { at = 0x089d4b20, c = "const uint32_t SettingsBacklightRows[]" }
+
+[sites]
+# SettingsModel_GetProperty answers Property_Count of the Language list property 0x8916 with this
+# mov r0,#0x15 (21 rows) and Property_Minimum with 0.
+SettingsModel_LanguageCount_word = { at = 0x081e1d9c, kind = "word", in = "SettingsModel_GetProperty+0xba8" }
+# The row text of the Language list: SettingsModel_GetIndexedProperty answers property 0x8916 for
+# every type with this call (r1 the row index) and stores the result in *out.
+SettingsModel_GetLanguageName_call = { at = 0x081e32c8, kind = "call", in = "SettingsModel_GetIndexedProperty+0x21c", to = "SettingsModel_GetLanguageName" }
+# Every Language selection passes here: Settings_HandleLanguage, the 'LstC' handler of the
+# language list at 0x08100ef4, FUN_08212944 through the thunk at 0x081e3afc, and the language
+# restore after Reset All Settings (0x080f3c78).
+SettingsModel_SetLanguage_entry = { at = 0x081e226c, kind = "entry" }
+# Reads Settings_LanguageTable at the SettingsModel_GetLanguageIndex result.
+SettingsModel_GetPackedLanguageCode_entry = { at = 0x081e3b4c, kind = "entry" }
+# The Settings > Language selection: r0 is the model, r1 the selected row.
+Settings_HandleLanguage_SetLanguage_call = { at = 0x0821e380, kind = "call", in = "Settings_HandleLanguage+0x20", to = "SettingsModel_SetLanguage" }
+# First call after the language preference is stored; Preferences_GetLanguage answers the new id.
+SettingsModel_SetLanguage_Stored_call = { at = 0x081e22c0, kind = "call", in = "SettingsModel_SetLanguage+0x54", to = "UI_GetRootView" }
+SettingsModel_ApplyLanguage_Stored_call = { at = 0x081e3928, kind = "call", in = "SettingsModel_ApplyLanguage+0x80", to = "UI_GetRootView" }
+EULimitConfirmation_ApplyChoice_call = { at = 0x08223380, kind = "call", in = "EULimitConfirmation_HandleEvent+0x30", to = "EULimitConfirmation_ApplyChoice" }
+Settings_Action_slot = { at = 0x089a3bf4, kind = "slot" }
+Settings_SecondaryAction_slot = { at = 0x089a7c3c, kind = "slot" }
+SettingsMainMenu_Action_slot = { at = 0x089a00f4, kind = "slot" }
+SettingsMainMenu_SecondaryAction_slot = { at = 0x08996280, kind = "slot" }
+SettingsMusicMenu_Action_slot = { at = 0x089a05bc, kind = "slot" }
+SettingsMusicMenu_SecondaryAction_slot = { at = 0x08997094, kind = "slot" }
+Settings_Property_slot = { at = 0x08997b60, kind = "slot" }
+Settings_IndexedProperty_slot = { at = 0x08997b7c, kind = "slot" }
+EQ_PreviewCount_word = { at = 0x081e0f74, kind = "word", in = "SettingsModel_GetEQPresetPreview+0x0" }
+EQ_NameCount_word = { at = 0x081e0fc0, kind = "word", in = "SettingsModel_GetEQPresetName+0x0" }
+EQ_ResourceCount_word = { at = 0x08295420, kind = "word", in = "Settings_CollectPropertyResources+0x2ac" }
+MainMenu_Index_call = { at = 0x081d2214, kind = "call", in = "MainMenuSettings_HandleSelection+0x14", to = "SelectionModel_GetCurrentIndex" }
+MusicMenu_Index_call = { at = 0x081dd6dc, kind = "call", in = "MusicMenuSettings_HandleSelection+0x14", to = "SelectionModel_GetCurrentIndex" }
+MainMenu_Toggle_call = { at = 0x081d225c, kind = "call", in = "MainMenuSettings_HandleSelection+0x5c", to = "SettingsModel_ToggleMainMenuItem" }
+MusicMenu_Toggle_call = { at = 0x081dd724, kind = "call", in = "MusicMenuSettings_HandleSelection+0x5c", to = "SettingsModel_ToggleMusicMenuItem" }
+MusicMenu_Apply_call = { at = 0x081e3f48, kind = "call", in = "SettingsModel_LoadPreferences+0x48", to = "SettingsModel_ApplyMusicMenuPreferences" }
+SettingsModel_ResetMainMenu_entry = { at = 0x081e1024, kind = "entry" }
+SettingsModel_ResetMusicMenu_entry = { at = 0x081e1134, kind = "entry" }
+SettingsModel_ResetAllSettings_call = { at = 0x08212844, kind = "call", in = "SettingsController_ConfirmResetAll+0x24", to = "SettingsModel_ResetAllSettings" }
+
+[constants]
+MainMenuSettings_row_count = 0x22
+MusicMenuSettings_row_count = 13
+SettingsProperty_ClickerValue = 0x8912
+SettingsProperty_ClickerDescription = 0x8914
+SettingsProperty_ClickerImage = 0x8925
+# 'Cntl': the address of SettingsModel +0x34, the 0..100 brightness SettingsModel_AdjustBrightness
+# and SettingsModel_NotifyBrightness keep.
+SettingsProperty_Brightness = 0x890d
+# The brightness as "%d%%" text.
+SettingsProperty_BrightnessText = 0x8919
+# "%d%%" text of App_volume_limit_edit * 100 / App_volume_limit_ceiling.
+SettingsProperty_VolumeLimitText = 0x8917
+# Settings_On_String while Settings_GetEUVolumeLimit is on, else Settings_Off_String.
+SettingsProperty_EUVolumeLimit = 0x8918
+
+[resources]
+# SettingsMenus_EUVolume_Confirmation_Screen has one layout. Its VLyt,
+# SettingsMenus_DialogNotice_EULimitConfirmation_Layout, binds DialogNotice_View to
+# EUVolumeDialog_Main_Source, DialogNotice_DetailView to EUVolumeDialog_Caption_Source and the
+# two-segment option bar DialogNotice_SettingsOptions to EUVolumeDialog_Choices_Source.
+SettingsMenus_EUVolume_Confirmation_Screen = 0x0dad0cac
+SettingsMenus_EUVolume_Confirmation_Screen_Default = 0x0dad0cad
+SettingsMenus_DialogNotice_EULimitConfirmation_Layout = 0x0dad0c46
+SettingsMenus_VolumeLimitEU_Screen_Default = 0x0dad0cab
+DialogNotice_View = 0x0dad0c43
+DialogNotice_DetailView = 0x0dad0c44
+DialogNotice_SettingsOptions = 0x0dad0c45
+# The template of the layout's third SSin instance, the one
+# SettingsMenus_DialogNotice_EULimitConfirmation_Layout binds.
+SettingsMenus_DialogNotice_Template = 0x0dad02a3
+# SORC ids; entries are Service_String strings: Main VolumeLimit_EU_Dialog_Main_String, Caption
+# VolumeLimit_EU_Dialog_Caption_String, Choices Dialog_On_String then Dialog_Off_String.
+EUVolumeDialog_Main_Source = 0x72c
+EUVolumeDialog_Caption_Source = 0x72d
+EUVolumeDialog_Choices_Source = 0x72e
+# The status bar VCvs of the layout's first SSin instance binds StatusBarWhite_Text to it:
+# SettingsMenu_EUVolumeLimit_String.
+EUVolumeDialog_Title_Source = 0x7bb
+VolumeLimit_EU_Dialog_Main_String = 0x0dad0ba6
+VolumeLimit_EU_Dialog_Caption_String = 0x0dad0ba7
+Dialog_On_String = 0x0dad0234
+Dialog_Off_String = 0x0dad0235
+SettingsMenu_EUVolumeLimit_String = 0x0dad0b80
+Settings_Off_String = 0x0dad0bda
+Settings_On_String = 0x0dad0bdb
+Settings_SortByFirstInfo_String = 0x0dad0b98
+Settings_SortByLastInfo_String = 0x0dad0b99
+Settings_SoundCheckOffDetailed_String = 0x0dad0bd1
+Settings_SoundCheckOnDetailed_String = 0x0dad0bd2
+Settings_Speaker_String = 0x0dad0bd3
+Settings_Headphones_String = 0x0dad0bd4
+Settings_Both_String = 0x0dad0bd5
+Settings_ClickerOff_Description = 0x0dad0bd6
+Settings_ClickerSpeaker_Description = 0x0dad0bd7
+Settings_ClickerHeadphones_Description = 0x0dad0bd8
+Settings_ClickerBoth_Description = 0x0dad0bd9
+Settings_ClickerOn_Image = 0x0dad0c03
+Settings_ClickerOff_Image = 0x0dad0c04
+Settings_Brightness_Image = 0x0dad0bff
+Settings_MainMenu_Item = 0x0dad0c91
+Settings_MusicMenu_Item = 0x0dad0c94
+SettingsMenu_Legal_Item = 0x0dad0c7b
+SettingsMenu_About_Item = 0x0dad0c6b
+SettingsMenu_Shuffle_Item = 0x0dad0c6c
+SettingsMenu_Repeat_Item = 0x0dad0c6d
+SettingsMenu_MainMenu_Item = 0x0dad0c6e
+SettingsMenu_MusicMenu_Item = 0x0dad0c6f
+SettingsMenu_VolumeLimit_Item = 0x0dad0c70
+SettingsMenu_Backlight_Item = 0x0dad0c71
+SettingsMenu_Brightness_Item = 0x0dad0c72
+SettingsMenu_Audiobooks_Item = 0x0dad0c73
+SettingsMenu_RadioRegions_Item = 0x0dad0c74
+SettingsMenu_EQ_Item = 0x0dad0c75
+SettingsMenu_Clicker_Item = 0x0dad0c77
+SettingsMenu_DateTime_Item = 0x0dad0c78
+SettingsMenu_SortBy_Item = 0x0dad0c79
+SettingsMenu_Language_Item = 0x0dad0c7a
+SettingsMenu_ResetSettings_Item = 0x0dad0c7c
+SettingsMenu_Items = 0x00000041
+SettingsMenu_SoundCheck_Item = 0x0dad0c76
+SettingsMenu_Main_Screen = 0x0dad0c6a
+SettingsMenu_Main_Layout = 0x0dad0c7f
+Settings_MainMenu_Screen = 0x0dad0c90
+Settings_MainMenu_Layout = 0x0dad0c92
+Settings_MusicMenu_Screen = 0x0dad0c93
+Settings_MusicMenu_Layout = 0x0dad0c95
+Settings_MusicMenu_Items = 0x00000043
+Settings_Legal_Screen = 0x0dad0cb3
+Settings_Legal_Layout = 0x0dad0cb4
+Settings_EQ_Items = 0x00000047
+Settings_EQ_Screen = 0x0dad0cae
+Settings_EQ_Layout = 0x0dad0cb0
+Settings_EQ_Item = 0x0dad0caf
+Settings_MainMenu_Items = 0x00000042
+SettingsPreview_Template = 0x0dad0c2e
+SettingsPreview_Caption_Text = 0x0dad0618
+SettingsPreview_Background_View = 0x0dad0c2f
+SettingsPreview_Background_Image = 0x0dad0bf5
+Settings_Brightness_Screen = 0x0dad0c98
+Settings_Brightness_Screen_Default = 0x0dad0c99
+Settings_Brightness_Template = 0x0dad0c5a
+Settings_Brightness_Bar = 0x0dad0c60
+Settings_Brightness_Value_Text = 0x0dad0c61
+SettingsMenus_Brightness_Layout = 0x0dad0c84
+SettingsMenus_Legal_Layout = 0x0dad0c8e
+SettingsInfo_Template_Brightness_Layout = 0x0dad0c39
+SettingsInfo_Template_Legal_Layout = 0x0dad0c40
+Settings_Icon_View = 0x0dad0c30
+Settings_InfoDetail_View = 0x0dad0c31
+
+[offsets.MenuSettingsRow]
+item = 0x0
+title = 0x4
+layout_kind = 0x8
+preference = 0xc
+visible = 0x10
+bytes = 0x14
+
+# name is the Str resource id of the language's own name.
+# code is a four-character language and region code read big-endian ('jaJP'); English has 0.
+# preference is the Preference_Language value.
+[offsets.SettingsLanguage]
+name = 0x0
+code = 0x4
+preference = 0x8
+bytes = 0xc

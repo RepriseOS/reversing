@@ -1,0 +1,46 @@
+# Preview panes of the menus.
+
+[resources]
+SettingsPreview_Capacity_Template = 0x0dad07c6
+ExtrasPreview_Games_Template = 0x0dad019c
+ExtrasPreview_Games_Image_View = 0x0dad019d
+ExtrasPreview_Games_Caption_Text = 0x0dad019e
+ExtrasPreview_Games_Image = 0x0dad019a
+ExtrasPreview_Alarms_Template = 0x0dad01da
+ExtrasPreview_Alarms_Image = 0x0dad02fb
+ExtrasPreview_Contacts_Template = 0x0dad01de
+ExtrasPreview_Contacts_Image = 0x0dad026c
+ExtrasPreview_Calendars_Template = 0x0dad01e1
+ExtrasPreview_Calendars_Lines_Template = 0x0dad01e3
+ExtrasPreview_Calendars_Image = 0x0dad030b
+ExtrasPreview_Notes_Template = 0x0dad01e6
+ExtrasPreview_Notes_Image = 0x0dad09d7
+ExtrasPreview_Clocks_Backdrop_Template = 0x0dad01f1
+ExtrasPreview_Clocks_Overlay_Image = 0x0dad048a
+ExtrasPreview_Clocks_Template = 0x0dad01f3
+ExtrasPreview_Clocks_City_Text = 0x0dad04d5
+ExtrasPreview_Clocks_Region_Text = 0x0dad04d6
+ExtrasPreview_Clocks_Date_Text = 0x0dad04d7
+ExtrasPreview_Clocks_Clock_View = 0x0dad04d8
+ExtrasPreview_Lock_Template = 0x0dad01e9
+ExtrasPreview_Lock_Caption_Template = 0x0dad01eb
+ExtrasPreview_Background_View = 0x0dad04ce
+ExtrasPreview_Background_Image = 0x0dad012d
+ExtrasPreview_Background_Bindings = 0x0dad01d9
+MediaMenuPreview_Template = 0x0dad01b9
+MediaMenuPreview_Image_View = 0x0dad01ba
+MediaMenuPreview_Caption_Text = 0x0dad01bb
+MediaMenuPreview_Detail_Text = 0x0dad01bc
+MediaMenuPreview_Detail2_Text = 0x0dad01bd
+MediaMenuPreview_Bindings = 0x0dad01be
+MainMenuPreview_Radio_Template = 0x0dad079a
+MainMenuPreview_Radio_Image_View = 0x0dad0aa6
+MainMenuPreview_Radio_Image = 0x0dad0aa2
+MainMenuPreview_Radio_Frequency_Text = 0x0dad0aa7
+MainMenuPreview_Radio_Badge_View = 0x0dad0aa8
+MainMenuPreview_Radio_Badge_Image = 0x0dad0aa1
+# The artwork pane the kind-3 default layouts of Main, Music, Videos, Photos and Extras share: one
+# 'imgc' view bound by its VLyt to Service_MediaArtwork; Photos rebinds it through a VCvs.
+MenuPreview_Artwork_Template = 0x0dad01c1
+MenuPreview_Artwork_View = 0x0dad01c2
+MenuPreview_Artwork_Bindings = 0x0dad01c3

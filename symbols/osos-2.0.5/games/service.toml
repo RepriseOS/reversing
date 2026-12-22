@@ -1,0 +1,324 @@
+# Games service: the Games menu list, users, settings, input and system modules.
+
+[functions]
+# out_flags: low byte is the wheel position (right 0, up 64), WheelTouch_Down when touched.
+GameInput_ReadWheel = { at = 0x082bda94, c = "void GameInput_ReadWheel(int32_t *out_delta, uint32_t *out_flags)" } # InputEvents 0
+GameSettings_GetValue = { at = 0x082bdf20, c = "int32_t GameSettings_GetValue(const char *name, void *out_value, uint32_t *size)" } # Settings 0
+GameCatalog_ReadManifestMetadata = { at = 0x0806f564, c = "int GameCatalog_ReadManifestMetadata(struct NativeString *identifier, uint32_t storage, struct NativeString *out_name, struct NativeString *out_version, struct NativeString *out_user_data_path, struct NativePath *out_artwork_path, void *out_localized_names)" }
+# The games service (UI service 0x6600), one per boot: the model behind TCGamesMenu lists, the
+# Extras pane count and the game launch. BuildList scans the built-in root and then the disk root
+# once (GamesService_list_built) and returns the entry count; ScanRoot reads every manifest under
+# root on volume and appends a GameListEntry per game.
+GamesService_Get = { at = 0x080f5d54, c = "void *GamesService_Get(void)" }
+GamesService_BuildList = { at = 0x080f543c, c = "uint32_t GamesService_BuildList(void *service)" }
+GamesService_ScanRoot = { at = 0x080f5b48, c = "void GamesService_ScanRoot(void *service, void *list, uint32_t volume, const char *root)" }
+# ClearList clears list_built, then removes entries whose name_is_string is 1 (all ScanRoot
+# creates) through GameList_RemoveEntry, restarting after each, until none is left. The storage
+# shrinks in GameList_growth steps and is freed once the list is empty; selected_index and the
+# artwork fields are left alone.
+GamesService_ClearList = { at = 0x080f5858, c = "void GamesService_ClearList(void *service)" }
+# The service's init slot, at boot: sets selected_index to -1 and clears list_built, gives the list
+# its name comparator and turns on GameList_keep_sorted, runs ClearList and BuildList, then reads
+# iPod_Control/Device/Users (GameUserList_Transfer) and iPod_Control/Device/PlayCounts into play_counts.
+GamesService_Init = { at = 0x080f62b0, c = "int GamesService_Init(void *service)" }
+# The service's event slot. AppMessage_DiskModeExited runs ClearList and BuildList; it and Init are
+# the only ClearList callers.
+GamesService_HandleEvent = { at = 0x080f6a18, c = "int GamesService_HandleEvent(void *service, void *event)" }
+# Construct fills and Destroy tears down one GameListEntry in place; the list frees the block.
+# Construct sets name_is_string to 1 and returns the entry; ScanRoot passes an empty path as empty_path.
+GameListEntry_Construct = { at = 0x08120ea0, c = "void *GameListEntry_Construct(void *entry, struct NativeString *name, struct NativePath *empty_path, struct NativeString *identifier, struct NativePath *artwork_path, struct NativeString *version, struct NativeString *user_data_path, void *localized_names, uint8_t storage)" }
+GameListEntry_Destroy = { at = 0x08120fa8, c = "void *GameListEntry_Destroy(void *entry)" }
+# Methods of the games list (GameList_vtable). RemoveEntry finds an entry that compares equal by
+# display name (binary search when sorted, linear scan otherwise), so with duplicate names it can
+# remove another entry, and calls RemoveAt; RemoveAt destroys and frees the entry when
+# GameList_owns_entries is set, closes the gap and shrinks the storage. Destroy is the destructor:
+# it deletes every entry, releases the comparator, then frees the scratch and the storage. No copy
+# or swap method exists.
+GameList_RemoveEntry = { at = 0x08392ab8, c = "int GameList_RemoveEntry(void *list, void *entry)" }
+GameList_RemoveAt = { at = 0x08392a5c, c = "int GameList_RemoveAt(void *list, int index)" }
+GameList_Destroy = { at = 0x08392af8, c = "void *GameList_Destroy(void *list)" }
+# The service's indexed property slot: GamesProperty_Name, GamesProperty_Artwork (a Bitmap) and
+# GamesProperty_PlayedText (the play-count caption from the three GamesMenu_*Played* strings).
+GamesService_GetIndexedProperty = { at = 0x080f63b8, c = "int GamesService_GetIndexedProperty(void *service, uint32_t type, uint32_t property, uint32_t index, void **out)" }
+GamesService_RequestSelectedGameLaunch = { at = 0x080f6708, c = "void GamesService_RequestSelectedGameLaunch(void *service)" }
+# The Games screen's artwork source (FUN_0812ca44, FUN_0812c8fc) asks the service per artwork id,
+# which is the list row + 1. GetArtworkId answers row + 1 for an existing row; GetArtworkPath
+# copies GameListEntry_artwork_path and GetArtworkStorage answers GameListEntry_storage (nonzero
+# becomes source flag 4) for the row at id - 1. The shared artwork session keeps decoded images
+# keyed by id after its window is released, so another list that reuses ids 1..N gets them (seen
+# in the emulator).
+GamesService_GetArtworkId = { at = 0x080f5af0, c = "int GamesService_GetArtworkId(void *service, uint32_t index, uint32_t *out_id)" }
+GamesService_GetArtworkPath = { at = 0x080f6264, c = "int GamesService_GetArtworkPath(void *service, uint32_t artwork_id, struct NativePath *out)" }
+GamesService_GetArtworkStorage = { at = 0x080f55cc, c = "uint8_t GamesService_GetArtworkStorage(void *service, uint32_t artwork_id)" }
+# The UI side of a game end. StopGame runs only while game_active is set: it requests the runtime
+# stop, waits until the runtime task is idle, which it reaches only after the runtime teardown
+# (FUN_0828cce4, where the player settings and list are restored), calls ResetAfterGame and clears
+# game_active. AbortGame sets the runtime's abort flag, waits the same way and tail-calls
+# ResetAfterGame. StopGame is called from GamesService_FinishGame (GamesService_HandleEvent and a
+# service slot) and, when its screen+0xb4 byte is set, from the game screen teardown FUN_0811a940,
+# which then always calls AbortGame; ResetAfterGame runs once or twice per game end. Among other
+# things ResetAfterGame writes two PreferencesService values, sets selected_index to -1, posts
+# PowerController event 7 or 8 depending on the player state and clears
+# PowerController_game_running.
+GamesService_StopGame = { at = 0x080f591c, c = "void GamesService_StopGame(void *service)" }
+GamesService_AbortGame = { at = 0x080f55a4, c = "void GamesService_AbortGame(void *service)" }
+GamesService_ResetAfterGame = { at = 0x080f6918, c = "void GamesService_ResetAfterGame(void *service)" }
+# While GamesService_artwork_started is set, erases row from GamesService_artwork_pending_rows and,
+# when it was present, notifies GamesProperty_Artwork of row as Property_Drawable through service
+# vtable +0x74.
+GamesService_ClearPendingArtworkRow = { at = 0x080f689c, c = "void GamesService_ClearPendingArtworkRow(void *service, uint32_t row)" }
+# Runs from GamesService_HandleEvent on UI event 0x66000002 and from two service slots
+# (FUN_080f590c and a thunk at 0x080f6998), only while GamesService_game_active is set: calls
+# GamesService_StopGame, then by GameRuntime_status posts UI event 0x66000008 (Flag2A) or
+# 0x66000002 (Flag28, Stop3), or for Flag29 sets layout manager +0x80 to 6, posts 0x66000002 and
+# posts PowerEvent_Sleep to the PowerController. For other values it starts the service timer
+# (+0xc0) when byte +0x73 of the object FUN_081926d8 returns is set and posts 0x66000002
+# otherwise; GamesService_HandleEvent re-checks that byte on each timer event and posts 0x66000002
+# once it is clear.
+GamesService_FinishGame = { at = 0x080f6618, c = "void GamesService_FinishGame(void *service)" }
+# Answers GamesService_game_active. While it is nonzero, UI_RunMessageLoop skips its display
+# commits (UI_RunMessageLoop_IsGameActive_call).
+GamesService_IsGameActive = { at = 0x080f51bc, c = "uint8_t GamesService_IsGameActive(void *service)" }
+# The import modules of GameAPI_FindModuleByName. Each block is one module's function table in
+# table order; the trailing comment gives the module and index the loader fills a stub from.
+# miscTBD: backlight, sleep, clock, paths and device identity. The backlight calls work on the
+# GameBacklight record: SetBacklightLevel takes 0..GameBacklight_LevelMax and answers 0,
+# SetBacklightEnabled answers 0 or 0xb when the PMU path is unavailable, SetBacklightDimmed caps
+# the level at GameBacklight_DimmedLevel while dimmed. Sleep blocks the game task for milliseconds
+# (0 yields) through Scheduler_YieldOrDelay. GetDateTime fills second, minute, hour 0..23, day
+# 1..31, month 1..12 and the full year from the RTC in local time (checked in the emulator), or
+# 1 January of DateTime_DefaultYear when the RTC has never been set.
+# GetBatteryLevel is BatteryGauge_GetLevel through the App's member +0x430 (vtable +0xd0), with
+# allow_drop 0: the battery in 22 steps, 0 empty to 22 full (checked in the emulator: raw 1000
+# gives 22, 780 gives 10, 600 gives 0); the gauge's 23 for no reading yet, and anything above 22,
+# come back negated. IsExternalPowerConnected is the check the sleep timer uses; a USB host
+# counts (checked on hardware; the emulator answers 0). GetPath
+# and GetGameName copy into the caller's buffer and return the length, or -1 for a null buffer or
+# one that is too small; GetGameName with localized nonzero takes the manifest name for the
+# language GameSettings_LanguageTable maps the current preference to. GetGamesPlatformId is the
+# GamesPlatformID that SysInfo_BuildExtendedXml also reports (GamesPlatform_*).
+# IsModelCode1 is true when the SysInfo code at +0x92 (bits 6 and 7 cleared) is 1. With any other
+# code GameCatalog_ReadManifestMetadata replaces a manifest name "iQuiz" with "iPod Quiz" and, when
+# it builds the launch artwork path, uses the file name iPodQuiz.raw.lcd5.
+GameSystem_SetBacklightEnabled = { at = 0x082c0f90, c = "int GameSystem_SetBacklightEnabled(int enabled)" } # miscTBD 0
+GameSystem_SetBacklightLevel = { at = 0x082c0fa8, c = "int GameSystem_SetBacklightLevel(int percent)" } # miscTBD 1
+GameSystem_GetBacklightLevel = { at = 0x082bdd18, c = "int GameSystem_GetBacklightLevel(void)" } # miscTBD 2
+GameSystem_SetBacklightDimmed = { at = 0x082bd9bc, c = "void GameSystem_SetBacklightDimmed(int dimmed)" } # miscTBD 3
+GameSystem_Sleep = { at = 0x082bd9b8, c = "void GameSystem_Sleep(uint32_t milliseconds)" } # miscTBD 4
+GameSystem_GetDateTime = { at = 0x082bddbc, c = "void GameSystem_GetDateTime(uint32_t out_fields[6])" } # miscTBD 5
+GameSystem_GetBatteryLevel = { at = 0x082bdd28, c = "int GameSystem_GetBatteryLevel(void)" } # miscTBD 6
+GameSystem_IsExternalPowerConnected = { at = 0x082c0e24, c = "int GameSystem_IsExternalPowerConnected(void)" } # miscTBD 7
+GameSystem_GetPath = { at = 0x082bde10, c = "int GameSystem_GetPath(uint32_t directory_kind, char *out_path, int *size, const char *relative_path)" } # miscTBD 8
+GameSystem_GetGameName = { at = 0x082bdd4c, c = "int GameSystem_GetGameName(char *out_name, int capacity, int localized)" } # miscTBD 9
+GameSystem_GetGamesPlatformId = { at = 0x082bdce0, c = "uint32_t GameSystem_GetGamesPlatformId(void)" } # miscTBD 10
+GameSystem_IsModelCode1 = { at = 0x082bdf04, c = "int GameSystem_IsModelCode1(void)" } # miscTBD 11
+# A firmware helper, not a game-only entry: stores Clock_GetMicroseconds.
+Clock_ReadMicroseconds = { at = 0x0807bffc, c = "void Clock_ReadMicroseconds(uint32_t *out_microseconds)" } # miscTBD 12
+# DebugUtil: up to ten plain files under the package directories. read_only 1 opens for reading,
+# 0 for writing. OpenFile answers 0, 0x19 when no slot is free, or the native open status;
+# Read and Write answer 0x22 for an unknown handle. Printf goes to the semihosting console.
+GameDebug_OpenFile = { at = 0x082bdaf8, c = "int GameDebug_OpenFile(uint32_t directory_kind, const char *relative_path, int read_only, void **out_handle)" } # DebugUtil 0
+GameDebug_CloseFile = { at = 0x082bdaa4, c = "void GameDebug_CloseFile(void *handle)" } # DebugUtil 1
+GameDebug_ReadFile = { at = 0x082bdc20, c = "int GameDebug_ReadFile(void *handle, void *buffer, uint32_t byte_count, uint32_t *out_count)" } # DebugUtil 2
+GameDebug_WriteFile = { at = 0x082bdc6c, c = "int GameDebug_WriteFile(void *handle, const void *buffer, uint32_t byte_count, uint32_t *out_count)" } # DebugUtil 3
+GameDebug_Printf = { at = 0x082c0e60, c = "void GameDebug_Printf(const char *format, ...)" } # DebugUtil 4
+# InputEvents slot 1 hands a released button back to the host: Menu asks the games service to
+# leave the game, Next and Previous skip tracks, Play toggles playback.
+GameInput_ForwardButtonEvent = { at = 0x082c0e98, c = "void GameInput_ForwardButtonEvent(const struct GameInputEvent *event)" } # InputEvents 1
+# Users: the games service's player list, a vector of GameUser records saved with the service. Add
+# and SetName copy the default date (ResourceDtTm_CopyDefault) into the dates, Add both, SetName the
+# second; loading restores saved dates, so no other value ever arises. Add has no limit on count or
+# name length, Remove takes the pointer out of the vector, and both mark the list dirty for
+# GameUserList_Transfer.
+GameUser_GetCount = { at = 0x082c1090, c = "uint32_t GameUser_GetCount(void)" } # Users 0
+GameUser_GetAt = { at = 0x082c1058, c = "struct GameUser *GameUser_GetAt(uint32_t index)" } # Users 1
+GameUser_FindById = { at = 0x082c1004, c = "struct GameUser *GameUser_FindById(uint32_t id)" } # Users 2
+GameUser_Remove = { at = 0x082c0fe8, c = "void GameUser_Remove(struct GameUser *user)" } # Users 3
+GameUser_Add = { at = 0x082c0fc0, c = "struct GameUser *GameUser_Add(const char *name)" } # Users 4
+GameUser_GetName = { at = 0x082c1118, c = "const char *GameUser_GetName(struct GameUser *user)" } # Users 5
+# CopyDateAdded copies GameUser_date_added and CopyDateModified GameUser_date_modified; a NULL user
+# gives a zeroed date.
+GameUser_CopyDateAdded = { at = 0x082c10a8, c = "void GameUser_CopyDateAdded(void *out_date, struct GameUser *user)" } # Users 6
+GameUser_CopyDateModified = { at = 0x082c10d8, c = "void GameUser_CopyDateModified(void *out_date, struct GameUser *user)" } # Users 7
+GameUser_GetId = { at = 0x082c1108, c = "uint16_t GameUser_GetId(struct GameUser *user)" } # Users 8
+GameUser_SetName = { at = 0x082c1128, c = "void GameUser_SetName(struct GameUser *user, const char *name)" } # Users 9
+# Bodies the module shims tail-call. GameSettings_ReadMappedString is the TimeFormat reader:
+# argument is GameSettings_TimeFormatTable, { preference value, string, uint16 length } records
+# 0xc apart; ReadLanguageIndex writes the current language preference minus
+# Preference_LanguageFirst as a 4-byte int. Both answer GameSettingsStatus_*.
+GameSettings_ReadMappedString = { at = 0x08073f5c, c = "int32_t GameSettings_ReadMappedString(int32_t preference, void *out_value, uint32_t *size, const void *table)" }
+GameSettings_ReadLanguageIndex = { at = 0x0807c04c, c = "int32_t GameSettings_ReadLanguageIndex(int32_t preference, void *out_value, uint32_t *size, const void *argument)" }
+# The read function of the HoldSwitch (0x60f6) record in GameSettings_Table: copies one byte of
+# HoldSwitch_GetLogicalState into out_value and sets *size to 1; returns
+# GameSettingsStatus_BufferTooSmall when *size is 0.
+HoldSwitch_ReadSetting = { at = 0x08088f60, c = "int32_t HoldSwitch_ReadSetting(int32_t preference, void *out_value, uint32_t *size, const void *argument)" }
+# The GameBacklight record (GameBacklight_Get): what the game set. GameBacklight_Teardown runs at
+# game end: it undoes dimming and, when the game set a level, posts the record to the games service
+# as event 0x66000023, whose handler App_StoreBrightness adopts that level as the user's brightness
+# setting; nothing restores the previous setting (checked on hardware).
+GameBacklight_Get = { at = 0x081b1894, c = "void *GameBacklight_Get(void)" }
+GameBacklight_Teardown = { at = 0x081b1998, c = "void GameBacklight_Teardown(void *backlight)" }
+GameBacklight_SetLevel = { at = 0x081b1928, c = "int GameBacklight_SetLevel(void *backlight, int percent)" }
+GameBacklight_SetDimmed = { at = 0x081b18ec, c = "void GameBacklight_SetDimmed(void *backlight, int dimmed)" }
+GameUserList_Add = { at = 0x0812bb00, c = "struct GameUser *GameUserList_Add(void *users, const char *name)" }
+# Reads (save 0) or, when dirty, writes (save nonzero, from System_SaveAll) iPod_Control/Device/Users:
+# per user a tag 0x33 record holding the id (0x34), the UTF-8 name (0x35, read into 64 bytes) and the
+# two dates (0x36, 0x37), then next_id (0x38).
+GameUserList_Transfer = { at = 0x0812bb78, c = "int GameUserList_Transfer(void *users, int save)" }
+
+[data]
+# Three GameSetting records: TimeFormat (0x60a8), Language (0x6066) and HoldSwitch (0x60f6).
+GameSettings_Table = { at = 0x089d29a0, c = "const uint8_t GameSettings_Table[]" }
+# TimeFormat records { preference, string, uint16 length }: Preference_TimeFormat12 "12", Preference_TimeFormat24 "24".
+GameSettings_TimeFormatTable = { at = 0x089d297c, c = "const uint8_t GameSettings_TimeFormatTable[]" }
+# 25 GameLanguage records, Preference_LanguageFirst (en_US) to tr_TR in preference order.
+GameSettings_LanguageTable = { at = 0x089d2d24, c = "const uint8_t GameSettings_LanguageTable[]" }
+GameBacklight = { at = 0x089d2970, c = "uint8_t GameBacklight[]" }
+GameList_vtable = { at = 0x08989c54, c = "void *const GameList_vtable[]" }
+
+[sites]
+GameInput_ReadWheel_entry = { at = 0x082bda94, kind = "entry" }
+# The two scans of GamesService_BuildList: GamesService_ScanRoot(service, list,
+# FileVolume_BuiltIn, "Resources/Games/games_RO/"), then (..., FileVolume_Disk, "iPod_Control/games_RO/").
+GamesService_BuildList_entry = { at = 0x080f543c, kind = "entry" }
+GamesService_ScanBuiltInRoot_call = { at = 0x080f5474, kind = "call", in = "GamesService_BuildList+0x38", to = "GamesService_ScanRoot" }
+GamesService_ScanDiskRoot_call = { at = 0x080f5488, kind = "call", in = "GamesService_BuildList+0x4c", to = "GamesService_ScanRoot" }
+# ResourceService_GetString for GamesMenu_NeverPlayed_String or GamesMenu_PlayedOnce_String, and for
+# GamesMenu_PlayedTimes_String before it is formatted.
+GamesService_PlayedString_call = { at = 0x080f64a0, kind = "call", in = "GamesService_GetIndexedProperty+0xe8", to = "ResourceService_GetString" }
+GamesService_PlayedTimesString_call = { at = 0x080f64ec, kind = "call", in = "GamesService_GetIndexedProperty+0x134", to = "ResourceService_GetString" }
+# Every game end reaches ResetAfterGame after the runtime teardown, from StopGame (this call) or the
+# tail branch of AbortGame.
+GamesService_ResetAfterGame_entry = { at = 0x080f6918, kind = "entry" }
+GamesService_GetArtworkId_entry = { at = 0x080f5af0, kind = "entry" }
+GamesService_GetArtworkPath_entry = { at = 0x080f6264, kind = "entry" }
+GamesService_GetArtworkStorage_entry = { at = 0x080f55cc, kind = "entry" }
+GamesService_ResetAfterGame_call = { at = 0x080f5974, kind = "call", in = "GamesService_StopGame+0x58", to = "GamesService_ResetAfterGame" }
+
+[offsets.GameInputEvent]
+button = 0x0
+type = 0x1
+# Milliseconds.
+timestamp = 0x4
+next = 0x8
+bytes = 0xc
+
+# An entry of the Games menu list: NativeStrings except artwork_path, a NativePath. Entries are
+# separate Runtime_OperatorNew blocks. The display name is name when name_is_string is 1, else the
+# ResourceService string name_string_id; GameListEntry_Construct always sets 1 and name_string_id 0.
+[offsets.GameListEntry]
+name_is_string = 0x0
+name = 0x4
+identifier = 0x14
+artwork_path = 0x20
+storage = 0x28
+version = 0x2c
+user_data_path = 0x34
+name_string_id = 0x48
+bytes = 0x50
+
+# The games list, embedded in the service: an owning array of GameListEntry pointers, kept sorted
+# by display name. storage holds count pointers and has room for capacity; realloc and free work on
+# the runtime heap. iterators chains the stack iterators open on the list, none between calls.
+# scratch is one element the sort uses; comparator is a shared reference-counted object. Readers
+# fetch entries by index on every call and keep no entry addresses.
+[offsets.GameList]
+count = 0x4
+storage = 0x8
+iterators = 0xc
+element_bytes = 0x10
+capacity = 0x14
+growth = 0x18
+scratch = 0x1c
+sorted = 0x20
+keep_sorted = 0x21
+comparator = 0x24
+owns_entries = 0x28
+bytes = 0x2c
+
+# selected_index is the list row of the game being launched or run: the menu sets it on launch, the
+# game end resets it to -1, and GameSystem_GetGameName and the launch read the entry at it.
+# play_counts holds the PlayCounts records, looked up by identifier. The artwork fields serve the
+# Games screen: artwork_started is set while the service runs the shared ArtworkSession with artwork
+# id = row + 1, artwork_center is the row it was centred on, and artwork_pending_rows is the set of
+# rows whose artwork lookup came back empty and got the default icon. Stopping the session clears
+# the set and artwork_started; GamesService_ClearPendingArtworkRow erases one row and notifies the
+# property. What calls either is unverified.
+[offsets.GamesService]
+list = 0x28
+# The GameUserList behind the Users module.
+users = 0x54
+play_counts = 0x70
+selected_index = 0x8c
+list_built = 0x90
+# Set when the service requests a launch (FUN_080f57e4), cleared by GamesService_Init and at the
+# end of GamesService_StopGame.
+game_active = 0x100
+artwork_started = 0x210
+artwork_center = 0x214
+artwork_pending_rows = 0x218
+
+# A Users record: a NativeString name, two 10-byte DtTm records and the uint16 id, taken from
+# GameUserList_next_id when the user is added. GameUserList_Add sets date_added and date_modified,
+# GameUser_SetName only date_modified, both to the ResourceDtTm_CopyDefault date.
+[offsets.GameUser]
+name = 0x0
+date_added = 0x8
+date_modified = 0x12
+id = 0x1c
+bytes = 0x20
+
+# A GameSettings_Table record; read is called as read(preference, out_value, size, argument).
+# name_bytes counts the terminator and is written by a static initializer at start-up, so the
+# image shows zero.
+[offsets.GameSetting]
+id = 0x0
+name = 0x4
+name_bytes = 0x8
+read = 0xc
+argument = 0x10
+bytes = 0x14
+
+# A vector of GameUser pointers with the next id and the dirty flag the service saves on. +0 is
+# the array vtable: GameUser_GetAt fetches an entry through its +0x40 slot and GameUserList_Add
+# stores one through its +0x1c slot.
+[offsets.GameUserList]
+count = 0x4
+next_id = 0x18
+dirty = 0x1a
+
+# preference is the Preference_Language value; locale points at a string such as "en_US".
+[offsets.GameLanguage]
+preference = 0x0
+locale = 0x4
+bytes = 0x8
+
+# The per-game backlight record: level -1 until the game sets one.
+[offsets.GameBacklight]
+level = 0x0
+dimmed = 0x4
+set = 0x5
+
+[constants]
+# GameInputEvent_button and GameInputEvent_type, from GameRuntime_DispatchInputMessages.
+GameButton_Menu = 1
+GameButton_Center = 2
+GameButton_Next = 3
+GameButton_Previous = 4
+GameButton_Play = 5
+GameButtonEvent_Release = 1
+GameButtonEvent_Press = 2
+GameSettings_Count = 3
+# GameSettings_GetValue and its readers.
+GameSettingsStatus_NoMapping = 0xffffffd2
+GameSettingsStatus_NoPreference = 0xffffffd1
+GameSettingsStatus_BufferTooSmall = 0xffffffd0
+GameSettingsStatus_NullBuffer = 0xffffffcf
+GameSettingsStatus_UnknownName = 0xffffffce
+# GameSystem_GetGamesPlatformId: SysInfo board id 0xb, 0x14 and 0x13. The names follow the
+# SysInfoExtended dumps of real devices (classic 3, nano 3G 2) and the 5G board id 0xb.
+GamesPlatform_IPodVideo = 1
+GamesPlatform_Nano3G = 2
+GamesPlatform_Classic = 3
+GameBacklight_LevelMax = 100
+GameBacklight_DimmedLevel = 20

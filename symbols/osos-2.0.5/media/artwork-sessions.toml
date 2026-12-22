@@ -1,0 +1,83 @@
+# Artwork sessions: covers for Cover Flow, lists and showcases.
+
+[functions]
+ArtworkSession_Stop = { at = 0x0820a76c, c = "void ArtworkSession_Stop(void *session)" }
+# Forwards (limit, bytes) to the vtable +0x30 call of the cache object at worker +0x48, under the
+# worker's lock, when ArtworkSession_worker is set and attached (byte +0x24 bit 0). The showcases
+# pass 10000000 and block_budget x 0x80000, 0x80000 when shrunk, 0 when stopped; what limit counts
+# is unverified.
+ArtworkSession_SetCacheLimit = { at = 0x08221a48, c = "void ArtworkSession_SetCacheLimit(void *session, uint32_t limit, uint32_t bytes)" }
+# Vtable +4: ArtworkSession_Destroy, then Runtime_OperatorDelete; NULL is ignored. Destroy stops the
+# worker and deletes it; the worker destructor FUN_081e7474 posts SystemEvent 0x52800008 (payload
+# the worker) to the object FUN_08140acc returns and waits on the condition at worker +0x64.
+ArtworkSession_Delete = { at = 0x08222280, c = "void ArtworkSession_Delete(void *session)" }
+# The media lists' shared artwork session (0x89c bytes), created on first call; NULL when its setup
+# fails. MediaListSelection_SelectArtworkSource stops it with ArtworkSession_Stop, sets its source,
+# centres and starts it.
+ListArtworkSession_Get = { at = 0x0820068c, c = "void *ListArtworkSession_Get(void)" }
+# When the session is attached (+0x14 set, +0x24 bit 0) and has a source at +0x890, builds the
+# provider for selector through ArtworkSource_CreateProvider and binds it. Returns 1 when not
+# attached, 0 when there is no source or the bind fails.
+ListArtworkSession_SetSource = { at = 0x082006f4, c = "int ListArtworkSession_SetSource(void *session, uint32_t selector)" }
+# Cover Flow's artwork session: a worker loads a window of covers around a centre album from the
+# bound source; ArtworkSession_GetImage returns only covers already loaded. Every function returns
+# with pop pc, so Thumb callers need no veneer. Construct needs ArtworkSession_bytes of storage.
+ArtworkSession_Construct = { at = 0x08216a90, c = "void *ArtworkSession_Construct(void *session, const char *name)" }
+ArtworkSession_Destroy = { at = 0x08222298, c = "void *ArtworkSession_Destroy(void *session)" }
+# Registers cover formats 15 and 16 and stores the listener at ArtworkSession_listener; the session
+# tail-calls (pop lr, bx) the listener's ArtworkSessionListener_cover_loaded_method as
+# (listener, item, album_index) once a cover is loaded. Returns nonzero on success.
+ArtworkSession_Attach = { at = 0x0821674c, c = "int ArtworkSession_Attach(void *session, void *listener)" }
+ArtworkSession_SetFormat = { at = 0x08216a24, c = "int ArtworkSession_SetFormat(void *session, int format)" }
+# Binds album source AlbumArtwork_Selector, the one MediaListSelection_SelectArtworkSource picks for albums.
+ArtworkSession_BindQuery = { at = 0x082168b0, c = "int ArtworkSession_BindQuery(void *session)" }
+# Dispatches on a flag the constructor sets to 1 and nothing clears, so it always reaches
+# ArtworkWindow_Center on the window at ArtworkSession_window. absolute 0 moves by value.
+ArtworkSession_Center = { at = 0x082221f0, c = "int ArtworkSession_Center(void *session, int absolute, int value)" }
+# Centres on the session cursor and starts the worker; returns 1 when already running.
+ArtworkSession_Start = { at = 0x08221d80, c = "int ArtworkSession_Start(void *session)" }
+# format -1 uses the one set by ArtworkSession_SetFormat. out_image[0] holds the pixel pointer
+# when *out_available is set.
+ArtworkSession_GetImage = { at = 0x082168f0, c = "int ArtworkSession_GetImage(void *session, void *out_image, int index, uint8_t *out_available, int format)" }
+ArtworkSource_CreateProvider = { at = 0x08138b84 }
+AlbumArtworkProvider_Create = { at = 0x08140030, c = "void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
+# Deletes the list artwork session at 0x089d3834.
+ListArtworkSession_Destroy = { at = 0x082006fc, c = "void ListArtworkSession_Destroy(void)" }
+
+[sites]
+AlbumArtworkProvider_Create_call = { at = 0x08138c34, kind = "call", in = "ArtworkSource_CreateProvider+0xb0", to = "AlbumArtworkProvider_Create" }
+
+# Made by AlbumArtworkProvider_Create; for ArtworkSource_SelectorKind, model is a LibraryBrowser
+# with ownership Main and item flags 2, and artwork_model the artwork database model.
+[offsets.AlbumArtworkProvider]
+selector = 0x4
+source_kind = 0x8
+model = 0xc
+artwork_model = 0x10
+bytes = 0x1c
+
+[offsets.ArtworkSession]
+worker = 0x14
+window = 0x38
+listener = 0x20
+bytes = 0x8ac
+
+# Vtable of the object given to ArtworkSession_Attach; only this slot is called.
+[offsets.ArtworkSessionListener]
+cover_loaded_method = 0x8
+
+[constants]
+# The source kind (source +4) under which ArtworkSource_CreateProvider dispatches the selectors
+# 0x2710 to 0x271a; meaning unverified. With AlbumArtwork_Selector it calls
+# AlbumArtworkProvider_Create, the album source MediaListSelection_SelectArtworkSource picks for
+# ArtworkCategory_Albums.
+ArtworkSource_SelectorKind = 2
+AlbumArtwork_Selector = 0x2711
+ArtworkCategory_Albums = 3
+# The category of the Podcasts root (MediaListController_InitList from 0x08227c38);
+# MediaListSelection_SelectArtworkSource picks PodcastArtwork_Selector for it.
+ArtworkCategory_Podcasts = 0xd
+PodcastArtwork_Selector = 0x2713
+# Artwork format index for ArtworkSession_SetFormat and ArtworkSession_GetImage: 128x128 RGB565
+# covers, artwork format id 1055.
+ArtworkFormat_Cover128 = 0xf

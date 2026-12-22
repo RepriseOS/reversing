@@ -1,0 +1,319 @@
+# eApp Metadata host module: library, tracks, playlists, photos and artwork.
+
+[functions]
+# Metadata: the music library, photo library and artwork for a game, as handles. Each Create or Get
+# entry allocates an object with operator new on the default heap (not the game heap) and registers
+# it in one of the nine handle tables of GameMetadata_GetTrackers, returning its index, or -1. A
+# handle stays valid until its Destroy entry; the runtime teardown frees whatever is left
+# (GameMetadata_DestroyTrackers). On a stale or wrong handle the Get*At, Find* and FormatIdAt
+# entries answer -1 and the other getters 0. The tables hold Apple's SPhotoLibrary, SPhotoAlbum,
+# SArtworkLibrary, SImage, TCountedPointer<SImageData>, ISL::SMediaFilter, SMusicLibrary, STrack and
+# SPlaylist objects. Copy entries write UTF-8 with strncpy into buffer (*inout_bytes bytes, no
+# terminator when the text fills it) and then store the full UTF-8 length in *inout_bytes; a stale
+# handle stores 0. Format records (GameImageFormat) come from a static table of artwork format ids
+# 0x3f1..0x42d (ArtworkFormat_Describe). Ids without an entry leave the record uninitialised, and
+# any id whose pixel format code is not 0x565 or 0x2565 (0x3fb, 0x3fe, 0x428, 0x42b and the
+# uninitialised ones) makes GameImageFormat_Init call Runtime_Abort; ArtworkFormatId_* lists the
+# accepted ids. PhotoLibrary: the photo database (App +0x30, then +0xf7c). Albums and images are
+# indexed from 0; FindAlbum compares the first name_bytes bytes of name (up to its terminator; a
+# null name or name_bytes 0 or less gives an empty name) and answers the index or -1. FormatCount
+# and FormatIdAt read the database's +0x1c count and the int16 at +8 of each element of its +0x20
+# list.
+GameMetadata_PhotoLibraryCreate = { at = 0x082bf108, c = "int32_t GameMetadata_PhotoLibraryCreate(void)" } # Metadata 0
+GameMetadata_PhotoLibraryDestroy = { at = 0x082beeb0, c = "void GameMetadata_PhotoLibraryDestroy(int32_t photo_library)" } # Metadata 1
+GameMetadata_PhotoLibraryGetAlbumCount = { at = 0x082bee94, c = "uint32_t GameMetadata_PhotoLibraryGetAlbumCount(int32_t photo_library)" } # Metadata 2
+GameMetadata_PhotoLibraryGetImageCount = { at = 0x082bf140, c = "uint32_t GameMetadata_PhotoLibraryGetImageCount(int32_t photo_library)" } # Metadata 3
+GameMetadata_PhotoLibraryGetFormatCount = { at = 0x082beecc, c = "uint32_t GameMetadata_PhotoLibraryGetFormatCount(int32_t photo_library)" } # Metadata 4
+GameMetadata_PhotoLibraryFindAlbum = { at = 0x082bf050, c = "int32_t GameMetadata_PhotoLibraryFindAlbum(int32_t photo_library, const char *name, int32_t name_bytes)" } # Metadata 5
+GameMetadata_PhotoLibraryGetAlbumAt = { at = 0x082bef50, c = "int32_t GameMetadata_PhotoLibraryGetAlbumAt(int32_t photo_library, uint32_t index)" } # Metadata 6
+GameMetadata_PhotoLibraryGetImageAt = { at = 0x082befe4, c = "int32_t GameMetadata_PhotoLibraryGetImageAt(int32_t photo_library, uint32_t index)" } # Metadata 7
+GameMetadata_PhotoLibraryGetImageById = { at = 0x082bf09c, c = "int32_t GameMetadata_PhotoLibraryGetImageById(int32_t photo_library, uint32_t artwork_id)" } # Metadata 8
+GameMetadata_PhotoLibraryGetFormatIdAt = { at = 0x082befc0, c = "int32_t GameMetadata_PhotoLibraryGetFormatIdAt(int32_t photo_library, uint32_t index)" } # Metadata 9
+GameMetadata_PhotoLibraryGetFormat = { at = 0x082beef0, c = "void GameMetadata_PhotoLibraryGetFormat(struct GameImageFormat *out, int32_t photo_library, int16_t format_id)" } # Metadata 10
+# PhotoAlbum. CopyName reads at most 254 bytes. GetPlayMusic is PhotoAlbum_play_music, ArtworkDB
+# mhba +0x1f. GetPlaylist and GetTrack resolve the persistent ids at album +0x38 and +0x40 (mhba
+# +0x2c and +0x34) through a temporary SMusicLibrary and answer a playlist or track handle (an empty
+# one when the id is 0). The slideshow reads the same fields: FUN_0803cdf0 answers +0x27 of the
+# current album, and FUN_08101864 (called by the slideshow start FUN_08101ed4) plays music in music
+# mode 0 only when it is nonzero, from the album's +0x38 playlist starting at its +0x40 track.
+GameMetadata_PhotoAlbumDestroy = { at = 0x082be258, c = "void GameMetadata_PhotoAlbumDestroy(int32_t album)" } # Metadata 11
+GameMetadata_PhotoAlbumIsValid = { at = 0x082bee78, c = "int GameMetadata_PhotoAlbumIsValid(int32_t album)" } # Metadata 12
+GameMetadata_PhotoAlbumCopyName = { at = 0x082bee14, c = "void GameMetadata_PhotoAlbumCopyName(int32_t album, char *buffer, uint32_t *inout_bytes)" } # Metadata 13
+GameMetadata_PhotoAlbumGetImageCount = { at = 0x082bee5c, c = "uint32_t GameMetadata_PhotoAlbumGetImageCount(int32_t album)" } # Metadata 14
+GameMetadata_PhotoAlbumGetImageAt = { at = 0x082beca8, c = "int32_t GameMetadata_PhotoAlbumGetImageAt(int32_t album, uint32_t index)" } # Metadata 15
+GameMetadata_PhotoAlbumGetPlayMusic = { at = 0x082bedf8, c = "uint8_t GameMetadata_PhotoAlbumGetPlayMusic(int32_t album)" } # Metadata 16
+GameMetadata_PhotoAlbumGetPlaylist = { at = 0x082bed18, c = "int32_t GameMetadata_PhotoAlbumGetPlaylist(int32_t album)" } # Metadata 17
+GameMetadata_PhotoAlbumGetTrack = { at = 0x082bed88, c = "int32_t GameMetadata_PhotoAlbumGetTrack(int32_t album)" } # Metadata 18
+# ArtworkLibrary: the music artwork database (App +0x30, then +0xf9c). GetTrackImage finds the track
+# by persistent id (TrackGetPersistentId) and answers its artwork as an image handle.
+GameMetadata_ArtworkLibraryCreate = { at = 0x082be0d4, c = "int32_t GameMetadata_ArtworkLibraryCreate(void)" } # Metadata 19
+GameMetadata_ArtworkLibraryDestroy = { at = 0x082be008, c = "void GameMetadata_ArtworkLibraryDestroy(int32_t artwork_library)" } # Metadata 20
+GameMetadata_ArtworkLibraryGetFormatCount = { at = 0x082be024, c = "uint32_t GameMetadata_ArtworkLibraryGetFormatCount(int32_t artwork_library)" } # Metadata 21
+GameMetadata_ArtworkLibraryGetFormatIdAt = { at = 0x082be0a8, c = "int32_t GameMetadata_ArtworkLibraryGetFormatIdAt(int32_t artwork_library, uint32_t index)" } # Metadata 22
+GameMetadata_ArtworkLibraryGetFormat = { at = 0x082be048, c = "void GameMetadata_ArtworkLibraryGetFormat(struct GameImageFormat *out, int32_t artwork_library, int16_t format_id)" } # Metadata 23
+GameMetadata_ArtworkLibraryGetTrackImage = { at = 0x082be79c, c = "int32_t GameMetadata_ArtworkLibraryGetTrackImage(int32_t artwork_library, uint64_t persistent_id)" } # Metadata 24
+# Image: an artwork database image (ArtworkImage), borrowed. GetId is the artwork id, GetDate the
+# DateTime (DateTime_FromHfs, local time) of ArtworkImage +0x28, which FUN_08074db8 fills from
+# ArtworkDB mhii +0x28 (libgpod's original date of a photo; meaning unverified); an invalid image or
+# one without an artwork entry answers a zeroed DateTime. IsSame compares ids. The thumbs of a
+# format: CountThumbs (0 for an image without an artwork entry), GetThumbAt the index-th;
+# GetThumbBeforeAbove walks the thumbs of the format and wraps the last one whose dimensions word is
+# at most limit once the next one exceeds it (a null thumb when the first already does, -1 when none
+# does; purpose unverified). Both answer an image data handle and with load set read the pixels at
+# once.
+GameMetadata_ImageDestroy = { at = 0x082be204, c = "void GameMetadata_ImageDestroy(int32_t image)" } # Metadata 25
+GameMetadata_ImageIsValid = { at = 0x082bebf4, c = "int GameMetadata_ImageIsValid(int32_t image)" } # Metadata 26
+GameMetadata_ImageGetId = { at = 0x082beb98, c = "uint32_t GameMetadata_ImageGetId(int32_t image)" } # Metadata 27
+GameMetadata_ImageGetDate = { at = 0x082beb48, c = "void GameMetadata_ImageGetDate(struct DateTime *out, int32_t image)" } # Metadata 28
+GameMetadata_ImageIsSame = { at = 0x082bebbc, c = "int GameMetadata_ImageIsSame(int32_t image, int32_t other)" } # Metadata 29
+GameMetadata_ImageCountThumbs = { at = 0x082be834, c = "int32_t GameMetadata_ImageCountThumbs(int32_t image, int16_t format_id)" } # Metadata 30
+GameMetadata_ImageGetThumbAt = { at = 0x082be86c, c = "int32_t GameMetadata_ImageGetThumbAt(int32_t image, int16_t format_id, int load, uint32_t index)" } # Metadata 31
+GameMetadata_ImageGetThumbBeforeAbove = { at = 0x082be954, c = "int32_t GameMetadata_ImageGetThumbBeforeAbove(int32_t image, int16_t format_id, int load, uint32_t limit)" } # Metadata 32
+# ImageData: one thumb (ArtworkThumb). Load reads ArtworkThumb_size bytes from the thumb's .ithmb
+# file synchronously on the calling task into a default-heap buffer, under a TaskMessage hold for
+# client 0x1a, once. GetLoadedHeader is 0 until then; GetPixels (header + 0x1c) and GetByteCount
+# (header + 0x18) do not check and answer 0x1c or read address 0x18 before Load. Both dimension
+# entries answer ArtworkThumb_dimensions. GetFileExtent writes ArtworkThumb_offset and
+# ArtworkThumb_size and answers 1 when the thumb has a file path, else 0 (a stale handle zeroes only
+# *out_bytes); it writes the path into a copy of scratch_path and drops it.
+GameMetadata_ImageDataDestroy = { at = 0x082be220, c = "void GameMetadata_ImageDataDestroy(int32_t image_data)" } # Metadata 33
+GameMetadata_ImageDataLoad = { at = 0x082beb04, c = "void GameMetadata_ImageDataLoad(int32_t image_data)" } # Metadata 34
+GameMetadata_ImageDataGetDimensions = { at = 0x082bea5c, c = "uint32_t GameMetadata_ImageDataGetDimensions(int32_t image_data)" } # Metadata 35
+GameMetadata_ImageDataReadDimensions = { at = 0x082be930, c = "uint32_t GameMetadata_ImageDataReadDimensions(int32_t image_data)" } # Metadata 36
+GameMetadata_ImageDataGetLoadedHeader = { at = 0x082be914, c = "const void *GameMetadata_ImageDataGetLoadedHeader(int32_t image_data)" } # Metadata 37
+GameMetadata_ImageDataGetFormat = { at = 0x082be9fc, c = "void GameMetadata_ImageDataGetFormat(struct GameImageFormat *out, int32_t image_data)" } # Metadata 38
+GameMetadata_ImageDataGetPixels = { at = 0x082beb24, c = "const void *GameMetadata_ImageDataGetPixels(int32_t image_data)" } # Metadata 39
+GameMetadata_ImageDataGetByteCount = { at = 0x082beae0, c = "uint32_t GameMetadata_ImageDataGetByteCount(int32_t image_data)" } # Metadata 40
+GameMetadata_ImageDataGetFileExtent = { at = 0x082bea80, c = "int GameMetadata_ImageDataGetFileExtent(int32_t image_data, const char *scratch_path, uint32_t *out_offset, uint32_t *out_bytes)" } # Metadata 41
+# Filter: an ISL::SMediaFilter, a name and an index into the library's value list (Create gives
+# index -1). LibraryGet*At return one; LibrarySelect* match by index when it is above 0 and the name
+# agrees, else by name, and clear the selection for an empty name.
+GameMetadata_FilterCreate = { at = 0x082be170, c = "int32_t GameMetadata_FilterCreate(const char *name)" } # Metadata 42
+GameMetadata_FilterDestroy = { at = 0x082be23c, c = "void GameMetadata_FilterDestroy(int32_t filter)" } # Metadata 43
+GameMetadata_FilterCopyName = { at = 0x082be19c, c = "void GameMetadata_FilterCopyName(int32_t filter, char *buffer, uint32_t *inout_bytes)" } # Metadata 44
+# Library: an SMusicLibrary, the LibraryBrowser over the main MediaBrowser (ownership 0), so
+# selections and order changes act on the browser the Music menus share. Reset selects the library
+# list and clears all selections; ClearSelections clears the artist, album, genre, composer and TV
+# show selections without changing the list but leaves the state MediaBrowser_ClearPodcasts and
+# MediaBrowser_ClearKind22 reset (browser +0x1c, +0x20, +0xe90, +0xe98). Select* narrow the
+# track list; Get*Count build the value lists of the current selection and answer their size, Get*At
+# answer one value as a Filter. Seasons are the TV season numbers of the selection. Playlists
+# exclude the library list. FilteredPlaylist* is the owner +0xf6c set: non-empty playlists whose
+# media mask is 0 or has a bit of 0x62 and whose list flags 0x10, 0x20 and 0xc0 are clear. The order
+# entries store a MediaBrowser_order_selector value: SetGenreOrder MediaOrderSelector_Genre,
+# SetArtistOrder MediaOrderSelector_Artist, SetAlbumOrder MediaOrderSelector_Album, SetTitleOrder
+# MediaOrderSelector_Title (what Music > Songs stores), SetDatabaseOrder MediaOrderSelector_Database
+# (what LibraryBrowser_Init stores), SetComposerOrder MediaOrderSelector_Composer and SetOrderModeN
+# N. MediaBrowser_GetOrderMode turns the selector into the MediaList order mode the track list is
+# built with; Reset calls none of the selector writers (MediaBrowser_SetOrderSelector,
+# MediaBrowser_BuildMergedAlbums, FUN_0805610c). The first sort keys, from
+# MediaList_GetOrderSortFields and SongRecord_CompareField: Genre MediaRecord_genre, then display
+# artist and album; Artist and 8 display artist, then album (album groups walk artist order only for
+# Artist); Composer MediaRecord_composer, then album; Album album, disc number and track number;
+# Title title, then display artist and album; 7 and 9 fields not identified. Database is MediaList
+# order mode 1, the list's own entry order (MediaList_BuildOrderIndex walks the entries unsorted),
+# which under SelectPlaylist is playlist order for an unshuffled list (seen in the emulator, where
+# the selector also survived Reset); MediaList_GetOrderSortFields has a separate sequence for order
+# mode 1 on a shuffled list (MediaList_flags bit 0), not traced here. SetOrderFlag and GetOrderFlag
+# are MediaBrowser_order_flag. SetKindMasks writes MediaBrowser_include_kinds and
+# MediaBrowser_exclude_kinds, mapping the GameMediaKind_* bits to MediaKind; the Music and Videos
+# menus leave their own masks there (Music 0x21 and 0, Videos 0x8062 and 0x200004, seen in the
+# emulator), and nothing resets them when a game starts. FindTrack and FindPlaylist take a
+# persistent id. GetEQPresetCount answers EQ_PresetCount (23) through LibraryBrowser vtable +0x1e4,
+# a tail call of EQ_GetPresetCount; CopyEQPresetName copies the 'Str ' resource
+# EQ_PresetNameIds[menu_index] (vtable +0x1e8 through EQ_MenuIndexToNameId, no bounds check), the
+# name column of EQ_Presets; GetTrackDataByte905 and GetTrackDataByte906 answer TrackData
+# +0x905 and +0x906, which ITunesDB_ImportLibrary copies from iTunesDB mhbd +0x22 and +0x23 (+0x904,
+# from mhbd +0x21, is read by MediaBrowser_ReadSongPlayed and PlayCounts_Write); SetBrowserFlagEF8
+# sets browser +0xef8 (read by MediaBrowser_CopyMatchingEntries); SetBrowserFlagEF9 clears the
+# albums and songs, sets +0xef9 (MediaBrowser_BuildAlbums branches on it) and invalidates the entry
+# matches. Meanings unverified.
+GameMetadata_LibraryCreate = { at = 0x082bec74, c = "int32_t GameMetadata_LibraryCreate(void)" } # Metadata 45
+GameMetadata_LibraryDestroy = { at = 0x082bec5c, c = "void GameMetadata_LibraryDestroy(int32_t library)" } # Metadata 46
+GameMetadata_LibraryReset = { at = 0x082be12c, c = "void GameMetadata_LibraryReset(int32_t library)" } # Metadata 47
+GameMetadata_LibrarySelectPlaylist = { at = 0x082bf4b0, c = "void GameMetadata_LibrarySelectPlaylist(int32_t library, int32_t playlist)" } # Metadata 48
+GameMetadata_LibrarySelectArtist = { at = 0x082bf3cc, c = "void GameMetadata_LibrarySelectArtist(int32_t library, int32_t filter)" } # Metadata 49
+GameMetadata_LibrarySelectAlbum = { at = 0x082bf390, c = "void GameMetadata_LibrarySelectAlbum(int32_t library, int32_t filter)" } # Metadata 50
+GameMetadata_LibrarySelectGenre = { at = 0x082bf444, c = "void GameMetadata_LibrarySelectGenre(int32_t library, int32_t filter)" } # Metadata 51
+GameMetadata_LibrarySelectComposer = { at = 0x082bf408, c = "void GameMetadata_LibrarySelectComposer(int32_t library, int32_t filter)" } # Metadata 52
+GameMetadata_LibrarySelectTVShow = { at = 0x082bf514, c = "void GameMetadata_LibrarySelectTVShow(int32_t library, int32_t filter)" } # Metadata 53
+GameMetadata_LibrarySelectSeasonAt = { at = 0x082bf4ec, c = "void GameMetadata_LibrarySelectSeasonAt(int32_t library, uint32_t index)" } # Metadata 54
+GameMetadata_LibrarySetBrowserFlagEF9 = { at = 0x082be814, c = "void GameMetadata_LibrarySetBrowserFlagEF9(int32_t library)" } # Metadata 55
+GameMetadata_LibrarySetBrowserFlagEF8 = { at = 0x082be1e4, c = "void GameMetadata_LibrarySetBrowserFlagEF8(int32_t library)" } # Metadata 56
+GameMetadata_LibrarySetKindMasks = { at = 0x082bf480, c = "void GameMetadata_LibrarySetKindMasks(int32_t library, uint32_t include_kinds, uint32_t exclude_kinds)" } # Metadata 57
+GameMetadata_LibraryGetAlbumCount = { at = 0x082bdfe4, c = "uint32_t GameMetadata_LibraryGetAlbumCount(int32_t library)" } # Metadata 58
+GameMetadata_LibraryGetArtistCount = { at = 0x082be108, c = "uint32_t GameMetadata_LibraryGetArtistCount(int32_t library)" } # Metadata 59
+GameMetadata_LibraryGetGenreCount = { at = 0x082be2ac, c = "uint32_t GameMetadata_LibraryGetGenreCount(int32_t library)" } # Metadata 60
+GameMetadata_LibraryGetPlaylistCount = { at = 0x082bf15c, c = "uint32_t GameMetadata_LibraryGetPlaylistCount(int32_t library)" } # Metadata 61
+GameMetadata_LibraryGetComposerCount = { at = 0x082be14c, c = "uint32_t GameMetadata_LibraryGetComposerCount(int32_t library)" } # Metadata 62
+GameMetadata_LibraryGetTrackCount = { at = 0x082bf86c, c = "uint32_t GameMetadata_LibraryGetTrackCount(int32_t library)" } # Metadata 63
+GameMetadata_LibraryGetTVShowCount = { at = 0x082bf550, c = "uint32_t GameMetadata_LibraryGetTVShowCount(int32_t library)" } # Metadata 64
+GameMetadata_LibraryGetSeasonCount = { at = 0x082bf36c, c = "uint32_t GameMetadata_LibraryGetSeasonCount(int32_t library)" } # Metadata 65
+GameMetadata_LibraryGetFilteredPlaylistCount = { at = 0x082c0394, c = "uint32_t GameMetadata_LibraryGetFilteredPlaylistCount(int32_t library)" } # Metadata 66
+GameMetadata_LibrarySetArtistOrder = { at = 0x082bf594, c = "void GameMetadata_LibrarySetArtistOrder(int32_t library)" } # Metadata 67
+GameMetadata_LibrarySetAlbumOrder = { at = 0x082bf574, c = "void GameMetadata_LibrarySetAlbumOrder(int32_t library)" } # Metadata 68
+GameMetadata_LibrarySetGenreOrder = { at = 0x082bf5f4, c = "void GameMetadata_LibrarySetGenreOrder(int32_t library)" } # Metadata 69
+GameMetadata_LibrarySetOrderMode9 = { at = 0x082bf5d4, c = "void GameMetadata_LibrarySetOrderMode9(int32_t library)" } # Metadata 70
+GameMetadata_LibrarySetComposerOrder = { at = 0x082bf5b4, c = "void GameMetadata_LibrarySetComposerOrder(int32_t library)" } # Metadata 71
+GameMetadata_LibrarySetTitleOrder = { at = 0x082bf614, c = "void GameMetadata_LibrarySetTitleOrder(int32_t library)" } # Metadata 72
+GameMetadata_LibrarySetDatabaseOrder = { at = 0x082bf634, c = "void GameMetadata_LibrarySetDatabaseOrder(int32_t library)" } # Metadata 73
+GameMetadata_LibrarySetOrderMode8 = { at = 0x082bf654, c = "void GameMetadata_LibrarySetOrderMode8(int32_t library)" } # Metadata 74
+GameMetadata_LibrarySetOrderMode7 = { at = 0x082bf674, c = "void GameMetadata_LibrarySetOrderMode7(int32_t library)" } # Metadata 75
+GameMetadata_LibrarySetOrderFlag = { at = 0x082bf344, c = "void GameMetadata_LibrarySetOrderFlag(int32_t library, uint8_t flag)" } # Metadata 76
+GameMetadata_LibraryGetOrderFlag = { at = 0x082bec38, c = "int GameMetadata_LibraryGetOrderFlag(int32_t library)" } # Metadata 77
+GameMetadata_LibraryGetTrackAt = { at = 0x082be538, c = "int32_t GameMetadata_LibraryGetTrackAt(int32_t library, uint32_t index)" } # Metadata 78
+GameMetadata_LibraryFindTrack = { at = 0x082be714, c = "int32_t GameMetadata_LibraryFindTrack(int32_t library, uint64_t persistent_id)" } # Metadata 79
+GameMetadata_LibraryGetArtistAt = { at = 0x082be320, c = "int32_t GameMetadata_LibraryGetArtistAt(int32_t library, uint32_t index)" } # Metadata 80
+GameMetadata_LibraryGetAlbumAt = { at = 0x082be2d0, c = "int32_t GameMetadata_LibraryGetAlbumAt(int32_t library, uint32_t index)" } # Metadata 81
+GameMetadata_LibraryGetGenreAt = { at = 0x082be438, c = "int32_t GameMetadata_LibraryGetGenreAt(int32_t library, uint32_t index)" } # Metadata 82
+GameMetadata_LibraryGetComposerAt = { at = 0x082be3e8, c = "int32_t GameMetadata_LibraryGetComposerAt(int32_t library, uint32_t index)" } # Metadata 83
+GameMetadata_LibraryGetTVShowAt = { at = 0x082be4e8, c = "int32_t GameMetadata_LibraryGetTVShowAt(int32_t library, uint32_t index)" } # Metadata 84
+GameMetadata_LibraryGetSeasonNumberAt = { at = 0x082be4bc, c = "uint32_t GameMetadata_LibraryGetSeasonNumberAt(int32_t library, uint32_t index)" } # Metadata 85
+GameMetadata_LibraryGetAlbumImage = { at = 0x082be370, c = "int32_t GameMetadata_LibraryGetAlbumImage(int32_t library, uint32_t index)" } # Metadata 86
+GameMetadata_LibraryClearSelections = { at = 0x082bec18, c = "void GameMetadata_LibraryClearSelections(int32_t library)" } # Metadata 87
+GameMetadata_LibraryGetFilteredPlaylistAt = { at = 0x082be5b8, c = "int32_t GameMetadata_LibraryGetFilteredPlaylistAt(int32_t library, uint32_t index)" } # Metadata 88
+GameMetadata_LibraryGetPlaylistAt = { at = 0x082be488, c = "int32_t GameMetadata_LibraryGetPlaylistAt(int32_t library, uint32_t index)" } # Metadata 89
+GameMetadata_LibraryFindPlaylist = { at = 0x082be668, c = "int32_t GameMetadata_LibraryFindPlaylist(int32_t library, uint64_t persistent_id)" } # Metadata 90
+GameMetadata_LibraryGetEQPresetCount = { at = 0x082be644, c = "uint32_t GameMetadata_LibraryGetEQPresetCount(int32_t library)" } # Metadata 91
+GameMetadata_LibraryCopyEQPresetName = { at = 0x082be5ec, c = "void GameMetadata_LibraryCopyEQPresetName(int32_t library, uint32_t menu_index, char *buffer, uint32_t *inout_bytes)" } # Metadata 92
+GameMetadata_LibraryGetTrackDataByte905 = { at = 0x082c0090, c = "uint8_t GameMetadata_LibraryGetTrackDataByte905(int32_t library)" } # Metadata 93
+GameMetadata_LibraryGetTrackDataByte906 = { at = 0x082c026c, c = "uint8_t GameMetadata_LibraryGetTrackDataByte906(int32_t library)" } # Metadata 94
+# Track: an STrack (MediaItem) for one database record. GetPersistentId is the 64-bit iTunes
+# persistent id (record +0x110), which FindTrack and GetTrackImage take. GetEntryId and
+# GetEntryWord18 read MediaEntry +0x10 and +0x18 (the latter unverified) of the item's entry, which
+# every Track the firmware creates leaves null, so they answer 0. Copy entries go through the
+# MediaItem string methods (UTF-16 records of up to 255 units), except PodcastRssUrl, iTunesDB MHOD
+# 16, which copies the raw UTF-8 bytes of its string cache entry without that limit. RecordString48
+# is the string token at record +0x48 (cache +0x328), meaning unverified. GetSeasonNumber reads
+# iTunesDB mhit +0xd4. GetDurationSeconds is the duration in ms / 1000. GetVolumeAdjustment converts
+# MediaRecord_volume to a float. The extension tests look at the path's suffix: MP4Audio is .m4a,
+# .m4b or .m4p, AIFF .aif or .aiff. IsVideo is MediaKind mask 0x8062. RecordWordF4, Pregap, Postgap,
+# SampleCount and GaplessData read record +0xf4, +0xf8, +0xfc, +0x100..+0x107 and +0x108..+0x10f,
+# imported from iTunesDB mhit +0xcc, +0xb8, +0xc8, +0xbc and +0xf8 (eight bytes for the last two).
+# The four names follow libgpod's mhit layout, where gapless data is the word at +0xf8 only; +0xcc
+# is unverified. Writes: SetBookmarkMs stores record +0x68, SetRating clamps to 0..100,
+# IncrementPlayCount and IncrementSkipCount bump both counters and stamp the last played or skipped
+# time; each then calls the database's change notification (SongRecord_PostChanged,
+# TrackData_NotifyListsChanged or TrackData_SetChanged), whether that reaches the next sync is
+# unverified.
+GameMetadata_TrackDestroy = { at = 0x082be290, c = "void GameMetadata_TrackDestroy(int32_t track)" } # Metadata 95
+# IsValid for Track, Playlist and Image: a Track (a record-only MediaItem from every creating entry)
+# is valid while the TrackData its record points to has the TrackData magic and the database
+# generation matches the one stored in the item (MediaItem_IsValid; an item with a list entry is
+# always valid, but no Metadata entry makes one); a Playlist while its list has the MediaList magic
+# and the same generation (MediaListView_IsValid); an Image while its artwork entry passes
+# ArtworkImage_IsValid. Removing a track from a playlist does not touch its record. The checks read
+# magic words, so a freed object whose memory still holds them passes; what bumps the generation is
+# unverified.
+GameMetadata_TrackIsValid = { at = 0x082c0328, c = "int GameMetadata_TrackIsValid(int32_t track)" } # Metadata 96
+GameMetadata_TrackGetPersistentId = { at = 0x082bfbb8, c = "uint64_t GameMetadata_TrackGetPersistentId(int32_t track)" } # Metadata 97
+GameMetadata_TrackGetEntryId = { at = 0x082bffc4, c = "int GameMetadata_TrackGetEntryId(int32_t track, uint32_t *out_id)" } # Metadata 98
+GameMetadata_TrackGetEntryWord18 = { at = 0x082bfff0, c = "int GameMetadata_TrackGetEntryWord18(int32_t track, uint32_t *out_value)" } # Metadata 99
+GameMetadata_TrackCopyPath = { at = 0x082c001c, c = "void GameMetadata_TrackCopyPath(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 100
+GameMetadata_TrackCopyTitle = { at = 0x082bff50, c = "void GameMetadata_TrackCopyTitle(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 101
+GameMetadata_TrackCopyAlbum = { at = 0x082bf694, c = "void GameMetadata_TrackCopyAlbum(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 102
+GameMetadata_TrackCopyArtist = { at = 0x082bf6e4, c = "void GameMetadata_TrackCopyArtist(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 103
+GameMetadata_TrackCopyGenre = { at = 0x082bfaac, c = "void GameMetadata_TrackCopyGenre(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 104
+GameMetadata_TrackCopyComposer = { at = 0x082bf81c, c = "void GameMetadata_TrackCopyComposer(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 105
+GameMetadata_TrackCopyGrouping = { at = 0x082bfafc, c = "void GameMetadata_TrackCopyGrouping(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 106
+GameMetadata_TrackCopyFileType = { at = 0x082bfdd0, c = "void GameMetadata_TrackCopyFileType(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 107
+GameMetadata_TrackCopyComment = { at = 0x082bf7cc, c = "void GameMetadata_TrackCopyComment(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 108
+GameMetadata_TrackCopyCategory = { at = 0x082bf77c, c = "void GameMetadata_TrackCopyCategory(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 109
+GameMetadata_TrackCopyDescription = { at = 0x082bf8e8, c = "void GameMetadata_TrackCopyDescription(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 110
+GameMetadata_TrackCopyShowName = { at = 0x082c0184, c = "void GameMetadata_TrackCopyShowName(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 111
+GameMetadata_TrackGetSeasonNumber = { at = 0x082c0160, c = "uint32_t GameMetadata_TrackGetSeasonNumber(int32_t track)" } # Metadata 112
+GameMetadata_TrackCopyPodcastRssUrl = { at = 0x082c00b4, c = "void GameMetadata_TrackCopyPodcastRssUrl(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 113
+GameMetadata_TrackCopyDisplayArtist = { at = 0x082c0290, c = "void GameMetadata_TrackCopyDisplayArtist(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 114
+GameMetadata_TrackCopyRecordString48 = { at = 0x082bf9cc, c = "void GameMetadata_TrackCopyRecordString48(int32_t track, char *buffer, uint32_t *inout_bytes)" } # Metadata 115
+GameMetadata_TrackGetBookmarkMs = { at = 0x082bf758, c = "uint32_t GameMetadata_TrackGetBookmarkMs(int32_t track)" } # Metadata 116
+GameMetadata_TrackGetStartTimeMs = { at = 0x082c02e0, c = "uint32_t GameMetadata_TrackGetStartTimeMs(int32_t track)" } # Metadata 117
+GameMetadata_TrackGetStopTimeMs = { at = 0x082c0304, c = "uint32_t GameMetadata_TrackGetStopTimeMs(int32_t track)" } # Metadata 118
+GameMetadata_TrackGetDurationSeconds = { at = 0x082bf95c, c = "uint32_t GameMetadata_TrackGetDurationSeconds(int32_t track)" } # Metadata 119
+GameMetadata_TrackGetDurationMs = { at = 0x082bf980, c = "uint32_t GameMetadata_TrackGetDurationMs(int32_t track)" } # Metadata 120
+GameMetadata_TrackGetFileSizeBytes = { at = 0x082c0224, c = "uint32_t GameMetadata_TrackGetFileSizeBytes(int32_t track)" } # Metadata 121
+GameMetadata_TrackGetBitrateKbps = { at = 0x082bf734, c = "uint16_t GameMetadata_TrackGetBitrateKbps(int32_t track)" } # Metadata 122
+GameMetadata_TrackGetYear = { at = 0x082c0370, c = "uint16_t GameMetadata_TrackGetYear(int32_t track)" } # Metadata 123
+GameMetadata_TrackGetRating = { at = 0x082c0104, c = "int32_t GameMetadata_TrackGetRating(int32_t track)" } # Metadata 124
+GameMetadata_TrackGetTrackNumber = { at = 0x082bffa0, c = "uint16_t GameMetadata_TrackGetTrackNumber(int32_t track)" } # Metadata 125
+GameMetadata_TrackGetDiscNumber = { at = 0x082bf938, c = "uint16_t GameMetadata_TrackGetDiscNumber(int32_t track)" } # Metadata 126
+GameMetadata_TrackGetPlayCount = { at = 0x082c006c, c = "uint32_t GameMetadata_TrackGetPlayCount(int32_t track)" } # Metadata 127
+GameMetadata_TrackGetSkipCount = { at = 0x082c0248, c = "uint32_t GameMetadata_TrackGetSkipCount(int32_t track)" } # Metadata 128
+GameMetadata_TrackGetEQSettingsId = { at = 0x082bfa1c, c = "uint16_t GameMetadata_TrackGetEQSettingsId(int32_t track)" } # Metadata 129
+GameMetadata_TrackGetVolumeAdjustment = { at = 0x082c034c, c = "float GameMetadata_TrackGetVolumeAdjustment(int32_t track)" } # Metadata 130
+# TrackHasArtworkFlag reads MediaRecordFlags1C_HasArtwork of MediaRecord_flags_1c, which
+# ITunesDB_ImportTrackDataset sets when mhit +0xa4 is 1 or the chapter data (MHOD 17) reports bit
+# 0x2. FUN_081f3228 and FUN_081fec20 look up the track's ArtworkDB entry (FUN_0829aeac) only when it
+# is set.
+GameMetadata_TrackHasArtworkFlag = { at = 0x082bfb4c, c = "int GameMetadata_TrackHasArtworkFlag(int32_t track)" } # Metadata 131
+GameMetadata_TrackRemembersPosition = { at = 0x082bfb70, c = "int GameMetadata_TrackRemembersPosition(int32_t track)" } # Metadata 132
+# TrackHasLyricsFlag reads MediaRecordFlags8F_HasLyrics of MediaRecord_flags_8f, which
+# ITunesDB_ImportTrackDataset sets from bit 0 of iTunesDB mhit +0xb0 (libgpod lyrics_flag).
+# FUN_0816fe78 (a MediaPlayer_vtable method) and FUN_0810b234 fetch the current track's lyrics text
+# by dbid only when the bit is set.
+GameMetadata_TrackHasLyricsFlag = { at = 0x082bfb94, c = "int GameMetadata_TrackHasLyricsFlag(int32_t track)" } # Metadata 133
+GameMetadata_TrackIsAudiobook = { at = 0x082bfc44, c = "int GameMetadata_TrackIsAudiobook(int32_t track)" } # Metadata 134
+GameMetadata_TrackIsMP4Audio = { at = 0x082bfcf8, c = "int GameMetadata_TrackIsMP4Audio(int32_t track)" } # Metadata 135
+GameMetadata_TrackIsM4A = { at = 0x082bfc68, c = "int GameMetadata_TrackIsM4A(int32_t track)" } # Metadata 136
+GameMetadata_TrackIsM4B = { at = 0x082bfc8c, c = "int GameMetadata_TrackIsM4B(int32_t track)" } # Metadata 137
+GameMetadata_TrackIsM4P = { at = 0x082bfcb0, c = "int GameMetadata_TrackIsM4P(int32_t track)" } # Metadata 138
+GameMetadata_TrackIsMP3 = { at = 0x082bfcd4, c = "int GameMetadata_TrackIsMP3(int32_t track)" } # Metadata 139
+GameMetadata_TrackIsWAV = { at = 0x082bfdac, c = "int GameMetadata_TrackIsWAV(int32_t track)" } # Metadata 140
+GameMetadata_TrackIsAIFF = { at = 0x082bfc20, c = "int GameMetadata_TrackIsAIFF(int32_t track)" } # Metadata 141
+# TrackHasPodcastFlag reads MediaRecordFlags8F_Podcast (MediaItem_HasRecordFlag8F01), which
+# ITunesDB_ImportTrackDataset sets from bit 0 of iTunesDB mhit +0xa7 (libgpod flag4).
+# MediaBrowser_BuildPodcastRows lists only tracks with the bit, MediaBrowser_BuildAudiobooks leaves
+# them out of MediaBrowser_audiobooks, and SongList_BuildAndShowContextualMenu and
+# NestedPlaylists_BuildAndShowContextualMenu add Start Genius and View Album and View Artist (or
+# View Compilation) only when the bit, MediaItem_HasKind200000, MediaItem_HasKind8 and
+# MediaItem_HasKind8062 are all clear.
+GameMetadata_TrackHasPodcastFlag = { at = 0x082bfd40, c = "int GameMetadata_TrackHasPodcastFlag(int32_t track)" } # Metadata 142
+GameMetadata_TrackIsVideo = { at = 0x082bfd88, c = "int GameMetadata_TrackIsVideo(int32_t track)" } # Metadata 143
+GameMetadata_TrackIsTVShow = { at = 0x082bfd64, c = "int GameMetadata_TrackIsTVShow(int32_t track)" } # Metadata 144
+GameMetadata_TrackIsMusicVideo = { at = 0x082bfd1c, c = "int GameMetadata_TrackIsMusicVideo(int32_t track)" } # Metadata 145
+GameMetadata_TrackGetReleaseDate = { at = 0x082c0128, c = "int GameMetadata_TrackGetReleaseDate(int32_t track, struct DateTime *out)" } # Metadata 146
+GameMetadata_TrackSetBookmarkMs = { at = 0x082c01d4, c = "void GameMetadata_TrackSetBookmarkMs(int32_t track, uint32_t bookmark_ms)" } # Metadata 147
+GameMetadata_TrackSetRating = { at = 0x082c01fc, c = "void GameMetadata_TrackSetRating(int32_t track, int32_t rating)" } # Metadata 148
+GameMetadata_TrackIncrementPlayCount = { at = 0x082bfbe0, c = "void GameMetadata_TrackIncrementPlayCount(int32_t track)" } # Metadata 149
+GameMetadata_TrackIncrementSkipCount = { at = 0x082bfc00, c = "void GameMetadata_TrackIncrementSkipCount(int32_t track)" } # Metadata 150
+GameMetadata_TrackGetLastPlayed = { at = 0x082bfe48, c = "void GameMetadata_TrackGetLastPlayed(struct DateTime *out, int32_t track)" } # Metadata 151
+GameMetadata_TrackGetDateAdded = { at = 0x082bf890, c = "void GameMetadata_TrackGetDateAdded(struct DateTime *out, int32_t track)" } # Metadata 152
+GameMetadata_TrackGetDateModified = { at = 0x082bfef8, c = "void GameMetadata_TrackGetDateModified(struct DateTime *out, int32_t track)" } # Metadata 153
+GameMetadata_TrackGetLastSkipped = { at = 0x082bfea0, c = "void GameMetadata_TrackGetLastSkipped(struct DateTime *out, int32_t track)" } # Metadata 154
+GameMetadata_TrackGetRecordWordF4 = { at = 0x082bfa88, c = "uint32_t GameMetadata_TrackGetRecordWordF4(int32_t track)" } # Metadata 155
+GameMetadata_TrackGetPregap = { at = 0x082bfa40, c = "uint32_t GameMetadata_TrackGetPregap(int32_t track)" } # Metadata 156
+GameMetadata_TrackGetPostgap = { at = 0x082bfa64, c = "uint32_t GameMetadata_TrackGetPostgap(int32_t track)" } # Metadata 157
+GameMetadata_TrackGetSampleCount = { at = 0x082bf9a4, c = "uint64_t GameMetadata_TrackGetSampleCount(int32_t track)" } # Metadata 158
+GameMetadata_TrackGetGaplessData = { at = 0x082bfe20, c = "uint64_t GameMetadata_TrackGetGaplessData(int32_t track)" } # Metadata 159
+# Playlist: an SPlaylist (MediaListView). GetPersistentId is list +0x30; IsOnTheGo is
+# MediaListView_IsOnTheGo (MediaBrowser_on_the_go). GetTrackAt with order_mode 0 uses the list's
+# shuffled order when it is shuffled, else database order. RemoveEntryAt removes the entry from the
+# list itself (MediaEntry_Remove) and answers 1, or 0. Refresh runs FUN_0803d328, which rebuilds the
+# entries of a list with rules (+0x190); answers 1 for a valid handle.
+GameMetadata_PlaylistDestroy = { at = 0x082be274, c = "void GameMetadata_PlaylistDestroy(int32_t playlist)" } # Metadata 160
+GameMetadata_PlaylistIsValid = { at = 0x082bf320, c = "int GameMetadata_PlaylistIsValid(int32_t playlist)" } # Metadata 161
+GameMetadata_PlaylistGetPersistentId = { at = 0x082bf200, c = "uint64_t GameMetadata_PlaylistGetPersistentId(int32_t playlist)" } # Metadata 162
+GameMetadata_PlaylistGetCount = { at = 0x082bf2fc, c = "uint16_t GameMetadata_PlaylistGetCount(int32_t playlist)" } # Metadata 163
+GameMetadata_PlaylistCopyName = { at = 0x082bf24c, c = "void GameMetadata_PlaylistCopyName(int32_t playlist, char *buffer, uint32_t *inout_bytes)" } # Metadata 164
+GameMetadata_PlaylistIsOnTheGo = { at = 0x082bf228, c = "int GameMetadata_PlaylistIsOnTheGo(int32_t playlist)" } # Metadata 165
+GameMetadata_PlaylistGetTrackAt = { at = 0x082bf180, c = "int32_t GameMetadata_PlaylistGetTrackAt(int32_t playlist, uint32_t index, uint32_t order_mode)" } # Metadata 166
+GameMetadata_PlaylistRemoveEntryAt = { at = 0x082bf2c0, c = "int GameMetadata_PlaylistRemoveEntryAt(int32_t playlist, uint32_t index, uint32_t order_mode, int reverse)" } # Metadata 167
+GameMetadata_PlaylistRefresh = { at = 0x082bf29c, c = "int GameMetadata_PlaylistRefresh(int32_t playlist)" } # Metadata 168
+# The Metadata handle tables, created on first use: nine Tracker<T> vectors 0x18 apart (SMusicLibrary,
+# SArtworkLibrary, SPhotoLibrary, SPhotoAlbum, ISL::SMediaFilter, SPlaylist, STrack, SImage,
+# TCountedPointer<SImageData>). DestroyTrackers deletes every object left in them; the runtime
+# teardown calls it at game end.
+GameMetadata_GetTrackers = { at = 0x080fb1dc, c = "void *GameMetadata_GetTrackers(void)" }
+GameMetadata_DestroyTrackers = { at = 0x080fb2bc, c = "void GameMetadata_DestroyTrackers(void)" }
+
+[constants]
+# GameMetadata_LibrarySetKindMasks bits. Each becomes the MediaKind of the same name; Kind100
+# becomes MediaKind 0x100, which has no name.
+GameMediaKind_Music = 0x1
+GameMediaKind_Movie = 0x2
+GameMediaKind_Podcast = 0x4
+GameMediaKind_Audiobook = 0x8
+GameMediaKind_MusicVideo = 0x10
+GameMediaKind_TVShow = 0x20
+GameMediaKind_Kind100 = 0x40
+GameMediaKind_Rental = 0x80
+GameMediaKind_ITunesU = 0x200000

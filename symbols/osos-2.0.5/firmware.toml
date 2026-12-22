@@ -1,0 +1,28 @@
+# Firmware identity and memory map.
+
+[firmware]
+version = "2.0.5"
+osos_bytes = 10634496
+osos_sha256 = "660eb6ff5f498bb1a75e85f1f9921bf0c753525a8bca9b4fa47ed260e5ad0f1e"
+runtime_base = 0x08000000
+runtime_file_offset = 0x0000b798
+native_heap_base = 0x08b3b1b0
+
+[constants]
+DRAM_BASE = 0x08000000
+DRAM_END = 0x0c000000
+DRAM_UNCACHED_ALIAS = 0x80000000
+IRAM_BASE = 0x22000000
+IRAM0_END = 0x22020000
+BOOT_DESCRIPTOR = 0x2203ff00
+BOOT_SYSINFO_MAGIC = 0x53797349
+MMIO_BASE = 0x38000000
+MMU_TRANSLATION_TABLE = 0x2200c000
+MMU_UNMAPPED_ADDRESS = 0x10000000
+IRAM_END = 0x22040000
+IRQ_STACK_TOP = 0x08b3b1b0
+
+[offsets.BootDescriptor]
+flags = 0x10
+sysinfo_magic = 0x18
+sysinfo = 0x1c

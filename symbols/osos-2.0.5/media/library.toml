@@ -1,0 +1,429 @@
+# Library: database import, track data and records, play counts, On-The-Go, the block cache.
+
+[functions]
+# Maps an iTunesDB MHOD 52/53 sort type to an order mode (0 for none): 1 to 0x25 except 0x20.
+# 3 -> MediaOrderMode_Title, 4 -> MediaOrderMode_Album, 5 -> MediaOrderMode_Artist,
+# 7 -> MediaOrderMode_Genre, 0xd -> MediaOrderMode_Year, 0x10 -> MediaOrderMode_DateAdded,
+# 0x12 -> MediaOrderMode_Composer, 0x23 -> AlbumArtist_order_mode, 0x24 -> 0x2f, 0x25 -> 0x2e.
+ITunesDB_MapSortType = { at = 0x080cbb14, c = "uint32_t ITunesDB_MapSortType(uint32_t sort_type)" }
+# Reads an MHOD 52 into buffer (sort type +0, count +4, positions from +0x30). When its count
+# matches the root's tracks and the mapped mode is 1..0x30 it runs
+# MediaList_InvalidateOrderCacheIfMode for the mode, takes MediaList_CopyOrderIndex(list, 1) and
+# overwrites entry i with MediaList_GetEntryByOrderIndex(list, 1, 0, position i), then stores it in
+# MediaList_order_index for the mode; on a null entry it frees the copy (MediaOrder_Free).
+# ITunesDB_ImportPlaylistDataset skips an MHOD 52 or 53 body over 0x40000 bytes
+# (ITunesDB_OrderIndexBytesLimit_word, ITunesDB_JumpIndexBytesLimit_word), so a library of more
+# than 65,524 tracks keeps no MHOD 52 order. The reader's own first 0x40000 bytes are the buffer.
+ITunesDB_ImportPlaylistOrderIndex = { at = 0x080b3428, c = "int ITunesDB_ImportPlaylistOrderIndex(void *reader, struct MediaList *list, uint32_t *buffer, uint32_t byte_count)" }
+# TrackData_SetChanged unless only play state bits are set (low 0x60020000, high 0x00c00000),
+# then Notify_RecordChanged on TrackData_notifier with record and a pointer to the mask. The
+# receivers are the MediaList_receiver of every list of that TrackData
+# (MediaList_HandleTrackDataEvent).
+SongRecord_PostChanged = { at = 0x080524e8, c = "void SongRecord_PostChanged(void *record, uint32_t unused, uint32_t mask_low, uint32_t mask_high)" }
+# Sets TrackData +0x20 bit 2 to changed. Going to 1 it bumps the counter at +0x40 and posts
+# Notify_TrackDataChanged on TrackData_notifier; going to 0 it drops the counter and calls the
+# handler at +0x4c when it reaches 0.
+TrackData_SetChanged = { at = 0x0805ccb0, c = "uint32_t TrackData_SetChanged(void *track_data, uint32_t changed)" }
+# A Notifier ('MSnd', 0x34 bytes) calls each Receiver ('MRcv', 0x38 bytes) added to it, in the
+# posting task: callback(code, a, b, c, context). Nothing is posted while the notifier's word +4 is
+# set; receivers removed during a post are dropped after it.
+Notifier_Post = { at = 0x0805bd1c, c = "void Notifier_Post(void *notifier, uint32_t code, void *a, void *b, void *c)" }
+Notifier_Init = { at = 0x0803c834, c = "int Notifier_Init(void *notifier)" }
+Notifier_AddReceiver = { at = 0x08050d84, c = "int Notifier_AddReceiver(void *notifier, void *receiver)" }
+Receiver_Init = { at = 0x0803c7e0, c = "int Receiver_Init(void *receiver, void *callback, void *context)" }
+# TrackData_receiver callback; acts on 'cpnm' and 'dpls' only.
+TrackData_HandleListEvent = { at = 0x080c140c }
+SongRecord_CompareField = { at = 0x0803a63c, c = "int SongRecord_CompareField(void *collation, void *left, void *right, uint64_t field_mask)" }
+# Adds the file to MediaBrowser_voice_memos, accepts it for the browser, stores
+# MediaRecord_length_ms and names it (MediaEntry_SetName). -50 for bad arguments, -20 on failure.
+VoiceMemos_AddRecording = { at = 0x08030fc8, c = "int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms)" }
+# Allocates a 'FILE' record for a regular file at path through FUN_080cc374, which posts it on
+# TrackData_notifier; null otherwise.
+TrackData_CreateFileRecord = { at = 0x0805f798, c = "void *TrackData_CreateFileRecord(void *track_data, void *path, uint32_t flags)" }
+# A copy of record in track_data's TrackData_record_pool: new MediaRecord_id, the default or a
+# private extension copy, chain fields and track_id cleared, TrackData_LinkRecord,
+# SongRecord_CopyStrings. For another TrackData it returns null while bit 0 of the source
+# TrackData's byte +0x21 is set (meaning unverified; TrackDataFlags21_Destroying is bit 1), and
+# outside TrackDataFlags20_ImportingTracks it first asks its handler ('tdfi') for an existing
+# record and returns that.
+SongRecord_CopyToTrackData = { at = 0x0805f80c, c = "void *SongRecord_CopyToTrackData(void *record, void *track_data)" }
+# After the datasets (ITunesDB_ImportLibrary): zeroes MediaRecord_track_id of every record, then
+# for each list sets +0x38 to 0 and runs MediaList_ClearGroupIds.
+TrackData_ClearImportIds = { at = 0x08061370, c = "void TrackData_ClearImportIds(void *track_data)" }
+# Fills MediaBrowser_filtered_playlists with the TrackData's non-empty lists whose
+# MediaList_media_kinds is 0 or has a bit of 0x62, with MediaList_flags 0xc0 and kind_flags 0x30
+# clear. Library_LoadDatabases runs it after the import.
+Library_BuildFilteredPlaylists = { at = 0x080bf8b4, c = "int Library_BuildFilteredPlaylists(void *browser)" }
+# Opens the On-The-Go file; when its timestamp equals db_time (RTC zone adjusted) it adds the record
+# at each stored index (MediaList_AddRecordEntry).
+OnTheGo_RestoreFromFile = { at = 0x080a014c, c = "int OnTheGo_RestoreFromFile(void *track_data, struct MediaList *list, uint32_t unused, uint32_t db_time, const uint16_t *path)" }
+# Grows MediaBrowser_library by list, keeping the On-The-Go list (+0xf40) last, then
+# Library_CollectTopLevelPlaylists.
+Library_AddList = { at = 0x08031254, c = "int Library_AddList(void *browser, struct MediaList *list)" }
+Library_RemoveList = { at = 0x08054708, c = "int Library_RemoveList(void *browser, struct MediaList *list)" }
+# Collects the playlist indices whose list +0x10 is 0 for MediaBrowser_library (0x08a1ad34) and
+# MediaBrowser_filtered_playlists (0x08a1ad40); purpose unverified.
+Library_CollectTopLevelPlaylists = { at = 0x08133800 }
+# Writes iPod_Control/iTunes/OTGPlaylistInfo_<index> (OnTheGo_WritePlaylistInfo), then recreates
+# OTGPlaylistInfo empty. OnTheGo_SaveAsPlaylist calls it.
+OnTheGo_WriteSavedPlaylistInfo = { at = 0x080b4048, c = "int OnTheGo_WriteSavedPlaylistInfo(void *browser, uint32_t index)" }
+# Saves the On-The-Go list as a new 'file' playlist named name (copied entries, browser receiver,
+# Library_AddList) and clears PreferencesFile_on_the_go_dirty. 1 on success.
+OnTheGo_SaveAsPlaylist = { at = 0x0805ad58, c = "int OnTheGo_SaveAsPlaylist(void *browser, const void *name, uint32_t index)" }
+OnTheGo_AddBrowserSelection = { at = 0x081095f8, c = "int OnTheGo_AddBrowserSelection(void *otg, int row, void *browser, int save)" }
+# The first song record whose MediaRecord_genius_id equals genius_id, null for 0 or none.
+TrackData_FindRecordByGeniusId = { at = 0x08045db8, c = "void *TrackData_FindRecordByGeniusId(void *track_data, uint32_t unused, uint64_t genius_id)" }
+ITunesDB_ImportLibrary = { at = 0x08058afc }
+# 0 unless track_data has TrackData_Magic at +4.
+TrackData_IsValid = { at = 0x0805fc08, c = "int TrackData_IsValid(const void *track_data)" }
+# Writes iPod_Control/iTunes/OTGPlaylistInfo (or path): the On-The-Go list's entries in order mode
+# 0x34 as TrackData_GetRecordIndexByDbid indexes. System_SaveAll runs it when Preferences byte
+# +0xb96 is set.
+OnTheGo_WritePlaylistInfo = { at = 0x08063770, c = "int OnTheGo_WritePlaylistInfo(void *browser, const char *path)" }
+ITunesDB_ImportTrackDataset = { at = 0x0808a488, c = "int ITunesDB_ImportTrackDataset(void *reader)" }
+ITunesDB_ImportPlaylistDataset = { at = 0x0808979c, c = "int ITunesDB_ImportPlaylistDataset(void *reader)" }
+ITunesDB_ImportCachedString = { at = 0x080cdee0, c = "int ITunesDB_ImportCachedString(void *reader, uint32_t encoding, uint32_t mhod_type, void *cache, uint32_t *token, uint32_t glyph_field, int collect)" }
+# Reads a string MHOD; with collect it adds every character to the reader's charset (+0x40108), which
+# ITunesDB_ImportLibrary ORs into MediaBrowser_library_charset, and after the StringCache insert
+# ImportGlyphFields_AddUtf16 adds it to its glyph field.
+ITunesDB_ImportString = { at = 0x080b34fc }
+# File_DiscardBytes on ITunesReader_file.
+ITunesDB_SkipImportBytes = { at = 0x08069000, c = "int ITunesDB_SkipImportBytes(void *reader, int bytes)" }
+# Reads from ITunesReader_file; more than 0x40000 bytes returns -0xd0.
+ITunesDB_ReadImportBytes = { at = 0x08068fd4, c = "int ITunesDB_ReadImportBytes(void *reader, void *destination, uint32_t bytes)" }
+TrackData_AcquireStringCaches = { at = 0x08051370, c = "void TrackData_AcquireStringCaches(void *track_data)" }
+TrackData_ReleaseStringCaches = { at = 0x08061284, c = "void TrackData_ReleaseStringCaches(void *track_data)" }
+TrackData_DestroyStorage = { at = 0x080cfaf4, c = "void TrackData_DestroyStorage(void *track_data)" }
+# Sets up the 24 string caches and TrackData_record_pool (0x120-byte slots) and
+# TrackData_extension_pool (0x30), 100 slots per chunk.
+TrackData_InitializeStorage = { at = 0x080c77a0, c = "int TrackData_InitializeStorage(void *track_data)" }
+# Fills TrackData_record_index from the TrackData_records list when it is null; linking a record
+# (TrackData_LinkRecord), destroying one (SongRecord_Destroy) and TrackData_DestroyStorage free it
+# (TrackData_FreeRecordIndex). Its readers are TrackData_FindRecordByTrackId and
+# TrackData_GetRecordIndexByDbid, which build it when null.
+TrackData_BuildRecordIndex = { at = 0x08092b54, c = "int TrackData_BuildRecordIndex(void *track_data)" }
+TrackData_FreeRecordIndex = { at = 0x080d7efc, c = "void TrackData_FreeRecordIndex(void *track_data)" }
+# Binary search of TrackData_record_index on MediaRecord_track_id; ITunesDB_ImportPlaylistDataset
+# resolves playlist items with it.
+TrackData_FindRecordByTrackId = { at = 0x08045ea0, c = "void *TrackData_FindRecordByTrackId(void *track_data, uint32_t track_id)" }
+# Position in TrackData_record_index of the record with record's MediaRecord_dbid; -1 when there
+# is none or the index fails to build, 0 for a null record.
+TrackData_GetRecordIndexByDbid = { at = 0x0804a780, c = "int TrackData_GetRecordIndexByDbid(void *track_data, const void *record)" }
+# Appends record to TrackData_records (tail TrackData_records_tail) and adds one to
+# TrackData_record_count.
+TrackData_LinkRecord = { at = 0x08074728, c = "void TrackData_LinkRecord(void *record)" }
+# With entries left in lists (and the TrackData not being destroyed) it runs MediaEntry_Remove on
+# each and returns. Otherwise it unlinks the record, releases its strings (skipped while the
+# TrackData is being destroyed) and returns its private extension and the record to their
+# FixedPools.
+SongRecord_Destroy = { at = 0x080bb178, c = "void SongRecord_Destroy(void *record)" }
+# Releases the record's 11 string tokens (+0x28 to +0x50) and, with a private extension, its 4
+# extension tokens; does nothing while the TrackData is being destroyed (byte +0x21 bit 1).
+SongRecord_ReleaseStrings = { at = 0x080bfb00, c = "void SongRecord_ReleaseStrings(void *record)" }
+# MediaRecord_extension starts as TrackData_default_extension (all zero). This gives the record its
+# own slot from TrackData_extension_pool with SongRecordExtension_flags 1. Returns 1 when the record
+# has a private extension afterwards, 0 when the owner is not a TrackData or the pool is full (the
+# field is then null). ITunesDB_ImportTrackDataset calls it before writing an extension field (MHOD
+# 14, 16, 17, 19, 20 and mhit fields), even for an empty string; for MHOD 18 when
+# MediaRecord_media_kind has 0x200000; for every record whose media kind has 0x8000; and with media
+# kind 0x40 and no series name, which it then fills from the title. SongRecord_CopyStrings and
+# SongRecord_CopyToTrackData call it when the source record has one.
+SongRecord_EnsurePrivateExtension = { at = 0x08031450, c = "int SongRecord_EnsurePrivateExtension(void *record)" }
+# Copies the string tokens of source into destination's TrackData caches, the extension strings
+# too when source has a private extension. With skip_empty clear it copies zero tokens as well.
+SongRecord_CopyStrings = { at = 0x0805ff40, c = "int SongRecord_CopyStrings(void *source, void *destination, uint32_t skip_empty)" }
+# MHOD 2: stores bytes 0x14 to 0x36 of the path (after ":iPod_Control:Music:") in MediaRecord_path,
+# ':' as '\' and '\' as '_', then sets record +0x16 (1, or 2 for some .aa paths) and +0xe4/+0xe5.
+# Does nothing when record +0x16 is 1.
+SongRecord_StorePath = { at = 0x080dc4c8, c = "int SongRecord_StorePath(void *record, const char *path, int32_t bytes)" }
+TrackData_Destroy = { at = 0x0803e58c }
+# Allocates and links a TrackData, then TrackData_InitializeStorage; TrackData_Destroy on failure.
+# Called when the database is created (FUN_0804d9a8) and by System_PrepareDiskMode after it destroys
+# the old one; both pass 0x6c696220 ('lib ') as kind.
+TrackData_Create = { at = 0x0803cd24, c = "int TrackData_Create(void *database, uint32_t kind, void **out_track_data)" }
+# The first record in TrackData_records whose MediaRecord_dbid equals dbid, by a linear walk; null
+# for dbid 0, an invalid TrackData or none. ITunesDB_ImportPlaylistDataset (MHOD 54 ids, stored
+# in MediaList_genius_seed when a record matches), MediaListView_vtable +0x5c and
+# GeniusPlaylist_RestoreFromFile resolve ids with it.
+TrackData_FindRecordByDbid = { at = 0x08045e2c, c = "void *TrackData_FindRecordByDbid(void *track_data, uint32_t unused, uint64_t dbid)" }
+# For a valid TrackData posts 0x7464636d ('tdcm') on TrackData_notifier and runs
+# MediaList_NotifyChanged on every list of the TrackData list tree (the first from FUN_080473f0, at
+# +0x34, the next ones from FUN_08048d18 in pre-order), then the empty FUN_0805c2c0.
+# MediaItem_RecordPlay, MediaItem_RecordSkip, FUN_08056198 and MediaItem_SetRating (by a tail
+# branch) call it.
+TrackData_NotifyListsChanged = { at = 0x0805fb60, c = "void TrackData_NotifyListsChanged(void *track_data)" }
+# Suspend calls vtable +0x14 (and +0x24 when keep is 0) on each block cache client of the list at
+# +0x4c; Resume calls vtable +0x10 on each. App_ExitDiskMode runs BlockCacheClients_Resume.
+BlockCacheClients_Get = { at = 0x081afe58, c = "void *BlockCacheClients_Get(void)" }
+BlockCacheClients_Suspend = { at = 0x081afc18, c = "void BlockCacheClients_Suspend(void *clients, uint8_t keep)" }
+BlockCacheClients_Resume = { at = 0x081afb0c, c = "void BlockCacheClients_Resume(void *clients)" }
+# Appends row of source_list, or all of it for row -1, to On-The-Go: -41 when unavailable or past
+# 1000 entries, else 0. Calls MediaBrowser_GetOrderMode three times, reads MediaBrowser_order_flag
+# inline four times, and for row -1 on the current list calls MediaBrowser_BuildSongs
+# (OnTheGo_AddSelection_BuildSongs_call).
+OnTheGo_AddSelection = { at = 0x0807c758, c = "int OnTheGo_AddSelection(void *browser, int row, void *source_list)" }
+# A record string as a StringCache_GetTokenView view: data and the length in UTF-16 units
+# (bytes / 2); returns StringCache_GetTokenView's status.
+# Title from TrackData_title_cache, album from TrackData_album_cache, artist from
+# TrackData_artist_cache, genre from TrackData_genre_cache. SongRecord_GetDisplayArtistView
+# reads MediaRecord_display_artist from TrackData_display_artist_cache, and answers with
+# SongRecord_GetArtistView when that token is 0 or the byte at +0xb0f of the object at
+# TrackData +8 is 0.
+SongRecord_GetTitleView = { at = 0x0804abec, c = "int SongRecord_GetTitleView(void *record, void **data, uint32_t *units)" }
+SongRecord_GetAlbumView = { at = 0x0804a828, c = "int SongRecord_GetAlbumView(void *record, void **data, uint32_t *units)" }
+SongRecord_GetArtistView = { at = 0x0804a874, c = "int SongRecord_GetArtistView(void *record, void **data, uint32_t *units)" }
+SongRecord_GetDisplayArtistView = { at = 0x0804aa10, c = "int SongRecord_GetDisplayArtistView(void *record, void **data, uint32_t *units)" }
+SongRecord_GetGenreView = { at = 0x0804ab08, c = "int SongRecord_GetGenreView(void *record, void **data, uint32_t *units)" }
+Library_LoadDatabases = { at = 0x0805d6c8 }
+# iPod_Control/iTunes/Play Counts: an 0x60-byte header (PlayCounts_Magic, 0x60, 0x1c, count) and
+# 0x1c bytes per record in TrackData_records order: play_count - play_count_synced, last_played,
+# bookmark_ms, rating, a byte from record +0x1c bit 0x4000, a status byte, skip_count -
+# skip_count_synced, last_skipped. The status byte is 2 when 100 x bookmark_ms / length_ms is at
+# most the byte at TrackData +0x904, flags_8f bit 3 is clear and there are no new plays, else 1.
+# PlayCounts_Write leaves out the records in MediaBrowser_voice_memos and
+# MediaBrowser_game_audio_files and rewrites the whole file, in place when its size matches,
+# otherwise after deleting and creating it.
+PlayCounts_Write = { at = 0x080b3d70, c = "int PlayCounts_Write(void *browser)" }
+# Library_LoadDatabases runs it after the import when browser +0xefc/+0xefe pass a version test
+# (PlayCounts_Read_call). With PlayCounts_Magic and a header count equal to TrackData_record_count
+# (so a file written while either excluded list has tracks is ignored) it walks every record: adds
+# the counts to play_count and skip_count, sets last_played, last_skipped, bookmark_ms and rating,
+# sets flags_8f bit 3 for status byte 1 and clears it otherwise, and sets record +0x1c bit 0x4000
+# for a nonzero flag byte.
+PlayCounts_Read = { at = 0x080a9e48, c = "int PlayCounts_Read(void *browser)" }
+# The MediaEntry of record in list (MediaRecord_entries, chained through
+# MediaEntry_song_next_record_entry), or null.
+SongRecord_FindEntryInList = { at = 0x08045d64, c = "struct MediaEntry *SongRecord_FindEntryInList(void *record, struct MediaList *list)" }
+SongRecord_IsInList = { at = 0x0804ed9c, c = "int SongRecord_IsInList(void *record, struct MediaList *list)" }
+
+[sites]
+MediaList_OnTheGoAdd_call = { at = 0x0820f9cc, kind = "call", in = "MediaListController_AddBrowserToOnTheGo+0xa8", to = "OnTheGo_AddBrowserSelection" }
+ITunesDB_ImportTrackDataset_call = { at = 0x08058f1c, kind = "call", in = "ITunesDB_ImportLibrary+0x420", to = "ITunesDB_ImportTrackDataset" }
+ITunesDB_AlbumArtist_word = { at = 0x0808adcc, kind = "word", in = "ITunesDB_ImportTrackDataset+0x944" }
+ITunesDB_SortArtist_word = { at = 0x0808add0, kind = "word", in = "ITunesDB_ImportTrackDataset+0x948" }
+ITunesDB_SortAlbumArtist_word = { at = 0x0808ade8, kind = "word", in = "ITunesDB_ImportTrackDataset+0x960" }
+# The two mhod discard calls; r4 is the MediaRecord, r7 the reader, r10 the mhod type. DiscardMhod
+# drops types 10, 15, 21, 22, 27 to 32, and 18 when the record is not iTunes U or already has its
+# value; SkipMhod drops 0, 11, 23 to 26 and types above 32.
+ITunesDB_DiscardMhod_call = { at = 0x0808b194, kind = "call", in = "ITunesDB_ImportTrackDataset+0xd0c", to = "File_DiscardBytes" }
+ITunesDB_SkipMhod_call = { at = 0x0808b1ac, kind = "call", in = "ITunesDB_ImportTrackDataset+0xd24", to = "ITunesDB_SkipImportBytes" }
+ITunesDB_ImportPlaylistOrderIndex_call = { at = 0x0808a36c, kind = "call", in = "ITunesDB_ImportPlaylistDataset+0xbd0", to = "ITunesDB_ImportPlaylistOrderIndex" }
+# Per playlist after the pass over its MHOD 52 and 53 bodies (at once when it has none), before the
+# reader callback and MediaList_PostAdded_call. r0 is the MediaList.
+ITunesDB_ImportPlaylistDataset_RenumberShuffleRanks_call = { at = 0x0808a3ec, kind = "call", in = "ITunesDB_ImportPlaylistDataset+0xc50", to = "MediaList_RenumberShuffleRanks" }
+MediaList_CopyEntryTree_Notifier_Post_call = { at = 0x080c6be0, kind = "call", in = "MediaList_CopyEntryTree+0x178", to = "Notifier_Post" }
+MediaList_AddRecordEntry_Notifier_Post_call = { at = 0x080311f8, kind = "call", in = "MediaList_AddRecordEntry+0x9c", to = "Notifier_Post" }
+# The only call of ITunesDB_ImportPlaylistDataset. It imports a playlist's MHOD 52 order indexes
+# and MHOD 53 jump tables in a second MHOD pass after all its items, so no order cache is built
+# between two MediaList_AddRecordEntry calls.
+ITunesDB_ImportPlaylistDataset_call = { at = 0x08058f58, kind = "call", in = "ITunesDB_ImportLibrary+0x45c", to = "ITunesDB_ImportPlaylistDataset" }
+# PlayCounts_Write runs from System_SaveAll when PreferencesFile_play_counts_dirty is set, and from
+# System_PrepareDiskMode under the same test; both clear it after.
+PlayCounts_Write_SaveAll_call = { at = 0x080638f4, kind = "call", in = "System_SaveAll+0x1c", to = "PlayCounts_Write" }
+PlayCounts_Write_PrepareDiskMode_call = { at = 0x0805dff0, kind = "call", in = "System_PrepareDiskMode+0xbc", to = "PlayCounts_Write" }
+PlayCounts_Read_call = { at = 0x0805dd88, kind = "call", in = "Library_LoadDatabases+0x6c0", to = "PlayCounts_Read" }
+# cmp #0x40000 on the MHOD 53 and MHOD 52 body sizes and on the length in
+# ITunesDB_ReadImportBytes.
+ITunesDB_JumpIndexBytesLimit_word = { at = 0x0808a30c, kind = "word", in = "ITunesDB_ImportPlaylistDataset+0xb70" }
+ITunesDB_OrderIndexBytesLimit_word = { at = 0x0808a354, kind = "word", in = "ITunesDB_ImportPlaylistDataset+0xbb8" }
+ITunesDB_ReadImportBytesLimit_word = { at = 0x08068fdc, kind = "word", in = "ITunesDB_ReadImportBytes+0x8" }
+TrackData_DestroyStorage_call = { at = 0x0803e650, kind = "call", in = "TrackData_Destroy+0xc4", to = "TrackData_DestroyStorage" }
+# SongRecord_EnsurePrivateExtension for MHOD 19 (SongRecordExtension_series_name) and MHOD 20
+# (SongRecordExtension_episode_number).
+ITunesDB_SeriesName_EnsureExtension_call = { at = 0x0808b12c, kind = "call", in = "ITunesDB_ImportTrackDataset+0xca4", to = "SongRecord_EnsurePrivateExtension" }
+ITunesDB_EpisodeNumber_EnsureExtension_call = { at = 0x0808b150, kind = "call", in = "ITunesDB_ImportTrackDataset+0xcc8", to = "SongRecord_EnsurePrivateExtension" }
+OnTheGo_AddSelection_BuildSongs_call = { at = 0x0807c868, kind = "call", in = "OnTheGo_AddSelection+0x110", to = "MediaBrowser_BuildSongs" }
+# The orders OnTheGo_AddSelection asks for, each passed with the MediaBrowser_order_flag it reads
+# inline. GetOrderMode_call (one row, skipped for MediaOrderMode_Shuffle when source_list
+# MediaList_flags bit 0 is set) feeds MediaList_AppendSelection and, when MediaPlayer_vtable
+# +0x1b8 answers nonzero, MediaPlayer_vtable +0x128; for row -1 GetOrderModeAll_call feeds
+# MediaList_AppendSelection and GetOrderModeAllPlayer_call the player method.
+OnTheGo_AddSelection_GetOrderMode_call = { at = 0x0807c7dc, kind = "call", in = "OnTheGo_AddSelection+0x84", to = "MediaBrowser_GetOrderMode" }
+OnTheGo_AddSelection_GetOrderModeAll_call = { at = 0x0807c89c, kind = "call", in = "OnTheGo_AddSelection+0x144", to = "MediaBrowser_GetOrderMode" }
+OnTheGo_AddSelection_GetOrderModeAllPlayer_call = { at = 0x0807c8e0, kind = "call", in = "OnTheGo_AddSelection+0x188", to = "MediaBrowser_GetOrderMode" }
+BlockCache_ImportCost_word = { at = 0x0805ddd4, kind = "word", in = "Library_LoadDatabases+0x70c" }
+BlockCache_ReserveNative_word = { at = 0x0805ddd8, kind = "word", in = "Library_LoadDatabases+0x710" }
+BlockCache_FloorTest_word = { at = 0x0805dddc, kind = "word", in = "Library_LoadDatabases+0x714" }
+BlockCache_FloorSet_word = { at = 0x0805dde0, kind = "word", in = "Library_LoadDatabases+0x718" }
+TrackData_ArtworkId_word = { at = 0x0808a868, kind = "word", in = "ITunesDB_ImportTrackDataset+0x3e0" }
+
+[offsets.ITunesReader]
+file = 0x40000
+owner = 0x40004
+
+[offsets.MediaRecord]
+# Bit 2 (0x4) is bit 0 of iTunesDB mhit +0x78, libgpod's checked byte (1 = unchecked). It is set by
+# ITunesDB_ImportTrackDataset and copied by FUN_0805fd24. MediaEntry_IsExcludedByListFlag reads
+# bit 2 and MediaEntry_IsExcludedByRecordFlag bit 1. No setter of bit 1 was found.
+flags_14 = 0x14
+# MediaRecordFlags15 byte, from iTunesDB mhit +0x1e among others.
+flags_15 = 0x15
+# From MediaEntry_AllocateId (TrackData_AllocateSongRecord).
+id = 0x18
+entries = 0x24
+# The TrackData whose string caches hold the tokens below.
+track_data = 0x0
+flags_1c = 0x1c
+# Next record in TrackData_records.
+next = 0x4
+previous = 0x8
+# A SongRecordExtension: TrackData_default_extension or a private slot; null after a failed
+# SongRecord_EnsurePrivateExtension.
+extension = 0x10
+# iTunesDB mhit +0x10.
+track_id = 0x20
+# String tokens. The importer fills a missing title, album or artist with a resource placeholder
+# string; display_artist is derived from artist by the database's prefix rules.
+title = 0x28
+artist = 0x2c
+display_artist = 0x30
+album = 0x34
+grouping = 0x38
+composer = 0x3c
+genre = 0x40
+kind = 0x44
+eq = 0x48
+comment = 0x4c
+category = 0x50
+eq_settings_id = 0x54
+# Timestamps are iTunesDB values: seconds since 1904, UTC.
+date_added = 0x58
+# iTunesDB mhit +0x28.
+length_ms = 0x5c
+# iTunesDB mhit +0x48. MediaItem_stop_time_method returns it, 0 for an invalid item.
+stop_ms = 0x64
+# iTunesDB mhit +0x6c.
+bookmark_ms = 0x68
+date_modified = 0x6c
+# IEEE single, Hz (iTunesDB mhit +0x88).
+sample_rate = 0x74
+# uint16, iTunesDB mhit +0x34 (MediaItem_GetYear).
+year = 0x7a
+# iTunes volume adjustment, -255..255 for -100%..+100%.
+volume = 0x7c
+# iTunesDB mhit +0x1f.
+rating = 0x7e
+# iTunes Sound Check (iTunesDB mhit soundcheck): 1000 * 10^(-dB / 10), 0 when none.
+sound_check = 0x82
+track_number = 0x84
+track_total = 0x86
+disc_number = 0x88
+disc_total = 0x8a
+# MediaRecordFlags8F byte.
+flags_8f = 0x8f
+last_played = 0x98
+last_skipped = 0xa8
+# MediaItem_GetPlayCount and MediaItem_GetSkipCount; iTunesDB mhit +0x50 and +0x98.
+# MediaItem_RecordPlay adds one to play_count and play_count_2 (mhit +0x54), MediaItem_RecordSkip
+# to skip_count and skip_count_2 (mhit +0x9c); the purpose of the second counters is unverified.
+play_count = 0x90
+play_count_2 = 0x94
+# play_count and skip_count as imported from the iTunesDB; PlayCounts_Write stores the difference.
+play_count_synced = 0x9c
+skip_count_synced = 0xac
+skip_count = 0xa0
+skip_count_2 = 0xa4
+media_kind = 0xbc
+artwork_id = 0xf0
+# SongRecord_StorePath: the path under iPod_Control:Music, 35 characters and a zero byte.
+path = 0xc0
+# iTunesDB mhit dbid, 64 bits.
+dbid = 0x110
+# iTunesDB mhit +0x1e4, 64 bits (zero when the mhit header is shorter): the key of the
+# genius_metadata and genius_similarities rows.
+genius_id = 0x118
+
+# Tokens in the TrackData caches of those names (podcast_url from MHOD 16). The slot is 0x30 bytes,
+# 0x2c of them copied with a record.
+[offsets.SongRecordExtension]
+flags = 0x0
+podcast_url = 0x4
+description = 0x8
+series_name = 0xc
+episode_number = 0x10
+# iTunesDB mhit +0x8c.
+release_date = 0x18
+bytes = 0x2c
+
+# StringCaches of 0x58 bytes for the MediaRecord tokens: title_cache MediaRecord_title,
+# artist_cache MediaRecord_artist and MediaRecord_composer, display_artist_cache
+# MediaRecord_display_artist, album_cache MediaRecord_album, grouping_cache MediaRecord_grouping,
+# genre_cache MediaRecord_genre.
+# 24 string caches, 0x58 bytes each; location_caches are ten PermLocation caches.
+[offsets.TrackData]
+record_count = 0x24
+records = 0x28
+records_tail = 0x2c
+flags_20 = 0x20
+flags_21 = 0x21
+record_pool = 0x44
+extension_pool = 0x48
+# notifier posts to the MediaList_receiver of each of its lists; receiver listens to the lists and
+# to the database notifier at database +0xbb0.
+notifier = 0x54
+receiver = 0x88
+title_cache = 0xc0
+artist_cache = 0x118
+display_artist_cache = 0x170
+album_cache = 0x1c8
+grouping_cache = 0x220
+genre_cache = 0x278
+kind_cache = 0x2d0
+eq_cache = 0x328
+comment_cache = 0x380
+category_cache = 0x3d8
+location_caches = 0x430
+description_cache = 0x7a0
+podcast_url_cache = 0x7f8
+series_name_cache = 0x850
+episode_number_cache = 0x8a8
+# Heap_Allocate block of 0x10 + 4 x TrackData_record_count bytes: bytes at +4, count at +8, record
+# pointers from +0xc; null until built.
+record_index = 0x900
+default_extension = 0x918
+# iTunesDB mhbd +0xa4 and +0xa6, u16: the Genius playlist length and the fewest tracks a Genius
+# playlist needs; a Genius Mix builds genius_playlist_min tracks (GeniusMix_Start).
+genius_playlist_size = 0x90c
+genius_playlist_min = 0x90e
+
+[constants]
+TrackData_Magic = 0x74646174
+# Notifier_Post codes: AddListItem from MediaList_CopyEntryTree (a = the new entry) and the record
+# append paths, RecordChanged from SongRecord_PostChanged and the record field copy,
+# RecordBookmark from the bookmark setter and the record field copy, TrackDataChanged from
+# TrackData_SetChanged.
+Notify_AddListItem = 0x61706c69
+Notify_RecordChanged = 0x6d747269
+Notify_RecordBookmark = 0x6d746274
+Notify_TrackDataChanged = 0x74646472
+PlayCounts_Magic = 0x7064686d
+# Set by FUN_08266764 when the rental manager deletes an expired rental's file;
+# MediaBrowser_EvaluateEntryFilters rejects such records and PlayCounts_Write reports the bit;
+# PlayCounts_Read sets it from the Play Counts flag byte.
+MediaRecordFlags1C_Deleted = 0x4000
+# Set by ITunesDB_ImportTrackDataset when iTunesDB mhit +0xa4 is 1 (libgpod's has_artwork) and,
+# with 0x800, when FUN_08039954 answers bit 0x2 for the track's mhod 17 chapter data;
+# MediaItem_HasArtwork (MediaItem vtable +0xe0) reads it.
+MediaRecordFlags1C_HasArtwork = 0x40
+# Set by ITunesDB_ImportLibrary around ITunesDB_ImportTrackDataset.
+TrackDataFlags20_ImportingTracks = 0x2
+# Set by TrackData_Destroy; SongRecord_ReleaseStrings skips its work then.
+TrackDataFlags21_Destroying = 0x2
+MediaRecordFlags15_Compilation = 0x2
+# Set when the importer gave the record the placeholder album.
+MediaRecordFlags8F_PlaceholderAlbum = 0x80
+# Set from bit 0 of iTunesDB mhit +0xa7; MediaBrowser_BuildPodcastRows lists only records with it,
+# and MediaItem_HasRecordFlag8F01 reads it.
+MediaRecordFlags8F_Podcast = 0x1
+# Set by ITunesDB_ImportTrackDataset from bit 0 of iTunesDB mhit +0xb0, libgpod's lyrics flag;
+# MediaItem_HasLyrics reads it, and the lyrics fetch for the current track runs only when it is set.
+MediaRecordFlags8F_HasLyrics = 0x10
+# MediaListView_IsEntryPlayable rejects a record with it, so the player's next and previous
+# searches pass over the entry. No code found sets it. New records start zeroed
+# (FixedPool_Allocate), ITunesDB_ImportTrackDataset keeps the bit, and SongRecord_CopyToTrackData
+# copies it with the whole record. FUN_0805fd24 keeps the destination's bit.
+MediaRecordFlags8F_Unplayable = 0x40
+# Set by ITunesDB_ImportTrackDataset from bit 0 of iTunesDB mhit +0xa6 and for a record whose
+# MediaRecord_media_kind has MediaKind_Audiobook; MediaItem_RemembersPosition
+# (MediaItem_remembers_position_method) reads it.
+MediaRecordFlags8F_RemembersPosition = 0x4

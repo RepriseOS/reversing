@@ -1,0 +1,730 @@
+# Sleep, state saving and disk power.
+
+[functions]
+PMU_SetBacklightEnabled = { at = 0x08363c70, c = "void PMU_SetBacklightEnabled(int enabled)" }
+PMU_ReadMemory = { at = 0x082dc2e8, c = "int PMU_ReadMemory(uint32_t offset, uint32_t count, void *buffer)" }
+PMU_WriteMemory = { at = 0x082dc5e4, c = "int PMU_WriteMemory(uint32_t offset, uint32_t count, const void *buffer)" }
+# Clamps level to 6..the maximum byte at 0x089d3514 and, when it differs from the cached byte at
+# 0x089d3515, stores it there and writes it to PMU register 0x28 over I2C.
+PMU_SetBacklightLevel = { at = 0x08363e78, c = "void PMU_SetBacklightLevel(uint32_t level)" }
+# Under the PMU lock writes (percent x the maximum level byte at 0x089d3514 + 99) / 100 through
+# PMU_SetBacklightLevel, then PMU_SetBacklightEnabled(percent), so 0 turns the backlight off.
+# Returns the I2C status of the enable write (0 on success). Reached through the thunk at
+# 0x080c8fac from FUN_08361c4c, the path of vtable +0x18 of the LcdDevice_Get device.
+PMU_SetBacklightPercent = { at = 0x082dc3c4, c = "int PMU_SetBacklightPercent(uint32_t percent)" }
+# Writes count bytes to PMU registers from reg through I2C0_Write at address 0x73
+# (PMU_I2CWriteAddress >> 1).
+PMU_WriteRegisters = { at = 0x08363f58, c = "int PMU_WriteRegisters(uint8_t reg, uint32_t count, const uint8_t *bytes)" }
+PMU_ReadRegisters = { at = 0x08363dec, c = "int PMU_ReadRegisters(uint8_t reg, uint32_t count, uint8_t *bytes)" }
+# Returns 0 on success, 0x60 on failure.
+I2C0_Write = { at = 0x083625b8, c = "int I2C0_Write(uint32_t address, uint32_t count, const uint8_t *bytes)" }
+I2C0_Read = { at = 0x08362384, c = "int I2C0_Read(uint32_t address, uint32_t count, uint8_t *bytes)" }
+# Under the PMU lock. Bank 0 is the clock at registers 0x59..0x5f, bank 1 the alarm at 0x60..0x66,
+# as seven BCD bytes {sec, min, hour, weekday, day, month, year}. A bank 1 write first stores 0xaa
+# in 0x66 and 7 in 0x63 and skips the weekday. A bank 0 write also skips the weekday.
+PMU_WriteRtc = { at = 0x082dc620, c = "int PMU_WriteRtc(uint32_t bank, const uint8_t *bcd)" }
+PMU_ReadRtc = { at = 0x082dc324, c = "int PMU_ReadRtc(uint32_t bank, uint8_t *bcd)" }
+# Reads registers 0x02..0x06 and 0x85 into bytes[0..5].
+PMU_ReadInterrupts = { at = 0x08364098, c = "int PMU_ReadInterrupts(uint8_t *bytes)" }
+# Writes bytes[0..4] to registers 0x07..0x0b and bytes[5] to 0x86.
+PMU_WriteInterruptMasks = { at = 0x08364118, c = "int PMU_WriteInterruptMasks(const uint8_t *bytes)" }
+# Maps PMU_ReadInterrupts bytes to HardwareEvent_HandleChanges bits; byte 0 bit 0x40 gives 0x4.
+PMU_DecodeInterrupts = { at = 0x0836414c, c = "uint32_t PMU_DecodeInterrupts(const uint8_t *bytes)" }
+# Masks b0 00 fe fc ff fd through PMU_WriteInterruptMasks, then df aa 48 05 27 to registers
+# 0x0d..0x11 (meaning unverified). PcfPowerMgrTask_Run calls it once.
+PMU_ConfigureInterrupts = { at = 0x082dc10c }
+# Locked PMU_ReadInterrupts, PMU_DecodeInterrupts, 0x08362068(0x7b, 1), then
+# HardwareEvent_HandleChanges.
+PMU_HandleInterrupt = { at = 0x08051c38 }
+# The "PCFPowerMgr" task: PMU_ConfigureInterrupts, the GPIO 0x7b interrupt and PMU_HandleInterrupt
+# per post.
+PcfPowerMgrTask_Run = { at = 0x0838a2cc }
+# Saves the interrupt controller and GPIO interrupt registers. It sets the GPIO interrupt enables
+# of groups 3 and 6 to GPIO 0x7b (PMU) and GPIO 4 only, enables VIC0 sources 0, 3 and 19 and masks
+# VIC1. Both sleep paths of Power_EnterLightSleep run it.
+Power_ArmSleepWake = { at = 0x080d8590 }
+# Reads and decodes the PMU interrupts, restores what Power_ArmSleepWake saved and returns the mask.
+Power_RestoreSleepWake = { at = 0x080d8f40, c = "uint32_t Power_RestoreSleepWake(void)" }
+# Mode 0 sleeps through 0x080ea268 and returns the Power_RestoreSleepWake mask; other modes go
+# through 0x0807b30c to Hibernate_Enter(mode != 1) and return 0. After a wake it runs
+# HardwareEvent_HandleChanges(mask | 0x2a0) and signals kernel semaphore 8 when WakeAlarm_IsDue
+# answers 1.
+Power_EnterLightSleep = { at = 0x0805d0c0, c = "uint32_t Power_EnterLightSleep(int mode)" }
+# Answers FUN_080aa088 as a byte, which GameSystem_IsExternalPowerConnected passes on as != 0: 0
+# while the word at 0x089d2fcc is set; else 1 when FUN_082dbe0c answers bit 2 of PMU register 0x4b
+# (read through PMU_ReadRegisters), or when FUN_082dc598 is nonzero and FUN_080c1b1c answers more than
+# 4 (signed). Several PowerController state handlers, FUN_081245d4 and FUN_0804d9a8 call it too.
+Power_IsExternalPowerConnected = { at = 0x080498f8, c = "uint8_t Power_IsExternalPowerConnected(void)" }
+PowerController_HandleIdleSleep = { at = 0x0819b28c }
+PowerController_HandleRequestedSleep = { at = 0x0819bb18 }
+# State PowerState_BacklightOn. Stops both timers, restarts PowerController_backlight_timer with
+# the Preference_BacklightTimer period (2000 ms for BacklightTimer_AlwaysOff and _2s, 5000, 10000,
+# 20000, 30000, 120000 for _AlwaysOn, 15000 for _15s) and runs PowerController_ApplyBacklight with
+# 1 for BacklightTimer_AlwaysOff, else 4.
+PowerController_HandleBacklightOn = { at = 0x0819b44c, c = "void PowerController_HandleBacklightOn(void *controller)" }
+# State PowerState_BacklightOff. Turns the backlight off unless Preference_BacklightTimer is
+# BacklightTimer_AlwaysOn. Unless byte 0x089d359d is set it starts PowerController_idle_timer with
+# 120000 ms, 10 ms under BacklightTimer_AlwaysOn.
+PowerController_HandleBacklightOff = { at = 0x0819af1c, c = "void PowerController_HandleBacklightOff(void *controller)" }
+# Vtable +0x10. An Event_Timer of PowerController_backlight_timer posts
+# PowerEvent_BacklightTimeout, one of PowerController_idle_timer PowerEvent_IdleTimer.
+PowerController_HandleEvent = { at = 0x0819cb2c }
+# The power controller (UI service 0x8c00) is a state machine, see PowerController_Transitions;
+# PostEvent queues an event id (PowerEvent_*). Its backlight timer runs out to a backlight-off
+# event, its idle timer to HandleIdleTimeout, which posts an event it computes or, in some cases
+# while no game runs (PowerController_game_running, set by NotifyGameStarted at launch and cleared
+# by the games service at game end) and music plays, nothing; which state each event leads to is
+# not traced.
+PowerController_Get = { at = 0x0819aeec, c = "void *PowerController_Get(void)" }
+# A battery level in 22 steps, which the eApp host hands to games as GameSystem_GetBatteryLevel
+# (checked in the emulator: raw 1000 gives 22, 780 gives 10, 600 gives 0). GetChargeFraction maps
+# a battery reading through the 15-entry threshold table of FUN_082b2f9c to 0..15 and answers it
+# as 0..256, 256 while the word at 0x089d2fcc is set, 257 when the read failed. GetLevel scales a
+# reading to 0..22, keeps the previous level for a failed read, limits a fall to one step per call
+# unless `allow_drop` is nonzero, holds the level for up to six calls while the check at
+# 0x08047480 answers 1 (unverified: charging), and answers 5 while the byte at 0x089d35b7 is set
+# (purpose unverified). Its state is the global at 0x089d8470 (+8 the level, +0xc the counter),
+# not the `gauge` argument; the level starts at 23, no reading yet. Other callers are not traced.
+Battery_GetChargeFraction = { at = 0x08046624, c = "uint32_t Battery_GetChargeFraction(void)" }
+# raw x 2000 / 1023 + 2250: the battery voltage in mV for a Battery_ReadAdc value.
+Battery_AdcToMillivolts = { at = 0x082dbf80, c = "uint16_t Battery_AdcToMillivolts(uint32_t raw)" }
+# Battery_ReadAdc converted as Battery_AdcToMillivolts does; 2250 when no read succeeds. Held in
+# the vtable slot at 0x089afc74 (class unverified).
+Battery_GetMillivolts = { at = 0x0825132c, c = "int Battery_GetMillivolts(void)" }
+# Reads the 10-bit battery ADC value into out_raw through FUN_082dc208 kind 2 (FUN_08363c94
+# channel 1), one more time than the count in the word at 0x089d30fc, calling FUN_08362560 after
+# each failed read; then clears that count and returns the status of the last read (0 on
+# success). out_raw is written only by a successful read. Battery_AdcToMillivolts converts the
+# value.
+Battery_ReadAdc = { at = 0x082b33c0, c = "int Battery_ReadAdc(uint32_t *out_raw)" }
+BatteryGauge_GetLevel = { at = 0x081dc03c, c = "uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop)" }
+PowerController_PostEvent = { at = 0x081d41a0, c = "void PowerController_PostEvent(void *controller, uint32_t event)" }
+PowerController_NotifyGameStarted = { at = 0x0819ae98, c = "void PowerController_NotifyGameStarted(void *controller)" }
+PowerController_HandleGameStarted = { at = 0x0819c6fc, c = "void PowerController_HandleGameStarted(void *controller)" }
+PowerController_HandleIdleTimeout = { at = 0x0819c62c, c = "void PowerController_HandleIdleTimeout(void *controller)" }
+# Sets PowerController_sleep_after_wake. Its only caller is AlarmTask_Run, on event 0x11 (the
+# WakeAlarm_SetSleepTimeout slot) while byte 0x089d359f is clear.
+PowerController_SetSleepAfterWake = { at = 0x0819bc44, c = "void PowerController_SetSleepAfterWake(void *controller)" }
+# The controller's input observer, called for input events before the responder chain. While
+# PowerController_claims_wheel_events and PowerController_skips_wheel_decode are both 0 it passes wheel
+# events to HandleWheelEvent, which calls WheelEvent_DecodeMotion and so takes the shared wheel
+# motion, while a game runs too, and returns 0 so the event goes on. With claims_wheel_events set it
+# claims wheel events without decoding them.
+PowerController_ObserveInput = { at = 0x0819b10c }
+PowerController_HandleWheelEvent = { at = 0x0819b5b8 }
+# With backlight 1 turns the backlight off (Backlight_SetState(1)); otherwise sets
+# Backlight_SetLevel(Backlight_Get(),
+# Backlight_BrightnessToPercent(PreferencesService_GetBrightness)) and turns it on
+# (Backlight_SetState(4)). When mode is 1 or 2 and differs from the word at controller +0xd8, it
+# first passes 0x3d or 0xb to FUN_083619f4 and stores mode on success (meaning unverified). Called
+# by most PowerController state handlers.
+PowerController_ApplyBacklight = { at = 0x0819adb4, c = "void PowerController_ApplyBacklight(void *controller, uint32_t backlight, uint32_t mode)" }
+# While PowerController_idle_timer runs, restarts it with period milliseconds; then, unless
+# PowerController_claims_wheel_events is set, posts power event 0x11 (meaning unverified). Called by
+# SystemUI_HandleHoldChange, App_StartMusicLoading (120000 ms), App_HandleDiskModeRequest,
+# GlobalController_HandleAction for HandleRemoteOn and 16 other call sites.
+PowerController_RestartIdleTimer = { at = 0x0819bd54, c = "void PowerController_RestartIdleTimer(void *controller, uint32_t milliseconds)" }
+# Posts PowerEvent_Sleep to controller through PowerController_PostEvent. Called by
+# GlobalController_HandleAction for HandlePlayPausePressAndHold, by
+# MainMediaMenu_DispatchCommonAction, FUN_080ff9c8 and GamesService_FinishGame and by a jump at
+# 0x082513c8.
+PowerController_PostSleepEvent = { at = 0x0819b414, c = "void PowerController_PostSleepEvent(void *controller)" }
+# PostBegin and PostEndAfter send mailbox records (kind 0, and kind 2 with a timeout in ms) to
+# task 1 for a client id: 1 the library load, 0x22 a directory scan, 0x3c the iTunesDB import, 6
+# the eApp Audio module (GameAudio_RequestPowerHold), 0x21 glyph builds, 0x1b and 0x20 the stream
+# reads (StreamCache_RunReadPass, TrackLoader_OpenUpcoming). PostBegin first calls
+# PowerController_WaitAwake. The receiving task is DiskHoldTask_Run, which powers the disk down
+# once no client holds it. The record's word +0x20 is flag. With flag nonzero DiskHoldTask_Run sends
+# its DiskPowerTask_Run command with Kernel_SendMessageWait before it acks, so PostBegin returns
+# after the power-up has finished. With flag 0 it posts a heap command with Kernel_SendMessage, so
+# PostBegin returns once DiskHoldTask_Run has taken the record. The post holds kernel resource 9
+# around Kernel_SendMessageWait, so it also waits for any other task's post in progress.
+TaskMessage_PostBegin = { at = 0x0803d124, c = "void TaskMessage_PostBegin(uint32_t client, uint32_t flag)" }
+# Loops Scheduler_YieldOrDelay(1) until PowerController_awake is 1.
+PowerController_WaitAwake = { at = 0x080bd4d0, c = "void PowerController_WaitAwake(void)" }
+# PowerController_WaitAwake, then TaskMessage_PostBegin(client, 1).
+TaskMessage_PostBeginFlagged = { at = 0x0803d188, c = "void TaskMessage_PostBeginFlagged(uint32_t client)" }
+# Mailbox record of kind 1 to DiskHoldTask_Run with the wait word set, after
+# PowerController_WaitAwake. Returns 1 when the ATA clock is on or another client holds the disk,
+# and client then holds it; else 0 without a hold. Callers: MediaPlayer_HandlePlaybackEvent
+# (client 3), GameSaveTable_FlushAll and GameCatalog_ReadManifestMetadata.
+TaskMessage_PostBeginIfPowered = { at = 0x0803ceb4, c = "int TaskMessage_PostBeginIfPowered(uint32_t client)" }
+TaskMessage_PostEndAfter = { at = 0x0803d064, c = "void TaskMessage_PostEndAfter(uint32_t client, int milliseconds)" }
+# Order: PlayCounts_Write while Preferences_GetPlayCountsDirty (then
+# Preferences_ClearPlayCountsDirty), OnTheGo_WritePlaylistInfo while
+# PreferencesFile_on_the_go_dirty (then clears it), Preferences_FlushIfDirty, AlarmsService_Save,
+# 0x08063aec, 0x08063998, 0x08063adc, GameUserList_Transfer(GamesService_Get() +0x54, 1),
+# 0x081b20cc(+0x70, 1), 0x08063988, 0x081a576c, 0x081a59cc, Volume_Get and 0x0815594c, the event
+# log flush 0x0825b49c on the singleton from 0x0825b0cc, and a tail call of
+# GameSaveTable_FlushAll. It takes no disk hold and no lock of its own; GameSaveTable_FlushAll
+# holds client 0x28 and WorldClockService_SyncFile client 0x37.
+# Its callers hold client 3. MediaPlayer_HandlePlaybackEvent saves for event 4 only when
+# TaskMessage_PostBeginIfPowered(3) grants the disk (System_SaveAll_PlaybackEvent_call) and ends
+# with TaskMessage_PostEndAfter(3, 0). System_PrepareDiskMode runs TaskMessage_PostKind3(3) and
+# TaskMessage_PostBeginFlagged(3) first and ends 5000 ms after System_ReleaseVolumesForDiskMode.
+# App_ExitDiskMode runs TaskMessage_PostBegin(3, 0) first and ends with
+# TaskMessage_PostEndAfter(3, 1000). Event 4 comes from the audio read-ahead pass FUN_081a4f50
+# (callback 0x080ce128); sleep and power-off paths do not call System_SaveAll.
+System_SaveAll = { at = 0x080638d8, c = "void System_SaveAll(void *browser)" }
+# Returns 0x080d9d40's answer when nonzero, 0x11 without Disk_Driver. Otherwise runs the driver's
+# init (+0) with its two arguments, which both inits ignore, and, when that answers 0, tail-calls
+# Disk_Open(0, &Disk_Handle); Disk_Open always gets unit 0. Returns 0 on success.
+Disk_InitAndOpen = { at = 0x082b36b0, c = "int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b)" }
+# Returns 0x080d9d40's answer when nonzero, 0x11 without Disk_Driver; otherwise tail-calls the
+# driver's open (+4) with unit and out_handle.
+Disk_Open = { at = 0x082b3708, c = "int Disk_Open(uint32_t unit, void **out_handle)" }
+# Runs 0x080d9d40, which picks Disk_Driver on first use, and returns its error (0x13 for an unknown
+# storage kind). Returns 0x11 without Disk_Driver, else 0. With the ATA driver, method +0x28
+# (0x08362a14) sets *out_powered to ClockGate_IsOn(PowerGate0_ATA, 0): 1 while the ATA clock is on.
+# The clock goes on at the end of the driver's power-on (0x083632bc), before ATA_Open's not-busy
+# wait, so 1 includes the spin-up. A nonzero return leaves *out_powered unwritten. Takes no lock and
+# does not wait.
+Disk_GetPowerState = { at = 0x082b3630, c = "int Disk_GetPowerState(uint32_t *out_powered)" }
+StorageArbiter_Get = { at = 0x0807bf3c, c = "void *StorageArbiter_Get(void)" }
+StorageArbiter_Activate = { at = 0x0815dde4, c = "void StorageArbiter_Activate(void *arbiter, void *owner)" }
+StorageArbiter_SetOwner = { at = 0x0815dc00, c = "void StorageArbiter_SetOwner(void *arbiter, void *client)" }
+StorageArbiter_Request = { at = 0x0815dcec, c = "void StorageArbiter_Request(void *arbiter, void *client)" }
+StorageArbiter_Release = { at = 0x0815dc58, c = "void StorageArbiter_Release(void *arbiter, void *client)" }
+DiskClient_OnGranted = { at = 0x081d8248 }
+DiskClient_Yield = { at = 0x081d8258, c = "int DiskClient_Yield(void *client)" }
+# A power-event method of the 0x68-byte disk media object (vtable slot 0x0898ca78) that 0x0827a474
+# builds into the disk device at +0x28; its constructor 0x08130cbc fills the "NAND FLASH DRIVE"
+# inquiry strings. It sits in vtable 0x0898ca6c at +0xc. Event 2 tail-calls Disk_Standby(0). Events
+# 1 and 4 tail-call Disk_InitAndOpen(0, 0) (ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch). The
+# disk power method 0x0827a34c sends 1 after power-on and 2 before power-off. Other events return at
+# once.
+ScsiDiskMedia_HandlePowerEvent = { at = 0x08130be8, c = "int ScsiDiskMedia_HandlePowerEvent(void *media, uint32_t event)" }
+# Returns 0x080d9d40's answer when nonzero, 0x11 without Disk_Driver. Runs the driver's standby
+# (+0x20, ATA_Standby) with reopen and returns a nonzero answer. With reopen 0 and a standby answer
+# of 0 it returns the driver's close (+8) on Disk_Handle. Callers: ScsiDiskMedia_HandlePowerEvent
+# (event 2, reopen 0) and Hibernate_Enter.
+Disk_Standby = { at = 0x082b3874, c = "int Disk_Standby(int reopen)" }
+# Mailbox 1's task: tracks disk holds for client ids 0..0x3c. Records (kind byte +0x10, client
+# +0x14, milliseconds +0x18): kind 0 holds until the client's end (TaskMessage_PostBegin); kind 1
+# holds the same way when the disk is powered at that moment, else does nothing; kind 2 ends the
+# hold after the milliseconds, 0 at once (TaskMessage_PostEndAfter); kind 3 names a client that is
+# held once the disk is powered; kinds 4, 5 and 6 forward DiskPowerTask_Run commands 2, 3 and 4. It
+# sleeps until the next record or the shortest pending end. After every record except kind 4 and
+# after every expired end it sends DiskPowerTask_Run command 1 (power up) while any client holds
+# the disk, else 2 (power down). So the disk powers down as soon as the last hold ends, and the
+# last client's end delay sets the standby time. Kind 1 writes 1 (held) or 0 to the record's word
+# +0x1c. A record whose word +0x20 is set gets the power command through Kernel_SendMessageWait.
+DiskHoldTask_Run = { at = 0x08389b1c }
+# Mailbox 4's task: command byte +0x10 of each record. 1 powers the disk device up (its vtable
+# +0x18), 2 powers it down (its vtable +0x1c; the disk power method 0x0827a34c then posts
+# ScsiDiskMedia_HandlePowerEvent event 2, which reaches ATA_Standby). 0, 3 and 4 run 0x08071854,
+# the device's vtable +0x44 and 0x08143704.
+DiskPowerTask_Run = { at = 0x08389a70 }
+# The disk device for unit 0 or 1, created on first use (0x20 bytes with a 0x8000-byte aligned
+# bounce buffer); NULL for other units. Every unit shares one DiskDevice_lock.
+# FileVolume_MountIfMissing takes unit 0; DiskPowerTask_Run takes unit 1.
+DiskDevice_Get = { at = 0x081e7a7c, c = "void *DiskDevice_Get(uint32_t unit)" }
+# Vtable +0x14 and +0x1c of the DiskDevice_Get device. Both take DiskDevice_lock for the whole
+# transfer. While the disk media is not powered (byte +0x54 of the 0x5c-byte disk media object is
+# not 1) they first power it up inline through the media's vtable +0x18. That runs the whole
+# spin-up (ATA_Open's 10000 ms ATA_WaitNotBusy) on the calling task. Read cleans and invalidates
+# the buffer's cache lines first; write cleans them. Buffers that are not 32-byte aligned go
+# through the bounce buffer.
+DiskDevice_ReadSectors = { at = 0x08143710, c = "int DiskDevice_ReadSectors(void *device, uint32_t lba, void *buffer, int count)" }
+DiskDevice_WriteSectors = { at = 0x08143820, c = "int DiskDevice_WriteSectors(void *device, uint32_t lba, const void *buffer, int count, uint32_t flags)" }
+# DiskPowerTask_Run commands 1 and 2. Under DiskDevice_lock they run the media's vtable +0x18
+# (power on, through the disk power method 0x0827a34c: ScsiDiskMedia_HandlePowerEvent event 1,
+# Disk_InitAndOpen and ATA_Open) and +0x1c (power off). Return 1 when the call answers nonzero.
+DiskDevice_PowerUp = { at = 0x08143548, c = "int DiskDevice_PowerUp(void *device)" }
+DiskDevice_PowerDown = { at = 0x081432ec, c = "int DiskDevice_PowerDown(void *device)" }
+# A sector sweeper. It waits on the counting semaphore at reader +0x20 (0x082593c8), clears the
+# stop byte at +0 under the mutex at +4, takes TaskMessage_PostBegin(0x24, 0) and spins until the
+# stop byte is 1, then calls TaskMessage_PostEndAfter(0x24, 1000). A pass would read one sector of
+# FileVolume_Disk through FileVolume_ReadSectors, wrapping at the volume's block count, only with
+# a nonzero buffer. The buffer comes from Heap_AllocateWithTag(bytes, 3), and a nonzero result
+# reaches Runtime_Abort (blne at 0x0807bb80) first. It takes no file or FAT lock. What runs on
+# hardware is unverified.
+DiskReaderTask_Run = { at = 0x0807bb30 }
+# Sets the stop byte to 1, builds the mutex and semaphore, stores the reader in
+# DiskReader_instance and spawns "DiskReaderTask" (priority 8, 0x800 stack bytes).
+DiskReader_Construct = { at = 0x081489d0 }
+# The reader at 0x08aede04, built on first use.
+DiskReader_Get = { at = 0x08148924, c = "void *DiskReader_Get(void)" }
+# Start posts the semaphore while the stop byte is 1; Stop sets it to 1. Both run under the mutex.
+DiskReader_Start = { at = 0x081489a4, c = "void DiskReader_Start(void *reader)" }
+DiskReader_Stop = { at = 0x08148980, c = "void DiskReader_Stop(void *reader)" }
+# The slot at 0x089afc5c in the table that also holds Battery_GetMillivolts (0x089afc74) (class
+# unverified): DiskReader_Start for running nonzero, else DiskReader_Stop. No caller was found.
+DiskReader_SetRunning = { at = 0x08251364, c = "void DiskReader_SetRunning(void *self, int running)" }
+ScsiDiskClient_Create = { at = 0x08130648, c = "void *ScsiDiskClient_Create(void *memory, void *scsi_context)" }
+ScsiDiskClient_Request = { at = 0x08130620, c = "void ScsiDiskClient_Request(void *client)" }
+HardwareEvent_Post = { at = 0x0807c5b4, c = "void HardwareEvent_Post(uint32_t source)" }
+HardwareEvent_PostWithArgument = { at = 0x0807c5bc, c = "void HardwareEvent_PostWithArgument(uint32_t source, uint32_t argument)" }
+HardwareEvent_MapSource = { at = 0x080d9f18, c = "int HardwareEvent_MapSource(uint32_t source, uint8_t *out_index)" }
+HardwareEvent_Dispatch = { at = 0x081dc214, c = "int HardwareEvent_Dispatch(uint32_t index, uint32_t *argument)" }
+# Handles a mask of hardware change bits. Bit 0x200 reads the hold switch with
+# HoldSwitch_ReadHardwareBit, passes it to HoldSwitch_NotifyRawChange and calls FUN_08361fe4 for
+# 0x72/0x74. Bits 0x80/0x100 and 0x20/0x40 test the matching state and post HardwareEvent 1 or 5;
+# bits 0x1, 0x2, 0x4 and 0x18 call per-bit handlers. Which hardware each other bit stands for is
+# unverified.
+HardwareEvent_HandleChanges = { at = 0x080559dc, c = "void HardwareEvent_HandleChanges(uint32_t changes)" }
+App_HandleDiskModeRequest = { at = 0x0810b6e8, c = "void App_HandleDiskModeRequest(void *app)" }
+App_PollDiskModeEntry = { at = 0x081089ec, c = "void App_PollDiskModeEntry(void *app)" }
+App_EnterDiskMode = { at = 0x08106854, c = "void App_EnterDiskMode(void *app)" }
+App_ExitDiskMode = { at = 0x0810b5e0, c = "void App_ExitDiskMode(void *app)" }
+System_PrepareDiskMode = { at = 0x0805df34, c = "void System_PrepareDiskMode(void *system)" }
+# Flushes FileVolume_Disk, unmounts FileVolume_BuiltIn, a kernel call (0x27, unverified) and
+# flushes FileVolume_Disk again; the flushes and the unmount wait (FileVolume_DrainAndFlush) while
+# any file on that volume is open, so an open font blocks the unmount. System_PrepareDiskMode is
+# its only caller.
+System_ReleaseVolumesForDiskMode = { at = 0x08059658, c = "void System_ReleaseVolumesForDiskMode(void)" }
+# Sets or clears the disk mode flag byte at 0x089d2ca0 (App_EnterDiskMode 1, App_ExitDiskMode and
+# HardwareEvent_Dispatch 0); setting it copies app +0x488 to +0x494.
+App_SetDiskModeFlag = { at = 0x0810b69c, c = "void App_SetDiskModeFlag(void *app, int on)" }
+# Mailbox records to task 1 of kinds 3, 5 and 6 (see TaskMessage_PostBegin); purpose unverified.
+TaskMessage_PostKind3 = { at = 0x0803d000, c = "void TaskMessage_PostKind3(uint32_t client)" }
+TaskMessage_PostKind5 = { at = 0x0803cf18, c = "void TaskMessage_PostKind5(void)" }
+TaskMessage_PostKind6 = { at = 0x0803cf74, c = "void TaskMessage_PostKind6(void)" }
+# System_PrepareDiskMode's audio step and App_ExitDiskMode's counterpart (flag at 0x089d3888 +2);
+# suspend and resume of audio output is unverified.
+AudioMixer_EnterDiskMode = { at = 0x081a661c, c = "void AudioMixer_EnterDiskMode(void)" }
+AudioMixer_ExitDiskMode = { at = 0x081a667c, c = "void AudioMixer_ExitDiskMode(void)" }
+# Both read the manager at (*0x089d4eb0) +4 and answer 1 when it is null. AllowRequest asks each
+# client in its list at +0x28 through vtable +0xac; on a 0 App_HandleDiskModeRequest puts the state
+# back to DiskModeState_Idle. AllowEntry moves the manager's state byte (+0x104) to 0x2d and asks
+# the clients through vtable +0xb0 (from 0x2a it allows without asking); on a 0, or when the word at
+# (*0x089d2ca0) +0x10 is set, App_PollDiskModeEntry stays in DiskModeState_Waiting and the poll
+# timer retries. Which client checks open files is unverified.
+DiskMode_ClientsAllowRequest = { at = 0x081c79e4, c = "int DiskMode_ClientsAllowRequest(void)" }
+DiskMode_ClientsAllowEntry = { at = 0x081c7acc, c = "int DiskMode_ClientsAllowEntry(void)" }
+# The entry point Hibernate_WriteHeader records. Sets sp from the first word at 0x08a182d8,
+# re-initialises the microsecond counter, rebuilds the translation table (Hibernate_MmuSetup_call,
+# Hibernate_MemoryWindowRestore_call), then sets sp from that word again and jumps to the second.
+Hibernate_Resume = { at = 0x080d257c, c = "void Hibernate_Resume(void)" }
+# Writes the resume header at DRAM_BASE: HibernateHeader_Magic, 1, 1, a saved word and the
+# Hibernate_Resume address.
+Hibernate_WriteHeader = { at = 0x080bf17c }
+# Copies the saved IRAM image (sysinfo word +0xe8 minus 0x18000 bytes, saved by FUN_0809be54) from
+# 0x08a2df98 back to IRAM_BASE and writes 'used' and 0 over the resume header. Hibernate_Resume
+# calls it.
+Hibernate_RestoreIram = { at = 0x080aa3d4, c = "void Hibernate_RestoreIram(void)" }
+# Reached from Power_EnterLightSleep through FUN_0807b30c and IRAM with power_off = (mode != 1).
+# 0: Hibernate_WriteHeader and the IRAM sleep loop, coming back through Hibernate_Resume.
+# Nonzero: device shutdown (FUN_082b34bc), which never returns.
+Hibernate_Enter = { at = 0x080a12d8, c = "void Hibernate_Enter(int power_off)" }
+SystemUI_DispatchSystemEvent = { at = 0x0810acd0 }
+SystemUI_HandleEvent = { at = 0x0810c160, c = "int SystemUI_HandleEvent(void *system, void *event)" }
+App_HandleDiskGranted = { at = 0x08108bf0, c = "void App_HandleDiskGranted(void *app)" }
+# Resets the load progress; with a DiskModeController_Instance it switches it to Connected,
+# otherwise it pops to the main screen and pushes DiskMode_Screen. Only App_HandleDiskModeRequest
+# calls it (+0x18 and +0xa0); App_StartMusicLoading's DiskModeController_ShowLoading switches an
+# existing screen to the Loading layout and pushes none.
+App_ShowDiskModeScreen = { at = 0x08109684, c = "void App_ShowDiskModeScreen(void *app)" }
+LoadProgress_Get = { at = 0x081f04b4, c = "void *LoadProgress_Get(void)" }
+# Zeroes the progress and weights and sets the DiskModeModel progress value and maximum to 0.
+LoadProgress_Reset = { at = 0x081f0544, c = "void LoadProgress_Reset(void *progress)" }
+# Sums LoadProgress_weights into LoadProgress_total and writes it as the DiskModeModel maximum.
+# Library_LoadDatabases runs it after setting the weights.
+LoadProgress_SumWeights = { at = 0x081f0440, c = "void LoadProgress_SumWeights(void *progress)" }
+# LoadProgress_FinishStage, then makes stage current with base = the earlier weights, reports 0.
+LoadProgress_BeginStage = { at = 0x081f03ec, c = "void LoadProgress_BeginStage(void *progress, uint32_t stage)" }
+# For the current stage and LoadProgress_stage_value <= value <= the stage weight: stores value and
+# sets the DiskModeModel progress value to base + value; nothing is notified.
+LoadProgress_Report = { at = 0x081f047c, c = "void LoadProgress_Report(void *progress, uint32_t stage, int value)" }
+LoadProgress_Step = { at = 0x081f0470, c = "void LoadProgress_Step(void *progress, uint32_t stage)" }
+# Reports the current stage in steps of 100 below its weight, yielding between steps.
+LoadProgress_FinishStage = { at = 0x081f04f0, c = "void LoadProgress_FinishStage(void *progress)" }
+# Stores the file's size in KiB (0 when missing) as the weight of stage.
+LoadProgress_SetFileWeight = { at = 0x080a1240, c = "void LoadProgress_SetFileWeight(uint32_t stage, const void *path)" }
+App_HandleReloadTimer = { at = 0x081084d0, c = "void App_HandleReloadTimer(void *app)" }
+App_StartMusicLoading = { at = 0x0810b974, c = "void App_StartMusicLoading(void *app)" }
+# Resets LoadProgress, notifies the DiskModeModel, switches the disk mode screen to Loading
+# (DiskModeController_ShowLoading), creates the MusicLoadingTask, starts App_music_loading_timer
+# (+0x82c) and sets App_library_load_started (+0x4d2). Reached by beq from 0x0810b208 once
+# App_SetDiskModeState(DiskModeState_Reloading) succeeds; App_StartMusicLoading+0x40 tail-calls
+# 0x0810b208.
+App_BeginMusicLoading = { at = 0x08107eec, c = "void App_BeginMusicLoading(void *app)" }
+# In DiskModeState_Waiting sets byte +0x28 of the loading task (App_CancelLoadingForDiskMode) and
+# returns; otherwise restarts the App_music_loading_timer until the load is done, then tail-calls
+# App_ExitDiskMode.
+App_PollMusicLoading = { at = 0x0810a514, c = "void App_PollMusicLoading(void *app)" }
+# In DiskModeState_Waiting sets byte +0x28 of the music loading task, which skips its finish step,
+# and returns 1; else 0. The importers stop on 1 (ITunesDB_ImportPlaylistDataset per playlist and
+# every 100 items, ITunesDB_ImportTrackDataset every 50).
+App_CancelLoadingForDiskMode = { at = 0x0810c0a8, c = "int App_CancelLoadingForDiskMode(void *app)" }
+# App_ExitDiskMode+0x3c: posts system events, App_RefreshLibraryCounts and notifies.
+App_RefreshAfterDiskMode = { at = 0x0810921c, c = "void App_RefreshAfterDiskMode(void *app)" }
+# Called by App_EnterDiskMode after FUN_0810b69c and the App +0x430 vtable +0x64 call. Clears
+# App_library_load_started, stores the +0x430 vtable +0x98 result at +0x4d4, calls FUN_08207f38
+# (when the word at 0x089d3808 is set), FUN_081256c8, FUN_08124a0c and FUN_08119ab0(1), runs
+# System_PrepareDiskMode on App_browser when set and empties App_current_item.
+App_PrepareDiskMode = { at = 0x0810a3c0, c = "void App_PrepareDiskMode(void *app)" }
+# Moves App_disk_mode_state to state when the DiskModeState order allows it (Idle to Requested,
+# Requested to Idle or Waiting, Waiting to Entering, Entering to Active, Active to Reloading,
+# Reloading to Idle or Requested), ignores other requests and returns the resulting state. Reloading
+# to Requested also stops the App_music_loading_timer. Runs under the lock at App +0x8c0 and aborts
+# only when the current state is outside DiskModeState_Idle..DiskModeState_Reloading.
+App_SetDiskModeState = { at = 0x08109cc8, c = "uint32_t App_SetDiskModeState(void *app, uint32_t state)" }
+# Feeds motion into a shared WheelAccumulator (threshold 12, interval 350, created on first use) and
+# calls Clicker_PlayClick once when WheelAccumulator_ConsumeMotion answers a step; app is not read.
+# SettingsModel_AdjustBrightness calls it with App, as does the code at 0x08107d5c and 0x08108738.
+App_ClickForWheelMotion = { at = 0x08109078, c = "void App_ClickForWheelMotion(void *app, int motion)" }
+# Volume_set_limit_method on the Volume at App +0x88c with limit. Then Model_Notify '****' 0x63fb
+# and 0x63fc on the App.
+App_SetVolumeLimit = { at = 0x08106bdc, c = "void App_SetVolumeLimit(void *app, uint32_t limit)" }
+# Volume_apply_method on App_volume with level and notify 1.
+App_ApplyVolume = { at = 0x0810c398, c = "void App_ApplyVolume(void *app, uint32_t level)" }
+# App_volume_limit_edit + delta, capped at Volume_ceiling_method; a click through
+# App_ClickForWheelMotion when click is 1 and the cap was not hit. It tail-branches to
+# App_PreviewVolumeLimit.
+App_StepVolumeLimitUp = { at = 0x08107d20, c = "void App_StepVolumeLimitUp(void *app, uint32_t delta, int click)" }
+# App_volume_limit_edit - delta, 0 when delta reaches it. Clicks like App_StepVolumeLimitUp, then
+# App_PreviewVolumeLimit.
+App_StepVolumeLimitDown = { at = 0x08108710, c = "void App_StepVolumeLimitDown(void *app, uint32_t delta, int click)" }
+# Stores limit in App_volume_limit_edit and calls App_SetVolumeLimit. It applies
+# Volume_get_limit_method through App_ApplyVolume and sends Model_Notify '****' 0x63fb and 0x63fc.
+# Then it calls vtable +0xa0 of view 0x0dad0c58 (found once through 0x081c0c30 and kept at App
+# +0x750). The argument is 0 when Volume_ceiling_method equals limit. Otherwise it is 1, and the
+# call is skipped while view word +0x48 & 0x1800 is 0x800.
+App_PreviewVolumeLimit = { at = 0x08108858, c = "void App_PreviewVolumeLimit(void *app, uint32_t limit)" }
+# SettingsVolumeLimit_Activate's step. Stores controller in App_volume_limit_screen. It saves
+# Volume_get_limit_method in App_volume_limit_saved, Volume_current in
+# App_volume_limit_saved_volume and App_volume_limit_edit, and Volume_ceiling_method in
+# App_volume_limit_ceiling. Then it notifies 0x63fb and 0x63fc and runs App_PreviewVolumeLimit
+# with the current volume. It tail-calls 0x0810b850 with App_volume_limit_saved, which sets the
+# edge constraints of view 0x0dad0c57 from that limit (meaning of the view unverified).
+App_BeginVolumeLimitEdit = { at = 0x0810bdd4, c = "void App_BeginVolumeLimitEdit(void *app, void *controller)" }
+# When Volume_get_limit_method differs from App_volume_limit_saved it calls App_SetVolumeLimit
+# with App_volume_limit_edit and runs 0x0810b850 with App_volume_limit_edit (see
+# App_BeginVolumeLimitEdit). It always reapplies App_volume_limit_saved_volume through
+# App_ApplyVolume. Then it stores Volume_current there and clears App_volume_limit_cancelled.
+# Returns whether the limit changed.
+App_CommitVolumeLimitEdit = { at = 0x0810bca8, c = "int App_CommitVolumeLimitEdit(void *app)" }
+# Sets App_volume_limit_cancelled. Unless App_volume_limit_saved is -1 it reapplies
+# App_volume_limit_saved_volume through App_ApplyVolume and calls App_SetVolumeLimit with
+# App_volume_limit_saved.
+App_CancelVolumeLimitEdit = { at = 0x0810bf80, c = "void App_CancelVolumeLimitEdit(void *app)" }
+# Timer_Start of the App timer at +0x77c; App_FinishVolumeLimitEdit handles it.
+App_StartVolumeLimitTimer = { at = 0x0810bd2c, c = "void App_StartVolumeLimitTimer(void *app)" }
+# Called from SystemUI_HandleEvent+0x130. With App_volume_limit_cancelled set it reapplies
+# App_volume_limit_saved_volume through App_ApplyVolume. Then SettingsVolumeLimit_Finish on
+# App_volume_limit_screen and Model_Notify '****' 0x63fb.
+App_FinishVolumeLimitEdit = { at = 0x0810bf38, c = "void App_FinishVolumeLimitEdit(void *app)" }
+# 1 when Volume_get_limit_method equals Volume_ceiling_method: Volume Limit is off.
+App_IsVolumeLimitOff = { at = 0x08108114, c = "int App_IsVolumeLimitOff(void *app)" }
+MusicLoadingTask_Create = { at = 0x081aec48, c = "void *MusicLoadingTask_Create(void *memory)" }
+MusicLoadingTask_Run = { at = 0x081aec04, c = "int MusicLoadingTask_Run(void *task)" }
+System_CheckVolumeOrRestart = { at = 0x081dc1d0 }
+# Allocates a zeroed 24-byte message with tone_value at +0x10 and duration at +0x14 and posts it
+# with event 5 to queue 2 through Kernel_SendMessage_thunk. GameSound_Play passes 500 and 2; what the receiver
+# plays and the meaning of duration are unverified. 0x08056194 is a one-word branch to it.
+System_QueueTone = { at = 0x0807c718, c = "void System_QueueTone(uint32_t tone_value, uint32_t duration)" }
+# Maps a 0..100 brightness setting to the backlight percent: linear from 6 at 0 to 55 at 50 and
+# from 55 to 100 above (the constants come from FUN_08048b14 and FUN_08046f4c). The result goes to
+# Backlight_SetLevel.
+Backlight_BrightnessToPercent = { at = 0x080db94c, c = "uint32_t Backlight_BrightnessToPercent(uint32_t brightness)" }
+# Stores percent in the word at backlight +8 and passes it to the vtable +0x18 method of the
+# device in word 0 (PMU_SetBacklightPercent path); returns 0. GameBacklight_SetLevel,
+# GameBacklight_SetDimmed, GameBacklight_Teardown, PowerController_ApplyBacklight and FUN_08166180
+# call it with Backlight_Get().
+Backlight_SetLevel = { at = 0x08148b40, c = "int Backlight_SetLevel(void *backlight, uint32_t percent)" }
+# Returns the backlight object at 0x08a1ad58: word 0 the device Backlight_SetLevel calls, word +8
+# the level Backlight_SetLevel stores, set to 100 with byte +0xc cleared on the first call.
+# FUN_08148a50, which has no traced caller, stores the LcdDevice_Get device in word 0 of its
+# argument.
+Backlight_Get = { at = 0x08148a74, c = "void *Backlight_Get(void)" }
+# State 1 stores 1 in the byte at 0x089d4f48 and calls the vtable +0x20 method of the
+# LcdDevice_Get device with 0 (backlight off through PMU_SetBacklightEnabled); state 4 stores 4
+# and calls it with 1; other states do nothing. PowerController_ApplyBacklight and the code at
+# 0x0815c69c and 0x08251314 jump to it.
+Backlight_SetState = { at = 0x0814ed14, c = "void Backlight_SetState(uint32_t state)" }
+
+# Sets (set nonzero) or clears bits in CpuSpeedState_requests with IRQ and FIQ masked; CpuSpeed_Apply or
+# the next CpuSpeed_RunGovernor pass acts on them. Writers by bit: 0x01 Audio_FillOutputBuffer
+# while the mixer has output; 0x02 0x0827a34c and 0x0827a474; 0x04 the TrackLoader jobs; 0x08 and
+# 0x10 together 0x220050bc and 0x22005134; 0x10 the MediaDRM reader worker queue (0x10 acts only
+# with 0x08); 0x20 the
+# PowerController handlers; 0x40 0x0815e7a8. Bit 0x80 has no writer; bits from 0x100 go unread.
+CpuSpeed_SetRequest = { at = 0x22004470, c = "void CpuSpeed_SetRequest(int set, uint32_t bits)" }
+CpuSpeed_SetRequest_thunk = { at = 0x0802d110, c = "void CpuSpeed_SetRequest_thunk(int set, uint32_t bits)" }
+# Picks CpuSpeed_level: 0 (fastest) when requests & 0x46, the boost, byte 0x089d3596,
+# FUN_080518c8 or FUN_081569bc is nonzero. Otherwise governor_level; with 0x01 the larger of
+# min(queue_level, governor_level) and a floor of 1 (0 with 0x80); then 0x08 gives 1, or 0 with
+# 0x10; else 0x20 gives 0.
+CpuSpeed_Apply = { at = 0x220029ac, c = "uint32_t CpuSpeed_Apply(void)" }
+CpuSpeed_Apply_thunk = { at = 0x0802d218, c = "uint32_t CpuSpeed_Apply_thunk(void)" }
+# Raises CpuSpeedState_boost to at least amount and applies; CpuSpeed_RunGovernor subtracts 50 per
+# pass. Callers include the mixer voice start (0x08117178) and GameSound_Resume with 5000; the
+# one-word thunk at 0x08083218 serves eight more, such as UI_TransitionToLayout.
+CpuSpeed_Boost = { at = 0x2200443c, c = "uint32_t CpuSpeed_Boost(uint32_t amount)" }
+CpuSpeed_Boost_thunk = { at = 0x0802d060, c = "uint32_t CpuSpeed_Boost_thunk(uint32_t amount)" }
+# Loop: sums KernelTask_run_ticks into busy (priority below 0x7f) and idle ticks, sets
+# governor_level to CpuSpeed_level - 1 (at least 0) below 2 idle ticks and CpuSpeed_level + 1 (at
+# most 3) above 4, decays the boost by 50, applies, then waits 100 ticks. While byte 0x089d35c5 is
+# set it logs to iPodPowerProfile.txt.
+CpuSpeed_RunGovernor = { at = 0x22002a58 }
+# (gate0 bits, gate1 bits, clear). With IRQ and FIQ masked, ORs the bits into
+# ClockRegister_PowerGate0 and ClockRegister_PowerGate1 when clear is 0 and clears them otherwise. A
+# set bit gates the block's clock off: callers clear bits when a user count rises to 1 and set them
+# when it falls to 0. MeCCAIOTask_Run clears PowerGate0_MediaEngine once at start; no caller sets it
+# again.
+ClockGate_Set = { at = 0x22000318, c = "int ClockGate_Set(uint32_t gate0, uint32_t gate1, int clear)" }
+ClockGate_Set_thunk = { at = 0x0802cf10, c = "int ClockGate_Set_thunk(uint32_t gate0, uint32_t gate1, int clear)" }
+# (gate0 bits, gate1 bits, out). Stores 1 in *out when any requested gate bit is clear, that is
+# when the clock is on, else 0. Returns 0. FUN_080beb38 and CryptoRandom_PrepareHardware save it
+# before enabling a block; FUN_080c3284 and FUN_083642ec pass it back as ClockGate_Set's clear
+# argument to restore the gate.
+ClockGate_IsOn = { at = 0x083618f8, c = "int ClockGate_IsOn(uint32_t gate0, uint32_t gate1, uint32_t *out)" }
+# Reads bit pin & 7 of the port register 0x3cf00000 + (pin >> 3) * 0x20 + 4 into *value.
+Gpio_ReadPin = { at = 0x08362100, c = "int Gpio_ReadPin(uint32_t pin, uint32_t *value)" }
+# a goes to 0x08362130 and is the fifth argument of 0x080594d0, where a == 2 sets a per-pin mask
+# bit. b goes to 0x08362068. The IRAM dispatcher 0x22002ee0 calls handler(argument), then posts
+# semaphore from interrupt context.
+GpioInterrupt_Install = { at = 0x080404c4, c = "int GpioInterrupt_Install(uint32_t pin, uint32_t a, uint32_t b, void (*handler)(void *), void *argument, void *semaphore)" }
+
+[sites]
+# The tail branch of the frameless ScsiDiskMedia_HandlePowerEvent; lr belongs to its caller.
+ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch = { at = 0x08130c0c, kind = "branch", in = "ScsiDiskMedia_HandlePowerEvent+0x24", to = "Disk_InitAndOpen" }
+System_PrepareDiskMode_ReleaseVolumes_call = { at = 0x0805e188, kind = "call", in = "System_PrepareDiskMode+0x254", to = "System_ReleaseVolumesForDiskMode" }
+# After this call scalable fonts keep only their permanent strikes (and a transient strike of
+# glyphs no other strike had) until FileVolume_BuiltIn is remounted and the fonts rebuilt.
+System_PrepareDiskMode_FontCacheCloseAll_call = { at = 0x0805e180, kind = "call", in = "System_PrepareDiskMode+0x24c", to = "FontCache_CloseAll" }
+MusicLoadingTask_Run_StartGlyphPreload_call = { at = 0x081aec38, kind = "call", in = "MusicLoadingTask_Run+0x34", to = "SelectionModel_StartGlyphPreload" }
+# App_PollMusicLoading pops to the main screen only once SelectionModel_GlyphsReady is set.
+App_PollMusicLoading_GlyphsReady_call = { at = 0x0810a52c, kind = "call", in = "App_PollMusicLoading+0x18", to = "SelectionModel_GlyphsReady" }
+App_ShowDiskModeScreen_call = { at = 0x0810b788, kind = "call", in = "App_HandleDiskModeRequest+0xa0", to = "App_ShowDiskModeScreen" }
+# In a chunk of App_StartMusicLoading below its entry, after App_SetDiskModeState(Reloading).
+DiskModeController_ShowLoading_call = { at = 0x08107f00, kind = "call", in = "App_BeginMusicLoading+0x14", to = "DiskModeController_ShowLoading" }
+DiskModeController_ShowDisconnected_call = { at = 0x08108c04, kind = "call", in = "App_HandleDiskGranted+0x14", to = "DiskModeController_ShowDisconnected" }
+DiskModeModel_NotifyProgress_PollMusicLoading_branch = { at = 0x0810a564, kind = "branch", in = "App_PollMusicLoading+0x50", to = "DiskModeModel_NotifyProgress" }
+System_SaveAll_PlaybackEvent_call = { at = 0x08172988, kind = "call", in = "MediaPlayer_HandlePlaybackEvent+0xf4", to = "System_SaveAll" }
+System_SaveAll_ExitDiskMode_call = { at = 0x0810b684, kind = "call", in = "App_ExitDiskMode+0xa4", to = "System_SaveAll" }
+System_SaveAll_PrepareDiskMode_call = { at = 0x0805e000, kind = "call", in = "System_PrepareDiskMode+0xcc", to = "System_SaveAll" }
+DiskMode_ClientsAllowRequest_call = { at = 0x0810b740, kind = "call", in = "App_HandleDiskModeRequest+0x58", to = "DiskMode_ClientsAllowRequest" }
+DiskMode_ClientsAllowEntry_call = { at = 0x08108a00, kind = "call", in = "App_PollDiskModeEntry+0x14", to = "DiskMode_ClientsAllowEntry" }
+System_PrepareDiskMode_TrackDataDestroy_call = { at = 0x0805e0e0, kind = "call", in = "System_PrepareDiskMode+0x1ac", to = "TrackData_Destroy" }
+System_PrepareDiskMode_TrackDataCreate_call = { at = 0x0805e0f8, kind = "call", in = "System_PrepareDiskMode+0x1c4", to = "TrackData_Create" }
+Sleep_Idle_call = { at = 0x0819b32c, kind = "call", in = "PowerController_HandleIdleSleep+0xa0", to = "Power_EnterLightSleep" }
+Sleep_Request_call = { at = 0x0819bba8, kind = "call", in = "PowerController_HandleRequestedSleep+0x90", to = "Power_EnterLightSleep" }
+Preferences_FlushIfDirty_call = { at = 0x0806392c, kind = "call", in = "System_SaveAll+0x54", to = "Preferences_FlushIfDirty" }
+DiskClient_Yield_slot = { at = 0x08996ba0, kind = "slot" }
+App_HandleDiskModeRequest_call = { at = 0x0810ad54, kind = "call", in = "SystemUI_DispatchSystemEvent+0x84", to = "App_HandleDiskModeRequest" }
+SystemUI_HandleHoldChange_call = { at = 0x0810af14, kind = "call", in = "SystemUI_DispatchSystemEvent+0x244", to = "SystemUI_HandleHoldChange" }
+# SystemUI_HandleEvent for the Event_Timer of the timer at App +0x4a0: with
+# App_sleep_timer_remaining nonzero it subtracts one, restarts the timer here and calls the App's
+# vtable +0x58 with Property_String and 0x6427; at 0 it neither counts nor restarts.
+SystemUI_HandleEvent_TimerStart_call = { at = 0x0810c25c, kind = "call", in = "SystemUI_HandleEvent+0xfc", to = "Timer_Start" }
+MusicLoadingTask_Run_slot = { at = 0x0899417c, kind = "slot" }
+DiskModeExit_PopToMainScreen_call = { at = 0x0810b65c, kind = "call", in = "App_ExitDiskMode+0x7c", to = "Navigator_PopToMainScreen" }
+
+[data]
+DiskReader_instance = { at = 0x08a12650, c = "void *DiskReader_instance" }
+# Pointer to the counted lock {resource handle, 0, hold count} (0xc heap bytes) that
+# DiskDevice_Get allocates on first use and passes to every unit as DiskDevice_lock.
+# DiskDevice_ReadSectors and DiskDevice_WriteSectors hold it for the whole transfer.
+DiskDevice_shared_lock = { at = 0x089d8a08, c = "void *DiskDevice_shared_lock" }
+# The disk driver method table Disk_InitAndOpen and Disk_Open call through. 0 in the image;
+# 0x080d9d40 sets it on first use: ATA_DriverTable for storage kind 2, the table at 0x089d3170 for
+# kind 3. Kind 4 leaves it 0 (the 0x11 answers), other kinds return 0x13.
+Disk_Driver = { at = 0x089d3134, c = "void *const *Disk_Driver" }
+# The handle Disk_InitAndOpen opens into.
+Disk_Handle = { at = 0x089d3138, c = "void *Disk_Handle" }
+# Indexed by CpuSpeedState offset / 4.
+CpuSpeed_state = { at = 0x2200af7c, c = "uint32_t CpuSpeed_state[6]" }
+# 0 fastest to 3.
+CpuSpeed_level = { at = 0x2200add4, c = "uint32_t CpuSpeed_level" }
+LoadProgress_Instance = { at = 0x089d2c14, c = "void *LoadProgress_Instance" }
+I2C0Controller = { at = 0x3c600000, c = "volatile uint32_t I2C0Controller[]" }
+ClockRegister_PowerGate1 = { at = 0x3c50004c, c = "volatile uint32_t ClockRegister_PowerGate1" }
+StorageArbiter = { at = 0x08a7e8f8, c = "uint8_t StorageArbiter[]" }
+DiskClient = { at = 0x08a7e920, c = "uint8_t DiskClient[]" }
+DiskClient_vtable = { at = 0x08996b78, c = "void *const DiskClient_vtable[]" }
+ScsiDiskClient_vtable = { at = 0x0898c96c, c = "void *const ScsiDiskClient_vtable[]" }
+MusicLoadingTask_vtable = { at = 0x08994174, c = "void *const MusicLoadingTask_vtable[]" }
+App = { at = 0x089d2cb4, c = "void *App" }
+# The power controller PowerController_Get returns, or NULL until its first call creates it.
+PowerController_Instance = { at = 0x089d4e18, c = "void *PowerController_Instance" }
+# Transitions holds {state, event, next state} uint32 triples, ending with 0xfffffffe. For each
+# queued event the controller finds the triple for its state and the event and moves to the next
+# state, running that state's handler, also when the state stays the same; a next state of
+# 0xffffffff keeps the state without a handler, and an event without a triple is dropped.
+# StateHandlers holds {handler, 0} pairs; FUN_0819aaf4 copies them to RAM with entry 0x23 repeated
+# for state 0x24, so entry n is the handler of state n up to 0x23 and of state n + 1 after.
+PowerController_Transitions = { at = 0x083ed4ec, c = "const uint32_t PowerController_Transitions[]" }
+PowerController_StateHandlers = { at = 0x083ed3bc, c = "const uint32_t PowerController_StateHandlers[]" }
+
+# current_item is the App's copy of the player's current MediaItem and current_index the player
+# index it was taken at; App_SyncCurrentItem keeps both.
+[offsets.App]
+# EventTimer of App_PollMusicLoading, 500 ms; a tick that restarts it ends in
+# DiskModeModel_NotifyProgress.
+music_loading_timer = 0x82c
+browser = 0x30
+current_item = 0x38
+current_index = 0x50
+# uint32, the sleep timer's minutes left as the Alarms texts show them, counted down to 0 by the
+# App's own timer (once a minute in the emulator). Choosing Off leaves it counting;
+# AlarmsService_sleep_timer_choice says whether a timer is set.
+sleep_timer_remaining = 0x49c
+disk_mode_requested = 0x4cc
+library_load_started = 0x4d2
+in_disk_mode = 0x4d3
+# Meaning unverified. Set by any DiskModeState_Requested request and cleared by any
+# DiskModeState_Reloading request, whether or not the state changes, and by Requested to Idle. When
+# clear on Entering to Active, or set on Reloading to Idle, App_SetDiskModeState calls FUN_0810be88
+# with 0 or 1. Unless PreferencesService_Get answers null, that calls
+# PowerController_RestartIdleTimer(PowerController, 0x1d4c0), runs App_StartMusicLoading for 0 and
+# posts SystemEvent 0x6380000b (0) or 0x6380000a (1) through FUN_081c7fc8.
+disk_mode_flag = 0x8c8
+disk_mode_state = 0x8c9
+# The Volume_Get object.
+volume = 0x88c
+# uint32, the limit on the Volume Limit screen. App_BeginVolumeLimitEdit seeds it with
+# Volume_current. App_PreviewVolumeLimit stores each step. App property 0x63fb ('Cntl') answers
+# its address.
+volume_limit_edit = 0x73c
+# uint32, Volume_current when the Volume Limit screen opened. App_CommitVolumeLimitEdit stores
+# Volume_current again.
+volume_limit_saved_volume = 0x734
+# uint32, Volume_limit when the Volume Limit screen opened. App_CancelVolumeLimitEdit skips the
+# restore for -1.
+volume_limit_saved = 0x738
+# uint32, Volume_ceiling_method when the Volume Limit screen opened.
+volume_limit_ceiling = 0x744
+volume_limit_screen = 0x748
+# uint8, set by App_CancelVolumeLimitEdit, cleared by App_CommitVolumeLimitEdit.
+volume_limit_cancelled = 0x884
+
+[offsets.PowerController]
+# uint8, stored on entry by the PowerController state handlers: 0 in
+# PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep, 1 in
+# PowerController_HandleBacklightOn, PowerController_HandleBacklightOff and
+# PowerController_HandleGameStarted. Clicker_PlayClick, its only reader, plays nothing while it is
+# 0.
+clicks_enabled = 0x69
+# uint8: 1 from construction, after a full wake and on entry to the awake states;
+# PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep clear it before
+# Power_EnterLightSleep.
+awake = 0x6a
+backlight_timer = 0x6c
+idle_timer = 0x98
+game_running = 0xd7
+# uint8, set by FUN_0819baa8 and cleared by FUN_0819bab8 (both called from FUN_081242c4); purpose
+# unverified.
+claims_wheel_events = 0xcc
+# uint8, set by the state handler FUN_0819b5fc when it creates a screen controller and cleared by
+# several other state handlers and by the constructor; purpose unverified.
+skips_wheel_decode = 0xcd
+# uint8. When set, PowerController_HandleIdleSleep answers its wake with PowerEvent_SleepAgain
+# instead of restoring the UI; PowerController_HandleRequestedSleep clears it.
+sleep_after_wake = 0xc4
+
+[offsets.StorageArbiter]
+active = 0x10
+clients = 0x14
+owner = 0x20
+pending = 0x24
+
+[offsets.ScsiDiskClient]
+context = 0x8
+wanted = 0xc
+state = 0xd
+
+# The device DiskDevice_Get returns.
+[offsets.DiskDevice]
+# The media wrapper whose vtable +0 writes, +4 reads, +0x18 powers on and +0x1c powers off.
+media = 0x4
+# Pointer to a counted lock {resource handle, 0, count} shared by every unit. Acquire (0x080895c8)
+# waits through Kernel_LockResource.
+lock = 0x10
+
+[constants]
+# The client of UI_PreloadScreenGlyphs and the single-string glyph builds (PostEndAfter 3000).
+TaskMessageClient_GlyphBuild = 0x21
+HibernateHeader_Magic = 0x68696265
+# App_disk_mode_state values and who sets them: Requested App_HandleDiskModeRequest, Waiting
+# App_HandleDiskModeRequest and App_PollDiskModeEntry, Entering and Active App_PollDiskModeEntry
+# around App_EnterDiskMode, Reloading App_StartMusicLoading, Idle App_ExitDiskMode and
+# App_HandleDiskModeRequest when DiskMode_ClientsAllowRequest answers 0.
+DiskModeState_Idle = 0x2a
+DiskModeState_Requested = 0x2b
+DiskModeState_Waiting = 0x2c
+DiskModeState_Entering = 0x2d
+DiskModeState_Active = 0x2e
+DiskModeState_Reloading = 0x2f
+# PowerController_PostEvent ids.
+PowerEvent_GameStarted = 0x6
+# Event_Timer of PowerController_backlight_timer; moves PowerState_BacklightOn to
+# PowerState_BacklightOff.
+PowerEvent_BacklightTimeout = 0x0
+# Event_Timer of PowerController_idle_timer.
+PowerEvent_IdleTimer = 0xe
+# Posted by SettingsModel_SetBacklightTimer. States 0 and 1 go to PowerState_BacklightOn, 2 to 4
+# to state 2, and each pair 6/7, 0xe/0xf, 0x1a/0x1b, 0x1c/0x1d, 0x1e/0x1f and 0x25/0x26 to its
+# first state. States 5, 8, 9, 0xa, 0x21 and 0x23 keep their state without a handler.
+PowerEvent_BacklightTimerChanged = 0x15
+PowerState_BacklightOn = 0x0
+PowerState_BacklightOff = 0x1
+# Enters state 0xa from states 0, 2 to 7, 9, 0x21 and 0x22, and PowerState_IdleSleep from 0xa,
+# PowerState_IdleSleep and PowerState_RequestedSleep. HandleIdleSleep posts it after a wake with
+# flag 0x200 while the hold switch is on, or with flag 0x800 when FUN_080b2b30 returns 0.
+PowerEvent_Sleep = 0xf
+# The only way into PowerState_RequestedSleep, from PowerState_IdleSleep.
+PowerEvent_SleepAgain = 0x12
+# States; their handlers are PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep.
+PowerState_IdleSleep = 0xb
+PowerState_RequestedSleep = 0xc
+# PMU_SetBacklightEnabled and I2C0 write/IRQ paths; controller bit meanings
+# agree with Rockbox firmware/export/s5l87xx.h and i2c-s5l8702.c.
+PMU_I2CWriteAddress = 0xe6
+PMU_BacklightEnableRegister = 0x29
+PMU_BacklightEnabled = 1
+PowerGate1_I2C0 = 0x10
+# The media engine's gate in ClockRegister_PowerGate0 (runtime.toml). Rockbox's s5l87xx.h names
+# gate 4 SM1. MeCCAIOTask_Run clears it through ClockGate_Set at start, so the engine clock stays
+# on from boot.
+PowerGate0_MediaEngine = 0x10
+I2C_ControlAck = 0x80
+I2C_ControlInterrupts = 0x3f00
+I2C_ControlContinue = 0x10
+I2C_StatusMasterTransmit = 0xc0
+I2C_StatusStart = 0x30
+I2C_StatusBusy = 0x20
+I2C_StatusNack = 1
+I2C_ByteDone = 0x100
+I2C_TransferDone = 0x2100
+HardwareSource_DiskModeRequest = 0x8
+HardwareSource_DiskGranted = 0x9
+HardwareSource_HoldChanged = 0x6
+AppMessage_DiskModeRequest = 0x63800003
+AppMessage_DiskActivity = 0x63800006
+AppMessage_DiskBusyActivity = 0x63800007
+AppMessage_DiskGranted = 0x63800004
+AppMessage_HoldOn = 0x63800013
+AppMessage_HoldOff = 0x63800014
+# Sent by App_ExitDiskMode to the preferences, games and one more service.
+AppMessage_DiskModeExited = 0x6380002e
+ScsiDiskClientState_Refused = 0x0
+ScsiDiskClientState_Pending = 0x1
+ScsiDiskClientState_Granted = 0x2
+
+[offsets.I2C0Controller]
+control = 0
+status = 4
+data = 0xc
+busy = 0x10
+transfer_status = 0x20
+
+# Stage weights: 0 = 2, 1 to 3 = Photo Database, ArtworkDB and iTunesDB sizes in KiB, 4 = 10,
+# 5 = 1500, 6 = 500. stage_base is the sum of the earlier weights.
+[offsets.LoadProgress]
+stage = 0x0
+stage_value = 0x4
+stage_base = 0x8
+total = 0xc
+weights = 0x10
+bytes = 0x2c
+
+[offsets.CpuSpeedState]
+requests = 0x0
+busy_ticks = 0x4
+idle_ticks = 0x8
+boost = 0xc
+# Set from AudioOutputQueue_Read.
+queue_level = 0x10
+governor_level = 0x14

@@ -1,0 +1,183 @@
+# eApp files: paths, file requests, directories and saves.
+
+[functions]
+# Paths. directory_kind 0 is the package: storage 0 gives
+# iPod_Control/games_RO/<identifier>/<relative>, nonzero Resources/Games/games_RO/...; kind 3 gives
+# iPod_Control/gamedata_ShareRW/<relative> (no identifier); the other kinds give
+# iPod_Control/<directory>/<identifier>/<relative> whatever storage is.
+GameFiles_BuildPath = { at = 0x08096f58, c = "void GameFiles_BuildPath(struct NativeString *out, uint32_t directory_kind, struct NativeString *identifier, uint32_t storage, const char *relative_path)" }
+GameFiles_GetStorageDirectoryName = { at = 0x0808cfc8, c = "const char *GameFiles_GetStorageDirectoryName(uint32_t directory_kind)" }
+# The directory listing an image requests through the AsyncFileIO service, not the Games menu.
+GameDirectory_BuildList = { at = 0x081e46a0, c = "void *GameDirectory_BuildList(void *out_result, void *request)" }
+# AsyncFileIO: the Queue functions take a GameFileRequest whose type field must match (see
+# GameFileRequest_*), build the path with GameFiles_BuildPath under the current game, and answer 1
+# when queued. Writing, deleting and renaming need a writable directory kind (not Package or 4).
+# The worker stores the result in GameFileRequest_result and hands the request back through the
+# frame input list. Directory lists hold at most 500 entries. The GameSaveFile table keeps four
+# in-memory files (GameSave_MaxSlots) capped at GameSave_MaxBytes together; Write replaces the
+# contents, Read copies from memory (whence 0 absolute, 1 from the position; 5 at the end, 6 for
+# a bad offset), and the files reach the disk at System_SaveAll and before the next game's init entry.
+# ReadFile and WriteFile run Open, Read or Write, and Close as one request
+# (GameFileService_Perform):
+# the file is opened fresh, so the transfer starts at offset 0 and moves at most length bytes
+# between buffer and the file; transferred is the count moved, size is the file size (after the
+# write for WriteFile), and Close keeps the transfer result. The handle is always closed, a failed
+# open included, so these leave nothing registered. ReadFile opens read-only, WriteFile read-write;
+# before a read-write open of a path with more than one part FileHandle_OpenNative calls
+# FUN_0813f4a4 (when FileHandle +0x14 and volume +0x18 are 0 and FUN_0828dbac answers nonzero),
+# which runs the volume's +0x58 on each leading folder and accepts 0, 0xd and 0x35, so missing
+# folders are created. WriteFile overwrites from offset 0 without truncating a longer file, and a
+# failed ReadFile leaves no handle that blocks a later write of the path (seen in the emulator).
+GameFile_QueueOpen = { at = 0x082bd3ec, c = "int GameFile_QueueOpen(uint32_t directory_kind, const char *relative_path, int read_only, struct GameFileRequest *request)" } # AsyncFileIO 0
+GameFile_QueueClose = { at = 0x082bd3d0, c = "int GameFile_QueueClose(struct GameFileRequest *request)" } # AsyncFileIO 1
+GameFile_QueueTransfer = { at = 0x082bd44c, c = "int GameFile_QueueTransfer(struct GameFileRequest *request)" } # AsyncFileIO 2
+GameFile_QueueReadFile = { at = 0x082bd420, c = "int GameFile_QueueReadFile(uint32_t directory_kind, const char *relative_path, struct GameFileRequest *request)" } # AsyncFileIO 3
+GameFile_QueueWriteFile = { at = 0x082bd468, c = "int GameFile_QueueWriteFile(uint32_t directory_kind, const char *relative_path, struct GameFileRequest *request)" } # AsyncFileIO 4
+GameFile_QueueDelete = { at = 0x082c1134, c = "int GameFile_QueueDelete(uint32_t directory_kind, const char *relative_path, struct GameFileRequest *request)" } # AsyncFileIO 5
+GameFile_QueueRename = { at = 0x082c1160, c = "int GameFile_QueueRename(uint32_t directory_kind, const char *directory, const char *name, const char *new_name, struct GameFileRequest *request)" } # AsyncFileIO 6
+GameDirectory_QueueList = { at = 0x082bda44, c = "int GameDirectory_QueueList(uint32_t directory_kind, const char *relative_path, uint32_t create, struct GameFileRequest *request)" } # AsyncFileIO 7
+GameDirectory_Rewind = { at = 0x082bda78, c = "int GameDirectory_Rewind(int list_handle)" } # AsyncFileIO 8
+GameDirectory_ReadEntry = { at = 0x082bda10, c = "int GameDirectory_ReadEntry(int list_handle, char *out_name, uint32_t capacity, uint8_t *out_is_directory)" } # AsyncFileIO 9
+GameDirectory_ReleaseList = { at = 0x082bd9d4, c = "void GameDirectory_ReleaseList(int list_handle)" } # AsyncFileIO 10
+GameDirectory_GetStatus = { at = 0x082bd9f4, c = "int GameDirectory_GetStatus(int list_handle)" } # AsyncFileIO 11
+GameSaveFile_Open = { at = 0x082bd918, c = "int GameSaveFile_Open(uint32_t directory_kind, const char *relative_path, int *out_slot)" } # AsyncFileIO 12
+GameSaveFile_Retain = { at = 0x082bd940, c = "int GameSaveFile_Retain(uint32_t slot)" } # AsyncFileIO 13
+GameSaveFile_Close = { at = 0x082bd900, c = "int GameSaveFile_Close(uint32_t slot)" } # AsyncFileIO 14
+GameSaveFile_Read = { at = 0x082bd958, c = "int GameSaveFile_Read(uint32_t slot, void *buffer, int *byte_count, int whence, uint32_t offset)" } # AsyncFileIO 15
+GameSaveFile_Write = { at = 0x082bd990, c = "int GameSaveFile_Write(uint32_t slot, const void *buffer, int byte_count)" } # AsyncFileIO 16
+GameSaveTable_Close = { at = 0x0813eee0, c = "int GameSaveTable_Close(void *table, uint32_t slot)" }
+# The AsyncFileIO worker (task eAppAsyncIO, GameRuntime_file_service). Append links a queue entry
+# under GameFileService_lock; RunWorker pops entries and calls Perform, which does the operation,
+# fills the request and hands it to GameRuntime_AppendCompletedRequest. Drain queues a
+# GameFileRequest_Complete entry, waits for it and then drops every open handle and list.
+# TaskEntry parses argv[1], the service address its creator formats with "%d", and continues in
+# RunWorker.
+GameFileService_TaskEntry = { at = 0x081e459c, c = "void GameFileService_TaskEntry(int argc, char **argv)" }
+GameFileService_RunWorker = { at = 0x081e527c, c = "void GameFileService_RunWorker(void *service)" }
+GameFileService_Perform = { at = 0x081e48f4, c = "void GameFileService_Perform(void *service, void *entry)" }
+GameFileService_Append = { at = 0x081e45b0, c = "void GameFileService_Append(void *service, void *entry)" }
+GameFileService_Drain = { at = 0x081e42c8, c = "void GameFileService_Drain(void *service)" }
+# Builds the service (Lock_Init of GameFileService_lock, condition +0x1c on it, empty
+# GameFileService_queue_head and GameFileService_queue_tail) and spawns "eAppAsyncIO"
+# (GameFileService_TaskEntry, priority 0x10, 0x2800 stack bytes) with its address formatted "%d"
+# as argv[1].
+GameFileService_Construct = { at = 0x081e53b8 }
+# Perform's operations. PerformOpen adds the FileHandle to GameFileService_handles before it looks
+# at FileHandle_status, so a failed open still takes a handle slot and stays registered until the
+# game closes it; it then copies FileHandle_status as the result and, when zero, the size.
+GameFileService_PerformOpen = { at = 0x081e4ea0, c = "void GameFileService_PerformOpen(void *service, void *entry)" }
+GameFileService_PerformClose = { at = 0x081e4fd8, c = "void GameFileService_PerformClose(void *service, void *entry)" }
+GameFileService_PerformRead = { at = 0x081e4f3c, c = "void GameFileService_PerformRead(void *service, void *entry)" }
+GameFileService_PerformWrite = { at = 0x081e4ff4, c = "void GameFileService_PerformWrite(void *service, void *entry)" }
+GameFileService_PerformSeek = { at = 0x081e4f80, c = "void GameFileService_PerformSeek(void *service, void *entry)" }
+GameFileService_PerformDelete = { at = 0x081e5168, c = "void GameFileService_PerformDelete(void *service, void *entry)" }
+GameFileService_PerformRename = { at = 0x081e520c, c = "void GameFileService_PerformRename(void *service, void *entry)" }
+GameFileService_PerformList = { at = 0x081e5358, c = "void GameFileService_PerformList(void *service, void *entry)" }
+GameFileService_AddHandle = { at = 0x081e50e4, c = "int GameFileService_AddHandle(void *service, void **handle)" }
+GameFileService_GetHandle = { at = 0x081e5258, c = "void *GameFileService_GetHandle(void *service, int index)" }
+GameFileService_RemoveHandle = { at = 0x081e52f0, c = "void GameFileService_RemoveHandle(void *service, int index)" }
+# The GameSaveFile store: a GameSaveTable of GameSave_MaxSlots GameSaveSlot records. Open binds
+# a free slot or retains the slot already bound to the path; Release frees a slot only when its
+# references reach zero and it is clean, so a closed dirty slot keeps its data until FlushAll
+# writes it (System_SaveAll, GameRuntime_LoadManifestAndLaunch). Nothing loads slots from disk.
+GameSaveTable_Get = { at = 0x0813ecb4, c = "void *GameSaveTable_Get(void)" }
+GameSaveTable_Open = { at = 0x0813ed94, c = "int GameSaveTable_Open(void *table, uint32_t directory_kind, const char *relative_path, int *out_slot)" }
+GameSaveTable_Retain = { at = 0x0813ef30, c = "int GameSaveTable_Retain(void *table, uint32_t slot)" }
+GameSaveTable_Read = { at = 0x0813ed24, c = "int GameSaveTable_Read(void *table, uint32_t slot, void *buffer, int *byte_count, int whence, uint32_t offset)" }
+GameSaveTable_Write = { at = 0x0813ef80, c = "int GameSaveTable_Write(void *table, uint32_t slot, const void *buffer, int byte_count)" }
+GameSaveTable_FlushAll = { at = 0x0813e9a8, c = "void GameSaveTable_FlushAll(void *table)" }
+GameSaveSlot_IsBound = { at = 0x08292428, c = "int GameSaveSlot_IsBound(void *slot)" }
+GameSaveSlot_Read = { at = 0x0813ea34, c = "int GameSaveSlot_Read(void *slot, void *buffer, int *byte_count, int whence, uint32_t offset)" }
+GameSaveSlot_Store = { at = 0x0813eabc, c = "int GameSaveSlot_Store(void *slot, const void *buffer, uint32_t byte_count)" }
+GameSaveSlot_Release = { at = 0x0813ec20, c = "void GameSaveSlot_Release(void *slot)" }
+GameSaveSlot_Flush = { at = 0x0813eb34, c = "void GameSaveSlot_Flush(void *slot)" }
+GameSaveSlot_Free = { at = 0x0813ebc8, c = "void GameSaveSlot_Free(void *slot)" }
+
+[sites]
+GameFiles_BuildPath_entry = { at = 0x08096f58, kind = "entry" }
+
+# The request a game hands to AsyncFileIO. The worker fills result, transferred, size and handle;
+# completion, when set, receives the size (file size, or entry count of a listing) at +8. next
+# links the completed list the frame input carries.
+[offsets.GameFileRequest]
+next = 0x0
+type = 0x10
+completion = 0x14
+offset = 0x18
+whence = 0x1c
+buffer = 0x20
+length = 0x24
+result = 0x28
+transferred = 0x2c
+size = 0x30
+handle = 0x34
+
+# A GameSaveFile slot.
+[offsets.GameSaveSlot]
+path = 0x0
+data = 0x8
+bytes = 0xc
+position = 0x10
+references = 0x14
+dirty = 0x18
+lock = 0x1c
+record_bytes = 0x24
+
+# The AsyncFileIO service object. handles and lists are index vectors behind GameFileRequest_handle.
+[offsets.GameFileService]
+storage = 0x8
+handles = 0xc
+lists = 0x10
+lock = 0x14
+queue_head = 0x28
+queue_tail = 0x2c
+
+# A queued GameFileService entry.
+[offsets.GameFileQueueEntry]
+request = 0x0
+path = 0x4
+volume = 0xc
+read_only = 0xd
+create = 0xe
+name = 0x10
+next = 0x18
+bytes = 0x20
+
+# GameSaveTable_Get's table: the slots, then the bytes held by all slots together.
+[offsets.GameSaveTable]
+slots = 0x0
+total_bytes = 0x90
+
+[constants]
+# GameListEntry_storage, GameRuntime_storage and the storage argument of GameFiles_BuildPath: which
+# package root holds the game. BuiltIn games are read from FileVolume_BuiltIn.
+GameStorage_Disk = 0
+GameStorage_BuiltIn = 1
+# GameFiles_BuildPath directory kinds.
+GameDirectory_Package = 0
+GameDirectory_UserData = 1
+GameDirectory_Stats = 2
+GameDirectory_SharedData = 3
+# GameFileRequest_type.
+GameFileRequest_Open = 1
+GameFileRequest_Close = 2
+GameFileRequest_Read = 3
+GameFileRequest_Write = 4
+GameFileRequest_Seek = 5
+GameFileRequest_ReadFile = 6
+GameFileRequest_WriteFile = 7
+GameFileRequest_Delete = 8
+GameFileRequest_Rename = 9
+GameFileRequest_ListDirectory = 10
+GameFileRequest_Complete = 100
+GameSave_MaxSlots = 4
+GameSave_MaxBytes = 0x19000
+# GameDirectory_GetStatus and GameDirectory_ReadEntry when the list is healthy; otherwise a
+# FileStatus_* value.
+GameDirectoryStatus_More = 0
+GameDirectoryStatus_Last = 1
+# GameSaveFile_* returns besides FileStatus_Ok and FileStatus_NoSlot.
+GameSaveStatus_EndOfData = 5
+GameSaveStatus_BadOffset = 6
+GameSaveStatus_BadSlot = 8
+GameSaveStatus_TooLarge = 0x19

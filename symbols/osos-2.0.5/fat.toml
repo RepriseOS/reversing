@@ -1,0 +1,282 @@
+# FAT driver: the FatVolume file system object and the FAT library under it (path walk, open
+# nodes, the sector cache, cluster chains, file reads and seeks). The Fat_* volume arguments are the
+# library's drive record (0x1fc bytes, one per drive), a different struct from FatVolume.
+
+[functions]
+# FatVolume_open_method, called by FileHandle_OpenNative. Converts path to '/' separators, prefixes
+# "X:\" with FatVolume_drive_letter (the FAT library's drive is the letter minus 'A'), rejects
+# a component over 255 or a path over 259 characters (0xe), then opens it with Fat_Open. For a
+# read-only open whose path equals the full path of the entry FatVolume_listing returned last, it
+# calls Fat_OpenFromSector with that listing's sector: the sector saved before its last read when
+# the entry index is 2 or less, else its current sector. It falls back to Fat_Open. Stores a new
+# handle id in out_descriptor, keeps the FAT descriptor in the volume's handle map (+0x28) under
+# it and stores the file size. Returns 0 or a native status.
+FatVolume_Open = { at = 0x081b3618, c = "int FatVolume_Open(void *volume, struct NativeString *path, int read_only, int *out_descriptor, uint32_t *out_size)" }
+# FatVolume vtable +0x1c, which FileHandle_Read calls under FileVolume_lock: looks the descriptor
+# up in the handle map (+0x28), seeks with Fat_Lseek and reads with Fat_Read in pieces. Returns 0,
+# 5 on a short read, 3 for an unknown descriptor.
+FatVolume_Read = { at = 0x081b3a8c }
+# FatVolume vtable +0x40: returns the next entry of an open directory listing, skipping ".", ".."
+# and volume labels, stores the entry's full path in the listing (+0x254) and the listing in
+# FatVolume_listing.
+FatVolume_ReadDirectory = { at = 0x081b2ec0 }
+# FatVolume vtable +0x44: closes a directory listing and clears FatVolume_listing.
+FatVolume_CloseDirectory = { at = 0x081b2d70 }
+# Stores FatVolume_vtable and runs Fat_InitPools.
+FatVolume_Construct = { at = 0x081b3ca4 }
+# FatVolume_mount_method: does nothing while mounted (+8); otherwise mounts the FAT drive with
+# Fat_MountDrive and sets +8. Returns 0, or 0x10 when the mount fails.
+FatVolume_Mount = { at = 0x081b3824, c = "int FatVolume_Mount(void *volume)" }
+# FatVolume_unmount_method, the method FileVolume_DrainAndFlush calls: does nothing while
+# unmounted; otherwise calls vtable +0x30, clears +8, unmounts the FAT drive with
+# FatVolume_UnmountDrive and clears the drive's slot.
+FatVolume_Unmount = { at = 0x081b3a54, c = "int FatVolume_Unmount(void *volume)" }
+# Fat_UnmountDrive with force set, then maps the FAT error to a native status.
+FatVolume_UnmountDrive = { at = 0x081b2444, c = "int FatVolume_UnmountDrive(void *volume)" }
+
+# open(): Fat_OpenFromSector with no sector hint.
+Fat_Open = { at = 0x082dcd40, c = "int Fat_Open(const char *path, uint32_t flags, uint32_t mode)" }
+# Splits path with Fat_SplitPath, resolves the parent with Fat_ResolveDirectory and looks the name
+# up with Fat_LookupName, starting the scan at sector (-1 starts at the directory's first sector).
+# Then builds the file's extent map with Fat_BuildExtentMap into FatDescriptor_extents. Returns
+# the descriptor, or -1.
+Fat_OpenFromSector = { at = 0x082dcd48, c = "int Fat_OpenFromSector(const char *path, uint32_t flags, uint32_t mode, int32_t sector)" }
+# Copies the directory part of path and the last component. The directory keeps its trailing
+# separator when the path has exactly one separator.
+Fat_SplitPath = { at = 0x082da208, c = "int Fat_SplitPath(char *directory, char *name, void *unused, const char *path)" }
+# Takes the drive from an "X:" prefix or the task's current drive. Starts at the root
+# (Fat_OpenRootDirectory) for a path starting with a separator, else at the task's current
+# directory (Fat_OpenCurrentDirectory). Skips "." components. Each other component is a
+# Fat_LookupName scan of the directory from its first sector. A name keeps the iterator on its
+# entry as the next directory; ".." goes through Fat_OpenSubdirectory. Returns that iterator, or 0.
+# Nothing caches the result.
+Fat_ResolveDirectory = { at = 0x082d800c, c = "void *Fat_ResolveDirectory(const char *path)" }
+# With iterator 0 it opens a new FatIterator on directory, positioned at sector unless that is -1,
+# and scans it with Fat_ScanDirectory. Returns the iterator on the found entry, or 0.
+Fat_LookupName = { at = 0x082d8a60, c = "void *Fat_LookupName(void *iterator, void *directory, const char *name, void *unused, uint32_t flags, int32_t sector)" }
+# Reads the directory one sector at a time through Fat_GetSectorBuffer and compares each 32-byte
+# entry (long names assembled from their LFN entries) with name. On a match it takes the open
+# node for that entry (Fat_FindOpenNode) or creates one (Fat_AddOpenNode). Returns 1 or 0.
+Fat_ScanDirectory = { at = 0x082d7b20, c = "int Fat_ScanDirectory(void *iterator, const char *name, void *unused, uint32_t flags)" }
+Fat_OpenRootDirectory = { at = 0x082d8c10, c = "void *Fat_OpenRootDirectory(void *volume)" }
+# A FatIterator copy of the task's current directory on volume, with a reference added to its
+# node; the root directory iterator is stored there on first use.
+Fat_OpenCurrentDirectory = { at = 0x082d89a8, c = "void *Fat_OpenCurrentDirectory(void *volume)" }
+# A FatIterator at the first sector of the directory the iterator's entry names.
+Fat_OpenSubdirectory = { at = 0x082d8b04, c = "void *Fat_OpenSubdirectory(void *iterator)" }
+# Releases the iterator's node (Fat_ReleaseNode) and returns the iterator to its pool.
+Fat_ReleaseIterator = { at = 0x082d8400, c = "void Fat_ReleaseIterator(void *iterator)" }
+# The open node list holds one node per directory entry in use, keyed by volume, the entry's
+# sector and its index in the sector (the root is 0, 0). Find adds a reference; Release drops one
+# and at zero unlinks the node and returns it to the node pool, so a directory stays in the list
+# only while something holds it.
+Fat_FindOpenNode = { at = 0x082dace4, c = "void *Fat_FindOpenNode(void *volume, uint32_t sector, uint32_t index)" }
+Fat_AddOpenNode = { at = 0x082d98d0, c = "void Fat_AddOpenNode(void *node, void *volume, uint32_t sector, uint32_t index)" }
+Fat_ReleaseNode = { at = 0x082d8394, c = "void Fat_ReleaseNode(void *node)" }
+# Moves the iterator to the next sector of its directory: within the cluster, or the first sector
+# of the next cluster from Fat_GetNextCluster, or the next sector of the fixed FAT12/16 root area.
+# Returns 0 at the end.
+Fat_NextDirectorySector = { at = 0x082da0fc, c = "int Fat_NextDirectorySector(void *iterator)" }
+
+# A FatSectorBuffer holding sector of volume, with a reference added: a hit in the cache or the
+# least recently used unreferenced buffer, refilled with one Fat_ReadSectors. 0 past the volume.
+Fat_GetSectorBuffer = { at = 0x082da9cc, c = "void *Fat_GetSectorBuffer(void *volume, uint32_t sector)" }
+# Drops the reference; invalidate nonzero clears FatSectorBuffer_volume, which frees the buffer.
+Fat_ReleaseSectorBuffer = { at = 0x082d82f0, c = "void Fat_ReleaseSectorBuffer(void *buffer, int invalidate)" }
+# Walks every buffer from Fat_sector_buffers: answers 1 with a hit, else 0 with the buffer to fill
+# (a free one, or the least recently used one with no references). A buffer counts as free when
+# FatSectorBuffer_volume is 0, whatever its references. Linear in the buffer count.
+Fat_FindSectorBuffer = { at = 0x082d6824, c = "int Fat_FindSectorBuffer(void **out_buffer, void *volume, uint32_t sector)" }
+# Device read of count sectors on drive into buffer. Returns nonzero on success.
+Fat_ReadSectors = { at = 0x082bcc6c, c = "int Fat_ReadSectors(uint32_t drive, uint32_t sector, void *buffer, uint32_t count, uint32_t flags)" }
+# The FAT entry of cluster, read through the sector cache (FAT12, FAT16 and FAT32).
+Fat_GetFatEntry = { at = 0x082d76e0, c = "int Fat_GetFatEntry(void *volume, uint32_t cluster, uint32_t *out_entry)" }
+# The next cluster of the chain, or 0 at its end.
+Fat_GetNextCluster = { at = 0x082d6dac, c = "uint32_t Fat_GetNextCluster(void *volume, uint32_t cluster)" }
+# Walks ceil(size / cluster bytes) clusters of the file's chain and returns a heap array of
+# {first cluster, cluster count} runs ending in {0, 0}; 0 when the chain is shorter. node starts
+# with a copy of the directory entry. Fat_OpenFromSector builds it on every open.
+Fat_BuildExtentMap = { at = 0x082d8fc8, c = "void *Fat_BuildExtentMap(void *volume, void *node)" }
+# Reads from the descriptor's position: whole aligned sectors go to the device in one
+# Fat_ReadSectors per contiguous run of FatDescriptor_extents; the partial sectors at either end
+# go through Fat_GetSectorBuffer. The count is clamped to the file size; returns 0 at the end and
+# 0xffff on error, which its caller (0x082dd014) turns into -1.
+Fat_Read = { at = 0x082a8360, c = "uint32_t Fat_Read(int descriptor, void *buffer, uint32_t bytes)" }
+# lseek on a FatDescriptor: a forward seek steps from FatDescriptor_cluster, a backward one from
+# the first cluster, through the extent map and the FAT for clusters outside it. whence 0 set,
+# 1 current, 2 end; the offset comes in r2:r3. A target past the end is clamped to the file size;
+# a negative one fails with 0x16 and returns -1.
+Fat_Seek = { at = 0x082a81ac, c = "int64_t Fat_Seek(void *descriptor, int64_t offset, int whence)" }
+# Fat_Seek on descriptor under Fat_LockDrive of the descriptor's drive; returns its 64-bit result.
+# A free slot returns -1 with FatTaskContext_error 9.
+Fat_Lseek = { at = 0x082dccc0 }
+# The FatDescriptor of descriptor (0 to 64), or 0 for a free slot or when flags shares no bit with
+# FatDescriptor_access; flags 0 accepts any open slot.
+Fat_GetDescriptor = { at = 0x082d7850, c = "void *Fat_GetDescriptor(int descriptor, uint32_t flags)" }
+# Sets up the static pools once: Fat_SectorBufferCount sector buffers, 0x88 iterators, 0x88 nodes
+# and 64 descriptors, and zeroes Fat_sector_clock. FatVolume_Construct and the directory close
+# path (0x082d8704) call it.
+Fat_InitPools = { at = 0x082a7f84, c = "int Fat_InitPools(void)" }
+# The FAT state of the calling task (8 slots of 0x38 bytes, slot 0 reused when all are taken):
+# task at +0, error at +4, current drive at +8, current directory iterators per drive from +0x10.
+Fat_GetTaskContext = { at = 0x082c751c, c = "void *Fat_GetTaskContext(void)" }
+Fat_ReleaseTaskDirectories = { at = 0x082d82a0, c = "void Fat_ReleaseTaskDirectories(uint32_t drive)" }
+Fat_CloseDriveDescriptors = { at = 0x082d8238, c = "int Fat_CloseDriveDescriptors(void *drive)" }
+# Sets each open node of drive to one reference and releases it.
+Fat_ReleaseDriveNodes = { at = 0x082d8240, c = "void Fat_ReleaseDriveNodes(void *drive)" }
+# A FatIterator from the pool with a fresh FatNode from the node pool, or 0 (errors 10, 11).
+Fat_AllocIterator = { at = 0x082d6b34, c = "void *Fat_AllocIterator(void)" }
+# With NULL takes a zeroed FatIterator from the pool (0 and error 10 when empty); with an iterator
+# returns it to the pool.
+Fat_IteratorPool = { at = 0x082d9938, c = "void *Fat_IteratorPool(void *iterator)" }
+# A zeroed FatNode from the node pool, or 0 and error 11.
+Fat_AllocNode = { at = 0x082d6b2c, c = "void *Fat_AllocNode(void)" }
+# The drive of an "X:" prefix (letter minus 'A', case-insensitive) or the task's current drive;
+# returns path after the prefix, or 0 for a drive outside the table.
+Fat_ParseDrive = { at = 0x082da1b0, c = "const char *Fat_ParseDrive(uint32_t *out_drive, const char *path)" }
+# Copies characters up to the next '\', '/' or ':' into name and returns path after that
+# separator (or at the terminator).
+Fat_NextPathComponent = { at = 0x082da120, c = "const char *Fat_NextPathComponent(char *name, void *unused, const char *path)" }
+# "." and ".." checks for a component.
+Fat_IsDotName = { at = 0x082d94b0, c = "int Fat_IsDotName(const char *name, void *unused)" }
+Fat_IsDotDotName = { at = 0x082d9504, c = "int Fat_IsDotDotName(const char *name, void *unused)" }
+# The first sector of the directory the iterator's node names: the cluster in the node's entry
+# copy, or FatIterator_first_sector for a root iterator (+0x14 set). Fat_LookupName scans from it.
+Fat_GetDirectoryFirstSector = { at = 0x082d7e7c, c = "uint32_t Fat_GetDirectoryFirstSector(void *iterator)" }
+# Compares a pattern with an 8.3 name, ASCII letters case-insensitively; '*' and '?' act as
+# wildcards only when wildcards is nonzero.
+Fat_MatchShortName = { at = 0x082da2e8, c = "int Fat_MatchShortName(const char *pattern, const char *name, int wildcards)" }
+# Stores error in the task context (+4).
+# 1 for drive below Fat_DriveCount.
+Fat_IsValidDrive = { at = 0x082db570, c = "int Fat_IsValidDrive(uint32_t drive)" }
+# Byte-by-byte copy of bytes from source to destination.
+Fat_CopyBytes = { at = 0x082bb960, c = "void Fat_CopyBytes(void *destination, const void *source, uint32_t bytes)" }
+Fat_SetError = { at = 0x082daaa0, c = "void Fat_SetError(uint32_t error)" }
+# Kernel_LockResource and Kernel_UnlockResource on the FAT library's global resource (lists and
+# pools) and on drive's resource; the library takes the drive lock around opens, reads, writes and
+# seeks. Both nest for the owning task.
+Fat_Lock = { at = 0x082ce358, c = "void Fat_Lock(void)" }
+Fat_Unlock = { at = 0x082ce378, c = "void Fat_Unlock(void)" }
+Fat_LockDrive = { at = 0x082ce368, c = "void Fat_LockDrive(uint32_t drive)" }
+Fat_UnlockDrive = { at = 0x082ce388, c = "void Fat_UnlockDrive(uint32_t drive)" }
+# The drive record of drive (0x1fc bytes, a static table indexed by drive), or 0 for a drive
+# Fat_IsValidDrive rejects or one that is unmounted.
+Fat_GetDrive = { at = 0x082d7128, c = "void *Fat_GetDrive(uint32_t drive)" }
+# Counts a mount of drive; the first mount zeroes the drive record and reads the boot sector into
+# it, so the record keeps its address across remounts.
+Fat_MountDrive = { at = 0x082d8e8c, c = "int Fat_MountDrive(uint32_t drive)" }
+# Drops one mount of drive, all of them with force. The last one releases the tasks' current
+# directory iterators (Fat_ReleaseTaskDirectories), closes the drive's descriptors
+# (Fat_CloseDriveDescriptors), frees its open nodes whatever their references
+# (Fat_ReleaseDriveNodes) and frees its sector buffers (Fat_InvalidateDriveBuffers).
+Fat_UnmountDrive = { at = 0x082d7170, c = "int Fat_UnmountDrive(uint32_t drive, int force)" }
+# Frees every FatSectorBuffer of drive: clears FatSectorBuffer_references and
+# FatSectorBuffer_volume, and sets error 7 (Fat_SetError) for a buffer that still had references.
+Fat_InvalidateDriveBuffers = { at = 0x082d81e4, c = "void Fat_InvalidateDriveBuffers(void *drive)" }
+# Writes the buffer's sector to the device (Fat_WriteSectors); returns nonzero on success. Directory
+# entry updates change the cached buffer in place, write it through with this and free the buffer
+# (Fat_ReleaseSectorBuffer with invalidate) only when the write fails.
+Fat_WriteSectorBuffer = { at = 0x082db580, c = "int Fat_WriteSectorBuffer(void *buffer)" }
+Fat_WriteSectors = { at = 0x082bcd18, c = "int Fat_WriteSectors(uint32_t drive, uint32_t sector, const void *buffer, uint32_t count, uint32_t flags)" }
+
+[data]
+FatVolume_vtable = { at = 0x089947e0, c = "void *const FatVolume_vtable[]" }
+# Head of the FatSectorBuffer list, shared by every volume.
+Fat_sector_buffers = { at = 0x08a12d80, c = "void *Fat_sector_buffers" }
+# Head of the open node list.
+Fat_open_nodes = { at = 0x08a12d78, c = "void *Fat_open_nodes" }
+# Use counter stamped into FatSectorBuffer_last_use on every lookup.
+Fat_sector_clock = { at = 0x08a12d98, c = "uint32_t Fat_sector_clock" }
+# RTXC resource number Fat_Lock takes.
+Fat_lock_resource = { at = 0x08a11d50, c = "uint32_t Fat_lock_resource" }
+# Fat_DriveCount resource numbers Fat_LockDrive takes, indexed by drive.
+Fat_drive_lock_resources = { at = 0x08ae3cc4, c = "uint32_t Fat_drive_lock_resources[4]" }
+# Fat_TaskContextCount FatTaskContext slots. Fat_GetTaskContext claims a slot per task without a
+# lock, and with all slots taken it zeroes and reuses slot 0. No code that frees a single slot was
+# found; 0x082cd12c (from 0x082ce398) zeroes all 0x1c0 bytes. Only FAT volumes use them: on an
+# HFS+ disk that is FileVolume_BuiltIn alone.
+Fat_task_contexts = { at = 0x08ae3ce4, c = "uint8_t Fat_task_contexts[8][0x38]" }
+
+[sites]
+Fat_ResolveDirectory_entry = { at = 0x082d800c, kind = "entry" }
+# The root open for a path starting with a separator (r0 = the drive record); the only root open in
+# Fat_ResolveDirectory. The other branch opens the task's current directory.
+Fat_ResolveDirectory_OpenRootDirectory_call = { at = 0x082d8064, kind = "call", in = "Fat_ResolveDirectory+0x58", to = "Fat_OpenRootDirectory" }
+# FatVolume_vtable + FatVolume_mount_method and + FatVolume_unmount_method.
+FatVolume_Mount_slot = { at = 0x08994828, kind = "slot" }
+FatVolume_Unmount_slot = { at = 0x0899482c, kind = "slot" }
+
+[offsets.FatVolume]
+# 1 while the FAT drive is mounted (FatVolume_Mount, FatVolume_Unmount).
+mounted = 0x8
+# 'A' + the FAT library drive.
+drive_letter = 0x10
+open_method = 0x14
+mount_method = 0x48
+unmount_method = 0x4c
+read_directory_method = 0x40
+close_directory_method = 0x44
+# The directory listing that returned an entry last, or 0.
+listing = 0x60
+
+[offsets.FatSectorBuffer]
+next = 0x0
+last_use = 0x4
+volume = 0x8
+sector = 0xc
+references = 0x10
+data = 0x18
+bytes = 0x218
+
+# The node starts with a copy of the 32-byte directory entry.
+[offsets.FatNode]
+references = 0x24
+volume = 0x2c
+sector = 0x30
+index = 0x34
+next = 0x38
+previous = 0x3c
+bytes = 0x54
+
+[offsets.FatIterator]
+volume = 0x0
+node = 0x4
+first_sector = 0x8
+sector = 0xc
+# Entry index within the sector, 0..15.
+index = 0x10
+# Nonzero for a root iterator; Fat_GetDirectoryFirstSector then uses first_sector.
+root = 0x14
+bytes = 0x1c
+
+[offsets.FatDescriptor]
+# The FatIterator on the file's entry.
+iterator = 0x0
+access = 0x4
+position = 0x8
+cluster = 0xc
+# First sector of FatDescriptor_cluster.
+cluster_sector = 0x10
+# Nonzero for a free slot.
+free = 0x18
+extents = 0x20
+bytes = 0x24
+
+# Fat_GetTaskContext's per-task state, Fat_TaskContextCount slots.
+[offsets.FatTaskContext]
+task = 0x0
+# The last FAT error (Fat_SetError).
+error = 0x4
+# The drive a path without "X:" uses (Fat_ParseDrive).
+drive = 0x8
+# Slot number + 1.
+slot = 0xc
+# One current directory FatIterator pointer per drive, the root iterator stored on first use
+# (Fat_OpenCurrentDirectory).
+directories = 0x10
+bytes = 0x38
+
+[constants]
+Fat_SectorBufferCount = 256
+Fat_TaskContextCount = 8
+Fat_DriveCount = 4

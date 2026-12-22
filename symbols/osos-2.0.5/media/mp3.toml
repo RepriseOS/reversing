@@ -1,0 +1,204 @@
+# MP3 parser: the "x.mp3" parser MediaParserFactory_Create builds (MediaParserType_MP3). It finds
+# the frames, reads the Xing, Info and VBRI headers and fills stream blocks with the file's frames.
+
+[functions]
+# Stores MP3Parser_vtable, "MP3" in MP3Parser_name, 1000 in MP3Parser_ms_scale and the defaults
+# channels 2, bitrate 128000, sample_rate 44100, bits 16, samples_per_frame 0x480 and
+# seek_table_kind MP3SeekTable_None. Every other field is 0.
+MP3Parser_Construct = { at = 0x08279370, c = "void *MP3Parser_Construct(void *parser)" }
+# MediaParser_destroy_method: restores MP3Parser_vtable and runs MP3Parser_Close.
+MP3Parser_Destroy = { at = 0x08279444, c = "void *MP3Parser_Destroy(void *parser)" }
+# MediaParser_delete_method: MP3Parser_Destroy, then Runtime_OperatorDelete; nothing for NULL.
+MP3Parser_Delete = { at = 0x0827942c, c = "void MP3Parser_Delete(void *parser)" }
+# MediaParser_open_method. Clears MP3Parser_opened and stores a new MediaFile (0x114 bytes, buffer
+# 0x400, flag 1) in MP3Parser_file, overwriting the pointer held there. A failed
+# MediaFile_open_method deletes the file and returns 3. Then MP3Parser_ParseHeader; its failure
+# returns 3 with the file left open. Returns 0.
+MP3Parser_Open = { at = 0x082792a4, c = "int MP3Parser_Open(void *parser, const char *path)" }
+# Four ID3v2 syncsafe bytes to one 28-bit value: (b0 & 0x7f) << 21 | (b1 & 0x7f) << 14 |
+# (b2 & 0x7f) << 7 | (b3 & 0x7f).
+ID3v2_SyncsafeToUint32 = { at = 0x080ed39c, c = "uint32_t ID3v2_SyncsafeToUint32(const uint8_t *bytes)" }
+# Reads 4 bytes big-endian at offset 0. When they minus MP3Parser_ID3Tag are below 0xff it reads 6
+# more and sets MP3Parser_audio_offset to the tag's ID3v2_SyncsafeToUint32 size + 10; the footer
+# flag goes unread. It runs MP3Parser_Sync from there with keep_header 0 and moves audio_offset to
+# the frame found. Fields the info frame left 0 get estimates. MP3Parser_audio_bytes = file size -
+# audio_offset. MP3Parser_duration_ms = 1000 * audio_bytes / MP3Parser_bitrate * 8.
+# MP3Parser_frame_count = duration_ms * sample_rate / samples_per_frame / 1000. It sets
+# MP3Parser_gapless_end_offset, MP3Parser_gapless_end_ms -1, MP3Parser_file_size and
+# MP3Parser_opened 1. Returns 0, or 3 when a read or MP3Parser_Sync fails.
+MP3Parser_ParseHeader = { at = 0x0827910c, c = "int MP3Parser_ParseHeader(void *parser)" }
+# Reads MP3Parser_SyncScanBytes at MP3Parser_position and tests each byte offset with
+# MP3Parser_IsSyncWord, then MP3Parser_ProbeFrame. A Xing, Info or VBRI frame is skipped: position
+# = frame + size - 2, MP3Parser_skip_info_frame 0, MP3Parser_bitrate from that frame, and the scan
+# restarts. Another frame needs MP3Parser_CheckNextFrame from frame + size - 2. On success position
+# is the frame; with keep_header 0 it stores MP3Parser_header and, unless an info frame was
+# skipped, MP3Parser_bitrate. Returns 0, or 3 after 0xfff offsets or a failed read.
+MP3Parser_Sync = { at = 0x08277e38, c = "int MP3Parser_Sync(void *parser, uint32_t keep_header)" }
+# 0 when halfword >> 4 is at least 0xffe, else 3.
+MP3Parser_IsSyncWord = { at = 0x08277f9c, c = "int MP3Parser_IsSyncWord(void *parser, uint32_t halfword)" }
+# Reads 4 bytes big-endian at MP3Parser_position into *out_header. With MP3Parser_header set it
+# needs MP3Parser_HeaderMatches. Otherwise it runs MP3Parser_ParseFirstHeader and
+# MP3Parser_ReadXingHeader, and MP3Parser_ReadVBRIHeader when that answered 0; an answer of 2 from
+# either fails. Then MP3Parser_GetFrameSize. Returns 0 or 3.
+MP3Parser_ProbeFrame = { at = 0x08278894, c = "int MP3Parser_ProbeFrame(void *parser, uint32_t *out_header, uint32_t *out_bytes, uint32_t *out_bitrate)" }
+# Needs sync (header >> 21 == 0x7ff) and Layer III (bits 18..17 == 1, MP3Parser_layer 3). Version
+# bits 20..19: 3 MPEG1, 2 MPEG2, 0 MPEG2.5 into MP3Parser_version; 1 fails. Rate index 0, 1, 2 is
+# 44100, 48000, 32000, halved for MPEG2 and quartered for MPEG2.5; 3 fails. Channel mode 3 sets
+# MP3Parser_channels 1, else 2. Sets MP3Parser_bits 16 and samples_per_frame 1152 for MPEG1, else
+# 576. Returns 0 or 3.
+MP3Parser_ParseFirstHeader = { at = 0x08278784, c = "int MP3Parser_ParseFirstHeader(void *parser, uint32_t header)" }
+# Bitrate index (bits 15..12) 15 fails; 0 gives 128000; otherwise kbps * 1000 from
+# MP3Parser_BitrateTableMPEG1 or, for MPEG2 and MPEG2.5, MP3Parser_BitrateTableMPEG2.
+# *out_bytes = samples_per_frame / 8 * bitrate / sample_rate + the padding bit (bit 9), times 4
+# for layer 1. Returns 0 or 3.
+MP3Parser_GetFrameSize = { at = 0x082784ec, c = "int MP3Parser_GetFrameSize(void *parser, uint32_t header, uint32_t *out_bitrate, uint32_t *out_bytes)" }
+# 0 when header and MP3Parser_header agree under MP3Parser_HeaderMask, else 3.
+MP3Parser_HeaderMatches = { at = 0x08278740, c = "int MP3Parser_HeaderMatches(void *parser, uint32_t header)" }
+# 0 when the two headers agree under MP3Parser_HeaderMask, else 3.
+MP3Parser_HeadersMatch = { at = 0x08278764, c = "int MP3Parser_HeadersMatch(void *parser, uint32_t header, uint32_t other)" }
+# Reads 8 bytes at MP3Parser_position and answers 0 when a word at byte 0 to 5 matches header
+# (MP3Parser_HeadersMatch), else 3.
+MP3Parser_CheckNextFrame = { at = 0x08278ff8, c = "int MP3Parser_CheckNextFrame(void *parser, uint32_t header)" }
+# The header sits at the frame + 36 for rates of 32000 and up in stereo. It sits at + 13 for lower
+# rates in mono and at + 21 otherwise. It reads 120 bytes there and looks for "Xing" or "Info".
+# Found: skip_info_frame 1, has_info_frame 1, info_frame_offset = frame. Flag bit 0 sets
+# MP3Parser_frame_count and duration_ms = frames * samples_per_frame * 1000 / sample_rate. Bit 1
+# sets audio_bytes. Bit 2 copies 100 bytes to MP3Parser_seek_table and sets seek_table_kind
+# MP3SeekTable_Xing. Returns 1 found, 0 absent, 2 on a failed read.
+MP3Parser_ReadXingHeader = { at = 0x08278d18, c = "int MP3Parser_ReadXingHeader(void *parser)" }
+# Reads 26 bytes at the frame + 36 and looks for "VBRI". Found: seek_table_kind MP3SeekTable_VBRI,
+# skip_info_frame 1, has_info_frame 1, info_frame_offset = frame, audio_bytes, frame_count,
+# duration_ms and the four vbri_ fields. Fails when entries * entry bytes exceed 1440; otherwise
+# reads them from the frame + 62 into MP3Parser_seek_table. Returns 1, 0 absent, 2 on failure.
+MP3Parser_ReadVBRIHeader = { at = 0x08278b50, c = "int MP3Parser_ReadVBRIHeader(void *parser)" }
+# MediaParser_get_info_method. Writes MediaStreamInfo_track_count 1, MediaStreamInfo_duration_ms
+# = MP3Parser_duration_ms and track 0: kind MediaTrackKind_Audio, codec MediaTrackCodec_MP3,
+# bitrate MP3Parser_bitrate, bits 0, channels, sample_rate, frames_per_read =
+# MP3Parser_samples_per_frame and crypto_slot mode 0. Other fields keep what the info held. So
+# MediaTrackInfo_bitrate is the first audio frame's, or the info frame's when there is one.
+# Returns 0.
+MP3Parser_GetInfo = { at = 0x082784a0, c = "int MP3Parser_GetInfo(void *parser, void *out_info)" }
+# MediaParser_set_options_method: MP3Parser_gapless_enabled = options[0], MP3Parser_gapless_bytes
+# = the word at options + 8. TrackLoader_OpenUpcoming fills them from the item's MediaItem vtable
+# +0x154 (nonzero) and +0x158 (low word), the methods GameMetadata_TrackGetSampleCount and
+# GameMetadata_TrackGetGaplessData call. Returns 0.
+MP3Parser_SetOptions = { at = 0x08277fb4, c = "int MP3Parser_SetOptions(void *parser, const uint8_t *options)" }
+# MediaParser_query_method: *out_ms = MP3Parser_gapless_end_ms. Returns 0.
+MP3Parser_GetGaplessEndMs = { at = 0x082790fc, c = "int MP3Parser_GetGaplessEndMs(void *parser, uint32_t *out_ms)" }
+# MediaParser_close_method: clears MP3Parser_opened, closes and deletes MP3Parser_file. Returns 0.
+MP3Parser_Close = { at = 0x08279328, c = "int MP3Parser_Close(void *parser)" }
+# MediaParser_seek_to_time_method. 3 unless 0 <= position_ms < MP3Parser_duration_ms. At 0 it sets
+# position = audio_offset and sample_position 0 and returns 0. Otherwise the offset comes from
+# MP3Parser_XingSeekOffset, MP3Parser_VBRISeekOffset or, for MP3SeekTable_None, audio_bytes *
+# position_ms / duration_ms. It sets position = audio_offset + offset, sample_position =
+# position_ms * sample_rate / 1000 rounded down to whole frames, and returns MP3Parser_Sync with
+# keep_header 1.
+MP3Parser_SeekToTime = { at = 0x08278ee4, c = "int MP3Parser_SeekToTime(void *parser, uint32_t position_ms)" }
+# p = position_ms * (100 << 22) / duration_ms; i = p >> 22. It interpolates seek_table[i] and
+# seek_table[i + 1] (256 past entry 99) by the low 22 bits and scales by audio_bytes / 256.
+MP3Parser_XingSeekOffset = { at = 0x082786a4, c = "int MP3Parser_XingSeekOffset(void *parser, uint32_t *out_offset, const uint32_t *position_ms)" }
+# Adds big-endian vbri_entry_bytes entries while their time, duration_ms / (vbri_entries + 1)
+# each, is at most position_ms, times vbri_scale. It then subtracts the overshoot's share of the
+# last entry: ((overshoot * 1000 * frames_per_entry / entry_ms + 500) * entry / frames_per_entry)
+# / 1000.
+MP3Parser_VBRISeekOffset = { at = 0x082785a0, c = "int MP3Parser_VBRISeekOffset(void *parser, uint32_t *out_offset, const uint32_t *position_ms)" }
+# MediaParser_read_samples_method. 3 for a nonzero flag or a NULL block. When *stop is 1 it
+# returns 2 with a trailer of 0 chunks whose start ms word is left from a register. Start ms =
+# sample_position * 1000 / sample_rate into MP3Parser_block_start_ms. Seeks to position; a failed
+# seek returns 1 with an empty trailer. It reads bytes raw to the block start, capped at
+# MP3Parser_FirstBlockBytes when first is nonzero, and runs MP3Parser_IndexFrames on them. A short
+# read of 0 bytes returns 1. The trailer is the WAV one: chunk count, start ms and ms length =
+# count * samples_per_frame * 1000 / sample_rate. sample_position grows by count *
+# samples_per_frame. Returns IndexFrames' result: 0 more data, 1 the data ended.
+MP3Parser_ReadSamples = { at = 0x0827897c, c = "int MP3Parser_ReadSamples(void *parser, void *block, uint32_t bytes, uint32_t flag, const uint8_t *stop, uint32_t first)" }
+# MediaFile_read_method with MediaFileRead_Raw; stores the count read. 1 when it is short, else 0.
+MP3Parser_ReadRaw = { at = 0x0827846c, c = "int MP3Parser_ReadRaw(void *parser, void *buffer, uint32_t bytes, uint32_t *out_read)" }
+# Walks the frames read into the block in place and writes one MediaChunkDescriptor per frame at
+# MP3Parser_descriptor, moving it down 12: {frame, frame bytes, start ms}. Start ms grows by 1000
+# * samples_per_frame / sample_rate, truncated, per frame. Frames come from
+# MP3Parser_FindFrameInBuffer, then MP3Parser_NextFrameHeader. After a frame whose successor
+# fails the header match it scans again, skipping the bytes between. It stops at a frame that
+# fails MP3Parser_FrameFits. The frame starting MP3Parser_gapless_end_offset - position bytes in
+# sets MP3Parser_gapless_end_ms to its start ms. Adds the bytes used to position, stores the count
+# and returns 1 when at_end and the data ran out, else 0.
+MP3Parser_IndexFrames = { at = 0x082780bc, c = "int MP3Parser_IndexFrames(void *parser, uint8_t *data, uint32_t bytes, uint32_t *out_count, uint32_t at_end)" }
+# Scans up to scan_bytes byte offsets from *inout_data for a big-endian word that passes
+# MP3Parser_HeaderMatches and MP3Parser_GetFrameSize. Moves *inout_data to it and stores its size
+# and the bytes skipped. Returns 0, or 3 when none is found.
+MP3Parser_FindFrameInBuffer = { at = 0x08277fcc, c = "int MP3Parser_FindFrameInBuffer(void *parser, uint8_t **inout_data, uint32_t *out_bytes, uint32_t scan_bytes, uint32_t *out_skipped)" }
+# 1 when frame + bytes + 4 is at most MP3Parser_descriptor and, unless at_end, consumed + bytes +
+# 4 is at most read_bytes; else 0.
+MP3Parser_FrameFits = { at = 0x08278074, c = "int MP3Parser_FrameFits(void *parser, const uint8_t *frame, uint32_t bytes, uint32_t consumed, uint32_t read_bytes, uint32_t at_end)" }
+# The word at frame + bytes: 0 with *out_next and *out_header when it passes
+# MP3Parser_HeaderMatches, else 3.
+MP3Parser_NextFrameHeader = { at = 0x082790b0, c = "int MP3Parser_NextFrameHeader(void *parser, const uint8_t *frame, uint32_t bytes, const uint8_t **out_next, uint32_t *out_header)" }
+
+[data]
+MP3Parser_vtable = { at = 0x089ae388, c = "void *const MP3Parser_vtable[]" }
+# kbps by layer (rows of 15, index 0 first) for MPEG1. The Layer I row ends in 488.
+MP3Parser_BitrateTableMPEG1 = { at = 0x0897f5dc, c = "const uint32_t MP3Parser_BitrateTableMPEG1[45]" }
+# The same for MPEG2 and MPEG2.5.
+MP3Parser_BitrateTableMPEG2 = { at = 0x0897f690, c = "const uint32_t MP3Parser_BitrateTableMPEG2[45]" }
+
+[offsets.MP3Parser]
+file = 0x4
+duration_ms = 0x8
+# The first audio frame, after any ID3v2 tag and info frame.
+audio_offset = 0xc
+channels = 0x10
+# Bits per second.
+bitrate = 0x14
+sample_rate = 0x18
+# 16 from MP3Parser_ParseFirstHeader; MP3Parser_GetInfo reports 0.
+bits = 0x1c
+# File offset of the next frame to read.
+position = 0x20
+samples_per_frame = 0x24
+# Where MP3Parser_IndexFrames writes the next chunk descriptor.
+descriptor = 0x28
+block_start_ms = 0x2c
+# 0 MPEG1, 1 MPEG2, 2 MPEG2.5.
+version = 0x30
+layer = 0x34
+# The first audio frame's header; frames must match it under MP3Parser_HeaderMask.
+header = 0x38
+name = 0x3c
+# 1000 as a uint64_t.
+ms_scale = 0x48
+# Samples handed out so far, a uint64_t; read_samples derives the block start ms from it.
+sample_position = 0x50
+frame_count = 0x58
+# Set by the info frame readers; MP3Parser_Sync skips that frame and clears it.
+skip_info_frame = 0x5c
+# An MP3SeekTable.
+seek_table_kind = 0x5d
+# Up to 0x5a2 bytes: the 100 Xing entries or the VBRI table.
+seek_table = 0x5e
+audio_bytes = 0x600
+vbri_entries = 0x604
+vbri_entry_bytes = 0x608
+vbri_scale = 0x60c
+vbri_frames_per_entry = 0x610
+has_info_frame = 0x614
+info_frame_offset = 0x618
+gapless_enabled = 0x61c
+gapless_bytes = 0x620
+# gapless_bytes + info_frame_offset (or audio_offset without an info frame); 0x7fffffff unless
+# gapless_enabled and gapless_bytes are both nonzero.
+gapless_end_offset = 0x624
+# -1 until MP3Parser_IndexFrames writes the frame at gapless_end_offset.
+gapless_end_ms = 0x628
+file_size = 0x62c
+opened = 0x630
+bytes = 0x638
+
+[constants]
+MP3Parser_SyncScanBytes = 0x1000
+MP3Parser_FirstBlockBytes = 0x10000
+# Sync, version, layer and rate index.
+MP3Parser_HeaderMask = 0xfffe0c00
+# "ID3" and a zero version byte, big-endian.
+MP3Parser_ID3Tag = 0x49443300
+MP3SeekTable_Xing = 0
+MP3SeekTable_VBRI = 1
+MP3SeekTable_None = 2

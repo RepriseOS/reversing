@@ -1,0 +1,159 @@
+# Audio output hardware: the codec on I2C address 0x4a, the I2S blocks and the DMA channels that
+# feed them. I2SDevice_Construct sets the DMA width to 2 bytes, so every transfer to the I2S FIFO
+# carries 16-bit samples. The I2S transmit fields are fixed values from the same constructor.
+
+[functions]
+# Codec operation +8 (through AudioCodec_SetRateViaOps). Rounds *rate with AudioCodec_RoundRate and
+# writes the matching I2S clock divider to I2S block 0 +0x40 and its copy at 0x22008d90. Turns
+# clock 6 off (0x083617dc), sets its source and divider through 0x0802d088 (source 3, divider 27
+# for 32000 Hz; else source 0, divider 1) and turns it back on. Writes the rate code to codec
+# register 5: 8000 0x1d, 11025 0x1b, 12000 0x19, 16000 0x15, 22050 0x13, 24000 0x11, 32000 and
+# 48000 9, 44100 0xb. Stores the rounded rate in *rate and at 0x089d954c +8. Returns 0.
+AudioCodec_SetRate = { at = 0x080a78e4, c = "int AudioCodec_SetRate(uint32_t *rate)" }
+# 8000 for rates up to 8000; otherwise the nearest step up of 11025, 12000, 16000, 22050, 24000,
+# 32000, 44100 and 48000, capped at 48000.
+AudioCodec_RoundRate = { at = 0x080d9370, c = "uint32_t AudioCodec_RoundRate(uint32_t rate)" }
+# Two-byte I2C write {reg, value} to address 0x4a through I2C0_Write, between 0x0805f66c and
+# 0x0805970c.
+AudioCodec_WriteRegister = { at = 0x080a7a68, c = "void AudioCodec_WriteRegister(uint8_t reg, uint8_t value)" }
+# Reads reg into *out.
+AudioCodec_ReadRegister = { at = 0x0809f234, c = "void AudioCodec_ReadRegister(uint8_t reg, uint16_t *out)" }
+# Reads reg, replaces the bits in mask with value and writes it back.
+AudioCodec_UpdateBits = { at = 0x080ca33c, c = "void AudioCodec_UpdateBits(uint8_t reg, uint32_t mask, uint32_t value)" }
+# Codec operation +4. Mode 1 powers the codec up: clock 6, then a register sequence starting with
+# register 0 = 0x99. Modes 2, 3 and 4 have their own sequences; other modes return 0x13.
+AudioCodec_Init = { at = 0x0809f274, c = "int AudioCodec_Init(uint32_t mode)" }
+# Tail-calls the codec operations table's +8 (AudioCodec_SetRate) with rate and returns its result.
+# Returns 0x11 when no table is installed.
+AudioCodec_SetRateViaOps = { at = 0x080b0640, c = "int AudioCodec_SetRateViaOps(uint32_t *rate)" }
+# The headphone output device's vtable +0x34: AudioCodec_SetRateViaOps(rate). It takes no bit depth.
+# Returns 0, or -1 when AudioCodec_SetRateViaOps returns nonzero.
+AudioOutputDevice_SetFormat = { at = 0x081ea644, c = "int AudioOutputDevice_SetFormat(void *device, uint32_t *rate)" }
+# IRAM. The device steps run when *rate differs from mixer +0x58. The device is the one
+# AudioOutputDevice_Get returns, which can be the dock route. It stops the device and calls its
+# vtable +0x34 (AudioOutputDevice_SetFormat on the headphone device). It stores the rate at +0x58,
+# sets the output queue's ring size for the rate and restarts the device. The ring size step is
+# 0x220071f0: 0x8000 below 22050 Hz, 0x10000 below 32000 Hz and 0x20000 from 32000 Hz up. It
+# rebuilds the queue only when the size changes. Its extra arguments 2 and 16 are unused. Then, on
+# every call, it passes the rate to the 8 mixer voices (0x081176f4 through 0x22003920) and
+# re-applies the effects. Called from Audio_AssignDecodedStream and FUN_082745ac through
+# AudioMixer_SetOutputRate_thunk.
+AudioMixer_SetOutputRate = { at = 0x220076f8, c = "void AudioMixer_SetOutputRate(void *mixer, uint32_t *rate)" }
+AudioMixer_SetOutputRate_thunk = { at = 0x0802d210, c = "void AudioMixer_SetOutputRate_thunk(void *mixer, uint32_t *rate)" }
+
+# IRAM. The register base of I2S block: 1 0x3cd00000, 2 0x3d400000, any other 0x3ca00000.
+I2S_GetBase = { at = 0x22004cc4, c = "uint32_t I2S_GetBase(uint32_t block)" }
+# IRAM. Releases the DMA channel recorded for the block at 0x22008d88/0x22008d8b (0x220087a4). For
+# direction 0 or 1 it then writes base +4 = low | (high << 20) | 0x0b000018. It also writes
+# base +0x40 = the clock divider copy (0x22008d88 +8) and base +0x30 = 0x1000. Returns 0. Its only
+# caller is I2SDevice_Configure, which passes the device's transmit fields. I2SDevice_Construct
+# sets both fields to 1, giving 0x0b100019, and no other code writes them.
+I2S_Configure = { at = 0x220087e8, c = "int I2S_Configure(uint32_t block, uint32_t direction, uint32_t high, uint32_t low)" }
+I2S_Configure_thunk = { at = 0x0802d158, c = "int I2S_Configure_thunk(uint32_t block, uint32_t direction, uint32_t high, uint32_t low)" }
+# IRAM. Sets bits 1 and 2 in base +0x34 (direction 1) or base +8 (direction 0). Returns 0.
+I2S_Start = { at = 0x22008884, c = "int I2S_Start(uint32_t block, uint32_t direction)" }
+I2S_Start_thunk = { at = 0x0802d168, c = "int I2S_Start_thunk(uint32_t block, uint32_t direction)" }
+
+# The I2S device (0x24 bytes): a DmaChannel with the I2S fields after it. Sets block 0, direction
+# 0, and both I2SDevice_transmit_high and _low to 1, sets the DMA width index 1 (2 bytes) and
+# burst index 3, then runs I2SDevice_Configure.
+I2SDevice_Construct = { at = 0x080ed348 }
+# Enables the I2S block (0x220088c0), runs I2S_Configure with the device's block, direction and
+# transmit fields and stores the peripheral id from 0x22008860 at +0x1c. Direction 0 sets the DMA
+# source and destination to (28, id), direction 1 to (id, 28), then runs DmaChannel_Configure. Any
+# other direction returns before the DMA setup. Also reached through 0x080ed288, which sets the
+# direction first; the headphone device constructor 0x081eaaa4 uses it to put its device at +0x2c
+# on direction 1 (receive, id 13).
+I2SDevice_Configure = { at = 0x080ed220 }
+
+# Sets controller 0, channel 0xff, burst index 0 and width index 0. Returns the channel.
+DmaChannel_Construct = { at = 0x080ecff8 }
+# Releases the old channel (0x0802d118) and calls DMA_ConfigureChannel with the ids (capped at 28)
+# and the same width and burst index for source and destination.
+DmaChannel_Configure = { at = 0x080eceb4 }
+# Stores the burst index and tail-calls DmaChannel_Configure.
+DmaChannel_SetBurst = { at = 0x080ecfe8, c = "void DmaChannel_SetBurst(void *channel, uint8_t burst_index)" }
+# Stores the width index and tail-calls DmaChannel_Configure.
+DmaChannel_SetWidth = { at = 0x080ecff0, c = "void DmaChannel_SetWidth(void *channel, uint8_t width_index)" }
+# IRAM. Under a lock (0x22003ff0/0x220042d4 with 20). When *out_controller is 0 it picks a free
+# channel for the two peripheral ids; otherwise it reuses the given controller and channel. Writes
+# 1 to the controller enable register (controller base -0xdc) and the channel's control word: the
+# width indexes through DMA_SourceWidthBits and DMA_DestinationWidthBits, the burst indexes through
+# DMA_SourceBurstBits and DMA_DestinationBurstBits, and bit 31. Returns 0, or 19 when no channel
+# is free or the controller is invalid.
+DMA_ConfigureChannel = { at = 0x22008468, c = "int DMA_ConfigureChannel(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel)" }
+DMA_ConfigureChannel_thunk = { at = 0x0802d120, c = "int DMA_ConfigureChannel_thunk(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel)" }
+# IRAM. Fills the channel's descriptor. It stores the source and destination addresses, mapping
+# peripheral ids through DMA_PeripheralAddresses and clearing bit 31 of memory addresses. Bits 26
+# and 27 of the control word mark the address kinds (0x2200485c). The transfer count is
+# bytes >> destination width, masked to 12 bits. The next descriptor is itself when argument 4 is
+# 0. Ends with DMA_WaitChannel(controller, channel) and returns its result.
+DMA_PrepareTransfer = { at = 0x2200491c }
+# IRAM. (controller, channel). With an event in DMA_ChannelEvents it waits on it through the kernel
+# wait Semaphore_Wait also uses (0x0802cfd0) and returns 0. Without one it returns 0x11.
+DMA_WaitChannel = { at = 0x22008734, c = "int DMA_WaitChannel(uint32_t controller, int32_t channel)" }
+# IRAM. (controller). For each of the 8 channels with a bit in the controller's status word
+# (base +4) it signals the channel's DMA_ChannelEvents entry (Event_Signal) and writes the bit to
+# base +8. Controller 1 is 0x38200000 (entry 0x22002828), controller 2 is 0x39900000 (entry
+# 0x22002830). 0x0804d4dc installs the entries for DMA_Interrupt1 and DMA_Interrupt2.
+DMA_HandleInterrupt = { at = 0x220027cc }
+
+# (device, bytes, buffer). Stores the transfer in the DmaChannel. The first transfer starts
+# through 0x22008710. Later ones go through 0x220081bc, which runs DMA_PrepareTransfer and so
+# waits in DMA_WaitChannel. MeCCAIOTask_Run passes 0x1000 bytes.
+I2SDevice_QueueTransfer = { at = 0x080ed294, c = "void I2SDevice_QueueTransfer(void *device, uint32_t bytes, void *buffer)" }
+# (device, bytes, buffer). Sets up the transfer (0x080ecf88) and starts the block with I2S_Start.
+I2SDevice_StartTransfer = { at = 0x080ed2c4, c = "void I2SDevice_StartTransfer(void *device, uint32_t bytes, void *buffer)" }
+
+# The headphone output device (vtable 0x08997e24). Builds the receive I2SDevice at +0x2c
+# (direction 1) and the transmit one at +0x30, plus two 0x1000-byte capture buffers. It spawns
+# "MeCCAIOTask" (MeCCAIOTask_Entry, 0x8000 stack bytes, level 10).
+AudioOutputDevice_Construct = { at = 0x081eaaa4, c = "void *AudioOutputDevice_Construct(void *device)" }
+# Vtable +4: stores the capture callback at AudioOutputDevice_capture_callback. Returns 0.
+AudioOutputDevice_SetCaptureCallback = { at = 0x081ea6d8, c = "int AudioOutputDevice_SetCaptureCallback(void *device, void *callback)" }
+# Vtable +8: stores the fill callback at AudioOutputDevice_fill_callback. The IRAM code at
+# 0x220075d0 and 0x22007f38 installs Audio_FillOutputBuffer. Returns 0.
+AudioOutputDevice_SetFillCallback = { at = 0x081ea6e4, c = "int AudioOutputDevice_SetFillCallback(void *device, void *callback)" }
+# Gets the device from 0x081ea5ac and runs MeCCAIOTask_Run.
+MeCCAIOTask_Entry = { at = 0x0806b958 }
+# The output loop. It sets the codec to 44100 Hz and configures both I2S devices. For playback
+# (AudioOutputDevice_capture zero) each pass calls AudioOutputDevice_fill_callback(0x400, &buffer)
+# and hands the 0x1000-byte buffer to I2SDevice_QueueTransfer. The queue call waits for the DMA
+# channel, so the loop runs once per 0x400 frames played (23.2 ms at 44100 Hz). In capture mode it
+# alternates the capture buffers on the receive device and calls the capture callback.
+MeCCAIOTask_Run = { at = 0x081ea8a4 }
+
+[data]
+# Event per DMA channel: 8 words for controller 1, then 8 for controller 2.
+DMA_ChannelEvents = { at = 0x2200af3c, c = "uint32_t DMA_ChannelEvents[16]" }
+# Word per width index 0, 1, 2: 1, 2 and 4 bytes.
+DMA_SourceWidthBits = { at = 0x22008b18, c = "const uint32_t DMA_SourceWidthBits[3]" }
+# Word per width index 0, 1, 2: 1, 2 and 4 bytes.
+DMA_DestinationWidthBits = { at = 0x22008b24, c = "const uint32_t DMA_DestinationWidthBits[3]" }
+DMA_SourceBurstBits = { at = 0x22008b30, c = "const uint32_t DMA_SourceBurstBits[13]" }
+DMA_DestinationBurstBits = { at = 0x22008b64, c = "const uint32_t DMA_DestinationBurstBits[13]" }
+# FIFO address by peripheral id 0..28; id 12 is I2S block 0's transmit FIFO (0x3ca00010), id 13
+# its receive FIFO (0x3ca00038). Id 28 is 0, the memory side.
+DMA_PeripheralAddresses = { at = 0x22008b98, c = "const uint32_t DMA_PeripheralAddresses[29]" }
+
+[offsets.DmaChannel]
+source = 0x0
+destination = 0x4
+burst_index = 0xd
+width_index = 0xe
+controller = 0xf
+channel = 0x10
+
+[offsets.I2SDevice]
+peripheral = 0x1c
+block = 0x1d
+direction = 0x1e
+# I2S_Configure's high and low transmit fields.
+transmit_high = 0x1f
+transmit_low = 0x20
+
+[constants]
+DMA_Interrupt1 = 16
+DMA_Interrupt2 = 17
+# 7-bit address; I2C0_Write shifts it left by 1.
+AudioCodec_I2CAddress = 0x4a

@@ -1,0 +1,218 @@
+# eApp audio: the Audio host module, sounds and the mixer bridge.
+
+[functions]
+# SoundEffect: PCM samples mixed by the IRAM mixer. Create returns a handle (-1 when full) with
+# 44100 Hz, one channel, 16 bits, volume 0x7fff, speed 1000 and play count 1; the setters answer 1
+# on success. Speed is 500..2000 per mille, pan -0x7fff..0x7fff, play count 0 loops. Lead-in and
+# tail are silences before the sound and before the chained next sound; SetMusicDuck lowers the
+# mixer level to level over milliseconds while the sound plays. States are GameSoundState_*.
+# Play attaches a mixer voice and sets state to Playing on the sound and its whole next chain, so a
+# SetState(Playing) before Play changes nothing; the voice renders only while the state is Playing,
+# stops at Stopped and outputs nothing for other values. Play calls the tone queue System_QueueTone
+# with 500 and 2 when flags has GameSoundFlags_QueueTone, and voice setup holds the audio clock only
+# when flags is 0. Play, voice setup and render do not read flag_c; what does is unverified.
+# GetSpeedScale answers 1000 and GetZero 0; Unused calls an empty mixer method and only answers 1
+# for a live handle, 0 otherwise.
+GameSound_Create = { at = 0x082c03b8, c = "int GameSound_Create(void)" } # SoundEffect 0
+GameSound_Destroy = { at = 0x082c0470, c = "int GameSound_Destroy(int sound)" } # SoundEffect 1
+GameSound_Play = { at = 0x082c08b4, c = "int GameSound_Play(int sound)" } # SoundEffect 2
+GameSound_Pause = { at = 0x082c0870, c = "int GameSound_Pause(int sound)" } # SoundEffect 3
+GameSound_Resume = { at = 0x082c0900, c = "int GameSound_Resume(int sound)" } # SoundEffect 4
+GameSound_Stop = { at = 0x082c0d9c, c = "int GameSound_Stop(int sound)" } # SoundEffect 5
+GameSound_Unused = { at = 0x082c0de0, c = "int GameSound_Unused(int sound)" } # SoundEffect 6
+GameSound_SetData = { at = 0x082c09c4, c = "int GameSound_SetData(int sound, const void *samples)" } # SoundEffect 7
+GameSound_SetByteCount = { at = 0x082c0a08, c = "int GameSound_SetByteCount(int sound, uint32_t byte_count)" } # SoundEffect 8
+GameSound_SetFlagC = { at = 0x082c0984, c = "int GameSound_SetFlagC(int sound, uint8_t value)" } # SoundEffect 9
+GameSound_SetSampleRate = { at = 0x082c0d1c, c = "int GameSound_SetSampleRate(int sound, uint32_t hertz)" } # SoundEffect 10
+GameSound_SetChannels = { at = 0x082c0bdc, c = "int GameSound_SetChannels(int sound, uint32_t channels)" } # SoundEffect 11
+GameSound_SetBitsPerSample = { at = 0x082c0944, c = "int GameSound_SetBitsPerSample(int sound, uint32_t bits)" } # SoundEffect 12
+GameSound_SetVolume = { at = 0x082c0d5c, c = "int GameSound_SetVolume(int sound, uint32_t volume)" } # SoundEffect 13
+GameSound_SetPan = { at = 0x082c0c1c, c = "int GameSound_SetPan(int sound, int32_t pan)" } # SoundEffect 14
+GameSound_SetSpeed = { at = 0x082c0c5c, c = "int GameSound_SetSpeed(int sound, uint32_t speed)" } # SoundEffect 15
+GameSound_SetPlayCount = { at = 0x082c0a88, c = "int GameSound_SetPlayCount(int sound, uint32_t count)" } # SoundEffect 16
+GameSound_SetState = { at = 0x082c0ac8, c = "int GameSound_SetState(int sound, uint8_t state)" } # SoundEffect 17
+GameSound_SetFlags = { at = 0x082c0a48, c = "int GameSound_SetFlags(int sound, uint8_t flags)" } # SoundEffect 18
+GameSound_SetTailMilliseconds = { at = 0x082c0c9c, c = "int GameSound_SetTailMilliseconds(int sound, uint32_t milliseconds)" } # SoundEffect 19
+GameSound_SetLeadInMilliseconds = { at = 0x082c0cdc, c = "int GameSound_SetLeadInMilliseconds(int sound, uint32_t milliseconds)" } # SoundEffect 20
+GameSound_SetNext = { at = 0x082c0b88, c = "int GameSound_SetNext(int sound, int next_sound)" } # SoundEffect 21
+GameSound_SetMusicDuck = { at = 0x082c0b40, c = "int GameSound_SetMusicDuck(int sound, uint32_t level, uint32_t milliseconds)" } # SoundEffect 22
+GameSound_GetData = { at = 0x082c0578, c = "const void *GameSound_GetData(int sound)" } # SoundEffect 23
+GameSound_GetByteCount = { at = 0x082c05ac, c = "uint32_t GameSound_GetByteCount(int sound)" } # SoundEffect 24
+GameSound_GetFlagC = { at = 0x082c0544, c = "uint8_t GameSound_GetFlagC(int sound)" } # SoundEffect 25
+GameSound_GetSampleRate = { at = 0x082c07c4, c = "uint32_t GameSound_GetSampleRate(int sound)" } # SoundEffect 26
+GameSound_GetChannels = { at = 0x082c06c0, c = "uint32_t GameSound_GetChannels(int sound)" } # SoundEffect 27
+GameSound_GetBitsPerSample = { at = 0x082c04d4, c = "uint32_t GameSound_GetBitsPerSample(int sound)" } # SoundEffect 28
+GameSound_GetVolume = { at = 0x082c07f8, c = "uint32_t GameSound_GetVolume(int sound)" } # SoundEffect 29
+GameSound_GetSpeed = { at = 0x082c0728, c = "uint32_t GameSound_GetSpeed(int sound)" } # SoundEffect 30
+GameSound_GetPlayCount = { at = 0x082c061c, c = "uint32_t GameSound_GetPlayCount(int sound)" } # SoundEffect 31
+GameSound_GetPan = { at = 0x082c06f4, c = "int32_t GameSound_GetPan(int sound)" } # SoundEffect 32
+GameSound_GetSpeedScale = { at = 0x082c04cc, c = "uint32_t GameSound_GetSpeedScale(void)" } # SoundEffect 33
+GameSound_GetZero = { at = 0x082c04c4, c = "uint32_t GameSound_GetZero(void)" } # SoundEffect 34
+GameSound_GetState = { at = 0x082c0650, c = "int GameSound_GetState(int sound)" } # SoundEffect 35
+GameSound_GetFlags = { at = 0x082c05e0, c = "int GameSound_GetFlags(int sound)" } # SoundEffect 36
+GameSound_GetTailMilliseconds = { at = 0x082c075c, c = "uint32_t GameSound_GetTailMilliseconds(int sound)" } # SoundEffect 37
+GameSound_GetLeadInMilliseconds = { at = 0x082c0790, c = "uint32_t GameSound_GetLeadInMilliseconds(int sound)" } # SoundEffect 38
+GameSound_GetVoicePosition = { at = 0x082c0508, c = "uint32_t GameSound_GetVoicePosition(int sound)" } # SoundEffect 39
+GameSound_GetNext = { at = 0x082c068c, c = "int GameSound_GetNext(int sound)" } # SoundEffect 40
+GameSound_IsPlaying = { at = 0x082c082c, c = "int GameSound_IsPlaying(int sound)" } # SoundEffect 41
+# Audio: the music player. Setters post a games-service event that the dispatcher applies on the
+# UI task; while events are queued the bridge predicts the playback state (GamePlaybackState_*),
+# the entry count and the last volume payload, and GetPlaybackState and GetEntryCount read that
+# prediction, while GetCurrentIndex, GetPosition and the Is* queries read the player directly and
+# lag a queued command. Repeat modes GameRepeatMode_*, orders GamePlaybackOrder_* (3 asks the
+# preference), speed 500..2000, gain -32767..32767, volume 0..GameAudio_VolumeMax; positions are
+# milliseconds. SetEQMenuIndex keeps the index, SetEQMenuIndexTemporary restores the old one when
+# the game ends; the scan functions are the press-and-hold fast forward and rewind.
+# SetShuffleOrderBuilt writes MediaListFlags_ShuffleOrderBuilt (0 reshuffles at the next wrap),
+# SetItemStartPosition tells the audio source where to start item index the next time it starts,
+# IsPlayingOnTheGo says the playback list is the On-The-Go playlist, and
+# IsPlaybackListUnrestricted is 1 unless the list carries MediaListOrderFlags_Restricted.
+# GetMixerLevel and SetMixerLevel are the music level the duck restores. GetVersion writes 4 and 1.
+# RequestPowerHold calls TaskMessage_PostBegin(6, 0), then TaskMessage_PostEndAfter(6, 10000).
+GameAudio_GetRepeatMode = { at = 0x082bd5b4, c = "uint32_t GameAudio_GetRepeatMode(void)" } # Audio 0
+GameAudio_SetRepeatMode = { at = 0x082bd828, c = "void GameAudio_SetRepeatMode(uint8_t mode)" } # Audio 1
+GameAudio_GetPlaybackOrder = { at = 0x082bd5c4, c = "uint32_t GameAudio_GetPlaybackOrder(void)" } # Audio 2
+GameAudio_SetPlaybackOrder = { at = 0x082bd840, c = "void GameAudio_SetPlaybackOrder(uint8_t order)" } # Audio 3
+GameAudio_RefreshCurrentEntry = { at = 0x082bd708, c = "void GameAudio_RefreshCurrentEntry(void)" } # Audio 4
+GameAudio_SetShuffleOrderBuilt = { at = 0x082bd758, c = "void GameAudio_SetShuffleOrderBuilt(uint8_t built)" } # Audio 5
+GameAudio_SetEQMenuIndexTemporary = { at = 0x082bd7ac, c = "void GameAudio_SetEQMenuIndexTemporary(uint32_t index)" } # Audio 6
+GameAudio_SetEQMenuIndex = { at = 0x082bd7d4, c = "void GameAudio_SetEQMenuIndex(uint32_t index)" } # Audio 7
+GameAudio_GetEQMenuIndex = { at = 0x082bd574, c = "uint32_t GameAudio_GetEQMenuIndex(void)" } # Audio 8
+GameAudio_SetSpeed = { at = 0x082bd810, c = "int GameAudio_SetSpeed(int speed)" } # Audio 9
+GameAudio_GetSpeed = { at = 0x082bd594, c = "int GameAudio_GetSpeed(void)" } # Audio 10
+GameAudio_SetGain = { at = 0x082bd7f8, c = "void GameAudio_SetGain(int32_t gain)" } # Audio 11
+GameAudio_GetGain = { at = 0x082bd584, c = "int32_t GameAudio_GetGain(void)" } # Audio 12
+GameAudio_InitPlaybackList = { at = 0x082bd6a0, c = "void GameAudio_InitPlaybackList(uint8_t shuffle, uint8_t repeat)" } # Audio 13
+# InitPlaybackList reaches MediaPlayer_InitializePlaybackList on the UI task. AppendMediaSelection
+# with use_record 0 copies the UTF-8 path string; on the UI task GameAudio_ApplyMediaSelection
+# creates a new 'FILE' record for that file (GameAudio_AddFile; a leading '/' is skipped), with no
+# library lookup, and stores the last argument at record +0x5c, the duration
+# MediaItem_GetDurationMs reads. With use_record set it takes a record pointer. Either way the item
+# goes to player vtable +0x120. GetItemHandleAtIndex answers a Metadata Track handle
+# (GameMetadata_Track*, TrackDestroy frees it).
+# GameAudioBridge_playback_changed decides what happens to the game's list at game end:
+# GameAudio_RestorePlayerSettings resets the player list (MediaPlayer_ResetPlaybackList) only when
+# it is 1. SnapshotPlayerSettings clears it at launch; the Apply handlers of InitPlaybackList,
+# AppendMediaSelection, RemoveEntryAtIndex and ClearPlaybackList set it to 1, and
+# SetPlaybackChanged stores its argument. The events run in queue order, so SetPlaybackChanged(0)
+# after the last list change keeps the game's list in the player after the game.
+GameAudio_AppendMediaSelection = { at = 0x082bd4a4, c = "void GameAudio_AppendMediaSelection(const char *path, void *record, uint8_t use_record, uint32_t duration_ms)" } # Audio 14
+GameAudio_RemoveEntryAtIndex = { at = 0x082bd6d0, c = "void GameAudio_RemoveEntryAtIndex(uint32_t index)" } # Audio 15
+GameAudio_ClearPlaybackList = { at = 0x082bd4d4, c = "void GameAudio_ClearPlaybackList(void)" } # Audio 16
+GameAudio_SetPlaybackChanged = { at = 0x082bd4e4, c = "void GameAudio_SetPlaybackChanged(uint8_t changed)" } # Audio 17
+GameAudio_PlayIndex = { at = 0x082bd644, c = "void GameAudio_PlayIndex(uint32_t index, uint8_t flag, uint32_t option)" } # Audio 18
+GameAudio_Stop = { at = 0x082bd888, c = "void GameAudio_Stop(void)" } # Audio 19
+GameAudio_TogglePlayPause = { at = 0x082bd8c8, c = "void GameAudio_TogglePlayPause(uint8_t wait)" } # Audio 20
+GameAudio_StartScanForward = { at = 0x082bd868, c = "void GameAudio_StartScanForward(void)" } # Audio 21
+GameAudio_StartScanBackward = { at = 0x082bd878, c = "void GameAudio_StartScanBackward(void)" } # Audio 22
+GameAudio_StopScan = { at = 0x082bd898, c = "void GameAudio_StopScan(void)" } # Audio 23
+GameAudio_Seek = { at = 0x082bd728, c = "void GameAudio_Seek(uint32_t milliseconds)" } # Audio 24
+GameAudio_SetItemStartPosition = { at = 0x082bd78c, c = "void GameAudio_SetItemStartPosition(uint32_t index, uint32_t position_ms)" } # Audio 25
+GameAudio_NextTrack = { at = 0x082bd634, c = "void GameAudio_NextTrack(void)" } # Audio 26
+GameAudio_PreviousTrack = { at = 0x082bd6c0, c = "void GameAudio_PreviousTrack(void)" } # Audio 27
+GameAudio_GetCurrentIndex = { at = 0x082bd4fc, c = "uint32_t GameAudio_GetCurrentIndex(void)" } # Audio 28
+GameAudio_GetEntryCount = { at = 0x082bd8e0, c = "uint32_t GameAudio_GetEntryCount(void)" } # Audio 29
+GameAudio_GetItemHandleAtIndex = { at = 0x082bd51c, c = "int32_t GameAudio_GetItemHandleAtIndex(uint32_t index)" } # Audio 30
+GameAudio_GetPosition = { at = 0x082bd8a8, c = "uint32_t GameAudio_GetPosition(void)" } # Audio 31
+GameAudio_GetRemainingPosition = { at = 0x082bd8b8, c = "uint32_t GameAudio_GetRemainingPosition(void)" } # Audio 32
+GameAudio_GetPlaybackState = { at = 0x082bd5a4, c = "uint8_t GameAudio_GetPlaybackState(void)" } # Audio 33
+GameAudio_IsPlaying = { at = 0x082bd614, c = "int GameAudio_IsPlaying(void)" } # Audio 34
+GameAudio_IsPaused = { at = 0x082bd604, c = "int GameAudio_IsPaused(void)" } # Audio 35
+GameAudio_IsStopped = { at = 0x082bd624, c = "int GameAudio_IsStopped(void)" } # Audio 36
+GameAudio_IsScanningForward = { at = 0x082bd5d4, c = "int GameAudio_IsScanningForward(void)" } # Audio 37
+GameAudio_IsScanningBackward = { at = 0x082bd5f4, c = "int GameAudio_IsScanningBackward(void)" } # Audio 38
+GameAudio_IsScanning = { at = 0x082bd5e4, c = "int GameAudio_IsScanning(void)" } # Audio 39
+GameAudio_IsShuffleEnabled = { at = 0x082bd858, c = "int GameAudio_IsShuffleEnabled(void)" } # Audio 40
+GameAudio_IsRepeatOne = { at = 0x082bd6f8, c = "int GameAudio_IsRepeatOne(void)" } # Audio 41
+GameAudio_IsRepeatAll = { at = 0x082bd6e8, c = "int GameAudio_IsRepeatAll(void)" } # Audio 42
+GameAudio_IsPlaybackOrderReversed = { at = 0x082bd718, c = "int GameAudio_IsPlaybackOrderReversed(void)" } # Audio 43
+GameAudio_IsPlayingOnTheGo = { at = 0x082bd66c, c = "uint8_t GameAudio_IsPlayingOnTheGo(void)" } # Audio 44
+GameAudio_IsPlaybackListUnrestricted = { at = 0x082bd494, c = "uint8_t GameAudio_IsPlaybackListUnrestricted(void)" } # Audio 45
+GameAudio_HasPlaybackList = { at = 0x082bd8f0, c = "int GameAudio_HasPlaybackList(void)" } # Audio 46
+GameAudio_GetVolume = { at = 0x082bd50c, c = "uint32_t GameAudio_GetVolume(void)" } # Audio 47
+GameAudio_GetVolumeLimit = { at = 0x082bd534, c = "uint32_t GameAudio_GetVolumeLimit(void)" } # Audio 48
+GameAudio_SetVolume = { at = 0x082bd740, c = "void GameAudio_SetVolume(uint32_t volume)" } # Audio 49
+GameAudio_GetMixerLevel = { at = 0x082bd564, c = "uint32_t GameAudio_GetMixerLevel(void)" } # Audio 50
+GameAudio_SetMixerLevel = { at = 0x082bd770, c = "void GameAudio_SetMixerLevel(uint32_t level)" } # Audio 51
+GameAudio_GetVersion = { at = 0x082bd544, c = "void GameAudio_GetVersion(uint16_t out_version[2])" } # Audio 52
+GameAudio_RequestPowerHold = { at = 0x082bd67c, c = "void GameAudio_RequestPowerHold(void)" } # Audio 53
+GameAudio_GetCachedSpeed = { at = 0x0817f7ec, c = "int GameAudio_GetCachedSpeed(void *bridge)" }
+GameAudio_QueuePreviousTrack = { at = 0x0817f528, c = "void GameAudio_QueuePreviousTrack(void *bridge)" }
+GameAudio_ReadPlayingOnTheGo = { at = 0x0817eb70, c = "uint8_t GameAudio_ReadPlayingOnTheGo(void *bridge)" }
+GameAudio_ReadPlaybackListUnrestricted = { at = 0x0817f054, c = "uint8_t GameAudio_ReadPlaybackListUnrestricted(void *bridge)" }
+GameAudio_ReadMixerLevel = { at = 0x0817f09c, c = "uint32_t GameAudio_ReadMixerLevel(void)" }
+# The bridge's launch and game-end steps and the UI-task handlers of the list commands (events
+# 0x6600000d, 0x66000014, 0x66000015, 0x66000017, 0x66000018 in FUN_080f5d94). Snapshot keeps
+# repeat, order and EQ and clears GameAudioBridge_playback_changed; Restore puts them back and runs
+# MediaPlayer_ResetPlaybackList when playback_changed is 1.
+GameAudio_SnapshotPlayerSettings = { at = 0x0817f43c, c = "int GameAudio_SnapshotPlayerSettings(void *bridge)" }
+GameAudio_RestorePlayerSettings = { at = 0x0817f6f8, c = "void GameAudio_RestorePlayerSettings(void *bridge)" }
+GameAudio_ApplyInitPlaybackList = { at = 0x0817f380, c = "void GameAudio_ApplyInitPlaybackList(void *bridge, uint32_t shuffle, uint32_t repeat)" }
+GameAudio_ApplyMediaSelection = { at = 0x0817ef2c, c = "void GameAudio_ApplyMediaSelection(void *bridge, void *owned_path, void *record, uint8_t use_record, uint32_t duration_ms)" }
+GameAudio_ApplyRemoveEntryAtIndex = { at = 0x0817f190, c = "void GameAudio_ApplyRemoveEntryAtIndex(void *bridge, uint32_t index)" }
+GameAudio_ApplyClearPlaybackList = { at = 0x0817f14c, c = "void GameAudio_ApplyClearPlaybackList(void *bridge)" }
+GameAudio_ApplyPlaybackChanged = { at = 0x0817f3dc, c = "void GameAudio_ApplyPlaybackChanged(void *bridge, uint8_t changed)" }
+# Returns the static GameAudioBridge, built once by GameAudio_InitMediaPlayerBridge.
+GameAudio_GetBridge = { at = 0x0817ee4c, c = "void *GameAudio_GetBridge(void)" }
+GameAudio_InitMediaPlayerBridge = { at = 0x0817f9f8 }
+AudioMixer_GetMusicLevel = { at = 0x081a6b78, c = "uint32_t AudioMixer_GetMusicLevel(void)" }
+
+# The media player bridge the GameAudio entries share (GameAudio_GetBridge).
+[offsets.GameAudioBridge]
+player = 0x0
+playback_changed = 0xd
+
+# A SoundEffect object (GameSound_* handles index a table of these).
+[offsets.GameSound]
+data = 0x4
+byte_count = 0x8
+flag_c = 0xc
+sample_rate = 0x10
+channels = 0x14
+bits_per_sample = 0x18
+volume = 0x1c
+speed = 0x20
+pan = 0x24
+lead_in_ms = 0x28
+tail_ms = 0x2c
+gain = 0x30
+voice = 0x34
+play_count = 0x38
+state = 0x3d
+flags = 0x3e
+next = 0x40
+duck_level = 0x44
+duck_ms = 0x48
+attached = 0x4c
+bytes = 0x50
+
+[constants]
+# GameSound limits: volume and gain 0..VolumeMax, pan -PanMax..PanMax, speed per mille, the
+# sample rates the voice accepts (AudioMixer_SetVoiceFormat), and the mixer's voice count.
+GameSound_VolumeMax = 0x7fff
+GameSound_PanMax = 0x7fff
+GameSound_SpeedMin = 500
+GameSound_SpeedMax = 2000
+GameSound_SampleRateMin = 8000
+GameSound_SampleRateMax = 48000
+AudioMixer_VoiceCount = 8
+# GameSound_flags bit that makes GameSound_Play queue a tone (System_QueueTone); other bits
+# unverified.
+GameSoundFlags_QueueTone = 0x2
+# GameSound_state.
+GameSoundState_Playing = 1
+GameSoundState_Paused = 2
+GameSoundState_Stopped = 3
+# GameAudio_GetPlaybackState.
+GamePlaybackState_Stopped = 0
+GamePlaybackState_Playing = 1
+GamePlaybackState_Paused = 2
+# GameAudio_SetRepeatMode and GetRepeatMode (the player stores One and All swapped).
+GameRepeatMode_Off = 0
+GameRepeatMode_One = 1
+GameRepeatMode_All = 2
+# GameAudio_SetPlaybackOrder and GetPlaybackOrder.
+GamePlaybackOrder_Off = 0
+GamePlaybackOrder_Songs = 1
+GamePlaybackOrder_Albums = 2
+GameAudio_VolumeMax = 0xff

@@ -1,0 +1,134 @@
+# HFS+ driver: the HfsVolume file system object, its catalog and extents B-trees, their node
+# caches and the catalog hint cache.
+
+[functions]
+# HfsVolume_open_method, called by FileHandle_OpenNative. Resolves the parent directory with
+# HfsVolume_ResolveParent, looks the name up in the catalog again (Catalog_Lookup) and builds a file
+# object (0x108 bytes) from the catalog record's fork. Stores a new handle id in out_descriptor and
+# the file size. Returns 0, 7 when the name is missing, or another native status.
+HfsVolume_Open = { at = 0x081b50f4, c = "int HfsVolume_Open(void *volume, struct NativeString *path, int read_only, int *out_descriptor, uint32_t *out_size)" }
+# FileVolume_Construct's file system for kind 1 (0x428 bytes): stores the FileVolume at +4, 1 in
+# +9 (FileHandle_Open copies it into the handle's buffered byte), builds the inner volume at +0x10
+# (0x08157a68) and the descriptor map at HfsVolume_handles.
+HfsVolume_Construct = { at = 0x081b5698 }
+# HfsVolume_read_method, which FileHandle_Read calls under FileVolume_lock: the fork of descriptor
+# from HfsVolume_handles, then HfsFork_ReadSectors from position / 0x200 for (bytes + 0x1ff) /
+# 0x200 sectors straight into buffer; *out_count is the sectors read x 0x200. 3 for an unknown
+# descriptor. It has no seek; FileHandle passes the position.
+HfsVolume_Read = { at = 0x081b54f4 }
+# HfsVolume_write_method: the same through HfsFork_WriteSectors.
+HfsVolume_Write = { at = 0x081b5638 }
+# HfsVolume_close_method: calls vtable +0x2c with descriptor, erases it from HfsVolume_handles and
+# deletes its fork. 3 for an unknown descriptor.
+HfsVolume_Close = { at = 0x081b527c }
+# HfsVolume_unmount_method, the method FileVolume_DrainAndFlush calls: while HfsVolume_mounted calls
+# 0x0813f58c, 0x08157944 on +0x10 unless the FileVolume's byte +0x18 is 1, 0x0803e2ec on +0x3a4,
+# and deletes the objects at +0x3d8, +0x3dc and +0x3e0. It leaves HfsVolume_mounted set.
+HfsVolume_Unmount = { at = 0x081b54c0 }
+# HfsVolume_mount_method: does nothing while mounted (+8); otherwise mounts with Hfs_MountVolume and
+# sets +8. Returns 0, or 0x10 when the mount fails.
+HfsVolume_Mount = { at = 0x081b532c, c = "int HfsVolume_Mount(void *volume)" }
+# Walks path one component at a time from the root folder (CNID 2): each component, the last one
+# included, is a Catalog_Lookup of the parent CNID and the name, whose record gives the next CNID.
+# Stores the last component's parent CNID and the last component; 7 when a component is missing.
+# An open therefore costs one lookup per component plus one. Nothing caches the result.
+HfsVolume_ResolveParent = { at = 0x081b4d30, c = "int HfsVolume_ResolveParent(void *volume, struct NativeString *path, uint32_t *out_parent_id, struct NativePath *out_name)" }
+# Takes HfsVolume + 0x10. Opens the extents (file id 3) and catalog (4) B-tree files and the
+# allocation file (6), opens
+# both B-trees (HfsBTreeFile_Open) and creates the catalog hint cache: an MruCache of 16 4-byte
+# hints keyed by parent CNID (Hfs_HintCacheCount_word).
+Hfs_MountVolume = { at = 0x08157760 }
+# A B-tree file object (0x178 bytes) for file id with its node cache (HfsBTreeFile_CreateNodeCache).
+HfsBTreeFile_Construct = { at = 0x081b5c90 }
+# The B-tree file's node cache: an MruCache of node-sized buffers, 16 for the catalog and 8 for the
+# extents B-tree (HfsBTreeFile_CatalogNodeCount_word, HfsBTreeFile_ExtentsNodeCount_word), separate
+# from the FAT sector cache.
+HfsBTreeFile_CreateNodeCache = { at = 0x081b5b28 }
+# BTree_Open with the key compare routine for the file's id and the block callbacks
+# HfsBTreeFile_GetBlock and HfsBTreeFile_ReleaseBlock.
+HfsBTreeFile_Open = { at = 0x081b5c2c }
+# GetBlock for a node: the buffer of node from the node cache (MruCache_FindOrReplace). A miss
+# takes the least recently used buffer and reads the node through the file's extents. file_ref is
+# HfsBTreeFile + 0x90; its +8 is the file.
+HfsBTreeFile_GetBlock = { at = 0x081b58a4, c = "int HfsBTreeFile_GetBlock(void *file_ref, uint32_t node, uint32_t options, void *block)" }
+# ReleaseBlock. options bits 0 and 1 write the node at once through a copy in the least recently
+# used entry, re-keyed 0xffffffff. That entry moves to the front, so later lookups miss the nodes
+# behind it. Bit 2 drops the node (MruCache_Drop).
+HfsBTreeFile_ReleaseBlock = { at = 0x081b5a10, c = "int HfsBTreeFile_ReleaseBlock(void *file_ref, void *block, uint32_t options)" }
+# The fork object HfsVolume_Open and the B-tree files read (0x108 bytes): the HfsVolume at
+# HfsFork_volume, the inner volume at +8, the record's 8 extents copied to +0x3c, and a run table
+# of {start sector, sector count} at HfsFork_runs.
+HfsFork_Construct = { at = 0x0812c428 }
+# HfsFork_TransferSectors with read 1.
+HfsFork_ReadSectors = { at = 0x0812bf78 }
+# HfsFork_TransferSectors with read 0; 0x15 while byte +0xf9 (read-only, from HfsFork_Construct) is
+# set.
+HfsFork_WriteSectors = { at = 0x0812c0ec }
+# Skips runs up to the first sector, then moves each run straight between buffer and the device
+# through FileVolume_ReadSectors or FileVolume_WriteSectors of the HfsVolume's FileVolume. It
+# takes no lock and has no sector cache; FileVolume_lock is the only file-system lock on an HFS+
+# volume. Returns 0, 5 past the last run, or the device status.
+HfsFork_TransferSectors = { at = 0x0812c2bc }
+
+# Apple's B-tree manager. Open reads the header node and stores the callbacks; GetNode and
+# ReleaseNode go through the GetBlock (+0x3c) and ReleaseBlock (+0x40) callbacks of the control
+# block.
+BTree_Open = { at = 0x080369d4 }
+# Tries the iterator's hint node, then the hint node argument; each is used only when it is a
+# leaf holding the key. Otherwise descends from the root. Returns 0 when found, 0x20 when missing,
+# or another error.
+BTree_SearchRecord = { at = 0x08036e70 }
+BTree_GetNode = { at = 0x08048eb4, c = "int BTree_GetNode(void *control, uint32_t node, void *out_node)" }
+BTree_ReleaseNode = { at = 0x0805971c, c = "int BTree_ReleaseNode(void *control, void *node)" }
+# Looks up parent CNID and name in the catalog B-tree (HFS or HFS+) with BTree_SearchRecord. The
+# search tries *hint_node (HfsVolume + 0x3e8, the last found node), then, with a name, the node the
+# hint cache holds for the parent, then descends from the root. The found node goes back into
+# *hint_node and into the hint cache for that parent (MruCache_Set). name_length 0 means strlen.
+Catalog_Lookup = { at = 0x0804671c, c = "int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node)" }
+
+# Fixed-size most recently used list: count entries of 0x14 header bytes plus value_bytes, keyed
+# by a word. Find moves a hit to the front; FindOrReplace also takes the least recently used entry
+# for a miss and gives it the key. Key 0xffffffff marks an unused entry and ends the search.
+MruCache_Create = { at = 0x0804d2a4, c = "int MruCache_Create(uint32_t value_bytes, uint32_t count, void **out_cache)" }
+# 0 with the value of key, or -123.
+MruCache_Find = { at = 0x08048998, c = "int MruCache_Find(uint32_t key, void *cache, void **out_value)" }
+# 0 on a hit, -123 when the least recently used entry was taken for key.
+MruCache_FindOrReplace = { at = 0x08062abc, c = "int MruCache_FindOrReplace(uint32_t key, void *cache, void **out_value)" }
+MruCache_MoveToFront = { at = 0x0804dcb0, c = "void MruCache_MoveToFront(void *cache, void *entry)" }
+# Sets the entry's key to 0xffffffff and moves it to the tail.
+MruCache_Drop = { at = 0x0804ea6c, c = "void MruCache_Drop(void *cache, void *entry)" }
+MruCache_Set = { at = 0x0804e260, c = "void MruCache_Set(void *cache, uint32_t key, const void *value)" }
+
+[data]
+HfsVolume_vtable = { at = 0x0899488c, c = "void *const HfsVolume_vtable[]" }
+
+[sites]
+# moveq r1,#16 and movne r1,#8: the node counts HfsBTreeFile_CreateNodeCache passes to
+# MruCache_Create for the catalog and the extents B-tree.
+HfsBTreeFile_CatalogNodeCount_word = { at = 0x081b5b40, kind = "word", in = "HfsBTreeFile_CreateNodeCache+0x18" }
+HfsBTreeFile_ExtentsNodeCount_word = { at = 0x081b5b3c, kind = "word", in = "HfsBTreeFile_CreateNodeCache+0x14" }
+# mov r1,#16: the catalog hint cache's entry count.
+Hfs_HintCacheCount_word = { at = 0x08157878, kind = "word", in = "Hfs_MountVolume+0x118" }
+# HfsVolume_vtable + HfsVolume_mount_method.
+HfsVolume_Mount_slot = { at = 0x089948d4, kind = "slot" }
+# HfsVolume_vtable + HfsVolume_unmount_method.
+HfsVolume_Unmount_slot = { at = 0x089948d8, kind = "slot" }
+
+[offsets.HfsVolume]
+mounted = 0x8
+open_method = 0x14
+mount_method = 0x48
+close_method = 0x18
+read_method = 0x1c
+write_method = 0x20
+unmount_method = 0x4c
+# Map of descriptor to HfsFork.
+handles = 0x3ec
+
+[offsets.HfsFork]
+volume = 0x4
+# Pointer to the run table, initially the 8 entries inline at +0xa0.
+runs = 0x9c
+run_count = 0xe0
+run_capacity = 0xe4
+bytes = 0x108

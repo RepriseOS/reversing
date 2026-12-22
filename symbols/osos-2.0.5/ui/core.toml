@@ -1,0 +1,1260 @@
+# UI framework: services, controllers, layouts, navigation, events and timers.
+
+[functions]
+SilverGlobalController_HandleMikeyCenterDoubleClick = { at = 0x081c6314, c = "void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller)" }
+SilverGlobalController_HandleMikeyCenterTripleClick = { at = 0x081c6348, c = "void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller)" }
+# Both actions stop an active scan. Otherwise mode 1 tries a chapter before a track.
+SilverGlobalController_HandleNext = { at = 0x081c39b8, c = "int SilverGlobalController_HandleNext(void *controller)" }
+SilverGlobalController_HandlePrevious = { at = 0x081c4f68, c = "int SilverGlobalController_HandlePrevious(void *controller)" }
+
+UI_ShowContextMenuItems = { at = 0x08129d78, c = "void UI_ShowContextMenuItems(void *controller, void *items)" }
+UI_SetScreenState = { at = 0x08176af8, c = "void UI_SetScreenState(void *manager, uint32_t screen_id, uint32_t state0, uint32_t state1, uint32_t state2, uint32_t state3)" }
+UI_LoadLayoutInstances = { at = 0x081d64cc, c = "void UI_LoadLayoutInstances(void *layout)" }
+ScreenController_SwitchLayoutDefault = { at = 0x08129994, c = "void ScreenController_SwitchLayoutDefault(void *controller)" }
+UI_GetLayoutManager = { at = 0x081747ec, c = "void *UI_GetLayoutManager(void)" }
+ControllerRegistry_InvokeControllerFactory = { at = 0x081d58dc, c = "void *ControllerRegistry_InvokeControllerFactory(void *registry, const char *class_name, const char *controller_name)" }
+ControllerRegistry_InvokeScreenFactory = { at = 0x081d5a40, c = "void *ControllerRegistry_InvokeScreenFactory(void *registry, const char *class_name, const char *controller_name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
+UI_FindServiceById = { at = 0x081c7d44, c = "void *UI_FindServiceById(uint32_t service_id)" }
+UI_GetRootView = { at = 0x08113600, c = "void *UI_GetRootView(void)" }
+UI_GetSelectionModel = { at = 0x0817dde4, c = "void *UI_GetSelectionModel(void)" }
+UI_GetControllerRegistry = { at = 0x081d5950, c = "void *UI_GetControllerRegistry(void)" }
+UI_CreateScreenController = { at = 0x081d59e0, c = "void *UI_CreateScreenController(void *registry, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
+UI_RegisterControllerFactories = { at = 0x081d5ac8, c = "void UI_RegisterControllerFactories(void *registry, const char *name, void *ordinary_factory, void *resource_factory)" }
+UI_RegisterViewFactory = { at = 0x081d70d8, c = "void UI_RegisterViewFactory(uint32_t view_type, void *create)" }
+UI_LoadLayoutEventTables = { at = 0x081d61b0, c = "void UI_LoadLayoutEventTables(void *layout)" }
+UI_GetLayoutEventTable = { at = 0x081d63e0 }
+UIEventMap_ReadStream = { at = 0x082a191c, c = "void UIEventMap_ReadStream(void *stream, void *map)" }
+ScreenController_CreateNamed = { at = 0x0812a0d8, c = "void *ScreenController_CreateNamed(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
+ScreenController_HandleEvent = { at = 0x0812a39c, c = "int ScreenController_HandleEvent(void *controller, void *event)" }
+ResourceScreen_Activate = { at = 0x08398954, c = "uint32_t ResourceScreen_Activate(void *controller, uint32_t entering)" }
+ResourceScreen_Deactivate = { at = 0x08398b6c, c = "uint32_t ResourceScreen_Deactivate(void *controller, uint32_t leaving)" }
+WheelEvent_DecodeMotion = { at = 0x08289490, c = "void WheelEvent_DecodeMotion(void *event)" }
+ButtonEvent_GetUIKeyCode = { at = 0x0829b978, c = "uint32_t ButtonEvent_GetUIKeyCode(void *event)" }
+UI_RegisterBuiltinViewFactories = { at = 0x081d7110, c = "void UI_RegisterBuiltinViewFactories(void)" }
+# Reorders its arguments into EventTimer_Init(timer, argument, controller, event_queue). argument
+# goes to EventTimer_argument (meaning unverified).
+UI_InitializeEventTimer = { at = 0x0810635c, c = "void UI_InitializeEventTimer(void *controller, void *timer, uint32_t argument, void *event_queue)" }
+# Through 0x0806bae8 it zeroes EventTimer_next, EventTimer_period_ms, EventTimer_deadline_us,
+# EventTimer_callback and EventTimer_armed, and sets EventTimer_manager_state to
+# EventTimer_Stopped. It sets EventTimer_port to the queue at EventManager_timer_port and
+# EventTimer_argument to argument. It sets EventTimer_state to EventTimer_Stopped and
+# EventTimer_recipient to recipient. It sets EventTimer_event_queue to event_queue, or to the
+# calling task's ProcessRecord_queue when event_queue is NULL. It takes no lock.
+EventTimer_Init = { at = 0x0812197c, c = "void EventTimer_Init(void *timer, uint32_t argument, void *recipient, void *event_queue)" }
+# Under EventManager_timer_lock: sets EventTimer_state to EventTimer_Expired and sends an
+# EventMessage_Timer message for timer to EventTimer_event_queue without waiting.
+Timer_PostExpiry = { at = 0x08121504, c = "void Timer_PostExpiry(void *timer)" }
+# The "TimerEventManager" task: receives expired timers on EventManager_timer_port and runs
+# Timer_PostExpiry. It then sets EventTimer_manager_state to EventTimer_Stopped under the lock at
+# 0x089d2954 and wakes the waiters on 0x08a18d64.
+TimerEventManager_Run = { at = 0x0812170c }
+# MessageQueue_ReceiveWait on queue, then copies the event's EventMessage to out and frees the
+# event. For EventMessage_Timer it writes EventTimer_Stopped to the timer without a lock.
+EventMessage_ReceiveWait = { at = 0x081218fc, c = "void EventMessage_ReceiveWait(void *queue, void *out, void **out_node)" }
+# EventMessage_ReceiveWait through MessageQueue_TryReceive; 0 when the queue is empty.
+EventMessage_TryReceive = { at = 0x0812157c, c = "int EventMessage_TryReceive(void *queue, void *out, void **out_node)" }
+# The EventMessage_Timer handler: builds an Event_Timer event through TimerEvent_Init and passes
+# it to EventRecipient_event_method of EventTimer_recipient.
+UI_HandleTimerMessage = { at = 0x08105a98 }
+# Sets Event_kind to Event_Timer and TimerEventPayload_timer to timer.
+TimerEvent_Init = { at = 0x08288a44, c = "void TimerEvent_Init(void *event, void *timer)" }
+# The EventMessage_SendEvent handler. With EventMessage_payload owned by the current context it
+# calls EventRecipient_event_method; for another owner it calls the event's vtable +0x1c (purpose
+# unverified). Without a recipient it offers the event to ProcessRecord +0x2c and the chain from
+# +0x28. It deletes the event through its vtable +4.
+UI_HandleSendEventMessage = { at = 0x08105e40 }
+# Clears ProcessRecord +0x24, runs 0x08106374(0) and registers UIMessageHandlers on the calling
+# task's process through Process_AddMessageHandlers.
+UI_RegisterMessageHandlers = { at = 0x08105f24 }
+# Sends an EventMessage_SendEvent message for event and recipient to the queue of the recipient's
+# owner (EventRecipient_owner, ProcessHandle_record, ProcessRecord_queue). It takes a node from
+# source_queue, or from the calling task's ProcessRecord_queue when that is NULL. no_wait 0 blocks
+# until the receiver has run the handler. Deletes event and returns 0 when no queue or node is
+# available. It takes kernel resource locks, so only a task may call it.
+# MediaPlayer_PostPlaybackEvent posts from the media task with its own 10-entry source queue and
+# no_wait 1.
+EventRecipient_PostEvent = { at = 0x081062ac, c = "int EventRecipient_PostEvent(void *event, void *recipient, int no_wait, void *source_queue, int wait_for_node)" }
+Timer_Start = { at = 0x08121268, c = "void Timer_Start(void *timer)" }
+UITask_Create = { at = 0x081391b8 }
+UITask_Main = { at = 0x08139118, c = "void UITask_Main(void)" }
+Timer_SetPeriod = { at = 0x0812195c, c = "void Timer_SetPeriod(void *timer, uint32_t milliseconds)" }
+# Nonzero while EventTimer_state is 'run ' (Timer_Start sets it; Timer_Stop writes 'stop').
+Timer_IsRunning = { at = 0x081216d0, c = "int Timer_IsRunning(void *timer)" }
+Controller_ExecuteNavigatorAction = { at = 0x08129998, c = "int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch)" }
+# Calls vtable +0x19c of the App (FUN_081c7dc4); that method (0x081c73f8) loads the Navigator at
+# App +0xf4 and jumps to Navigator_vtable +0x8, which calls Navigator_PopControllers(navigator, 0,
+# 0, 0) through Navigator_vtable +0x90.
+Navigator_PopTop = { at = 0x082896b8, c = "void Navigator_PopTop(uint32_t flags)" }
+# Saves Transition_Instant in LayoutManager_saved_transition when screen_id is
+# MainMenus_Main_Screen, then pops to screen_id unless the top controller is already that screen.
+# Unless push_history is 0 and skip_history is not, it then pushes a CntrlHistoryFn controller and
+# pops it with Navigator_PopTop(0x10). The argument names describe that branch; their purpose is
+# unverified.
+Navigator_PopToScreen = { at = 0x08289728, c = "void Navigator_PopToScreen(uint32_t screen_id, uint32_t push_history, uint32_t skip_history)" }
+# Navigator_PopToScreen(MainMenus_Main_Screen, 1, 0).
+Navigator_PopToMainScreen = { at = 0x08289714, c = "void Navigator_PopToMainScreen(void)" }
+# Navigator_PopToScreen(MainMenus_Main_Screen, 0, 1): the main menu's activation then runs
+# MainMenu_Activate.
+Navigator_PopToMainScreenOnly = { at = 0x08289864, c = "void Navigator_PopToMainScreenOnly(void)" }
+# Created once at boot by the UI app object constructor FUN_081393d0, called from UITask_Main;
+# the app object keeps it at +0x108.
+DiskModeModel_Create = { at = 0x0814ebcc, c = "void *DiskModeModel_Create(void *memory)" }
+# Clears DiskModeModel_Instance; vtable slot 0, called by the deleting destructor 0x0814ec38.
+DiskModeModel_Destroy = { at = 0x0814ec50 }
+# Answers the DiskModeProperty_* values; a DiskModeProperty_SyncArrows read returns the BMap
+# DiskModeImage_SyncArrow1 + DiskModeModel_frame and advances the frame modulo 18.
+DiskModeModel_GetProperty = { at = 0x0814e934, c = "int DiskModeModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
+DiskModeModel_SetProgressMaximum = { at = 0x0814ea7c, c = "void DiskModeModel_SetProgressMaximum(int maximum)" }
+DiskModeModel_SetProgressValue = { at = 0x0814ea94, c = "void DiskModeModel_SetProgressValue(int value)" }
+# Notifies DiskModeProperty_Progress, so the bar re-reads DiskModeModel_progress.
+DiskModeModel_NotifyProgress = { at = 0x0814eb54, c = "void DiskModeModel_NotifyProgress(void)" }
+DiskModeModel_NotifySyncArrows = { at = 0x0814ead0, c = "void DiskModeModel_NotifySyncArrows(void *model)" }
+DiskModeModel_NotifyText = { at = 0x0814eaec, c = "void DiskModeModel_NotifyText(void *model)" }
+# Unless busy_time is at most 4 s old: sets DiskModeModel_busy and, when busy, busy_time, then
+# DiskModeModel_NotifyText.
+DiskModeModel_NoteActivity = { at = 0x0814e6c8, c = "void DiskModeModel_NoteActivity(void *unused, int busy)" }
+# DiskModeModel_busy while busy_time is at most 3 s old; otherwise clears it and answers 0.
+DiskModeModel_IsBusy = { at = 0x0814eb6c, c = "int DiskModeModel_IsBusy(void *model)" }
+# TDiskModeCntlr factories (DiskModeController_vtable, DiskModeScreenController_vtable).
+DiskModeController_CreateNamed = { at = 0x0814e570, c = "void *DiskModeController_CreateNamed(const char *name)" }
+DiskModeController_CreateScreen = { at = 0x0814e7d8, c = "void *DiskModeController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
+DiskModeController_Construct = { at = 0x0814e894, c = "void *DiskModeController_Construct(void *memory, const char *name)" }
+# Clears DiskModeController_Instance.
+DiskModeController_Destroy = { at = 0x0814e8e4 }
+# Sets DiskModeController_active, MediaArtworkProvider_Stop, progress value 0.
+DiskModeController_Activate = { at = 0x0814e58c }
+DiskModeController_Deactivate = { at = 0x0814e698 }
+# Returns 1 for every InputEvent_ButtonUp and passes other events to ScreenController_HandleEvent.
+# Releases would otherwise meet bindings such as SilverGlobalController_Events (Menu pops the
+# screen); that route is unverified.
+DiskModeController_HandleEvent = { at = 0x0814e880 }
+# DiskModeModel_NotifySyncArrows, then restarts the timer while sync_ticks > 0, else switches to
+# Connected.
+DiskModeController_HandleTimer = { at = 0x0814e6f8 }
+DiskModeController_SwitchToConnected = { at = 0x0814e5c0, c = "void DiskModeController_SwitchToConnected(void *controller)" }
+# The layout switches on DiskModeController_Instance; each does nothing while it is null.
+DiskModeController_ShowConnected = { at = 0x0814e790, c = "int DiskModeController_ShowConnected(void)" }
+DiskModeController_ShowDisconnected = { at = 0x0814e82c, c = "void DiskModeController_ShowDisconnected(void)" }
+DiskModeController_ShowLoading = { at = 0x0814e6e0, c = "void DiskModeController_ShowLoading(void)" }
+# While active and DiskModeController_ShouldSync: syncing, DiskModeModel_NoteActivity, the
+# Synchronizing layout, sync_ticks 33 and a 250 ms timer (34 ticks to Connected).
+DiskModeController_StartSyncing = { at = 0x0814e4d0, c = "void DiskModeController_StartSyncing(void *controller, int busy)" }
+# 1 while syncing, or when activity has lasted 4 to 7 s since activity_start.
+DiskModeController_ShouldSync = { at = 0x0814e470, c = "int DiskModeController_ShouldSync(void *controller)" }
+# AppMessage_DiskActivity (busy 0) and AppMessage_DiskBusyActivity (busy 1); the sender is
+# unverified.
+DiskModeController_HandleActivity = { at = 0x0814e844, c = "void DiskModeController_HandleActivity(void)" }
+DiskModeController_HandleBusyActivity = { at = 0x0814e860, c = "void DiskModeController_HandleBusyActivity(void)" }
+# ScreenController_timer: StartTimer sets the period and starts it; the tick runs
+# ScreenController_timer_method.
+ScreenController_StartTimer = { at = 0x081032fc, c = "void ScreenController_StartTimer(void *controller, uint32_t milliseconds)" }
+ScreenController_RestartTimer = { at = 0x08103360, c = "void ScreenController_RestartTimer(void *controller)" }
+ScreenController_StopTimer = { at = 0x081032b8, c = "void ScreenController_StopTimer(void *controller)" }
+Navigator_PopToPixoMainScreen = { at = 0x08289768, c = "void Navigator_PopToPixoMainScreen(void)" }
+UI_ConstructScreenDefinition = { at = 0x0813ca44, c = "void *UI_ConstructScreenDefinition(void *definition, uint32_t screen_id, int load_layouts)" }
+UI_LoadScreenLayouts = { at = 0x0813c91c, c = "void UI_LoadScreenLayouts(void *definition)" }
+# Destroys every layout in ScreenDefinition_layout_cache through its vtable, then the map nodes.
+ScreenDefinition_Destruct = { at = 0x0813cb3c, c = "void *ScreenDefinition_Destruct(void *definition)" }
+# Frees the instance vectors; leaves Layout_screen_list_record alone.
+Layout_Destruct = { at = 0x081d6b7c, c = "void *Layout_Destruct(void *layout)" }
+ResourceScreen_HandleEvent = { at = 0x08398bdc, c = "int ResourceScreen_HandleEvent(void *controller, void *event)" }
+# The switch_layout_method slot of ResourceScreenController_vtable: show_layout_method with show reason 2.
+ResourceScreen_SwitchLayout = { at = 0x08398a70 }
+# The event_method slot of the TSilverCntlrTransitionAddon<TCoverFlowCntlr> vtable.
+# Notification_LayoutChanged runs CoverFlowController_TransitionEnded with the byte at +0x11c.
+# Other events go on to the TCoverFlowCntlr event_method 0x081634cc.
+CoverFlowScreen_HandleEvent = { at = 0x0839a920, c = "int CoverFlowScreen_HandleEvent(void *controller, void *event)" }
+# Switches to CoverFlow_Screen_Default through switch_layout_method when show_reason is not
+# ShowReason_Switch and LayoutManager_layout is CoverFlow_Screen_DefaultNoTextNoStatusBar or
+# CoverFlow_Screen_DefaultNoAlbumInfo. Sits in ScreenController_transition_ended_method of the
+# Cover Flow vtables.
+CoverFlowController_TransitionEnded = { at = 0x081632b4, c = "int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason)" }
+# When leaving, releases the Cover Flow view at controller +0xb0. It then switches to
+# CoverFlow_Screen_DefaultNoAlbumInfo through switch_layout_method.
+CoverFlowController_Deactivate = { at = 0x08163084, c = "uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving)" }
+# The layout manager's event_method. It consumes every Event_Notification. A
+# Notification_LayoutChanged whose payload equals the last serial UI_TransitionToLayout gave out
+# runs UI_FinishTransition.
+LayoutManager_HandleEvent = { at = 0x0817a10c }
+# Clears LayoutManager_transition_serial, shows the views held back until the slides end and
+# broadcasts Notification_LayoutChanged to the layout manager's observers.
+UI_FinishTransition = { at = 0x081798ec, c = "void UI_FinishTransition(void *manager, uint32_t serial)" }
+# Takes a finished animation id off the pending list. When the list empties, it posts
+# Notification_LayoutChanged with LayoutManager_transition_serial to the layout manager.
+UI_RemovePendingAnimation = { at = 0x081743a0, c = "void UI_RemovePendingAnimation(void *manager, uint32_t animation_id)" }
+# Runs from UI_RunMessageLoop. Each finished animation ends through its vtable +0x10, then
+# UI_RemovePendingAnimation.
+AnimationScheduler_ReapFinished = { at = 0x08163944, c = "void AnimationScheduler_ReapFinished(void *scheduler)" }
+ScreenController_DispatchNamedEvent = { at = 0x0812a070, c = "int ScreenController_DispatchNamedEvent(void *controller, void *event)" }
+WheelInput_QuantizeMotion = { at = 0x08289794, c = "int WheelInput_QuantizeMotion(uint32_t motion, int threshold)" }
+WheelEvent_GetSpeed = { at = 0x082894e8, c = "uint32_t WheelEvent_GetSpeed(void *event)" }
+ScreenController_PopSelf = { at = 0x081034f0, c = "int ScreenController_PopSelf(void *controller, uint32_t flags)" }
+ResourceService_GetIndexedResource = { at = 0x08138dd8, c = "void *ResourceService_GetIndexedResource(void *service, uint32_t type, uint32_t property, uint32_t index)" }
+Object_GetInterface = { at = 0x0826c594, c = "void *Object_GetInterface(void *object, uint32_t interface)" }
+UI_TransitionToLayout = { at = 0x0817518c }
+Layout_GetKind = { at = 0x081d6ad4, c = "uint8_t Layout_GetKind(void *layout)" }
+# Runs a new-layout instance's enter style (UI_InstanceEnterStyle with old_kind).
+UI_AnimateInstanceIn = { at = 0x081774c8, c = "void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
+# Runs an old instance's leave style (UI_InstanceLeaveStyle with new_kind).
+UI_AnimateInstanceOut = { at = 0x08177d84, c = "void UI_AnimateInstanceOut(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
+# Shows a hidden view at once (after_slides 0), or when a 270 ms timer started with the slides ends.
+UI_ShowInstanceView = { at = 0x08174abc, c = "void UI_ShowInstanceView(void *manager, void *view, int after_slides)" }
+# Hides a visible view, at once or after the slides as UI_ShowInstanceView.
+UI_HideInstanceView = { at = 0x081749d0, c = "void UI_HideInstanceView(void *manager, void *view, int after_slides)" }
+# Animations start at LayoutManager_start_time + 500 ms + delay. UI_RunMessageLoop calls this to set
+# start_time to the current time. Each pending timer then restarts at start_time + delay.
+UI_StartPendingAnimations = { at = 0x081788ac, c = "void UI_StartPendingAnimations(void *manager)" }
+UI_AnimateSharedInstance = { at = 0x08176b28 }
+UI_InstanceEnterStyle = { at = 0x08179d04, c = "int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind)" }
+UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind)" }
+# Shows view. The layer starts 320 px right (from_left 0) or left and eases out over 270 ms. With
+# own_layer 0 the view is a UI_MoveViewToLayer copy, released at the end. Otherwise the layer
+# returns to 0,0, except layer 1. Returns early when the layer already moved in this transition.
+UI_SlideLayerIn = { at = 0x081786c8, c = "void UI_SlideLayerIn(void *manager, void *view, uint32_t layer, int from_left, int own_layer)" }
+# The layer moves 320 px right (to_left 0) or left in 270 ms. The view hides at the end. ease_in
+# selects the ease-in curve (styles 20 to 23). A layer that already moved hides the view after the
+# slides.
+UI_SlideLayerOut = { at = 0x08178924, c = "void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left, int own_layer, int ease_in)" }
+UI_MoveViewToLayer = { at = 0x08179684 }
+UI_HoldViewInBackgroundLayer = { at = 0x08179dbc }
+# Shows view and slides each visible child's own window to its place. Without by_height: from 240 px
+# above (from_above) or below, in 310 ms. With by_height: from above by the bottom edge of all
+# visible children together in 90 ms, or from 240 px below in 270 ms.
+UI_SlideStatusBarChildren = { at = 0x08178e2c, c = "void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by_height)" }
+# Moves each visible child's window 240 px up (upward) or down in 270 ms, ease-in.
+UI_SlideStatusBarChildrenOut = { at = 0x081794fc, c = "void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward)" }
+UI_SlideLayerFromPane = { at = 0x081790ec }
+# layers is RootView_compositor. Returns the layer window whose Window_compositor_layer is index,
+# or NULL.
+UI_GetCompositorLayer = { at = 0x0826dfec, c = "void *UI_GetCompositorLayer(void *layers, uint32_t index)" }
+# The LCD root's composite method (RootView_Composite_slot). Sets RootView_compositing, runs
+# FUN_081134e0 and Compositor_BeginFrame. It takes each damaged window with
+# Compositor_TakeDirtyWindow and skips windows with byte +0x3d set. It redraws the rect with
+# Window_Redraw, clipped to the window's rect at +0xb4; an empty rect goes to thunk_FUN_080a7a90
+# instead. It ends in Compositor_PresentLayers, with present nonzero when a taken window without
+# byte +0xef was found, then clears RootView_compositing.
+RootView_Composite = { at = 0x08113664 }
+# Increments the frame nesting count, word +0x54 of the object at +0x28 of the object the word at
+# 0x089d3944 points to. At the outer level it calls the +0x8 callback of each entry in that
+# object's list with (word +0x94, 1). Purpose unverified.
+Compositor_BeginFrame = { at = 0x0826df0c }
+# Walks the layer windows (an Array at compositor +0x80, count +0x84) and their child windows.
+# Returns 1 with the first window whose Window_TakeDirtyRect answers 1 in *out_window and its
+# damage in *out_rect, or 0 when no window has damage.
+Compositor_TakeDirtyWindow = { at = 0x0826df20, c = "int Compositor_TakeDirtyWindow(void *compositor, void **out_window, int32_t *out_rect)" }
+# With present nonzero, runs Window_Present on each layer window with its Window_draw_bitmap. It
+# then calls FUN_0813e224, which draws a text strip over rows 226 to 240 while the string at
+# DAT_0813e31c is not empty (purpose unverified). Then it decrements the nesting count. At 0 it
+# calls each listed entry's +0xc callback with 0.
+Compositor_PresentLayers = { at = 0x0826e0c0, c = "void Compositor_PresentLayers(void *compositor, int present)" }
+UI_EmitControllerEvent = { at = 0x0812a150, c = "int UI_EmitControllerEvent(void *controller, void *event_name)" }
+ResourceScreen_ShowLayout = { at = 0x08398a94 }
+# ScreenController_name_method of ResourceScreenController_vtable and of the vtable
+# ScreenController_Construct installs: returns ScreenController_name as UTF-8, or "TSilverCntlr"
+# when the name is "CntrlHistoryFn". The per-class copies (FUN_0821e3c4 in
+# SettingsMenuListScreenController_vtable and about 70 more) return their class name only when this
+# function returns "CntrlHistoryFn", which it never does, so they return the same.
+ScreenController_GetName = { at = 0x08129d3c, c = "const char *ScreenController_GetName(void *controller)" }
+# Constructs the ScreenController part of a controller: FUN_081035b4 (initialises
+# ScreenController_name from name), the vtable at 0x0898c1dc that holds
+# ScreenController_HandleEvent, empty maps at +0x78 and +0x94 (the second through
+# FUN_083b8198), and UI_GetSelectionModel through FUN_08103108, which writes
+# ScreenController_selection_model. Returns controller. ScreenController_CreateNamed,
+# FUN_0814e894 and FUN_082106cc are among its 94 callers.
+ScreenController_Construct = { at = 0x0812a40c, c = "void *ScreenController_Construct(void *controller, const char *name)" }
+ScreenDefinition_GetOrInsertLayout = { at = 0x0813ca2c, c = "void *ScreenDefinition_GetOrInsertLayout(void *definition, uint32_t layout_id)" }
+# Builds one template from a View resource, as UI_InitializeViewTemplates does per id: context is
+# TemplateOwner_context, event_target the owner or NULL, options a zeroed ViewOptions block whose four
+# edge offsets are the View_bounds of the owner's View_parent when set, else of the owner, argument 0.
+# Returns the template's parent object; UI_InitializeViewTemplates then stores TemplateKind_Standard or
+# TemplateKind_List in its TemplateView_kind.
+UI_CreateTemplateFromResource = { at = 0x081df580, c = "void *UI_CreateTemplateFromResource(void *context, void *owner, void *event_target, const void *options, uint32_t view_id, uint32_t argument)" }
+# One SLst entry of a screen definition: a Layout_bytes allocation, then Layout_screen = definition and
+# the pointer stored under the id in ScreenDefinition_layout_cache.
+UI_ConstructLayout = { at = 0x081d6adc, c = "void *UI_ConstructLayout(void *layout, uint32_t layout_id, uint8_t kind, const void *screen_list_record)" }
+UIntPointerMap_GetOrInsert = { at = 0x083d25fc, c = "void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key)" }
+UI_FindTemplateView = { at = 0x081af514, c = "void *UI_FindTemplateView(void *owner, uint32_t template_id)" }
+UI_DisplayPreparedLayout = { at = 0x08174464, c = "void UI_DisplayPreparedLayout(void *manager, void *layout)" }
+UI_ApplyInstanceResources = { at = 0x081781c0 }
+Navigator_Get = { at = 0x08104d00, c = "void *Navigator_Get(void)" }
+# String-keyed hints read by the next screen, such as NowPlayingStartTime (ms) and
+# NowPlayingEndTime, which Now Playing reads and removes when it activates. Keys are CppStrings.
+NavigatorProperties_Has = { at = 0x080f70bc, c = "int NavigatorProperties_Has(void *properties, void *key)" }
+NavigatorProperties_GetInteger = { at = 0x080f7348, c = "int NavigatorProperties_GetInteger(void *properties, void *key)" }
+NavigatorProperties_SetInteger = { at = 0x080f6f2c, c = "void NavigatorProperties_SetInteger(void *properties, void *key, const uint32_t *value)" }
+NavigatorProperties_SetString = { at = 0x080f6f80, c = "void *NavigatorProperties_SetString(void *properties, void *key, void *value)" }
+# SetPointer stores a pointer as its "%lx" text under key; GetPointer parses it back, 0 when
+# absent.
+NavigatorProperties_SetPointer = { at = 0x080f7174, c = "void NavigatorProperties_SetPointer(void *properties, void *key, void *value)" }
+NavigatorProperties_GetPointer = { at = 0x080f7374, c = "void *NavigatorProperties_GetPointer(void *properties, void *key)" }
+NavigatorProperties_Remove = { at = 0x080f7310, c = "int NavigatorProperties_Remove(void *properties, void *key)" }
+# While Navigator_popping is set, stores controller in Navigator_deferred_controller and flags in
+# Navigator_deferred_flags and returns. Otherwise the top controller gets ScreenController_Cover
+# through vtable +0x7c (Navigator_Push_Cover_call) when its vtable +0x70 answers nonzero. The call
+# repeats while it changes the top and the new top answers +0x70. Then come App vtable +0x1ec (an
+# empty method), ScreenController_push_flags = flags and ScreenController_below = the old top.
+# Navigator_top_controller becomes controller, which gets ScreenController_Enter through vtable
+# +0x78 (Navigator_Push_Enter_call), then Navigator_changed_callback. Navigator_vtable +0x0.
+Navigator_Push = { at = 0x0810514c, c = "void Navigator_Push(void *navigator, void *controller, uint32_t flags)" }
+# Navigator_vtable +0x90. Sets Navigator_popping. The top controller gets vtable +0x54 with 0 and
+# 1 (or +0x58), then ScreenController_Leave through vtable +0x80
+# (Navigator_PopControllers_Leave_call) when its vtable +0x74 answers nonzero, then is unlinked
+# and deleted through vtable +4. The new top gets vtable +0x54 with 0, then ScreenController_Enter
+# through vtable +0x78 (Navigator_PopControllers_Enter_call) when vtable +0x6c answers nonzero,
+# then vtable +0x54 with 1. A new top that is not the stop controller (stop_key against vtable
+# +0x98, else stop_screen_id against +0x68) and has byte +0x21 set gets vtable +0x58 instead; that
+# flag replaces after_first for the next step. The loop repeats while the new top has
+# ScreenController_pass_through set and is not Navigator_count_stop (vtable +0x68). Then it clears
+# Navigator_popping, runs a deferred push through Navigator_vtable +0x0 and calls
+# Navigator_changed_callback. The PopToScreen helper 0x08105098 calls it with after_first 0, then
+# 1.
+Navigator_PopControllers = { at = 0x08104e18, c = "void Navigator_PopControllers(void *navigator, int after_first, uint32_t stop_key, uint32_t stop_screen_id)" }
+# The vtable +0x78 method of about 258 controller vtables. Sets byte +0x40 while it runs. A
+# returning controller whose word +0x5c is not -1 first gets vtable +0xf4, and +0x5c becomes -1. It
+# calls ScreenController_activate_method with entering = ScreenController_first_enter (1 when
+# pushed, 0 when uncovered by a pop) at ScreenController_Enter_Activate_call, then clears
+# first_enter. With ScreenController_pop_after_enter set it then pops itself through
+# ScreenController_pop_self_method with 0x10.
+ScreenController_Enter = { at = 0x081031c4, c = "uint32_t ScreenController_Enter(void *controller)" }
+# The vtable +0x7c method of about 258 controller vtables: the screen is covered by a push. When
+# bit 0 of word +0x4c is set it first calls vtable +0x158 of UI_GetSelectionModel(). It then
+# tail-calls ScreenController_deactivate_method(controller, 0).
+ScreenController_Cover = { at = 0x08103254, c = "uint32_t ScreenController_Cover(void *controller)" }
+# The vtable +0x80 method of about 258 controller vtables: the screen is popped. Sets byte +0x40
+# and calls ScreenController_deactivate_method(controller, 1)
+# (ScreenController_Leave_Deactivate_call). Then it calls vtable +0x2c with 0 on each entry of the
+# list at word 8 of the object at +0xc, and on the controller. Returns the deactivate result.
+ScreenController_Leave = { at = 0x08103128, c = "uint32_t ScreenController_Leave(void *controller)" }
+# Counts the controllers from Navigator_top_controller down the ScreenController_below chain. When
+# the navigator word at +0x8 is nonzero, counting stops at, and includes, the first controller whose
+# vtable +0x68 method returns that word. The activate methods (ResourceScreen_Activate,
+# SettingsMenuListScreenController_Activate and the per-class copies) store the result in their screen
+# definition at +0x8 when entering.
+Navigator_CountControllers = { at = 0x08104d60, c = "int Navigator_CountControllers(void *navigator)" }
+UI_GetRootOwner = { at = 0x0813e204, c = "void *UI_GetRootOwner(void)" }
+UI_ResolveTemplateView = { at = 0x0817481c, c = "void *UI_ResolveTemplateView(void *manager, uint32_t template_id, uint8_t *out_from_root)" }
+# Runs one queued UI message. With wait zero it returns 0 on an empty queue, otherwise it blocks.
+# The quit message returns 0 and sets *out_quit when given.
+UI_ProcessMessage = { at = 0x081215d8, c = "int UI_ProcessMessage(int wait, uint8_t *out_quit)" }
+# The UI task's loop after start-up, entered from UITask_Main.
+UI_RunMessageLoop = { at = 0x08288a94, c = "void UI_RunMessageLoop(void)" }
+# Calls the composite method (vtable +0x78) of the LCD root at 0x089d83ac +4 (RootView_Composite)
+# and of the TV-out root at UI_GetSelectionModel() +0x2c. UI_RunMessageLoop calls it once per
+# 33 ms tick (UI_CompositeRoots_call). The call is skipped, with the animation clock and both
+# display commits, while Lcd_powered_off is nonzero.
+UI_CompositeRoots = { at = 0x08288cb8, c = "void UI_CompositeRoots(void)" }
+# Looks up the ScreenState stored under {screen_id, key} in LayoutManager_screen_states. When it is
+# missing and create is nonzero, allocates ScreenState_bytes, runs ScreenState_Init and stores it;
+# returns NULL for screen_id 0 or a missing entry with create 0. UI_SetScreenState uses key 0.
+UI_GetScreenState = { at = 0x08178660, c = "void *UI_GetScreenState(void *manager, uint32_t screen_id, uint32_t key, int create)" }
+# Applies a saved ScreenState to a list: takes the view LayoutManager_selection_model's vtable +0xe4
+# returns, its Interface_List, and passes UI_GetScreenState(manager, screen_id, key, 0) to
+# MenuList_RestoreState, or the entry for key 0 when that one is absent. Returns at once without a
+# view, without a list or for screen_id 0; calls Runtime_Abort when neither entry exists.
+# UI_TransitionToLayout and UI_DisplayPreparedLayout call it near their end with
+# LayoutManager_screen and LayoutManager_state_key.
+UI_RestoreScreenState = { at = 0x08174878, c = "void UI_RestoreScreenState(void *manager, uint32_t screen_id, uint32_t key)" }
+# Sets the ScreenState of the current screen (LayoutManager_screen, LayoutManager_state_key, created
+# when missing) to {0, 0, index, -1}, then calls UI_RestoreScreenState for it. The entry is written
+# even when no list is found; with LayoutManager_screen 0 UI_GetScreenState returns NULL and the
+# stores go to address 0. Callers: FUN_08190e34 passes 0, FUN_0822f690 passes 1, FUN_0821cb70 passes
+# FUN_08122194(Genius_GetInstance(), 0), and FUN_08228fc8 passes its vtable +0x12c result for the
+# first MediaListSelection entry matching the SavedGeniusPlaylist navigator property.
+UI_SetScreenStateIndex = { at = 0x08179338, c = "void UI_SetScreenStateIndex(void *manager, uint32_t index)" }
+# Runs MenuList_SaveState on the ScreenState under {screen_id, key} (UI_GetScreenState with create)
+# and again on LayoutManager_screen_state, both from the Interface_List of the view
+# LayoutManager_selection_model's vtable +0xe4 returns. Does nothing without that view or list, or
+# for screen_id 0. UI_TransitionToLayout and UI_DisplayPreparedLayout call it for the outgoing
+# LayoutManager_screen and LayoutManager_state_key; UI_AnimateSharedInstance also passes that pair.
+UI_SaveScreenState = { at = 0x0817a17c, c = "void UI_SaveScreenState(void *manager, uint32_t screen_id, uint32_t key)" }
+# Model_notify_method of the stock models: posts an Event_ModelChange for the property.
+Model_Notify = { at = 0x08268cf8, c = "void Model_Notify(void *model, uint32_t type, uint32_t property)" }
+# The Service_Alarms object, created on first use.
+AlarmsService_Get = { at = 0x080ff998, c = "void *AlarmsService_Get(void)" }
+# What the Sleep Timer list's HandleSelect calls with the chosen row, an index into
+# SleepTimerChoices. It stores the index in AlarmsService_sleep_timer_choice and notifies the
+# Alarms texts. For a nonzero duration it restarts the sleep countdown (FUN_082800e4, the timer of
+# service 0x3280, which also sets App_sleep_timer_remaining) and subscribes the service to the App;
+# choice 0 (Off) only drops the subscription and stops no timer. The iPod then does not sleep when
+# the countdown ends, while with a duration chosen it does (both seen on battery in the emulator);
+# which code puts it to sleep is not traced. It does not pop the screen.
+AlarmsService_SelectSleepTimer = { at = 0x080fdf5c, c = "void AlarmsService_SelectSleepTimer(void *service, uint32_t choice)" }
+# AlarmsService_vtable +0xa4: appends to AlarmsService_alarms, sets AlarmsService_dirty, runs
+# AlarmsService_ScheduleNextAlarm and notifies AlarmsProperty_Rows. Returns the index the array
+# append gives.
+AlarmsService_AddAlarm = { at = 0x080ff924, c = "int AlarmsService_AddAlarm(void *service, void *alarm)" }
+# +0xa8, the Create Alarm row: an Alarm_Init record at the current time plus one hour, seconds 0,
+# then AlarmsService_AddAlarm. Returns its index, -1 when the allocation fails.
+AlarmsService_CreateAlarm = { at = 0x080fda44, c = "int AlarmsService_CreateAlarm(void *service)" }
+# +0xac: clears AlarmsService_next_alarm when it is alarm, removes alarm, sets
+# AlarmsService_dirty, notifies and reschedules.
+AlarmsService_RemoveAlarm = { at = 0x080fdb10, c = "void AlarmsService_RemoveAlarm(void *service, void *alarm)" }
+# +0xb0: for a valid index it clears the selection when it is that index, then removes the alarm
+# there.
+AlarmsService_DeleteAlarmAt = { at = 0x080fec50, c = "void AlarmsService_DeleteAlarmAt(void *service, int index)" }
+# +0xb4: stores AlarmsService_selected_index (-1 above the count) and notifies 0x6208 to 0x620e.
+# Returns 0 for a calendar alarm, else 1.
+AlarmsService_SelectAlarm = { at = 0x080fdbb4, c = "int AlarmsService_SelectAlarm(void *service, int index)" }
+AlarmsService_GetSelectedIndex = { at = 0x080fdf54, c = "int AlarmsService_GetSelectedIndex(void *service)" }
+# +0xbc: the alarm at index, 0 out of range.
+AlarmsService_GetAlarmAt = { at = 0x080ff974, c = "void *AlarmsService_GetAlarmAt(void *service, uint32_t index)" }
+AlarmsService_GetSelectedAlarm = { at = 0x080fe918, c = "void *AlarmsService_GetSelectedAlarm(void *service)" }
+# Setters for the selected alarm (+0xcc, +0xd0, +0xd4, +0xd8, +0xdc). Out-of-range values do
+# nothing. Repeat notifies AlarmsProperty_Repeat. Label notifies AlarmsProperty_Label and
+# AlarmsProperty_LabelDetail. Tone and time reschedule; time also notifies 0x6208 to 0x620a.
+# Playlist neither notifies nor reschedules.
+AlarmsService_SetSelectedRepeat = { at = 0x080ff8c4, c = "void AlarmsService_SetSelectedRepeat(void *service, uint32_t frequency)" }
+AlarmsService_SetSelectedLabel = { at = 0x080ff258, c = "void AlarmsService_SetSelectedLabel(void *service, uint32_t label)" }
+AlarmsService_SetSelectedTone = { at = 0x080ff03c, c = "void AlarmsService_SetSelectedTone(void *service, int tone)" }
+AlarmsService_SetSelectedPlaylist = { at = 0x080ff878, c = "void AlarmsService_SetSelectedPlaylist(void *service, int playlist)" }
+AlarmsService_SetSelectedTime = { at = 0x080fef94, c = "int AlarmsService_SetSelectedTime(void *service, const struct DateTime *time)" }
+# +0xe0, ToggleAlarm: Alarm_state 0 becomes 8 without a playlist and 4 with one; any other value
+# becomes 0. Notifies AlarmsProperty_State and reschedules.
+AlarmsService_ToggleSelectedAlarm = { at = 0x080fee1c, c = "int AlarmsService_ToggleSelectedAlarm(void *service)" }
+# +0xe8, reached with reason 2 when the next alarm is due. Everything below runs only while
+# AlarmsService_next_alarm is set. Stores reason at +0x47 and notifies 0x6219 and 0x6218 (type
+# 'Alrm') unless +0xe4 reports busy. Unless busy, it starts the alarm's playlist through the App.
+# It passes a non-empty Alarm_tone to FUN_08198510 (purpose unverified). It then runs FUN_080fe060
+# on the alarm and reschedules. What the notifications show is unverified.
+AlarmsService_Trigger = { at = 0x080fed28, c = "int AlarmsService_Trigger(void *service, uint32_t reason)" }
+# The enabled alarm (Alarm_state nonzero) with the earliest Alarm_GetFireTime, skipping
+# AlarmsService_held_alarm.
+AlarmsService_FindNextAlarm = { at = 0x080fecbc, c = "void *AlarmsService_FindNextAlarm(void *service)" }
+# Stores the next alarm in AlarmsService_next_alarm. Without one it runs WakeAlarm_Clear(3). With
+# one it runs WakeAlarm_Set(1, fire time + 60 s), or AlarmsService_Trigger(service, 2) when that
+# time has passed.
+AlarmsService_ScheduleNextAlarm = { at = 0x080ff2cc, c = "int AlarmsService_ScheduleNextAlarm(void *service)" }
+# The file iPod_Control/Device/alarms. save 0 drops the records and reads tag 5 records through
+# Alarm_Serialize up to the 0x3a end, then schedules and notifies. save 1 returns 0 at once unless
+# AlarmsService_dirty is set. A write opens the file through 0x08112a40 in write mode, which
+# deletes it first (0x08079f1c), and writes a 0x3a container of the alarms with Alarm_user set. It
+# clears dirty only after every write succeeds. It takes no disk hold and no lock.
+AlarmsService_SyncFile = { at = 0x080ffb18, c = "int AlarmsService_SyncFile(void *service, int save)" }
+# The boot load (from 0x0811bf00): removes calendar alarms, runs AlarmsService_SyncFile(service,
+# 0) and adds the calendar event alarms (FUN_080fe944).
+AlarmsService_Load = { at = 0x080fde5c, c = "void AlarmsService_Load(void *service)" }
+# The world clock file iPod_Control/Device/clock. save nonzero returns 1 at once while the byte at
+# +0x5c is clear. Otherwise it holds the disk with TaskMessage_PostBegin(0x37, 1), reads (save 0)
+# or writes (save nonzero) the entries of the array at +0x28, clears +0x5c after a complete write
+# and ends with TaskMessage_PostEndAfter(0x37, 1000). A complete read ends with the service's
+# vtable +0x58 call (Property_Count, 0x6182). Returns 0 when 0x08090870 fails for
+# iPod_Control/Device, when a write fails, or when a read fails after the file opened; else 1.
+WorldClockService_SyncFile = { at = 0x0827c100, c = "int WorldClockService_SyncFile(void *service, int save)" }
+# The Service_WorldClock interface through UI_FindServiceById; NULL without the service.
+WorldClockService_Get = { at = 0x0827b824, c = "void *WorldClockService_Get(void)" }
+# System_SaveAll's clock and alarms step: WorldClockService_SyncFile(WorldClockService_Get(), 1),
+# then a tail call of AlarmsService_SyncFile(AlarmsService_Get(), 1). Changes reach the files only
+# here.
+AlarmsService_Save = { at = 0x08063b00, c = "int AlarmsService_Save(void)" }
+# 0x38 bytes: label 3, state 8, repeat 0, playlist -1, empty tone, user 1, argument at +0x34
+# (meaning unverified).
+Alarm_Init = { at = 0x08267f90, c = "void *Alarm_Init(void *alarm, uint32_t argument)" }
+# Alarm_override_time when nonzero, else Alarm_fire_time.
+Alarm_GetFireTime = { at = 0x08267d78, c = "uint32_t Alarm_GetFireTime(const void *alarm)" }
+# A user alarm steps Alarm_fire_time by its repeat until it passes now, and returns 0 for Once. A
+# calendar alarm takes the next event time and returns 0 when that is not later.
+Alarm_Advance = { at = 0x08267ad8, c = "int Alarm_Advance(void *alarm)" }
+# Reads (write 0) or writes one tag 5 record: 6 fire_time, 7 state, 0x3b repeat, 0x1f label, 8
+# playlist, 0x3c tone name. Does nothing for a calendar alarm.
+Alarm_Serialize = { at = 0x08267d94, c = "int Alarm_Serialize(void *alarm, void *stream, int write)" }
+# TCAlarmMenu HandleSelect and HandleHilite. Row 0 is Create Alarm (CreateAlarm, SelectAlarm,
+# NewAlarmSelected; AlarmHilited on hilite). Row 1 is the Sleep Timer (SleepTimerSelected,
+# TimerHilited). Row n >= 2 is alarm n - 2 (SelectAlarm(n - 2), then AlarmSelected, AlarmHilited
+# or CalendarEventSelected).
+AlarmsMenu_HandleSelect = { at = 0x08100998 }
+AlarmsMenu_HandleHilite = { at = 0x081008f8 }
+# TCAlarmPropertiesMenu's action method: ToggleAlarm, HandleFrequencyChosen, HandleDateChosen,
+# HandleTimeChosen, HandleSoundChosen, HandleLabelChosen, HandleDeleteChosen.
+AlarmProperties_DispatchAction = { at = 0x081eb410, c = "int AlarmProperties_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# Object_GetInterface(UI_FindServiceById(Service_ScreenLock), Service_ScreenLock). TC_LockScreen,
+# TC_LockediPod and TC_VolumeLimitLockScreen keep the result at controller +0xb4.
+ScreenLockService_Get = { at = 0x08275c10, c = "void *ScreenLockService_Get(void)" }
+# Returns ScreenLockService_focused_digit.
+ScreenLockService_GetFocusedDigit = { at = 0x08275b98, c = "int ScreenLockService_GetFocusedDigit(void *service)" }
+# ScreenLockService_lock_state. ScreenLockState_NotLoaded first runs ScreenLockService_LoadLockFile.
+ScreenLockService_GetLockState = { at = 0x082760a0, c = "int ScreenLockService_GetLockState(void *service)" }
+# Stores state. ScreenLockState_Locked also runs ScreenLockService_SaveLockFile with lock 1.
+ScreenLockService_SetLockState = { at = 0x082760c4, c = "int ScreenLockService_SetLockState(void *service, int state)" }
+# Removes iPod_Control\Device\_volumelocked and _volumeunlocked through 0x08079f1c, each when
+# 0x080e9cb8 finds it. Fills VolumeLockRecord with Volume_get_limit_method of Volume_Get, lock and
+# the combination at service +0xac (0x08167fc0). With lock nonzero it writes the record,
+# obfuscated by 0x0805d078, to _volumelocked; with lock 0 it writes no file. Returns 1 for lock
+# nonzero, else 0.
+ScreenLockService_SaveLockFile = { at = 0x08276140, c = "int ScreenLockService_SaveLockFile(void *service, int lock)" }
+# Sets ScreenLockService_lock_state to 0 and combination to the empty string. Reads _volumelocked,
+# or else _volumeunlocked, into VolumeLockRecord and de-obfuscates it (0x0805d030, also when
+# neither file opens). It applies the record's limit through Volume_set_limit_method of
+# Volume_Get, sets ScreenLockService_lock_state from the record's locked byte and writes the
+# record's combination to combination (callers pass service +0xac).
+ScreenLockService_LoadLockFile = { at = 0x082764d8, c = "void ScreenLockService_LoadLockFile(void *service, void *combination)" }
+# TC_VolumeLimitLockScreen select (caller 0x08204c58); controller +0xb0 is App and +0xb4 the
+# service. Ignores selects while controller byte +0xbc is set. Each select runs 0x08276384, which
+# advances ScreenLockService_focused_digit and judges the combination on the fourth digit. Result
+# ScreenLockState_NewCombination runs App_CommitVolumeLimitEdit and
+# ScreenLockService_SetLockState(ScreenLockState_Locked) and emits "Done". A wrong combination
+# emits SwitchLayout_IncorrectCombo, sets +0xbc and starts a 1000 ms timer. Unlocking from
+# ScreenLockState_Locked emits GotoScreen_VolumeLimit.
+VolumeLimitLockScreen_HandleSelect = { at = 0x082049d8 }
+
+[data]
+# {kind, handler, argument} triples ending in kind 0: key kinds, EventMessage_Timer to
+# UI_HandleTimerMessage, EventMessage_SendEvent to UI_HandleSendEventMessage, EventMessage_Wheel
+# to 0x08105ad4.
+UIMessageHandlers = { at = 0x083e4980, c = "const uint32_t UIMessageHandlers[][3]" }
+# 0x20 bytes: the Volume Limit at +0 (-1 when none), the locked byte at +4 and the combination
+# from +5.
+VolumeLockRecord = { at = 0x08a7f76c, c = "uint8_t VolumeLockRecord[0x20]" }
+# Installed by the AlarmsService constructor 0x080ffd1c, which registers the service as
+# Service_Alarms.
+AlarmsService_vtable = { at = 0x08988804, c = "void *const AlarmsService_vtable[]" }
+# AlarmsService_frequency_count records {string id, repeat}: Once, Daily, Weekdays, Weekends,
+# Weekly, Monthly, Yearly (repeat 0 to 6).
+AlarmFrequencies = { at = 0x089d39b0, c = "uint32_t AlarmFrequencies[]" }
+# AlarmsService_label_count records {title string, subtitle string}, Wake Up first. Alarm_Init
+# picks record 3.
+AlarmLabels = { at = 0x089d39e8, c = "uint32_t AlarmLabels[]" }
+# TSilverGlobalCntlr's event table (96 events, TEVT format): button.menu.up pops the top screen,
+# button.menu.pressandhold pops to the main screen, Next, Previous and PlayPause handlers. How
+# unhandled controller events reach it is unverified.
+SilverGlobalController_Events = { at = 0x08419d9c, c = "const uint8_t SilverGlobalController_Events[]" }
+DiskModeController_Instance = { at = 0x089d4dec, c = "void *DiskModeController_Instance" }
+DiskModeModel_Instance = { at = 0x089d4df4, c = "void *DiskModeModel_Instance" }
+DiskModeController_vtable = { at = 0x0898ed9c, c = "void *const DiskModeController_vtable[]" }
+DiskModeScreenController_vtable = { at = 0x0899e154, c = "void *const DiskModeScreenController_vtable[]" }
+DiskModeModel_vtable = { at = 0x0898eec8, c = "void *const DiskModeModel_vtable[]" }
+ResourceScreenController_vtable = { at = 0x0899d3fc, c = "void *const ResourceScreenController_vtable[]" }
+# SleepTimerChoice_Count records in list order: Off, 15, 30, 60, 90 and 120 minutes.
+SleepTimerChoices = { at = 0x089d3980, c = "uint32_t SleepTimerChoices[]" }
+Navigator = { at = 0x08a822cc, c = "uint8_t Navigator[]" }
+# TSilverBridgeView, the LCD root (UI_GetRootView). Its destructor 0x08113814 installs it.
+RootView_vtable = { at = 0x0898a99c, c = "void *const RootView_vtable[]" }
+# +0x0 Navigator_Push, +0x4 Navigator_Push with flags 0, +0x8 Navigator_PopControllers(navigator,
+# 0, 0, 0), +0x90 Navigator_PopControllers. The constructor 0x081052dc installs it.
+Navigator_vtable = { at = 0x089892c4, c = "void *const Navigator_vtable[]" }
+# Five words, the display layer of compositor layers 0 to 4: 0, 1, 2, 3 and 5.
+CompositorLayer_DisplayLayers = { at = 0x083ee818, c = "const uint32_t CompositorLayer_DisplayLayers[]" }
+NavigatorProperties = { at = 0x08a82268, c = "uint8_t NavigatorProperties[]" }
+
+[sites]
+SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call = { at = 0x081c6334, kind = "call", in = "SilverGlobalController_HandleMikeyCenterDoubleClick+0x20", to = "SilverGlobalController_HandleNext" }
+SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call = { at = 0x081c6364, kind = "call", in = "SilverGlobalController_HandleMikeyCenterTripleClick+0x1c", to = "SilverGlobalController_HandlePrevious" }
+
+DiskModeModel_GetProperty_slot = { at = 0x0898ef2c, kind = "slot" }
+DiskModeController_HandleTimer_slot = { at = 0x0898ee7c, kind = "slot" }
+# The +0xe0 slot of DiskModeScreenController_vtable, the vtable of the pushed DiskMode_Screen.
+DiskModeScreenController_HandleTimer_slot = { at = 0x0899e234, kind = "slot" }
+UI_LoadLayoutEvents_call = { at = 0x081d63f8, kind = "call", in = "UI_GetLayoutEventTable+0x18", to = "UI_LoadLayoutEventTables" }
+UI_TemplateEventsGet_call = { at = 0x081d6218, kind = "call", in = "UI_LoadLayoutEventTables+0x68", to = "ResourceBank_GetResource" }
+UI_LayoutEventsGet_call = { at = 0x081d62b4, kind = "call", in = "UI_LoadLayoutEventTables+0x104", to = "ResourceBank_GetResource" }
+UI_ControllerEventsGet_call = { at = 0x081d634c, kind = "call", in = "UI_LoadLayoutEventTables+0x19c", to = "ResourceBank_GetResource" }
+ResourceScreen_Deactivate_slot = { at = 0x0899d4ec, kind = "slot" }
+UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_TransitionToLayout+0x7c", to = "UI_DisplayPreparedLayout" }
+# The one BL to Navigator_PopToScreen that every event-driven navigator.PopToScreen
+# runs through, after ResourceName_GetId resolved the name: (screen_id, 1, 0); r5 is the
+# controller dispatching the event.
+NavigatorAction_PopToScreen_call = { at = 0x08129bc4, kind = "call", in = "Controller_ExecuteNavigatorAction+0x22c", to = "Navigator_PopToScreen" }
+UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0x24" }
+UI_ProcessMessage_call = { at = 0x08288b98, kind = "call", in = "UI_RunMessageLoop+0x104", to = "UI_ProcessMessage" }
+# RootView_vtable + 0x78.
+RootView_Composite_slot = { at = 0x0898aa14, kind = "slot" }
+UI_CompositeRoots_call = { at = 0x08288c18, kind = "call", in = "UI_RunMessageLoop+0x184", to = "UI_CompositeRoots" }
+# A nonzero answer skips both display commits below.
+UI_RunMessageLoop_IsGameActive_call = { at = 0x08288c28, kind = "call", in = "UI_RunMessageLoop+0x194", to = "GamesService_IsGameActive" }
+# The UI task's display commits; r0 is the LCD, then TV out.
+UI_RunMessageLoop_CommitLcd_call = { at = 0x08288c3c, kind = "call", in = "UI_RunMessageLoop+0x1a8", to = "GraniteLayerManager_Update" }
+UI_RunMessageLoop_CommitTv_call = { at = 0x08288c48, kind = "call", in = "UI_RunMessageLoop+0x1b4", to = "GraniteLayerManager_Update" }
+# blx through vtable +0x7c of the old top (r0).
+Navigator_Push_Cover_call = { at = 0x081051b0, kind = "call", in = "Navigator_Push+0x64", to = "ScreenController_Cover" }
+# blx through vtable +0x78 of the new top (r0).
+Navigator_Push_Enter_call = { at = 0x08105214, kind = "call", in = "Navigator_Push+0xc8", to = "ScreenController_Enter" }
+# blx through vtable +0x80 of the old top (r0).
+Navigator_PopControllers_Leave_call = { at = 0x08104eac, kind = "call", in = "Navigator_PopControllers+0x94", to = "ScreenController_Leave" }
+# blx through vtable +0x78 of the uncovered top (r0).
+Navigator_PopControllers_Enter_call = { at = 0x08104fd0, kind = "call", in = "Navigator_PopControllers+0x1b8", to = "ScreenController_Enter" }
+# blx through ScreenController_activate_method, r0 the controller, r1 entering. Every activation
+# passes here.
+ScreenController_Enter_Activate_call = { at = 0x0810321c, kind = "call", in = "ScreenController_Enter+0x58", to = "ResourceScreen_Activate" }
+# blx through ScreenController_deactivate_method, r1 = 1.
+ScreenController_Leave_Deactivate_call = { at = 0x0810314c, kind = "call", in = "ScreenController_Leave+0x24", to = "ResourceScreen_Deactivate" }
+
+[offsets.Model]
+notify_method = 0x58
+
+[offsets.ScreenController]
+# NativeString the base controller constructor FUN_081035b4 (run by ScreenController_Construct)
+# initialises from its name argument; NativeStrings "CntrlPrePushFn" and "CntrlCntrlPrePopFn"
+# follow.
+name = 0x28
+# ScreenController_GetName in the TSilverCntlr vtable ScreenController_Construct installs.
+name_method = 0x8c
+timer = 0x50
+timer_period = 0x54
+timer_method = 0xe0
+push_method = 0xd0
+below = 0x14
+selection_model = 0x44
+pop_method = 0xbc
+switch_layout_method = 0x120
+# Null in ResourceScreenController_vtable; CoverFlowController_TransitionEnded in the Cover Flow vtables.
+transition_ended_method = 0x108
+emit_event_method = 0x11c
+pop_self_method = 0xb8
+named_event_method = 0x110
+action_method = 0x114
+event_method = 0x30
+activate_method = 0xec
+deactivate_method = 0xf0
+# uint8, the flags argument of Navigator_Push.
+push_flags = 0x18
+# uint8. Navigator_PopControllers keeps popping while the uncovered top has it set.
+# ResourceScreen_Activate and GameScreen_Activate return 1 at once while it is set.
+pass_through = 0x20
+# uint8. ScreenController_Enter pops the controller after activating it while it is set.
+pop_after_enter = 0x41
+# uint8, 1 from the base constructor FUN_081035b4. ScreenController_Enter passes it as entering
+# and clears it.
+first_enter = 0x48
+# (controller): ScreenController_Enter in the stock vtables.
+enter_method = 0x78
+# (controller): ScreenController_Cover.
+cover_method = 0x7c
+# (controller): ScreenController_Leave.
+leave_method = 0x80
+
+[offsets.Service]
+interface_method = 0x14
+
+[offsets.AlarmsService]
+# uint32, the last AlarmsService_SelectSleepTimer choice; 0 is Off.
+sleep_timer_choice = 0x48
+# Pointer to SleepTimerChoices and their count.
+sleep_timer_choices = 0x90
+sleep_timer_choice_count = 0x94
+# Array of Alarm pointers and its count. The Alarms menu lists them after the Create Alarm and
+# Sleep Timer rows.
+alarms = 0x4c
+alarm_count = 0x50
+# Array whose first Alarm properties 0x621a and 0x621b describe (alert texts); its writer was not
+# traced.
+triggered_alarms = 0x5c
+triggered_count = 0x60
+# int32, the alarm index the edit screen works on; -1 for none.
+selected_index = 0x70
+# AlarmFrequencies and AlarmLabels with their counts.
+frequencies = 0x98
+frequency_count = 0x9c
+labels = 0xa0
+label_count = 0xa4
+# Skipped by AlarmsService_FindNextAlarm; vtable +0xc8 clears it and reschedules (meaning
+# unverified).
+held_alarm = 0xc0
+next_alarm = 0xc4
+# uint8, set by AlarmsService_AddAlarm and AlarmsService_RemoveAlarm, cleared by a successful save.
+dirty = 0xcc
+
+# Made by Alarm_Init. Times are DateTime_ToUnixSeconds seconds of local time.
+[offsets.Alarm]
+label = 0x4
+fire_time = 0x8
+# The time a triggered alarm's texts show: fire_time for user alarms, the event start for calendar
+# alarms.
+event_time = 0xc
+# The day of month of the set time; repeat Monthly keeps it.
+day = 0x10
+# 0 when off. AlarmsService_ToggleSelectedAlarm turns it on as 8 without a playlist and 4 with
+# one; the bit meaning is unverified.
+state = 0x14
+repeat = 0x18
+# -1 for none.
+playlist = 0x1c
+# NativeString tone name.
+tone = 0x20
+# Alarm_GetFireTime prefers it when nonzero; its writer was not traced.
+override_time = 0x28
+# uint8: 1 for an alarm the user made, 0 for a calendar event alarm (not saved, not editable).
+user = 0x2c
+event = 0x30
+bytes = 0x38
+
+[offsets.ScreenLockService]
+# int32, the tumbler digit (0 to 3) that has focus on TC_LockScreen, TC_LockediPod and
+# TC_VolumeLimitLockScreen. UIKey_Next moves it right and UIKey_Previous moves it left, both with
+# wraparound. Select moves it one digit right; Select on the fourth digit checks the combination
+# and sets it back to 0. The key and Select handlers notify Property_ScreenLockFocus0 to
+# Property_ScreenLockFocus3 with Notify_All after each step.
+focused_digit = 0x8c
+# int32, a ScreenLockState.
+lock_state = 0xb4
+# uint8, set from the saved locked byte by 0x08275f28. Settings_OpenVolumeLimitOrLock sets it to 1
+# when the limit is locked and clears it otherwise. SettingsVolumeLimit_HandleMenu then locks it
+# again.
+relock = 0xb8
+
+# label is the string id the list row shows, minutes the duration (0 for Off).
+[offsets.SleepTimerChoice]
+label = 0x0
+minutes = 0x4
+bytes = 0x8
+
+[offsets.EventTimer]
+next = 0x0
+period_ms = 0x4
+# The queue TimeManager_Run sends the expired timer to: the TimerEventManager queue.
+port = 0xc
+# Set from the argument of UI_InitializeEventTimer; meaning unverified.
+argument = 0x10
+# Called by TimeManager_Run on its own task instead of sending, when nonzero.
+callback = 0x14
+# TimeManager list state: EventTimer_Running, EventTimer_Expired or EventTimer_Stopped.
+manager_state = 0x18
+armed = 0x1c
+# Clock_GetMicroseconds() + period_ms x 1000 at the last Timer_Start.
+deadline_us = 0x8
+state = 0x20
+recipient = 0x24
+event_queue = 0x28
+bytes = 0x2c
+
+[offsets.Event]
+kind = 0x4
+notification = 0x8
+payload_method = 0x14
+
+[offsets.TimerEventPayload]
+timer = 0x8
+
+[offsets.EventRecipient]
+# The owning ProcessHandle.
+owner = 0x10
+event_method = 0x30
+
+# The 0x1c-byte message EventManager events carry (EventManagerEvent_message).
+[offsets.EventMessage]
+kind = 0x0
+time_us = 0x4
+# The timer for EventMessage_Timer, the EventRecipient for EventMessage_SendEvent.
+payload = 0xc
+event = 0x10
+bytes = 0x1c
+
+[offsets.Layout]
+screen_list_record = 0x4
+id = 0x8
+instances = 0x10
+instances_end = 0x14
+events = 0x38
+screen = 0x58
+kind = 0xc
+bytes = 0x5c
+
+[offsets.LayoutInstance]
+id = 0x8
+
+[offsets.LayoutScreen]
+id = 0x4
+
+# The embedded ScreenDefinition sits at a class-specific offset: ResourceScreen_ShowLayout,
+# TCGamesMenu and TPhotosMenuCntlr use 0xb0, the Settings lists 0xc0, TCExtrasMenu 0xb8, the
+# TSilverMainMediaListCntlr menus (Main, Music, Videos) 0xc8; the screen factories place it with
+# UI_ConstructScreenDefinition.
+[offsets.ResourceScreenController]
+screen_definition = 0xb0
+# Stored by ResourceScreen_ShowLayout: the layout id, and the fifth argument as a byte. The byte
+# is 0 when the screen is pushed, 1 when it shows again after a pop, and 2 from
+# ResourceScreen_SwitchLayout. show_reason is not stored while byte +0xe8 is set.
+layout = 0xe0
+show_reason = 0xe4
+bytes = 0xec
+# The vtable_bytes long ResourceScreenController_vtable holds ResourceScreen_ShowLayout at
+# show_layout_method; other addon vtables hold their class's own first method there.
+show_layout_method = 0x124
+vtable_bytes = 0x128
+
+[offsets.ScreenDefinition]
+layout = 0x30
+transition = 0x36
+screen = 0x4
+layout_cache = 0xc
+
+[offsets.SsinInstance]
+view_bindings = 0x0
+template = 0x4
+layout_events_id = 0x8
+flags = 0x10
+enter_style = 0xc
+leave_style = 0xe
+shared_style = 0x10
+
+[offsets.ItemTableBinding]
+item_table = 0x4
+
+[offsets.ViewLayout]
+title = 0x24
+
+[offsets.SourceBinding]
+service = 0x0
+property = 0x4
+destination = 0x8
+
+[offsets.ListInterface]
+select_method = 0x174
+
+[offsets.Notification]
+code = 0x4
+
+[offsets.ControlRange]
+value = 0x0
+minimum = 0x4
+maximum = 0x8
+bytes = 0xc
+
+[offsets.LayoutManager]
+screen = 0x20
+# Second key of the current screen's ScreenState, written with LayoutManager_screen.
+# UI_DisplayPreparedLayout stores 0; UI_TransitionToLayout stores 0 unless the new layout's
+# ScreenLayoutEntry_refresh byte is set, then word +0x8 of the ScreenDefinition at its
+# Layout_screen, where the activate methods store Navigator_CountControllers.
+state_key = 0x24
+# UI_GetSelectionModel, stored by the constructor. The ScreenState functions take Interface_List
+# from the view its vtable +0xe4 returns.
+selection_model = 0x34
+template_owner = 0x38
+layout = 0x28
+kind = 0x2c
+# Map from {screen id, key} to heap ScreenState pointers; UI_GetScreenState looks up and creates
+# the entries.
+screen_states = 0x3c
+saved_transition = 0x80
+# Set by UI_TransitionToLayout for each transition, cleared by UI_FinishTransition.
+transition_serial = 0x70
+# The time the running transition started; animation timers count from it.
+start_time = 0x84
+# The four ScreenState words last written by UI_SetScreenState or UI_SaveScreenState; the
+# constructor initialises them with ScreenState_Init.
+screen_state = 0x88
+# The SLyt instance group UI_TransitionToLayout passes to UI_GetLayoutInstanceCount.
+instance_group = 0xcd
+# The off-screen window of a Transition_ForegroundPush or Transition_ScreenPush slide. It is
+# created on the first such transition and kept. Its BGRA8888 bitmap has the template owner's
+# bounds, and it sits on compositor layer 3. UI_TransitionToLayout copies compositor layer 0 into
+# it.
+transition_window = 0xc8
+
+# The view that owns the built templates (LayoutManager_template_owner): its children at templates
+# are the templates, matched by View_id | 0x80000000 in UI_FindTemplateView. list_kinds is set on
+# the second owner, which builds the templates whose TMLT kind word (+0x8c) is 1 to 4.
+[offsets.TemplateOwner]
+context = 0x38
+bounds = 0x80
+templates = 0xa8
+list_kinds = 0x108
+
+[offsets.TemplateResource]
+has_styles = 0x4
+styles = 0x6
+
+[offsets.TemplateStyle]
+enter = 0x0
+leave = 0x2
+shared = 0x8
+bytes = 0xc
+
+[offsets.Navigator]
+top_controller = 0x4
+# Navigator_CountControllers stops at the controller whose vtable +0x68 answers it.
+# Navigator_vtable +0x1c stores it.
+count_stop = 0x8
+# uint8, set while Navigator_PopControllers runs.
+popping = 0xc
+# A Navigator_Push made while popping, run when the pop ends.
+deferred_controller = 0x20
+deferred_flags = 0x24
+# Called with changed_argument after each push and pop. Navigator_vtable +0x40 stores both.
+changed_callback = 0x28
+changed_argument = 0x2c
+
+# The LCD root view (UI_GetRootView).
+[offsets.RootView]
+# The compositor: layer windows in an Array at +0x80, count +0x84.
+compositor = 0xe8
+# uint8, set while RootView_Composite runs.
+compositing = 0x100
+# uint8. Window_InvalidateRect drops the rect while it is set. Only the constructor 0x081133a0 was
+# seen writing it (0).
+invalidate_suspended = 0x101
+
+# One SLst record, as UI_LoadScreenLayouts passes it to UI_ConstructLayout.
+[offsets.ScreenLayoutEntry]
+layout = 0x0
+kind = 0x4
+refresh = 0x8
+bytes = 0xc
+
+# progress is a ControlRange {value, minimum (0), maximum}; LoadProgress writes value and maximum.
+[offsets.DiskModeModel]
+frame = 0x18
+busy = 0x1c
+busy_time = 0x20
+progress = 0x24
+progress_value = 0x24
+progress_minimum = 0x28
+progress_maximum = 0x2c
+bytes = 0x30
+
+[offsets.DiskModeController]
+active = 0xb0
+syncing = 0xb1
+sync_ticks = 0xb4
+activity_start = 0xb8
+
+[offsets.DiskModeScreenController]
+screen_definition = 0xbc
+bytes = 0xf8
+
+[constants]
+Property_PodcastStatus = 0x7835
+Property_PodcastStatusSelected = 0x7836
+# MediaListSelection properties of the Podcasts root rows, bound by SORC 0x441 through ITEM 0x26
+# of MediaLists_Podcasts_WithEpisodeCount_Layout. Property_Count of Property_PodcastName is the
+# row count; its indexed Property_String is the podcast name.
+Property_PodcastName = 0x782d
+# Answers as Property_PodcastName; SORC 0x441 binds it to destination 8.
+Property_PodcastNameAlt = 0x782e
+Property_PodcastEpisodeCount = 0x782f
+Property_PodcastGroupStatus = 0x7833
+Property_PodcastGroupStatusSelected = 0x7834
+Property_ITunesUStatus = 0x783c
+Property_ITunesUStatusSelected = 0x783d
+Property_String = 0x53747220
+Property_Count = 0x564d6178
+Notify_None = 0x4e6f6e65
+Notify_All = 0x2a2a2a2a
+Service_Settings = 0x8900
+# The games service (GamesService_Get) and the properties its getter answers.
+Service_Games = 0x6600
+# Held by the Extras controller; HandleLock reads it to pick the lock dialog or the combination setup.
+Service_ScreenLock = 0x5780
+# The world-clock service: Time feeds the analog clock views as a Property_DateTime record, Date the
+# date line of the Clocks pane. The Alarms pane's texts come from Service_Alarms.
+Service_WorldClock = 0x6180
+WorldClockProperty_Time = 0x6181
+WorldClockProperty_Date = 0x6185
+Service_Alarms = 0x6200
+Service_PhotoBrowse = 0x8480
+# Property_Count is AlarmsService_alarm_count + 2. Indexed Property_String gives the Create Alarm
+# string for row 0, the Sleep Timer string for row 1, and for row n the AlarmLabels title of alarm
+# n - 2, or its calendar event's text for a calendar alarm.
+AlarmsProperty_Rows = 0x6206
+AlarmsProperty_RowDetails = 0x6207
+# The selected alarm. Time is Property_DateTime or Property_String. Day is "%02d" of the day of
+# month of Alarm_fire_time.
+AlarmsProperty_Time = 0x6208
+AlarmsProperty_TimeText = 0x6209
+AlarmsProperty_Day = 0x620a
+AlarmsProperty_Label = 0x620b
+AlarmsProperty_LabelDetail = 0x620c
+AlarmsProperty_State = 0x620d
+AlarmsProperty_Repeat = 0x620e
+AlarmsProperty_Tone = 0x620f
+AlarmsProperty_SleepTimerChoice = 0x6211
+AlarmsProperty_SleepTimerRemaining = 0x6212
+# Property_Count and indexed Property_String of the choice lists.
+AlarmsProperty_SleepTimers = 0x6213
+AlarmsProperty_Frequencies = 0x6214
+AlarmsProperty_Labels = 0x6215
+AlarmsProperty_Tones = 0x6216
+AlarmsProperty_Playlists = 0x6217
+SleepTimerChoice_Count = 6
+Service_NowPlaying = 0x7f00
+# Apple's name is DiskModeModel. Title and Detail are Str: "Synchronizing" / "Do not disconnect."
+# while DiskModeModel_IsBusy, else "Connected" / "Eject before disconnecting.". SyncArrows is a
+# BMap frame, Progress a Property_Control pointer to DiskModeModel_progress.
+Service_DiskMode = 0x8c80
+DiskModeProperty_Title = 0x8c81
+DiskModeProperty_Detail = 0x8c82
+DiskModeProperty_SyncArrows = 0x8c83
+DiskModeProperty_Progress = 0x8ca8
+DiskModeSyncArrow_FrameCount = 18
+# The media artwork provider (MediaArtworkProvider_Get); feeds the artwork pane of the kind-3 menu layouts.
+Service_MediaArtwork = 0x7f80
+Service_CoverFlow = 0x7a00
+# SearchService_Create registers it; the Search screen (TSearchCntlr) binds its properties 0x7683
+# to 0x7697 through SORC 0x87a to 0x881 (0x7684 the query).
+Service_Search = 0x7680
+Service_ContextMenu = 0x8180
+ActionSupportQuery = 0xdeadbeef
+Event_Timer = 0xf
+EventMessage_Timer = 0x74696d65
+EventMessage_SendEvent = 0x4d736753
+EventTimer_Running = 0x72756e20
+EventTimer_Expired = 0x65787069
+EventTimer_Stopped = 0x73746f70
+EventPayload_Timer = 0xd00
+Transition_Standard = 0x0
+Transition_ForegroundPush = 0x2
+Transition_ScreenPush = 0x3
+CxxVtable_prefix_bytes = 0x8
+ViewBinding_ItemTable = 0x3f1
+Service_String = 0x80
+SourceDestination_Title = 0x1
+Property_Control = 0x436e746c
+Property_Visible = 0x56566973
+# Object_GetInterface and Service_interface_method kind whose result ResourceService_GetResource
+# and ResourceService_GetIndexedResource take.
+Interface_ResourceService = 6
+Interface_List = 0x1700
+Interface_Template = 0x3b80
+# The option bar interface of an 'opbr' view; EULimitConfirmation_Activate passes it to
+# Object_GetInterface before OptionBarView_SetSelected.
+Interface_OptionBar = 0x9080
+Event_Notification = 0x16
+Notification_LayoutShown = 0x2502
+# Broadcast by the layout manager when a transition ends: after its last animation, or at once
+# when it has none. Resource screens get it while active. ResourceScreen_HandleEvent ignores it.
+# Each TSilverCntlrTransitionAddon event_method calls its class's
+# ScreenController_transition_ended_method function on it.
+Notification_LayoutChanged = 0x2503
+ViewOption_TopEdge = 0x3e8
+ViewOption_LeftEdge = 0x3e9
+ViewOption_BottomEdge = 0x3ea
+ViewOption_RightEdge = 0x3eb
+ViewOption_Visible = 0x3ed
+Property_Minimum = 0x564d696e
+Property_Layout = 0x4c4c6179
+Property_LayoutSet = 0x4c4c6180
+Property_Bitmap = 0x424d6170
+# Property_Bitmap properties of Service_ScreenLock, one per tumbler digit. The digit at
+# ScreenLockService_focused_digit gets bitmap 0x0dad0673, the other digits get bitmap 0.
+Property_ScreenLockFocus0 = 0x5799
+Property_ScreenLockFocus1 = 0x579a
+Property_ScreenLockFocus2 = 0x579b
+Property_ScreenLockFocus3 = 0x579c
+ScreenLockState_Unlocked = 0
+ScreenLockState_Locked = 1
+# A new combination was entered; VolumeLimitLockScreen_HandleSelect locks it.
+ScreenLockState_NewCombination = 2
+# 0x08275f28 (vtable slot 0x089ae2cc) stores it, then replaces it with ScreenLockState_Unlocked or
+# ScreenLockState_Locked in the same call. ScreenLockService_GetLockState loads the lock file
+# while it is set. Meaning unverified.
+ScreenLockState_NotLoaded = 3
+Property_Drawable = 0x44726177
+Property_ItemId = 0x4c69746d
+Property_ItemChanged = 0x4c697445
+Event_ModelChange = 0x13
+SourceDestination_InlineValue = 0xa
+SourceDestination_RowBitmap = 0xc
+SourceDestination_RowStatusBitmap = 0x13
+SourceDestination_RowStatusSelectedBitmap = 0x14
+UITask_stack_bytes = 0x20000
+Transition_Instant = 0x6
+Transition_Hidden = 0x1
+# TemplateView_kind: Standard for the first template owner's templates, List for those of the owner
+# with TemplateOwner_list_kinds set, whose TMLT kind word is 1 to 4.
+TemplateKind_Standard = 1
+TemplateKind_List = 2
+# Service_interface_method kind that returns a service's model, as UI_FindServiceById(Service_NowPlaying)
+# then interface(service, Interface_Model) for the Now Playing model.
+Interface_Model = 5
+Property_DateTime = 0x4474546d
+# Resource_Draw properties of the Now Playing model: the play-state icon (play, pause, forward,
+# rewind) of the white status bar templates, of the black one and of TV out.
+Property_PlayStateWhite = 0x7f0c
+Property_PlayStateBlack = 0x7f0d
+Property_PlayStateTVOut = 0x7f0e
+# Property_Bitmap properties of the Now Playing model: the shuffle and repeat icons of
+# RES_NowPlaying_White_Shuffle_ImageView and RES_NowPlaying_White_Repeat_ImageView.
+Property_ShuffleImage = 0x7f15
+Property_RepeatImage = 0x7f16
+
+[resources]
+# The disk mode screen (TDiskModeCntlr): layouts Connected (default), Synchronizing, Disconnected
+# and Loading ("OK to Disconnect" with DiskMode_Progress_View), switched by navigator.SwitchLayout
+# from controller.SwitchTo<X>. DiskMode_View holds the icons, two texts and the progress bar; the
+# DiskMode_View_Connected and other view layouts set visibility and the text sources (only
+# Synchronizing reads DiskModeProperty_Title and Detail; the others use plain strings). The progress
+# bar (pgog, style 10) reads DiskModeProperty_Progress through DiskMode_Progress_Source;
+# DiskMode_SyncArrows_Image reads DiskModeProperty_SyncArrows through DiskMode_SyncArrows_Source, 18
+# frames of 76x76 Mask4 tinted with DiskMode_Arrows_Color.
+DiskMode_Screen = 0x0dad0e21
+DiskMode_ScreenLayout_Connected = 0x0dad0e22
+DiskMode_ScreenLayout_Synchronizing = 0x0dad0e23
+DiskMode_ScreenLayout_Disconnected = 0x0dad0e24
+DiskMode_ScreenLayout_Loading = 0x0dad0e25
+DiskMode_View = 0x0dad0e15
+DiskMode_View_Connected = 0x0dad0e1d
+DiskMode_View_Synchronizing = 0x0dad0e1e
+DiskMode_View_Disconnected = 0x0dad0e1f
+DiskMode_View_Loading = 0x0dad0e20
+DiskMode_SyncIcon_Image = 0x0dad0e16
+DiskMode_ConnectedIcon_Image = 0x0dad0e17
+DiskMode_SyncArrows_Image = 0x0dad0e18
+DiskMode_DisconnectIcon_Image = 0x0dad0e19
+DiskMode_Text1 = 0x0dad0e1a
+DiskMode_Text2 = 0x0dad0e1b
+DiskMode_Progress_View = 0x0dad0e1c
+DiskModeImage_SyncIcon = 0x0dad0ad1
+DiskModeImage_ConnectedIcon = 0x0dad0dfb
+DiskModeImage_DisconnectIcon = 0x0dad0dfc
+# The first of 18 consecutive frames.
+DiskModeImage_SyncArrow1 = 0x0dad0dfd
+DiskModeImage_Progress_Empty_LeftCap = 0x0dad0e0f
+DiskModeImage_Progress_Empty_RightCap = 0x0dad0e10
+DiskModeImage_Progress_Empty_Fill = 0x0dad0e11
+DiskModeImage_Progress_Full_LeftCap = 0x0dad0e12
+DiskModeImage_Progress_Full_RightCap = 0x0dad0e13
+DiskModeImage_Progress_Full_Fill = 0x0dad0e14
+DiskMode_Arrows_Color = 0x0dad0df2
+DiskMode_Text_Color = 0x0dad0df1
+DiskModeLargeFont = 0x0dad0035
+DiskModeSmallFont = 0x0dad0036
+DiskMode_Connected_String = 0x0dad0df3
+DiskMode_UseiTunesToEject_String = 0x0dad0df4
+DiskMode_Synchronizing_String = 0x0dad0df5
+# "Do not disconnect." (Apple's name).
+DiskMode_PleaseWait_String = 0x0dad0df6
+# "Ejecting" (Apple's name).
+DiskMode_EjectingPleaseWait_String = 0x0dad0df7
+DiskMode_EjectingYouMayDisconnect_String = 0x0dad0df8
+# "OK to Disconnect".
+DiskMode_Loading_String = 0x0dad0df9
+DiskMode_SyncArrows_Source = 0x88e
+DiskMode_Progress_Source = 0x892
+# The DiskMode_View descriptors' sources: icons (String service resource ids) and the template
+# texts "Connected" / "Do not disconnect."; the layouts rebind Text1 and Text2.
+DiskMode_SyncIcon_Source = 0x88c
+DiskMode_ConnectedIcon_Source = 0x88d
+DiskMode_DisconnectIcon_Source = 0x88f
+DiskMode_Text1_Source = 0x890
+DiskMode_Text2_Source = 0x891
+DiskMode_Connected_Text1_Source = 0x897
+DiskMode_Connected_Text2_Source = 0x898
+# DiskModeProperty_Title and DiskModeProperty_Detail; only the Synchronizing view layout uses them.
+DiskMode_Title_Source = 0x89e
+DiskMode_Detail_Source = 0x89f
+DiskMode_Disconnected_Text1_Source = 0x8a5
+DiskMode_Disconnected_Text2_Source = 0x8a6
+DiskMode_Loading_Text1_Source = 0x8ac
+# "iPod" (DiskMode_iPod) for StatusBar_Title_Text, bound by each layout's status bar instance.
+DiskMode_Connected_StatusBar_Source = 0x8af
+DiskMode_Synchronizing_StatusBar_Source = 0x8b0
+DiskMode_Disconnected_StatusBar_Source = 0x8b1
+DiskMode_Loading_StatusBar_Source = 0x8b2
+DiskMode_iPod = 0x0dad0dfa
+# SSin lists of the four layouts: Background_Template, StatusBar_Template (bindings
+# DiskMode_<layout>_StatusBar_Bindings, a VCvs rebinding the title) and DiskMode_View.
+DiskMode_ScreenLayout_Connected_Instances = 0x1c1
+DiskMode_ScreenLayout_Synchronizing_Instances = 0x1c2
+DiskMode_ScreenLayout_Disconnected_Instances = 0x1c3
+DiskMode_ScreenLayout_Loading_Instances = 0x1c4
+DiskMode_Connected_StatusBar_Bindings = 0x43b
+DiskMode_Synchronizing_StatusBar_Bindings = 0x43e
+DiskMode_Disconnected_StatusBar_Bindings = 0x441
+DiskMode_Loading_StatusBar_Bindings = 0x444
+System_QuickScroll_Image = 0x0dad0126
+System_QuickScroll_123_Image = 0x0dad0127
+MediaStatus_VideoSelected_Bitmap = 0x0dad0714
+MediaStatus_Video_Bitmap = 0x0dad0715
+MediaStatus_AudioSelected_Bitmap = 0x0dad0716
+MediaStatus_Audio_Bitmap = 0x0dad0717
+Font_Bold = 0x0dad0000
+Font_BoldSmall = 0x0dad0001
+Font_RegularSmall = 0x0dad0020
+# Indexed8, 6 px wide.
+System_ScrollbarTop_Image = 0x0dad0122
+System_ScrollbarCenter_Image = 0x0dad0123
+System_ScrollbarBottom_Image = 0x0dad0124
+# 320x24 Indexed8, the Now Playing status bar.
+StatusBarBlack_Background_Image = 0x0dad012c
+About_Capacity_Template = 0x0dad0b4e
+RentalInfo_White_Background_View = 0x0dad09ae
+Search_Input_Text = 0x0dad0ddc
+Alarms_PickDate_Preivew_NumericDay = 0x0dad030e
+LockScreen_TumblerDigit0_View = 0x0dad0688
+LockScreen_TumblerDigit1_View = 0x0dad0689
+LockScreen_TumblerDigit2_View = 0x0dad068a
+LockScreen_TumblerDigit3_View = 0x0dad068b
+VolumeLimitLockScreen_TumblerDigit0_View = 0x0dad0698
+VolumeLimitLockScreen_TumblerDigit1_View = 0x0dad0699
+VolumeLimitLockScreen_TumblerDigit2_View = 0x0dad069a
+VolumeLimitLockScreen_TumblerDigit3_View = 0x0dad069b
+DateTimePicker_Value1 = 0x0dad0264
+DateTimePicker_Value2 = 0x0dad0265
+DateTimePicker_Value3 = 0x0dad0266
+Notes_List_Screen_Alt = 0x0dad09fa
+Notes_List_Screen_Alt_Default = 0x0dad09fb
+StatusBarWhite_Template = 0x0dad01a1
+StatusBarWhite_Text = 0x0dad01a6
+StatusBar_Template = 0x0dad020c
+# The title text of StatusBar_Template; every layout's status bar binds it.
+StatusBar_Title_Text = 0x0dad020e
+FullScreenImage_Template = 0x0dad06b4
+About_Top_Template = 0x0dad0b24
+# BMapFormat_Indexed16, 320 x 39. The Settings_Band view (imag, top 61) in About_Top_Template shows it.
+About_Band_Image = 0x0dad0ae0
+About_Screen = 0x0dad0b6c
+About_Accessory_Screen = 0x0dad0b70
+# The full-screen backdrop instance most Extras row layouts share, shown through its VLyt.
+Background_Template = 0x0dad01d8
+Stopwatch_Template = 0x0dad0d1d
+Stopwatch_Screen = 0x0dad0d46
+Stopwatch_Screen_Stopped = 0x0dad0d47
+Stopwatch_Menu_Screen = 0x0dad0d49
+# Alarms > Sleep Timer: its screen and the only layout in the screen's SLst.
+Alarms_Sleep_Timer_Screen = 0x0dad0322
+Alarms_Sleep_Timer_Screen_Default = 0x0dad0323
+# TCAlarmMenu. Its single item row repeats for AlarmsProperty_Rows.
+Alarms_Menu_Screen = 0x0dad031e
+Alarms_Menu_Screen_Default = 0x0dad0320
+Alarms_Menu_Screen_Analog = 0x0dad0321
+AlarmsMenu_Items = 0x00000004
+AlarmsMenu_Alarms_Item = 0x0dad031f
+# The alarm edit screen (TCAlarmPropertiesMenu), pushed by AlarmSelected and NewAlarmSelected.
+Alarms_Timer_Props_Screen = 0x0dad0325
+Alarms_Timer_Props_Screen_Default = 0x0dad0326
+AlarmProperties_Items = 0x00000006
+AlarmProperties_Toggle_Item = 0x0dad0327
+AlarmProperties_Date_Item = 0x0dad0328
+AlarmProperties_Time_Item = 0x0dad0329
+AlarmProperties_Repeat_Item = 0x0dad032a
+AlarmProperties_Sound_Item = 0x0dad032b
+AlarmProperties_Label_Item = 0x0dad032c
+AlarmProperties_Delete_Item = 0x0dad032d
+Alarms_Set_Alarm_Frequency_Screen = 0x0dad032e
+Alarms_Set_Alarm_Frequency_Screen_Default = 0x0dad032f
+Alarms_Set_Alarm_Label_Screen = 0x0dad0331
+Alarms_Set_Alarm_Label_Screen_Default = 0x0dad0332
+# Sound, Tones and Playlist are TCAlarmPropertiesSoundMenu.
+Alarms_Set_Alarm_Sound_Screen = 0x0dad0334
+Alarms_Set_Alarm_Sound_Screen_Default = 0x0dad0335
+Alarms_Set_Alarm_Tones_Screen = 0x0dad0338
+Alarms_Set_Alarm_Tones_Screen_Default = 0x0dad0339
+Alarms_Set_Alarm_Playlist_Screen = 0x0dad033c
+Alarms_Set_Alarm_Playlist_Screen_Default = 0x0dad033d
+# TCAlarmDatePicker.
+Alarms_Set_Alarm_Time_Screen = 0x0dad033e
+Alarms_Set_Alarm_Time_Default = 0x0dad033f
+Alarms_Set_Alarm_Date_Screen = 0x0dad0340
+Alarms_Set_Alarm_Date_Default = 0x0dad0341
+# Alerts: TCAlarmTriggered and TSilverCalendarCntlr_Alarm.
+Alarms_Alarm_Clock_Triggered_Screen = 0x0dad0342
+Alarms_Alarm_Clock_Triggered_Screen_Default = 0x0dad0343
+Alarms_Alarm_Triggered_Screen = 0x0dad0344
+Alarms_Alarm_Triggered_Screen_Default = 0x0dad0345
+PhotosMenu_Screen = 0x0dad0a3f
+PhotosMenu_Layout = 0x0dad0a40
+No_Photos_Screen = 0x0dad0a44
+No_Photos_Screen_Default = 0x0dad0a45
+# PhotosMenu_Screen's rows: All Photos, Settings and one album row. The album row is the last row
+# and takes its title from the Photos menu model, so MenuList_QueryProperty repeats it per album.
+# PhotosMenu_Layout binds the rows' events; the screen's own event table is empty.
+# PhotosMenu_Screen lists PhotosMenu_Layout alone, and no row binding switches layout. Settings
+# binds only its chosen event, by item id. The pane is MenuPreview_Artwork_Template, whose
+# MenuPreview_Artwork_View shows Service_PhotoBrowse property 0x8483.
+PhotosMenu_Items = 0x0000003a
+PhotosMenu_AllPhotos_Item = 0x0dad0a41
+PhotosMenu_Settings_Item = 0x0dad0a42
+PhotosMenu_Album_Item = 0x0dad0a43
+# No_Photos_Screen's rows: All Photos and Settings; its event table binds only Settings.
+# No_Photos_Screen alone uses this table.
+NoPhotosMenu_Items = 0x0000003b
+PhotosSettings_Screen = 0x0dad0a46

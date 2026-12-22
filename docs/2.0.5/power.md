@@ -1,0 +1,64 @@
+# Power and sleep
+
+## Sleep
+
+`Power_EnterLightSleep(mode)` enters light sleep and returns after wake with a set of wake flags. The power controller is a state machine (`PowerController_Transitions`, `PowerController_StateHandlers`), and two state handlers call it:
+
+| Caller | Mode | Entered by |
+|---|---|---|
+| `PowerController_HandleIdleSleep` (`PowerState_IdleSleep`) | 0 | `PowerEvent_Sleep` |
+| `PowerController_HandleRequestedSleep` (`PowerState_RequestedSleep`) | 1 | `PowerEvent_SleepAgain`, from `PowerState_IdleSleep` only |
+
+After an idle-sleep wake, `PowerController_HandleIdleSleep` posts `PowerEvent_SleepAgain` when `PowerController_sleep_after_wake` is set; it posts `PowerEvent_Sleep` after a wake with the hold switch on and after some other wakes, and otherwise restores the UI. Only `PowerController_SetSleepAfterWake` sets the flag, on hardware message 0x11 (sender unknown). No button, timer or setting leads to mode 1 directly. The mode 1 wake calls the display object's vtable +8 method, which reloads the identity gamma ramp (see [Display pipe](display.md#gamma)). To reach mode 1 in the emulator, set the flag by hand before an idle sleep.
+
+Light sleep was seen only on battery or USB power. On the power adapter the iPod stays awake, so sleep hooks (site `Sleep_Idle_call` or `Sleep_Request_call`) never run there. TODO: confirm on hardware.
+
+## Saving state
+
+`System_SaveAll` flushes the media database state, the event log and `Preferences_FlushIfDirty`, which writes `iPod_Control/Device/Preferences` only when its dirty flag is set. It has three callers, USB disk mode among them, so site `Preferences_FlushIfDirty_call` fires on every full save.
+
+## Preferences and the clicker
+
+`Preferences_FlushIfDirty` writes the object at `App` → `App_browser` → `MediaBrowser_preferences`. Its dirty byte is `PreferencesFile_dirty`: `Preferences_MarkDirty` sets it, and `Preferences_FlushIfDirty` clears it once the file is open, whatever the write returns. A setting change starts no timer and sends no notification; the file is written at the next flush.
+
+Settings change preferences through the preferences service (`Service_Preferences`, returned by `PreferencesService_Get` and held at `SettingsModel` + `Preferences_object`). `Preferences_set_method` takes `(service, property, Service_Preferences, value)`; the value `Preference_Toggle` cycles the setting. `Preferences_get_method` takes `(service, property, Service_Preferences)` and returns the value.
+
+`Preference_Clicker` holds `Clicker_Both`, `Clicker_Off`, `Clicker_Headphones` or `Clicker_Speaker`. Setting it stores the choice in the service and calls `Preferences_SetClickerRoute`, which writes the route bits (`ClickerRoute_Speaker`, `ClickerRoute_Headphones`; Both is 3, Off 0) to `PreferencesFile_clicker_route` and to `ClickerRoute`, and marks the file dirty only if the bits changed. The click code reads `ClickerRoute` on every click (seen), not the file copy. Writing `PreferencesFile_clicker_route` directly changes what the next flush writes without touching the clicks or the dirty byte. Stock Settings labels 0x608f "Speaker" and 0x6090 "Headphones". RepriseOS found the routing reversed on the device, and the names here follow the routing. TODO: check the routing on hardware.
+
+`SettingsModel_ToggleClicker` (`ToggleSetting_Clicker` in `Settings_HandleAction`) sets `Preference_Toggle`: Both becomes Off; Off, Headphones and Speaker become Both. It then calls `SettingsModel_NotifyClicker` for `SettingsProperty_ClickerImage`, `SettingsProperty_ClickerValue` and `SettingsProperty_ClickerDescription`; `SettingsModel_GetProperty` answers all three for every value. The value is the Off, Speaker, Headphones or On string (Both shows "On"), the description the matching `RES_Settings_Clicker*_Description`, and the image `RES_Settings_ClickerOn_Image` when route bit `ClickerRoute_Speaker` is set, else `RES_Settings_ClickerOff_Image`. 0x6090 was seen showing Headphones with the On picture and 0x608f Speaker with the Off picture.
+
+## Disk power
+
+`Disk_GetPowerState` reports whether the ATA block is powered. Unpowered means the disk is not spinning; powered does not prove it is, since a powered disk can be in standby. It only reads registers: the disk driver, chosen once from the hardware version (the hard-disk table on the iPod Classic, seen), reports `PowerGate0_ATA` clear in `ClockRegister_PowerGate0`. It takes no lock and sends no ATA command, so any task can poll it. The PATA standby command is sent only while the block is powered.
+
+UI timers are in [ui.md](ui.md).
+
+## Clock and reset
+
+`Clock_GetMicroseconds` returns the 32-bit timer register `ClockRegister_Microseconds`, which wraps after 2^32 µs (about 71.6 minutes). `Platform_InitMicrosecondCounter` configures, clears and starts the timer. The OSOS entry code calls it early, so the count starts at OSOS start, not SoC reset. A second caller runs it from a registered handler, which was not seen running on wake from idle sleep. No other tick counter since boot is known.
+
+`SetWarmBootModeTag` copies an 8-byte tag to `WarmBootTag_address` in IRAM. The modes are `WarmBootMode_None` through `WarmBootMode_RetailOS`, with tags "--------", "diskmode", "diskscan", "softupdt" and "retailOS". `ResetSocAndWait` stops the watchdog, requests a software SoC reset and spins until it happens. `System_CheckVolumeOrRestart`, the first call in `App_ExitDiskMode`, sets `WarmBootMode_RetailOS` and resets when its volume check fails. IRAM retention depends on the reset path: the reserved tail below `IRAM0_END` keeps the crash record across a controlled software restart. BootROM owns the context word at the top of IRAM.
+
+TODO: establish crash-record retention for cold reset and power loss.
+
+## PMU memory
+
+`PMU_ReadMemory(offset, count, buffer)` and `PMU_WriteMemory(offset, count, buffer)` access the PMU general-purpose bytes and return zero on success. The physical bank has eight bytes; stay within it even though the wrappers accept a wider range.
+
+| Bytes | Ownership |
+|---|---|
+| 0–3 | Apple's `rtcV` clock-metadata validity marker |
+| 4–5 | Clock metadata, including the signed quarter-hour time-zone offset |
+| 6–7 | Ownership unknown |
+
+Clock initialisation and clock changes read or rewrite bytes 0–5.
+
+TODO: identify ownership and power-loss retention of PMU bytes 6–7.
+
+The wrappers take PMU/I2C locks, and Apple's lower-level polling path uses shared transfer state and unbounded waits. An interrupted operation can hold a lock or the bus, so panic handlers cannot use them.
+
+## Panic backlight
+
+`PMU_BacklightEnableRegister` controls LEDENA. Writing `PMU_BacklightEnabled` turns the backlight on without changing brightness, current limits, voltage protection or power rails. The panic path polls `I2C0Controller` with bounds, enables only the `PowerGate1_I2C0` gate and refuses a bus transaction already in progress.
+
+Clear stale transfer-completion flags before START. Byte progress uses `I2C_ByteDone`; a completion flag left by an earlier transfer says nothing about the new byte. Check `I2C_StatusNack` after each transfer stage. Bound the controller-ready, byte-completion, settling and STOP waits so a backlight failure cannot block the crash screen or restart.

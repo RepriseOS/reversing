@@ -1,0 +1,87 @@
+# Genius: the service, playlists, mixes and its database file.
+
+[functions]
+# With DBTimestampMacOSDate matching: replaces the playlistPersistentID list, stores the seed id at
+# list +0x218 and adds the seed and the trackMasterIndexes records (docs/2.0.5/genius.md).
+GeniusPlaylist_RestoreFromFile = { at = 0x080a02f4 }
+# With copy 0 writes list through GeniusPlaylist_WriteFile; otherwise first copies it into a new
+# 'file' list named from the seed and adds it to the library.
+Genius_SavePlaylist = { at = 0x08121dac, c = "int Genius_SavePlaylist(struct MediaList *list, struct MediaList **out_list, uint32_t index, int copy)" }
+Genius_GetInstance = { at = 0x08121a4c, c = "void *Genius_GetInstance(void)" }
+Genius_MapVisibleRow = { at = 0x08122180, c = "int Genius_MapVisibleRow(void *genius, int row)" }
+Genius_GetItem = { at = 0x08121a7c, c = "void Genius_GetItem(void *genius, uint32_t row, void *item)" }
+# Starts a Genius playlist from item: 1 when Genius_enabled is 0 (GotoGeniusError_NoGenius), 2
+# when the item has no MediaItem_GetGeniusId or the builder fails to start
+# (GotoGeniusError_NoGeniusInfoForTrack), 0 when GeniusPlaylistBuilder_Start succeeded. The builder
+# gets Genius_playlist_size and Genius_playlist_min.
+Genius_StartForItem = { at = 0x08122088, c = "int Genius_StartForItem(void *genius, struct MediaItem *item)" }
+# Genius vtable +0x94, called at the end of Library_LoadDatabases: reads the genius_config row of
+# Extras.itdb (GeniusQueries_ReadConfig) and sets Genius_enabled when its data is non-empty, then
+# copies TrackData_genius_playlist_size and TrackData_genius_playlist_min.
+Genius_Load = { at = 0x08191d9c, c = "void Genius_Load(void *genius)" }
+# Genius vtable +0x98: six words from GeniusLib_GetVersionLimits, three minimums (1) then three
+# maximums (20); which word belongs to which table is unverified.
+Genius_GetVersionLimits = { at = 0x08191d48, c = "void Genius_GetVersionLimits(void *genius, uint32_t *out)" }
+# The Genius database object (created once); its vtable +0 is ExtrasDatabase_GetPath.
+GeniusDatabase_Get = { at = 0x081eaf84, c = "void *GeniusDatabase_Get(void)" }
+# Returns "iPod_Control/iTunes/Extras.itdb", the SQLite file holding genius_config,
+# genius_metadata and genius_similarities.
+ExtrasDatabase_GetPath = { at = 0x08295764, c = "const char *ExtrasDatabase_GetPath(void *database)" }
+# Prepares the three Genius statements on GeniusDatabase_Get at +0 (genius_config), +0x15c
+# (genius_metadata by genius_id) and +0x2b8 (genius_similarities by genius_id).
+GeniusQueries_Create = { at = 0x0814f254, c = "void *GeniusQueries_Create(void *queries)" }
+# Steps a statement and copies the BLOB column into a new buffer (length to out_bytes); ReadConfig
+# also returns column 0 (version) through out_version and reads column 1, ReadMetadata column 2,
+# ReadSimilarities column 1. Null when no row matches.
+GeniusQueries_ReadConfig = { at = 0x0814eff8, c = "void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes, uint32_t *out_version)" }
+GeniusQueries_ReadMetadata = { at = 0x0814f0fc }
+GeniusQueries_ReadSimilarities = { at = 0x0814f1a4 }
+# The nine-entry host table GeniusLib_CreateSession takes: config, metadata and similarities
+# readers, free, play count and last played by genius id, skip count and last skipped by genius
+# id, the current time, a random value from 1 to a bound, and an empty byte-order hook.
+GeniusHost_Create = { at = 0x0814f32c, c = "void *GeniusHost_Create(void)" }
+# Creates the queries, host table, session (GeniusLib_CreateSession) and generator: a mix
+# (GeniusLib_CreateMixPlaylist) when the builder's mix flag is set, else GeniusLib_CreatePlaylist
+# from its seed, then the destination playlist.
+GeniusPlaylistBuilder_Start = { at = 0x0816435c }
+# Calls GeniusPlaylistBuilder_AddNext until the playlist holds the target count or the generator
+# runs out; returns 0 after 1000 ticks.
+GeniusPlaylistBuilder_Fill = { at = 0x08164574 }
+# Takes GeniusLib_NextTrack and appends the TrackData_FindRecordByGeniusId record; 0 when the
+# generator is done.
+GeniusPlaylistBuilder_AddNext = { at = 0x08164760 }
+# Starts a Genius Mix: the MediaItem_GetGeniusId of every track of the mix playlist become the
+# seeds of a mix builder (GeniusPlaylistBuilder_Start) whose target and minimum are both
+# Genius_playlist_min.
+GeniusMix_Start = { at = 0x081abc00 }
+# Genius library. CreateSession(host, queries, context) parses the config
+# (GeniusSession_ParseConfig). CreatePlaylist(session, unused, seed) and
+# CreateMixPlaylist(session, seeds, count) return a generator, NextTrack its next genius id (the
+# seed first), 0 when done. GetVersionLimits fills {0x20, 1, 1, 20, 1, 20, 1, 20}. Inflate expands
+# a zlib 1.2.3 stream.
+GeniusLib_CreateSession = { at = 0x082c16d4 }
+GeniusLib_CreatePlaylist = { at = 0x082c1720 }
+GeniusLib_CreateMixPlaylist = { at = 0x082c13c0 }
+GeniusLib_NextTrack = { at = 0x082c1730, c = "uint64_t GeniusLib_NextTrack(void *generator)" }
+GeniusLib_GetVersionLimits = { at = 0x082c1744, c = "int GeniusLib_GetVersionLimits(uint32_t *limits)" }
+GeniusLib_Inflate = { at = 0x082c1548, c = "void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth)" }
+# Reads the genius_config blob (docs/2.0.5/genius.md) into constraint objects.
+GeniusSession_ParseConfig = { at = 0x0825f3d0 }
+# Fetch the genius_metadata and genius_similarities blobs of one genius id (docs/2.0.5/genius.md).
+GeniusSession_FetchMetadata = { at = 0x0825ee10 }
+GeniusSession_FetchSimilarities = { at = 0x0825f608 }
+# Writes a saved Genius playlist file in iPod_Control/iTunes (trackMasterIndexes from
+# TrackData_GetRecordIndexByDbid, docs/2.0.5/genius.md).
+GeniusPlaylist_WriteFile = { at = 0x080aa4c0 }
+# The Genius list's Add to On-The-Go: a new LibraryBrowser, reset (reset_method), with
+# GameMediaKind_Music and MediaOrderSelector_Database (order_selector_5_method), then
+# OnTheGo_AddSelection on its LibraryBrowser_browser for the Genius_MapVisibleRow row of the list
+# Genius vtable +0xa4 answers. Returns 1. Held in two controller vtables.
+Genius_AddRowToOnTheGo = { at = 0x0821cdd0, c = "int Genius_AddRowToOnTheGo(void *controller, int row)" }
+
+# The Genius service (Genius_GetInstance).
+[offsets.Genius]
+builder = 0x2c
+enabled = 0x34
+playlist_size = 0x36
+playlist_min = 0x38

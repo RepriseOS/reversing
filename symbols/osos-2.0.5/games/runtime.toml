@@ -1,0 +1,483 @@
+# eApp runtime: loader, manifests, import modules, graphics and EGL/OpenGL ES.
+
+# Games: the eApp runtime and its host services, the loader, manifests and the Games menu.
+[functions]
+GameManifest_InitReader = { at = 0x0825e510, c = "void GameManifest_InitReader(void *reader, const char *manifest_path, uint8_t volume, const char *signature_path)" }
+GameManifest_ReadWithOptionalSignature = { at = 0x0825e428, c = "int GameManifest_ReadWithOptionalSignature(void *reader, void *out_manifest)" }
+GameLoader_LoadVerifiedManifest = { at = 0x080f9374, c = "int GameLoader_LoadVerifiedManifest(void *loader)" }
+GameLoader_ReadVerifyAndDecryptExecutable = { at = 0x080f971c, c = "int GameLoader_ReadVerifyAndDecryptExecutable(void *loader, const char *identifier, uint32_t capacity, void *buffer, uint32_t *out_bytes)" }
+GameLoader_ResolveImportsAndEntryPoints = { at = 0x080e91f8, c = "int GameLoader_ResolveImportsAndEntryPoints(void *image, uint32_t image_bytes, uint32_t *out_entries)" }
+GameAPI_FindModuleByName = { at = 0x0809d99c }
+# The host services an image imports. The heap entries work on the current game heap.
+GameMemory_Allocate = { at = 0x082c0e38, c = "void *GameMemory_Allocate(uint32_t byte_count)" } # MemoryAlloc 0
+GameMemory_Reallocate = { at = 0x082c0e64, c = "void *GameMemory_Reallocate(void *block, uint32_t byte_count)" } # MemoryAlloc 2
+GameMemory_Free = { at = 0x082bdcb8, c = "void GameMemory_Free(void *block)" } # MemoryAlloc 1
+# The runtime task. Frame callbacks get the runtime as the input and runtime + GameRuntime_frame_output.
+GameRuntime_RequestLaunch = { at = 0x0828c3e4, c = "int GameRuntime_RequestLaunch(void *runtime, struct NativeString *identifier, uint8_t storage, uint32_t notification)" }
+GameRuntime_LoadManifestAndLaunch = { at = 0x0828d2a0, c = "int GameRuntime_LoadManifestAndLaunch(void *runtime)" }
+GameRuntime_InvokeFrameCallback = { at = 0x0828c72c, c = "void GameRuntime_InvokeFrameCallback(void *runtime)" }
+GameRuntime_ShouldContinueFrames = { at = 0x0828d610, c = "int GameRuntime_ShouldContinueFrames(void *runtime)" }
+GameRuntime_AppendInputEvent = { at = 0x0828c644, c = "void GameRuntime_AppendInputEvent(void *runtime, uint8_t button, uint8_t type, uint32_t timestamp)" }
+# OpenGLES: Apple's software OpenGL ES-CM 1.1 (GL_RENDERER "Software", vendor Hans-Martin Will, the
+# Vincent rasteriser) and an EGL 1.1 whose eglQueryString version is "1.1.0 APPLE Software JIT". The
+# GL entries follow the Khronos Common-Lite gl.h order with each float variant inserted next to its
+# fixed twin (hence GetTexEnv iv, fv, xv; TexParameter i, f, x; ClipPlane x before f), without
+# glColor4ub, glTexEnvi, glTexEnviv, glTexParameterfv, glTexParameteriv and glTexParameterxv.
+# glCompressedTexSubImage2D and glGetTexParameterfv/xv only raise an error. glTexEnvx passes its
+# scale values through unconverted, which fits the fixed variant; glTexParameteri and
+# glTexParameterx share one body shape, so that split follows the table order. Each entry fetches
+# the current context (eglGetCurrentContext) and does nothing without one. The EGL entries follow
+# the egl.h 1.1 order: eglSurfaceAttrib, eglBindTexImage, eglReleaseTexImage and eglSwapInterval
+# answer EGL_FALSE, eglGetCurrentDisplay answers 0, eglGetDisplay returns its argument,
+# eglInitialize reports 1.0, eglChooseConfig picks from eight configs, eglCopyBuffers returns
+# EGL_BAD_NATIVE_PIXMAP for a null target instead of setting the error. The last two GL entries
+# carry the names EGL_ProcedureTable gives them. EGL_StoreSurfaceWord sits where egl.h puts
+# eglGetProcAddress but stores its second argument at surface +0xa4; its purpose is unverified.
+glActiveTexture = { at = 0x082c767c, c = "void glActiveTexture(uint32_t texture)" } # OpenGLES 0
+glAlphaFunc = { at = 0x082c769c, c = "void glAlphaFunc(uint32_t func, float ref)" } # OpenGLES 1
+glAlphaFuncx = { at = 0x082c76c4, c = "void glAlphaFuncx(uint32_t func, int32_t ref)" } # OpenGLES 2
+glBindBuffer = { at = 0x082c76ec, c = "void glBindBuffer(uint32_t target, uint32_t buffer)" } # OpenGLES 3
+glBindTexture = { at = 0x082c7714, c = "void glBindTexture(uint32_t target, uint32_t texture)" } # OpenGLES 4
+glBlendFunc = { at = 0x082c773c, c = "void glBlendFunc(uint32_t sfactor, uint32_t dfactor)" } # OpenGLES 5
+glBufferData = { at = 0x082c7764, c = "void glBufferData(uint32_t target, int32_t size, const void *data, uint32_t usage)" } # OpenGLES 6
+glBufferSubData = { at = 0x082c7798, c = "void glBufferSubData(uint32_t target, int32_t offset, int32_t size, const void *data)" } # OpenGLES 7
+glClear = { at = 0x082c77cc, c = "void glClear(uint32_t mask)" } # OpenGLES 8
+glClearColor = { at = 0x082c77ec, c = "void glClearColor(float red, float green, float blue, float alpha)" } # OpenGLES 9
+glClearColorx = { at = 0x082c7820, c = "void glClearColorx(int32_t red, int32_t green, int32_t blue, int32_t alpha)" } # OpenGLES 10
+glClearDepthf = { at = 0x082c7854, c = "void glClearDepthf(float depth)" } # OpenGLES 11
+glClearDepthx = { at = 0x082c7874, c = "void glClearDepthx(int32_t depth)" } # OpenGLES 12
+glClearStencil = { at = 0x082c7894, c = "void glClearStencil(int32_t s)" } # OpenGLES 13
+glClientActiveTexture = { at = 0x082c78b4, c = "void glClientActiveTexture(uint32_t texture)" } # OpenGLES 14
+glClipPlanex = { at = 0x082c78fc, c = "void glClipPlanex(uint32_t plane, const int32_t *equation)" } # OpenGLES 15
+glClipPlanef = { at = 0x082c78d4, c = "void glClipPlanef(uint32_t plane, const float *equation)" } # OpenGLES 16
+glColor4f = { at = 0x082c7924, c = "void glColor4f(float red, float green, float blue, float alpha)" } # OpenGLES 17
+glColor4x = { at = 0x082c7958, c = "void glColor4x(int32_t red, int32_t green, int32_t blue, int32_t alpha)" } # OpenGLES 18
+glColorMask = { at = 0x082c798c, c = "void glColorMask(uint8_t red, uint8_t green, uint8_t blue, uint8_t alpha)" } # OpenGLES 19
+glColorPointer = { at = 0x082c79c0, c = "void glColorPointer(int32_t size, uint32_t type, int32_t stride, const void *pointer)" } # OpenGLES 20
+glCompressedTexImage2D = { at = 0x082c79f4, c = "void glCompressedTexImage2D(uint32_t target, int32_t level, uint32_t internalformat, int32_t width, int32_t height, int32_t border, int32_t image_size, const void *data)" } # OpenGLES 21
+glCompressedTexSubImage2D = { at = 0x082c7a40, c = "void glCompressedTexSubImage2D(uint32_t target, int32_t level, int32_t xoffset, int32_t yoffset, int32_t width, int32_t height, uint32_t format, int32_t image_size, const void *data)" } # OpenGLES 22
+glCopyTexImage2D = { at = 0x082c7a88, c = "void glCopyTexImage2D(uint32_t target, int32_t level, uint32_t internalformat, int32_t x, int32_t y, int32_t width, int32_t height, int32_t border)" } # OpenGLES 23
+glCopyTexSubImage2D = { at = 0x082c7ad4, c = "void glCopyTexSubImage2D(uint32_t target, int32_t level, int32_t xoffset, int32_t yoffset, int32_t x, int32_t y, int32_t width, int32_t height)" } # OpenGLES 24
+glCullFace = { at = 0x082c7b20, c = "void glCullFace(uint32_t mode)" } # OpenGLES 25
+glDeleteBuffers = { at = 0x082c7b40, c = "void glDeleteBuffers(int32_t n, const uint32_t *buffers)" } # OpenGLES 26
+glDeleteTextures = { at = 0x082c7b68, c = "void glDeleteTextures(int32_t n, const uint32_t *textures)" } # OpenGLES 27
+glDepthFunc = { at = 0x082c7b90, c = "void glDepthFunc(uint32_t func)" } # OpenGLES 28
+glDepthMask = { at = 0x082c7bb0, c = "void glDepthMask(uint8_t flag)" } # OpenGLES 29
+glDepthRangef = { at = 0x082c7bd0, c = "void glDepthRangef(float near, float far)" } # OpenGLES 30
+glDepthRangex = { at = 0x082c7bf8, c = "void glDepthRangex(int32_t near, int32_t far)" } # OpenGLES 31
+glDisable = { at = 0x082c7c20, c = "void glDisable(uint32_t cap)" } # OpenGLES 32
+glDisableClientState = { at = 0x082c7c40, c = "void glDisableClientState(uint32_t array)" } # OpenGLES 33
+glDrawArrays = { at = 0x082c7c60, c = "void glDrawArrays(uint32_t mode, int32_t first, int32_t count)" } # OpenGLES 34
+glDrawElements = { at = 0x082c7c90, c = "void glDrawElements(uint32_t mode, int32_t count, uint32_t type, const void *indices)" } # OpenGLES 35
+glEnable = { at = 0x082c7cc4, c = "void glEnable(uint32_t cap)" } # OpenGLES 36
+glEnableClientState = { at = 0x082c7ce4, c = "void glEnableClientState(uint32_t array)" } # OpenGLES 37
+glFinish = { at = 0x082c7d04, c = "void glFinish(void)" } # OpenGLES 38
+glFlush = { at = 0x082c7d1c, c = "void glFlush(void)" } # OpenGLES 39
+glFogf = { at = 0x082c7d34, c = "void glFogf(uint32_t pname, float param)" } # OpenGLES 40
+glFogfv = { at = 0x082c7d5c, c = "void glFogfv(uint32_t pname, const float *params)" } # OpenGLES 41
+glFogx = { at = 0x082c7d84, c = "void glFogx(uint32_t pname, int32_t param)" } # OpenGLES 42
+glFogxv = { at = 0x082c7dac, c = "void glFogxv(uint32_t pname, const int32_t *params)" } # OpenGLES 43
+glFrontFace = { at = 0x082c7dd4, c = "void glFrontFace(uint32_t mode)" } # OpenGLES 44
+glFrustumf = { at = 0x082c7df4, c = "void glFrustumf(float left, float right, float bottom, float top, float near, float far)" } # OpenGLES 45
+glFrustumx = { at = 0x082c7e30, c = "void glFrustumx(int32_t left, int32_t right, int32_t bottom, int32_t top, int32_t near, int32_t far)" } # OpenGLES 46
+glGetBooleanv = { at = 0x082c7ebc, c = "void glGetBooleanv(uint32_t pname, uint8_t *params)" } # OpenGLES 47
+glGetBufferParameteriv = { at = 0x082c7ee4, c = "void glGetBufferParameteriv(uint32_t target, uint32_t pname, int32_t *params)" } # OpenGLES 48
+glGetClipPlanef = { at = 0x082c7f34, c = "void glGetClipPlanef(uint32_t plane, float *equation)" } # OpenGLES 49
+glGetClipPlanex = { at = 0x082c7f5c, c = "void glGetClipPlanex(uint32_t plane, int32_t *equation)" } # OpenGLES 50
+glGenBuffers = { at = 0x082c7e6c, c = "void glGenBuffers(int32_t n, uint32_t *buffers)" } # OpenGLES 51
+glGenTextures = { at = 0x082c7e94, c = "void glGenTextures(int32_t n, uint32_t *textures)" } # OpenGLES 52
+glGetError = { at = 0x082c7f84, c = "uint32_t glGetError(void)" } # OpenGLES 53
+glGetFixedv = { at = 0x082c7f9c, c = "void glGetFixedv(uint32_t pname, int32_t *params)" } # OpenGLES 54
+glGetFloatv = { at = 0x082c7fc4, c = "void glGetFloatv(uint32_t pname, float *params)" } # OpenGLES 55
+glGetIntegerv = { at = 0x082c7fec, c = "void glGetIntegerv(uint32_t pname, int32_t *params)" } # OpenGLES 56
+glGetLightfv = { at = 0x082c8014, c = "void glGetLightfv(uint32_t light, uint32_t pname, float *params)" } # OpenGLES 57
+glGetLightxv = { at = 0x082c8044, c = "void glGetLightxv(uint32_t light, uint32_t pname, int32_t *params)" } # OpenGLES 58
+glGetMaterialfv = { at = 0x082c8074, c = "void glGetMaterialfv(uint32_t face, uint32_t pname, float *params)" } # OpenGLES 59
+glGetMaterialxv = { at = 0x082c80a4, c = "void glGetMaterialxv(uint32_t face, uint32_t pname, int32_t *params)" } # OpenGLES 60
+glGetPointerv = { at = 0x082c80d4, c = "void glGetPointerv(uint32_t pname, void **params)" } # OpenGLES 61
+glGetString = { at = 0x082c80fc, c = "const uint8_t *glGetString(uint32_t name)" } # OpenGLES 62
+glGetTexEnviv = { at = 0x082c814c, c = "void glGetTexEnviv(uint32_t env, uint32_t pname, int32_t *params)" } # OpenGLES 63
+glGetTexEnvfv = { at = 0x082c811c, c = "void glGetTexEnvfv(uint32_t env, uint32_t pname, float *params)" } # OpenGLES 64
+glGetTexEnvxv = { at = 0x082c817c, c = "void glGetTexEnvxv(uint32_t env, uint32_t pname, int32_t *params)" } # OpenGLES 65
+glGetTexParameteriv = { at = 0x082c81dc, c = "void glGetTexParameteriv(uint32_t target, uint32_t pname, int32_t *params)" } # OpenGLES 66
+glGetTexParameterfv = { at = 0x082c81ac, c = "void glGetTexParameterfv(uint32_t target, uint32_t pname, float *params)" } # OpenGLES 67
+glGetTexParameterxv = { at = 0x082c820c, c = "void glGetTexParameterxv(uint32_t target, uint32_t pname, int32_t *params)" } # OpenGLES 68
+glHint = { at = 0x082c823c, c = "void glHint(uint32_t target, uint32_t mode)" } # OpenGLES 69
+glIsBuffer = { at = 0x082c8264, c = "uint8_t glIsBuffer(uint32_t buffer)" } # OpenGLES 70
+glIsEnabled = { at = 0x082c8284, c = "uint8_t glIsEnabled(uint32_t cap)" } # OpenGLES 71
+glIsTexture = { at = 0x082c82a4, c = "uint8_t glIsTexture(uint32_t texture)" } # OpenGLES 72
+glLightModelf = { at = 0x082c82c4, c = "void glLightModelf(uint32_t pname, float param)" } # OpenGLES 73
+glLightModelfv = { at = 0x082c82ec, c = "void glLightModelfv(uint32_t pname, const float *params)" } # OpenGLES 74
+glLightModelx = { at = 0x082c8314, c = "void glLightModelx(uint32_t pname, int32_t param)" } # OpenGLES 75
+glLightModelxv = { at = 0x082c833c, c = "void glLightModelxv(uint32_t pname, const int32_t *params)" } # OpenGLES 76
+glLightf = { at = 0x082c8364, c = "void glLightf(uint32_t light, uint32_t pname, float param)" } # OpenGLES 77
+glLightfv = { at = 0x082c8394, c = "void glLightfv(uint32_t light, uint32_t pname, const float *params)" } # OpenGLES 78
+glLightx = { at = 0x082c83c4, c = "void glLightx(uint32_t light, uint32_t pname, int32_t param)" } # OpenGLES 79
+glLightxv = { at = 0x082c83f4, c = "void glLightxv(uint32_t light, uint32_t pname, const int32_t *params)" } # OpenGLES 80
+glLineWidth = { at = 0x082c8424, c = "void glLineWidth(float width)" } # OpenGLES 81
+glLineWidthx = { at = 0x082c8444, c = "void glLineWidthx(int32_t width)" } # OpenGLES 82
+glLoadIdentity = { at = 0x082c8464, c = "void glLoadIdentity(void)" } # OpenGLES 83
+glLoadMatrixf = { at = 0x082c847c, c = "void glLoadMatrixf(const float *m)" } # OpenGLES 84
+glLoadMatrixx = { at = 0x082c849c, c = "void glLoadMatrixx(const int32_t *m)" } # OpenGLES 85
+glLogicOp = { at = 0x082c84bc, c = "void glLogicOp(uint32_t opcode)" } # OpenGLES 86
+glMaterialf = { at = 0x082c84dc, c = "void glMaterialf(uint32_t face, uint32_t pname, float param)" } # OpenGLES 87
+glMaterialfv = { at = 0x082c850c, c = "void glMaterialfv(uint32_t face, uint32_t pname, const float *params)" } # OpenGLES 88
+glMaterialx = { at = 0x082c853c, c = "void glMaterialx(uint32_t face, uint32_t pname, int32_t param)" } # OpenGLES 89
+glMaterialxv = { at = 0x082c856c, c = "void glMaterialxv(uint32_t face, uint32_t pname, const int32_t *params)" } # OpenGLES 90
+glMatrixMode = { at = 0x082c859c, c = "void glMatrixMode(uint32_t mode)" } # OpenGLES 91
+glMultMatrixf = { at = 0x082c85bc, c = "void glMultMatrixf(const float *m)" } # OpenGLES 92
+glMultMatrixx = { at = 0x082c85dc, c = "void glMultMatrixx(const int32_t *m)" } # OpenGLES 93
+glMultiTexCoord4f = { at = 0x082c85fc, c = "void glMultiTexCoord4f(uint32_t target, float s, float t, float r, float q)" } # OpenGLES 94
+glMultiTexCoord4x = { at = 0x082c8638, c = "void glMultiTexCoord4x(uint32_t target, int32_t s, int32_t t, int32_t r, int32_t q)" } # OpenGLES 95
+glNormal3f = { at = 0x082c8674, c = "void glNormal3f(float nx, float ny, float nz)" } # OpenGLES 96
+glNormal3x = { at = 0x082c86a4, c = "void glNormal3x(int32_t nx, int32_t ny, int32_t nz)" } # OpenGLES 97
+glNormalPointer = { at = 0x082c86d4, c = "void glNormalPointer(uint32_t type, int32_t stride, const void *pointer)" } # OpenGLES 98
+glOrthof = { at = 0x082c8704, c = "void glOrthof(float left, float right, float bottom, float top, float near, float far)" } # OpenGLES 99
+glOrthox = { at = 0x082c8740, c = "void glOrthox(int32_t left, int32_t right, int32_t bottom, int32_t top, int32_t near, int32_t far)" } # OpenGLES 100
+glPixelStorei = { at = 0x082c877c, c = "void glPixelStorei(uint32_t pname, int32_t param)" } # OpenGLES 101
+glPointParameterf = { at = 0x082c87a4, c = "void glPointParameterf(uint32_t pname, float param)" } # OpenGLES 102
+glPointParameterfv = { at = 0x082c87cc, c = "void glPointParameterfv(uint32_t pname, const float *params)" } # OpenGLES 103
+glPointParameterx = { at = 0x082c87f4, c = "void glPointParameterx(uint32_t pname, int32_t param)" } # OpenGLES 104
+glPointParameterxv = { at = 0x082c881c, c = "void glPointParameterxv(uint32_t pname, const int32_t *params)" } # OpenGLES 105
+glPointSize = { at = 0x082c8844, c = "void glPointSize(float size)" } # OpenGLES 106
+glPointSizex = { at = 0x082c8894, c = "void glPointSizex(int32_t size)" } # OpenGLES 107
+glPolygonOffset = { at = 0x082c88b4, c = "void glPolygonOffset(float factor, float units)" } # OpenGLES 108
+glPolygonOffsetx = { at = 0x082c88dc, c = "void glPolygonOffsetx(int32_t factor, int32_t units)" } # OpenGLES 109
+glPopMatrix = { at = 0x082c8904, c = "void glPopMatrix(void)" } # OpenGLES 110
+glPushMatrix = { at = 0x082c891c, c = "void glPushMatrix(void)" } # OpenGLES 111
+glReadPixels = { at = 0x082c895c, c = "void glReadPixels(int32_t x, int32_t y, int32_t width, int32_t height, uint32_t format, uint32_t type, void *pixels)" } # OpenGLES 112
+glRotatef = { at = 0x082c89c8, c = "void glRotatef(float angle, float x, float y, float z)" } # OpenGLES 113
+glRotatex = { at = 0x082c89fc, c = "void glRotatex(int32_t angle, int32_t x, int32_t y, int32_t z)" } # OpenGLES 114
+glSampleCoverage = { at = 0x082c8a30, c = "void glSampleCoverage(float value, uint8_t invert)" } # OpenGLES 115
+glSampleCoveragex = { at = 0x082c8a58, c = "void glSampleCoveragex(int32_t value, uint8_t invert)" } # OpenGLES 116
+glScalef = { at = 0x082c8a80, c = "void glScalef(float x, float y, float z)" } # OpenGLES 117
+glScalex = { at = 0x082c8ab0, c = "void glScalex(int32_t x, int32_t y, int32_t z)" } # OpenGLES 118
+glScissor = { at = 0x082c8ae0, c = "void glScissor(int32_t x, int32_t y, int32_t width, int32_t height)" } # OpenGLES 119
+glShadeModel = { at = 0x082c8b3c, c = "void glShadeModel(uint32_t mode)" } # OpenGLES 120
+glStencilFunc = { at = 0x082c8b5c, c = "void glStencilFunc(uint32_t func, int32_t ref, uint32_t mask)" } # OpenGLES 121
+glStencilMask = { at = 0x082c8b8c, c = "void glStencilMask(uint32_t mask)" } # OpenGLES 122
+glStencilOp = { at = 0x082c8bac, c = "void glStencilOp(uint32_t fail, uint32_t zfail, uint32_t zpass)" } # OpenGLES 123
+glTexCoordPointer = { at = 0x082c8bdc, c = "void glTexCoordPointer(int32_t size, uint32_t type, int32_t stride, const void *pointer)" } # OpenGLES 124
+glTexEnvf = { at = 0x082c8c10, c = "void glTexEnvf(uint32_t target, uint32_t pname, float param)" } # OpenGLES 125
+glTexEnvfv = { at = 0x082c8c40, c = "void glTexEnvfv(uint32_t target, uint32_t pname, const float *params)" } # OpenGLES 126
+glTexEnvx = { at = 0x082c8c70, c = "void glTexEnvx(uint32_t target, uint32_t pname, int32_t param)" } # OpenGLES 127
+glTexEnvxv = { at = 0x082c8ca0, c = "void glTexEnvxv(uint32_t target, uint32_t pname, const int32_t *params)" } # OpenGLES 128
+glTexImage2D = { at = 0x082c8cd0, c = "void glTexImage2D(uint32_t target, int32_t level, int32_t internalformat, int32_t width, int32_t height, int32_t border, uint32_t format, uint32_t type, const void *pixels)" } # OpenGLES 129
+glTexParameteri = { at = 0x082c8d48, c = "void glTexParameteri(uint32_t target, uint32_t pname, int32_t param)" } # OpenGLES 130
+glTexParameterf = { at = 0x082c8d18, c = "void glTexParameterf(uint32_t target, uint32_t pname, float param)" } # OpenGLES 131
+glTexParameterx = { at = 0x082c8d78, c = "void glTexParameterx(uint32_t target, uint32_t pname, int32_t param)" } # OpenGLES 132
+glTexSubImage2D = { at = 0x082c8da8, c = "void glTexSubImage2D(uint32_t target, int32_t level, int32_t xoffset, int32_t yoffset, int32_t width, int32_t height, uint32_t format, uint32_t type, const void *pixels)" } # OpenGLES 133
+glTranslatef = { at = 0x082c8df0, c = "void glTranslatef(float x, float y, float z)" } # OpenGLES 134
+glTranslatex = { at = 0x082c8e20, c = "void glTranslatex(int32_t x, int32_t y, int32_t z)" } # OpenGLES 135
+glVertexPointer = { at = 0x082c8e70, c = "void glVertexPointer(int32_t size, uint32_t type, int32_t stride, const void *pointer)" } # OpenGLES 136
+glViewport = { at = 0x082c8ea4, c = "void glViewport(int32_t x, int32_t y, int32_t width, int32_t height)" } # OpenGLES 137
+glQueryMatrixxOES = { at = 0x082c8934, c = "uint32_t glQueryMatrixxOES(int32_t *mantissa, int32_t *exponent)" } # OpenGLES 138
+eglGetError = { at = 0x082c1a3c, c = "uint32_t eglGetError(void)" } # OpenGLES 139
+eglGetDisplay = { at = 0x082c1a38, c = "void *eglGetDisplay(void *display_id)" } # OpenGLES 140
+eglInitialize = { at = 0x082c1a4c, c = "uint32_t eglInitialize(void *display, int32_t *major, int32_t *minor)" } # OpenGLES 141
+eglTerminate = { at = 0x082c1ba8, c = "uint32_t eglTerminate(void *display)" } # OpenGLES 142
+eglQueryString = { at = 0x082c1ad0, c = "const char *eglQueryString(void *display, int32_t name)" } # OpenGLES 143
+eglGetConfigs = { at = 0x082c19e0, c = "uint32_t eglGetConfigs(void *display, void **configs, int32_t config_size, int32_t *num_config)" } # OpenGLES 144
+eglChooseConfig = { at = 0x082c17b0, c = "uint32_t eglChooseConfig(void *display, const int32_t *attrib_list, void **configs, int32_t config_size, int32_t *num_config)" } # OpenGLES 145
+eglGetConfigAttrib = { at = 0x082c19c0, c = "uint32_t eglGetConfigAttrib(void *display, void *config, int32_t attribute, int32_t *value)" } # OpenGLES 146
+eglCreateWindowSurface = { at = 0x082c18f4, c = "void *eglCreateWindowSurface(void *display, void *config, const struct EGLNativeWindow *window, const int32_t *attrib_list)" } # OpenGLES 147
+eglCreatePixmapSurface = { at = 0x082c1850, c = "void *eglCreatePixmapSurface(void *display, void *config, const struct EGLNativeWindow *pixmap, const int32_t *attrib_list)" } # OpenGLES 148
+eglCreatePbufferSurface = { at = 0x082c1808, c = "void *eglCreatePbufferSurface(void *display, void *config, const int32_t *attrib_list)" } # OpenGLES 149
+eglDestroySurface = { at = 0x082c19ac, c = "uint32_t eglDestroySurface(void *display, void *surface)" } # OpenGLES 150
+eglQuerySurface = { at = 0x082c1b4c, c = "uint32_t eglQuerySurface(void *display, void *surface, int32_t attribute, int32_t *value)" } # OpenGLES 151
+eglSurfaceAttrib = { at = 0x082c1b78, c = "uint32_t eglSurfaceAttrib(void *display, void *surface, int32_t attribute, int32_t value)" } # OpenGLES 152
+eglBindTexImage = { at = 0x082c17a8, c = "uint32_t eglBindTexImage(void *display, void *surface, int32_t buffer)" } # OpenGLES 153
+eglReleaseTexImage = { at = 0x082c1b6c, c = "uint32_t eglReleaseTexImage(void *display, void *surface, int32_t buffer)" } # OpenGLES 154
+eglSwapInterval = { at = 0x082c1ba0, c = "uint32_t eglSwapInterval(void *display, int32_t interval)" } # OpenGLES 155
+eglCreateContext = { at = 0x082c17e8, c = "void *eglCreateContext(void *display, void *config, void *share_context, const int32_t *attrib_list)" } # OpenGLES 156
+eglDestroyContext = { at = 0x082c1998, c = "uint32_t eglDestroyContext(void *display, void *context)" } # OpenGLES 157
+eglMakeCurrent = { at = 0x082c1a6c, c = "uint32_t eglMakeCurrent(void *display, void *draw, void *read, void *context)" } # OpenGLES 158
+eglGetCurrentContext = { at = 0x082c19f0, c = "void *eglGetCurrentContext(void)" } # OpenGLES 159
+eglGetCurrentSurface = { at = 0x082c19fc, c = "void *eglGetCurrentSurface(int32_t readdraw)" } # OpenGLES 160
+eglGetCurrentDisplay = { at = 0x082c19f4, c = "void *eglGetCurrentDisplay(void)" } # OpenGLES 161
+eglQueryContext = { at = 0x082c1aac, c = "uint32_t eglQueryContext(void *display, void *context, int32_t attribute, int32_t *value)" } # OpenGLES 162
+eglWaitGL = { at = 0x082c1bb0, c = "uint32_t eglWaitGL(void)" } # OpenGLES 163
+eglWaitNative = { at = 0x082c1bb8, c = "uint32_t eglWaitNative(int32_t engine)" } # OpenGLES 164
+eglSwapBuffers = { at = 0x082c1b80, c = "uint32_t eglSwapBuffers(void *display, void *surface)" } # OpenGLES 165
+eglCopyBuffers = { at = 0x082c17c4, c = "uint32_t eglCopyBuffers(void *display, void *surface, void *target)" } # OpenGLES 166
+EGL_StoreSurfaceWord = { at = 0x082c1b74, c = "void EGL_StoreSurfaceWord(void *surface, uint32_t value)" } # OpenGLES 167
+glRegisterBinaryShaderAPPLE = { at = 0x082c89a0, c = "void glRegisterBinaryShaderAPPLE(uint32_t kind, const void *shader)" } # OpenGLES 168
+glUnregisterBinaryShaderAPPLE = { at = 0x082c8e50, c = "void glUnregisterBinaryShaderAPPLE(uint32_t kind)" } # OpenGLES 169
+# Reached only through EGL_ProcedureTable, not the module; eglSaveSurfaceHM only returns 1.
+eglSaveSurfaceHM = { at = 0x0808fa08, c = "uint32_t eglSaveSurfaceHM(void *surface)" }
+glPointSizePointerOES = { at = 0x082c8864, c = "void glPointSizePointerOES(uint32_t type, int32_t stride, const void *pointer)" }
+# The completed list: Append writes the request into the previous tail's GameFileRequest_next
+# without clearing the new request's own; Take hands the head to the frame input and empties it.
+GameRuntime_AppendCompletedRequest = { at = 0x0828cc60, c = "void GameRuntime_AppendCompletedRequest(void *runtime, struct GameFileRequest *request)" }
+GameRuntime_TakeCompletedRequests = { at = 0x0828ceb0, c = "struct GameFileRequest *GameRuntime_TakeCompletedRequests(void *runtime)" }
+# Returns the static runtime, constructing it with GameRuntime_Construct on first use.
+GameRuntime_Get = { at = 0x0828c5ec, c = "void *GameRuntime_Get(void)" }
+# Under the runtime lock (+0x230), for reason 1..3 while the runtime state (+0x22d) is 2: stores
+# reason in GameRuntime_stop_reason if that is 0 and answers 1 either way; otherwise answers 0.
+# GamesService_StopGame, the only caller, passes 1.
+GameRuntime_RequestStop = { at = 0x0828c6c8, c = "int GameRuntime_RequestStop(void *runtime, uint32_t reason)" }
+# Waits on the runtime condition (+0x238) under the runtime lock (+0x230) until the runtime state
+# (+0x22d) is 0.
+GameRuntime_WaitUntilIdle = { at = 0x0828c9ac, c = "void GameRuntime_WaitUntilIdle(void *runtime)" }
+GameRuntime_Construct = { at = 0x0828d6d4 }
+GameRuntime_HandleLoadState = { at = 0x0828d638 }
+GameRuntime_RunActiveState = { at = 0x0828cfe0 }
+GameRuntime_InvokeShutdownCallback = { at = 0x0828d1ac }
+GameRuntime_CreateGraphicsContext = { at = 0x0828c4ec }
+GameRuntime_DestroyGraphicsContext = { at = 0x0828c464 }
+# GameRuntime_CreateGraphicsContext runs it first. It takes LCD display layer 1
+# (GraniteLayerManager_GetLayer(GraniteLayerManager_Get(0), 1)) and saves that layer's
+# configuration with DisplayLayer_PushState. It sets the layer to 320 x 240 at 0,0, sets layer
+# byte +0x49 to 1 (FUN_08115b9c) and alpha 0xff. Then it saves the display's layer order with
+# GraniteLayerManager_PushOrder and sets order 4 (GraniteLayerManager_SetOrder with 4, 0). The
+# eApp surface presents into this layer (GameGraphics_PresentAndSwapSurface).
+GameDisplay_Acquire = { at = 0x0828cd68, c = "void GameDisplay_Acquire(void)" }
+# GameRuntime_DestroyGraphicsContext tail-branches to it. It disables layer 1
+# (DisplayLayer_Disable) and runs GraniteLayerManager_Update on the LCD. It releases the layer's
+# surfaces (0x081153b0), restores the saved configuration (DisplayLayer_PopState) and restores the
+# saved layer order.
+GameDisplay_Release = { at = 0x0828cc9c, c = "void GameDisplay_Release(void)" }
+# Fills a GameImageFormat: format_code BMapFormat_RGB565 gives GameImagePixelFormat_RGB565,
+# BMapFormat_RGB565 | BMapFormat_ByteSwapped gives RGB565ByteSwapped, any other calls Runtime_Abort.
+# Leaves +0x1d..+0x1f untouched.
+GameImageFormat_Init = { at = 0x0818d058, c = "void GameImageFormat_Init(struct GameImageFormat *out, uint32_t height, uint32_t width, uint32_t row_bytes, uint16_t word_c, uint32_t word_10, uint32_t word_14, uint32_t bits_per_pixel, uint16_t format_code)" }
+
+[data]
+# The module array; GameAPI_MiscTBD_Module is its first record.
+GameAPI_ModuleRegistry = { at = 0x08a182e0, c = "const uint8_t GameAPI_ModuleRegistry[]" }
+GameImport_EndOfListName = { at = 0x089b10a0, c = "const char GameImport_EndOfListName[]" }
+# Five { name, function } pairs: the OES and APPLE GL extensions and eglSaveSurfaceHM.
+EGL_ProcedureTable = { at = 0x083e3ed0, c = "const uint8_t EGL_ProcedureTable[]" }
+GameAPI_MiscTBD_Module = { at = 0x08a182e0, c = "const uint8_t GameAPI_MiscTBD_Module[]" }
+GameAPI_DebugUtil_Module = { at = 0x08a18358, c = "const uint8_t GameAPI_DebugUtil_Module[]" }
+GameAPI_MemoryAlloc_Module = { at = 0x08a183b0, c = "const uint8_t GameAPI_MemoryAlloc_Module[]" }
+GameAPI_InputEvents_Module = { at = 0x08a18400, c = "const uint8_t GameAPI_InputEvents_Module[]" }
+GameAPI_Settings_Module = { at = 0x08a1844c, c = "const uint8_t GameAPI_Settings_Module[]" }
+GameAPI_AsyncFileIO_Module = { at = 0x08a18494, c = "const uint8_t GameAPI_AsyncFileIO_Module[]" }
+GameAPI_SoundEffect_Module = { at = 0x08a1851c, c = "const uint8_t GameAPI_SoundEffect_Module[]" }
+GameAPI_OpenGLES_Module = { at = 0x08a18608, c = "const uint8_t GameAPI_OpenGLES_Module[]" }
+GameAPI_Audio_Module = { at = 0x08a188f4, c = "const uint8_t GameAPI_Audio_Module[]" }
+GameAPI_Metadata_Module = { at = 0x08a18a10, c = "const uint8_t GameAPI_Metadata_Module[]" }
+GameAPI_Users_Module = { at = 0x08a18cf8, c = "const uint8_t GameAPI_Users_Module[]" }
+
+[sites]
+GameManifest_InitReader_call = { at = 0x080f9418, kind = "call", in = "GameLoader_LoadVerifiedManifest+0xa4", to = "GameManifest_InitReader" }
+
+[offsets.GameImageHeader]
+magic = 0x0
+version = 0x4
+entry_count = 0x8
+imports = 0x10
+# Up to GameImage_MaxEntries pointers: init, shutdown, two unused, frame.
+entries = 0x14
+bytes = 0x28
+
+# The first frame-callback argument: the start of the runtime object.
+[offsets.GameFrameInput]
+state = 0x0
+# The GameInputEvent list of this frame, freed after the callback.
+events = 0x30
+# The GameFileRequest list completed since the last frame.
+completed_requests = 0x2c
+pixels = 0x38
+bytes = 0x100
+
+# The second frame-callback argument.
+[offsets.GameFrameOutput]
+state = 0x0
+# end_value is a word, the end flags are bytes. GameRuntime_InvokeShutdownCallback reads them after
+# the shutdown entry returns, when runtime +0x264 is clear and GameRuntime_stop_reason is not 3:
+# end_flag_28 nonzero gives GameRuntimeStatus_Flag28 and copies end_value to runtime +0x248, else
+# end_flag_29 gives GameRuntimeStatus_Flag29, else end_flag_2a gives GameRuntimeStatus_Flag2A, else
+# GameRuntime_status stays GameRuntimeStatus_Ended. What the image means by each is unverified.
+end_value = 0x24
+end_flag_28 = 0x28
+end_flag_29 = 0x29
+end_flag_2a = 0x2a
+bytes = 0xf8
+
+# The EGL window surface eglGetCurrentSurface returns.
+[offsets.GameSurface]
+color_mode = 0x64
+pixels = 0x68
+width = 0x94
+height = 0x98
+
+[offsets.GameRuntime]
+frame_input = 0x0
+frame_output = 0x100
+# 1 from GamesService_StopGame through GameRuntime_RequestStop; 2 from GameRuntime_RunActiveState
+# when GameFrameOutput_state is GameFrameState_ShutDown or Done and none is set yet.
+# GameRuntime_RequestStop also accepts 3, which nothing in the firmware passes, and
+# GameRuntime_InvokeShutdownCallback maps 3 to GameRuntimeStatus_Stop3. Nonzero ends the frame loop
+# (GameRuntime_ShouldContinueFrames).
+stop_reason = 0x244
+# A GameRuntimeStatus value: Loading from GameRuntime_HandleLoadState, Running from
+# GameRuntime_RunActiveState, an end value from GameRuntime_InvokeShutdownCallback, and Aborted
+# from FUN_0828d070 when it skips the shutdown entry. GamesService_FinishGame picks the UI event
+# from it.
+status = 0x245
+identifier = 0x24c
+storage = 0x254
+entry_count = 0x268
+init_entry = 0x26c
+shutdown_entry = 0x270
+frame_entry = 0x27c
+game_heap = 0x294
+file_service = 0x298
+completed_requests = 0x29c
+completed_tail = 0x2a0
+
+# What GameManifest_InitReader fills; a null signature_path skips verification.
+[offsets.GameManifestReader]
+manifest_path = 0x0
+signature_path = 0x4
+volume = 0x8
+bytes = 0xc
+
+# A module of the import registry: the name, then the function pointers, then one
+# GameAPIInterface, then GameAPIModule_Tail.
+[offsets.GameAPIModule]
+name = 0x0
+interface_count = 0x20
+function_count = 0x24
+next = 0x28
+functions = 0x2c
+
+[offsets.GameAPIInterface]
+id = 0x0
+function_count = 0x10
+bytes = 0x14
+
+# An entry of the image import list (GameImageHeader_imports): stubs holds function_count
+# `ldr pc, [pc, #imm]` words followed by function_count literal words the loader fills.
+[offsets.GameImport]
+name = 0x0
+interface_id = 0x20
+function_count = 0x30
+next = 0x34
+stubs = 0x38
+
+# A Metadata format record (the PhotoLibrary, ArtworkLibrary and ImageData GetFormat entries).
+# height, width, row_bytes and bits_per_pixel are uint32; pixel_format is a uint8
+# GameImagePixelFormat_* value. +0xc is a uint16 (0x10e for 0x3f5 and 0x3fc) and +0x10, +0x14 are
+# uint32, their meaning unverified. +0x1d..+0x1f are never written: the ArtworkLibrary format slot
+# (FUN_080f35f4) builds the record on the stack and copies all 0x20 bytes, stale padding included.
+[offsets.GameImageFormat]
+height = 0x0
+width = 0x4
+row_bytes = 0x8
+bits_per_pixel = 0x18
+pixel_format = 0x1c
+bytes = 0x20
+
+# The native window eglCreateWindowSurface takes. The game runtime passes mode 0;
+# GameGraphics_ConstructWindowSurface stores 1 - mode (0 above 1) at surface +0xa1, purpose
+# unverified. The colour mode comes from the chosen EGL config, not from the window.
+[offsets.EGLNativeWindow]
+mode = 0x0
+width = 0x4
+height = 0x6
+bytes = 0x8
+
+[constants]
+# The image header GameLoader_ResolveImportsAndEntryPoints accepts: 'eapp', a version no newer
+# than MaxVersion and at most MaxEntries entry points; the image is read to LoadAddress, at most MaxBytes.
+GameImage_Magic = 0x70706165
+GameImage_MaxVersion = 0x10001000
+GameImage_MaxEntries = 5
+GameImage_LoadAddress = 0x18000000
+GameImage_MaxBytes = 0x100000
+# eglGetCurrentSurface selectors, the EGL draw and read surfaces.
+GameSurface_Draw = 0x3059
+GameSurface_Read = 0x305a
+# GameSurface_color_mode of a 16-bit surface; GameGraphics_ConstructWindowSurface then points
+# GameSurface_pixels at the 5:6:5 buffer.
+GameSurfaceColorMode_RGB565 = 5
+# GameImageFormat_pixel_format, from the format code GameImageFormat_Init accepts: BMapFormat_RGB565
+# (0x565) gives RGB565, BMapFormat_RGB565 | BMapFormat_ByteSwapped (0x2565) gives RGB565ByteSwapped.
+GameImagePixelFormat_RGB565 = 0
+GameImagePixelFormat_RGB565ByteSwapped = 1
+# GameFrameInput_state and GameFrameOutput_state. Both are Running when the image starts. The host
+# writes ShutDown or ShuttingDown to the input while it ends the game; the image ends the frame
+# loop by answering ShutDown or Done (GameRuntime_ShouldContinueFrames).
+GameFrameState_Running = 0
+GameFrameState_ShuttingDown = 4
+GameFrameState_ShutDown = 5
+GameFrameState_Done = 6
+# GameAPI_FindModuleByName walks GameAPI_ModuleRegistry, RegistryBytes long, by GameAPIModule_next.
+# A GameAPIModule record ends with one GameAPIInterface and the Tail word; a GameImport record ends
+# with its Tail word, and the import list ends at a record named GameImport_EndOfListName.
+# Interface ids are the four words of the module's GameAPIInterface_id.
+GameAPI_ModuleRegistryBytes = 0xa84
+GameAPIModule_NameBytes = 0x20
+GameAPIModule_Tail = 0x13061973
+GameImport_Tail = 0x29061968
+GameAPI_MiscTBD_Count = 13
+GameAPI_MiscTBD_Id0 = 0x155ee219
+GameAPI_MiscTBD_Id1 = 0x93d0dcbc
+GameAPI_MiscTBD_Id2 = 0xd74289cf
+GameAPI_MiscTBD_Id3 = 0x221c280b
+GameAPI_DebugUtil_Count = 5
+GameAPI_DebugUtil_Id0 = 0xeec53825
+GameAPI_DebugUtil_Id1 = 0x1fc24a39
+GameAPI_DebugUtil_Id2 = 0x5c05a410
+GameAPI_DebugUtil_Id3 = 0x5cedfb4f
+GameAPI_MemoryAlloc_Count = 3
+GameAPI_MemoryAlloc_Id0 = 0xe3d00bdb
+GameAPI_MemoryAlloc_Id1 = 0x115445bf
+GameAPI_MemoryAlloc_Id2 = 0x9bf892bb
+GameAPI_MemoryAlloc_Id3 = 0x9be6a996
+GameAPI_InputEvents_Count = 2
+GameAPI_InputEvents_Id0 = 0xd05733c7
+GameAPI_InputEvents_Id1 = 0xbd747148
+GameAPI_InputEvents_Id2 = 0xe578f302
+GameAPI_InputEvents_Id3 = 0xe6e13744
+GameAPI_Settings_Count = 1
+GameAPI_Settings_Id0 = 0x991af58f
+GameAPI_Settings_Id1 = 0x1ca24585
+GameAPI_Settings_Id2 = 0x70bf1e30
+GameAPI_Settings_Id3 = 0x950e59f4
+GameAPI_AsyncFileIO_Count = 17
+GameAPI_AsyncFileIO_Id0 = 0x60f01200
+GameAPI_AsyncFileIO_Id1 = 0xa7c30511
+GameAPI_AsyncFileIO_Id2 = 0x4e312551
+GameAPI_AsyncFileIO_Id3 = 0x9a98aa17
+GameAPI_SoundEffect_Count = 42
+GameAPI_SoundEffect_Id0 = 0xdb7071da
+GameAPI_SoundEffect_Id1 = 0x14ce0c2b
+GameAPI_SoundEffect_Id2 = 0x43bdda3b
+GameAPI_SoundEffect_Id3 = 0x8df78cf7
+GameAPI_OpenGLES_Count = 170
+GameAPI_OpenGLES_Id0 = 0x16c6ae7d
+GameAPI_OpenGLES_Id1 = 0x1a0305da
+GameAPI_OpenGLES_Id2 = 0xc768a66c
+GameAPI_OpenGLES_Id3 = 0xb49cfc81
+GameAPI_Audio_Count = 54
+GameAPI_Audio_Id0 = 0xbf88e153
+GameAPI_Audio_Id1 = 0xd5a3310a
+GameAPI_Audio_Id2 = 0x30e865ac
+GameAPI_Audio_Id3 = 0xbe00bab9
+GameAPI_Metadata_Count = 169
+GameAPI_Metadata_Id0 = 0x03b6ee1e
+GameAPI_Metadata_Id1 = 0x1b4d1309
+GameAPI_Metadata_Id2 = 0xcac3a877
+GameAPI_Metadata_Id3 = 0x7bfa9832
+GameAPI_Users_Count = 10
+GameAPI_Users_Id0 = 0x512e6d21
+GameAPI_Users_Id1 = 0x78aae6d4
+GameAPI_Users_Id2 = 0xc413a6df
+GameAPI_Users_Id3 = 0xaf8cccef
+# GameRuntime_status values. GameRuntime_InvokeShutdownCallback picks the end value in this order:
+# Aborted when the runtime abort byte +0x264 is set, Stop3 for GameRuntime_stop_reason 3, then
+# Flag28, Flag29 and Flag2A for the GameFrameOutput bytes +0x28, +0x29 and +0x2a, else Ended.
+# FUN_0828d070 also stores Aborted, without calling the shutdown entry, when +0x264 is set and
+# +0x265 is clear.
+GameRuntimeStatus_Loading = 1
+GameRuntimeStatus_Running = 2
+GameRuntimeStatus_Ended = 3
+GameRuntimeStatus_Flag2A = 4
+GameRuntimeStatus_Flag28 = 5
+GameRuntimeStatus_Flag29 = 6
+GameRuntimeStatus_Stop3 = 7
+GameRuntimeStatus_Aborted = 8

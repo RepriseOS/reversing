@@ -1,0 +1,46 @@
+# SysInfoExtended: the device plist answered over USB and SCSI VPD, and the plist writer.
+
+[functions]
+# Writes the SysInfoExtended plist through SysInfo_writer. The AudioCodecs dict is written while
+# SysInfo_codecs_enabled is 1: AIFF, MP3, WAV, AAC (with LC), AppleLossless and Audible, each at
+# indent 2. The MaximumSampleRate values come from one register holding 48000.
+SysInfo_BuildExtendedXml = { at = 0x08145938, c = "void SysInfo_BuildExtendedXml(void *info)" }
+# Fills identity and capability fields from Platform_GetImportedSysInfo and the preferences and
+# stores 1 in SysInfo_codecs_enabled on every path.
+SysInfo_PopulateDeviceCapabilities = { at = 0x081451c8, c = "void SysInfo_PopulateDeviceCapabilities(void *info)" }
+# When the byte at info + 0 is nonzero, runs SysInfo_PopulateDeviceCapabilities and
+# SysInfo_BuildExtendedXml on every call; when the writer overflowed it grows the buffer (below
+# 0x3c10 bytes) and builds again. Returns
+# SysInfo_xml_length. USB_HandleVendorDeviceRead calls it once, while USBDevice_sysinfo is null,
+# and serves later pages from that text; SysInfo_HandleVpdPage calls it for every page 0xC0.
+# The meaning of the arguments after info is unverified.
+SysInfo_GenerateExtendedXml = { at = 0x08147930 }
+# Answers SCSI VPD page 0xC0 with the page count (0xF8 bytes per page) after
+# SysInfo_GenerateExtendedXml; pages from 0xC2 copy slices of that text.
+SysInfo_HandleVpdPage = { at = 0x080f2e04 }
+# Plist writer, also used by the Genius playlist file. Each call formats one line at indent levels
+# into the line buffer and appends it; a line that overflows the buffer adds its length to the
+# writer's overflow count.
+PlistWriter_OpenDict = { at = 0x08118a14, c = "void PlistWriter_OpenDict(void *writer, const char *key, uint32_t indent)" }
+PlistWriter_WriteInteger = { at = 0x0811891c, c = "void PlistWriter_WriteInteger(void *writer, const char *key, int32_t value, uint32_t indent)" }
+PlistWriter_WriteBool = { at = 0x08118c78, c = "void PlistWriter_WriteBool(void *writer, const char *key, uint32_t value, uint32_t indent)" }
+# A NULL key writes a bare string element; value passes through 0x08094da4 first (conversion or
+# escaping, unverified).
+PlistWriter_WriteString = { at = 0x08118b50, c = "void PlistWriter_WriteString(void *writer, const char *key, const char *value, uint32_t indent)" }
+PlistWriter_CloseDict = { at = 0x08118cf0, c = "void PlistWriter_CloseDict(void *writer, uint32_t indent)" }
+
+[sites]
+# Closes AudioCodecs with indent 1 in r1. Extra codec dicts written before it go at indent 2.
+SysInfo_AudioCodecs_CloseDict_call = { at = 0x08145cfc, kind = "call", in = "SysInfo_BuildExtendedXml+0x3c4", to = "PlistWriter_CloseDict" }
+# Integer writes at indent 3: value 48000 in r2 for the rates, 16 for the bit depths.
+SysInfo_AIFFMaximumSampleRate_call = { at = 0x08145a34, kind = "call", in = "SysInfo_BuildExtendedXml+0xfc", to = "PlistWriter_WriteInteger" }
+SysInfo_AIFFMaximumBitDepth_call = { at = 0x08145a48, kind = "call", in = "SysInfo_BuildExtendedXml+0x110", to = "PlistWriter_WriteInteger" }
+SysInfo_WAVMaximumSampleRate_call = { at = 0x08145b20, kind = "call", in = "SysInfo_BuildExtendedXml+0x1e8", to = "PlistWriter_WriteInteger" }
+SysInfo_WAVMaximumBitDepth_call = { at = 0x08145b34, kind = "call", in = "SysInfo_BuildExtendedXml+0x1fc", to = "PlistWriter_WriteInteger" }
+
+# 1000 bytes.
+[offsets.SysInfo]
+# The embedded plist writer.
+writer = 0xc
+xml_length = 0x18
+codecs_enabled = 0x3e0

@@ -1,0 +1,641 @@
+# Media lists, entries and items: list views, selection, kinds and fields.
+
+[functions]
+# SystemUI_HandleEvent runs it for events 0x80009 and 0x8000a; FUN_08106600,
+# OnTheGo_AddBrowserSelection and FUN_081989bc call it directly. It takes no event. When
+# App_current_index differs from the player's current index it stores the index; for -1 it empties
+# App_current_item and calls MediaPlayer_stop_method unless GamesService_game_active is set, for any
+# other index it copies the player's item into App_current_item, then posts the App's property
+# updates. Either way it ends with the 0x80008 refresh, which reads App_current_item. The only other
+# writer of App_current_item is App_PrepareDiskMode.
+App_SyncCurrentItem = { at = 0x08108d38, c = "void App_SyncCurrentItem(void *app)" }
+# Plays a model row from a media list. mode 0 starts the list (3), else enqueues (1); shuffle
+# 0xffffffff keeps the controller's own setting. Emits GotoNowPlaying.
+MediaListController_PlayRow = { at = 0x0820f358, c = "void MediaListController_PlayRow(void *controller, int row, int mode, uint32_t shuffle)" }
+# Stops playback, stores NavigatorProperties NowPlayingStartTime from the row's chapter start and plays.
+AudiobookChapters_SelectRow = { at = 0x08231bb0, c = "int AudiobookChapters_SelectRow(void *controller, int row)" }
+MediaItem_IsValid = { at = 0x0829a7dc, c = "int MediaItem_IsValid(struct MediaItem *item)" }
+MediaItem_InitFromRecord = { at = 0x08266d20, c = "struct MediaItem *MediaItem_InitFromRecord(struct MediaItem *item, void *record, uint8_t flags)" }
+MediaItem_Destroy = { at = 0x08266da0, c = "void MediaItem_Destroy(struct MediaItem *item)" }
+MediaItem_Assign = { at = 0x08266da4, c = "void MediaItem_Assign(struct MediaItem *destination, const struct MediaItem *source)" }
+MediaItem_HasRecordFlag8F01 = { at = 0x0829af84, c = "uint32_t MediaItem_HasRecordFlag8F01(struct MediaItem *item)" }
+MediaItem_HasKind8 = { at = 0x0829a9d4, c = "uint32_t MediaItem_HasKind8(struct MediaItem *item)" }
+# Apple's playback code uses kind mask 0x8062 to tell video from audio.
+MediaItem_HasKind8062 = { at = 0x0829aad8, c = "uint32_t MediaItem_HasKind8062(struct MediaItem *item)" }
+MediaItem_HasKind200000 = { at = 0x0829afb4, c = "uint32_t MediaItem_HasKind200000(struct MediaItem *item)" }
+MediaItem_GetPath = { at = 0x0829a1d8, c = "void MediaItem_GetPath(struct NativeString *out, struct MediaItem *item)" }
+MediaItem_GetFileSizeBytes = { at = 0x0829a27c, c = "uint32_t MediaItem_GetFileSizeBytes(struct MediaItem *item)" }
+MediaItem_GetBitrateKbps = { at = 0x0829aa34, c = "uint16_t MediaItem_GetBitrateKbps(struct MediaItem *item)" }
+MediaItem_GetYear = { at = 0x0829a2a8, c = "uint16_t MediaItem_GetYear(struct MediaItem *item)" }
+# Rating is stored on the 0..100 scale, 20 per star.
+MediaItem_GetRating = { at = 0x0829aa08, c = "int32_t MediaItem_GetRating(struct MediaItem *item)" }
+MediaItem_GetTrackNumber = { at = 0x082995ec, c = "uint16_t MediaItem_GetTrackNumber(struct MediaItem *item)" }
+MediaItem_GetDiscNumber = { at = 0x082990f0, c = "uint16_t MediaItem_GetDiscNumber(struct MediaItem *item)" }
+MediaItem_GetPlayCount = { at = 0x0829afe8, c = "uint32_t MediaItem_GetPlayCount(struct MediaItem *item)" }
+MediaItem_GetSkipCount = { at = 0x0829b014, c = "uint32_t MediaItem_GetSkipCount(struct MediaItem *item)" }
+# Set MediaRecord_last_played (RecordPlay) or MediaRecord_last_skipped (RecordSkip) to the current
+# time and add one to MediaRecord_play_count and play_count_2, or skip_count and skip_count_2.
+MediaItem_RecordPlay = { at = 0x08266880, c = "void MediaItem_RecordPlay(struct MediaItem *item)" }
+MediaItem_RecordSkip = { at = 0x082668fc, c = "void MediaItem_RecordSkip(struct MediaItem *item)" }
+MediaItem_GetChapterCount = { at = 0x08299644, c = "uint32_t MediaItem_GetChapterCount(struct MediaItem *item)" }
+MediaItem_GetChapterStartMs = { at = 0x08299b50, c = "uint32_t MediaItem_GetChapterStartMs(struct MediaItem *item, uint32_t index)" }
+# Title of the chapter containing position_ms (0 reads as 1 ms); returns 1 with a title, else clears out.
+MediaItem_GetChapterTitleAt = { at = 0x08299820, c = "int MediaItem_GetChapterTitleAt(struct MediaItem *item, int position_ms, struct NativeString *out)" }
+# The track's own iTunes EQ preset as a settings id, 0 for none.
+MediaItem_GetEQSettingsId = { at = 0x0829911c, c = "uint16_t MediaItem_GetEQSettingsId(struct MediaItem *item)" }
+MediaItem_GetChapterIndexAt = { at = 0x08299c88, c = "int MediaItem_GetChapterIndexAt(struct MediaItem *item, uint32_t position_ms)" }
+# MediaRecordFlags15_Compilation of the item's record; 0 for an invalid item.
+MediaItem_IsCompilation = { at = 0x08299cf8, c = "uint32_t MediaItem_IsCompilation(struct MediaItem *item)" }
+# MediaRecord_album and MediaRecord_artist (not display_artist) of the item's record; empty text
+# for an invalid item. MediaItem_album_method and MediaItem_artist_method are these.
+MediaItem_GetAlbum = { at = 0x0829a2d4, c = "void MediaItem_GetAlbum(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetArtist = { at = 0x0829a824, c = "void MediaItem_GetArtist(struct MediaItem *item, struct NativeString *out)" }
+# iTunes "Kind" text (iTunesDB mhod 6), such as "AAC audio file".
+MediaItem_GetFileType = { at = 0x0829a0d0, c = "void MediaItem_GetFileType(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetComment = { at = 0x0829ab98, c = "void MediaItem_GetComment(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetCategory = { at = 0x0829ab14, c = "void MediaItem_GetCategory(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetDescription = { at = 0x082993cc, c = "void MediaItem_GetDescription(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetShowName = { at = 0x082992c4, c = "void MediaItem_GetShowName(struct MediaItem *item, struct NativeString *out)" }
+# Date getters write a struct DateTime in local time; the record keeps the timestamps.
+MediaItem_GetDateAdded = { at = 0x0829aa60, c = "void MediaItem_GetDateAdded(struct DateTime *out, struct MediaItem *item)" }
+MediaItem_GetDateModified = { at = 0x0829adf8, c = "void MediaItem_GetDateModified(struct DateTime *out, struct MediaItem *item)" }
+MediaItem_GetLastPlayed = { at = 0x082991a4, c = "void MediaItem_GetLastPlayed(struct DateTime *out, struct MediaItem *item)" }
+MediaItem_GetLastSkipped = { at = 0x08299504, c = "void MediaItem_GetLastSkipped(struct DateTime *out, struct MediaItem *item)" }
+# Returns 1 when the record carries a release date (podcasts, TV), else clears out.
+MediaItem_GetReleaseDate = { at = 0x0829957c, c = "int MediaItem_GetReleaseDate(struct MediaItem *item, struct DateTime *out)" }
+MediaListView_IsValid = { at = 0x0829d030, c = "int MediaListView_IsValid(void *list_view)" }
+# 1 when every test passes. MediaBrowser_IsEntryRejected marks an unevaluated entry accepted, so the
+# test writes the match state. The tests: MediaEntry_IsExcludedByListFlag and MediaEntry_IsExcludedByRecordFlag
+# answer 0, MediaBrowser_IsEntryRejected answers 0 for browser, the record (when present) lacks
+# MediaRecordFlags8F_Unplayable, and byte +0x18d of the view's list (+4) lacks bit 0x40.
+# MediaPlayer_FindNextPlayableEntry and MediaPlayer_FindPreviousPlayableEntry call it for each
+# candidate entry.
+MediaListView_IsEntryPlayable = { at = 0x0829ce58, c = "int MediaListView_IsEntryPlayable(void *list_view, struct MediaEntry *entry, void *browser)" }
+# 1 when entry byte +0x1d bit 0 is clear, MediaRecord_flags_14 has bit 2 (the track is unchecked in
+# iTunes) and the list word +0xbc has bit 0x40. The meaning of the entry and list bits is
+# unverified.
+MediaEntry_IsExcludedByListFlag = { at = 0x08056748, c = "int MediaEntry_IsExcludedByListFlag(struct MediaEntry *entry)" }
+# 1 when entry byte +0x1d has bit 1, or when its bit 0 is clear and MediaRecord_flags_14 has bit 1.
+# The meaning of these bits is unverified.
+MediaEntry_IsExcludedByRecordFlag = { at = 0x0805668c, c = "int MediaEntry_IsExcludedByRecordFlag(struct MediaEntry *entry)" }
+MediaListView_GetCount = { at = 0x0829c858, c = "uint16_t MediaListView_GetCount(void *list_view)" }
+MediaListView_RemoveEntryAtIndex = { at = 0x0827a8c8, c = "int MediaListView_RemoveEntryAtIndex(void *list_view, uint32_t index, int order_mode, uint32_t reverse)" }
+# MediaListView vtable +0x70: MediaList_AddRecordEntry of MediaItem_record at the end of the view's
+# list; 1, or 0 when MediaListView_IsValid fails.
+MediaListView_AddItem = { at = 0x0827a88c, c = "int MediaListView_AddItem(void *list_view, struct MediaItem *item)" }
+# MediaListView vtable +0x14: out is empty for an invalid view, a ResourceService_GetString text
+# when the view's list is the On-The-Go list (vtable +0x20: MediaBrowser_on_the_go of
+# MediaListView_browser), else MediaList_ReadName.
+MediaListView_GetName = { at = 0x0829cf64, c = "void MediaListView_GetName(struct NativeString *out, void *list_view)" }
+# MediaListView vtable +0x20: 1 when MediaListView_IsValid and MediaListView_list is
+# MediaBrowser_on_the_go of MediaListView_browser, else 0.
+MediaListView_IsOnTheGo = { at = 0x0829cff4, c = "int MediaListView_IsOnTheGo(void *list_view)" }
+# Sets MediaListView_vtable, MediaListView_list, MediaListView_browser (App_browser) and
+# MediaListView_generation (TrackData +0x18 of that browser's MediaBrowser_track_data), the last two
+# 0 for a null list, and flags at +0x10. Returns list_view, a 0x14-byte object. FUN_0827ab80,
+# MediaListView_vtable +0x3c, is an empty function.
+MediaListView_Init = { at = 0x0827aae0, c = "void *MediaListView_Init(void *list_view, struct MediaList *list, uint8_t flags)" }
+# MediaListView_vtable +0x7c: for a view that passes MediaListView_IsValid (vtable +0xc), runs
+# FUN_0803d328 on MediaListView_list, then MediaList_NotifyChanged when that returns 0; returns 1,
+# else 0. GameMetadata_PlaylistRefresh calls it through the vtable, FUN_08039f60 (on
+# MediaBrowser_on_the_go) and FUN_0822f4ac directly.
+MediaListView_Refresh = { at = 0x0827a9f0, c = "int MediaListView_Refresh(void *list_view)" }
+MediaEntry_Remove = { at = 0x0803db30, c = "int MediaEntry_Remove(struct MediaEntry *entry)" }
+MediaList_NotifyChanged = { at = 0x080564b8, c = "void MediaList_NotifyChanged(struct MediaList *list)" }
+PlaybackList_GetEntryByIndex = { at = 0x0829cab8, c = "struct MediaEntry *PlaybackList_GetEntryByIndex(void *list, uint32_t index)" }
+MediaList_InvalidateOrderCache = { at = 0x080d1928, c = "void MediaList_InvalidateOrderCache(struct MediaList *list, uint32_t order_mode)" }
+# MediaList_InvalidateOrderCache(list, MediaOrderMode_Shuffle), MediaList_BuildOrderIndex of that
+# mode, then MediaEntry_song_shuffle_rank = position + 1 for each entry in that order.
+# ITunesDB_ImportPlaylistDataset calls it once per playlist, after its MHOD 52 and 53 bodies.
+MediaList_RenumberShuffleRanks = { at = 0x080595a8, c = "void MediaList_RenumberShuffleRanks(struct MediaList *list)" }
+# Heap_Free unless null. MediaList_InvalidateOrderCache frees MediaList_order_position_map with it,
+# and the slot at list +0x2e8, which no 2.0.5 code fills.
+MediaList_FreePositionMap = { at = 0x080d7f20, c = "void MediaList_FreePositionMap(void *map)" }
+# MediaList_InvalidateOrderCache unless order_mode is 0.
+MediaList_InvalidateOrderCacheIfMode = { at = 0x08059a6c, c = "void MediaList_InvalidateOrderCacheIfMode(struct MediaList *list, uint32_t order_mode)" }
+# MediaList_ResolveOrderMode, MediaList_BuildOrderIndex, then MediaOrder_Copy of that
+# MediaList_order_index entry; null when the build or the copy fails. For mode 1 the copy holds
+# the root's tracks, count and capacity equal to the track count, in database order unless an MHOD
+# 52 of sort type 1 replaced that entry.
+MediaList_CopyOrderIndex = { at = 0x0803c92c, c = "void *MediaList_CopyOrderIndex(struct MediaList *list, uint32_t order_mode)" }
+# Calls MediaList_InvalidateOrderCache for modes 1 to 0x30 and nothing else.
+# MediaList_LinkEntryAfterCursor, the MediaEntry_Remove path (MediaEntry_Unlink) and the list
+# teardown MediaList_Destroy (TrackData_Destroy, MediaPlayer_ResetPlaybackList) call it.
+MediaList_InvalidateAllOrderCaches = { at = 0x080d7160, c = "void MediaList_InvalidateAllOrderCaches(struct MediaList *list)" }
+# Sorts the MediaOrder entries by MediaList_GetOrderSortFields(order_mode); a mode without fields
+# uses MediaOrder_TitleSortFields.
+MediaList_SortOrderIndex = { at = 0x08094148, c = "void MediaList_SortOrderIndex(struct MediaList *list, void *index, uint32_t order_mode)" }
+MediaList_CopyEntryAtPosition = { at = 0x0803bbf0, c = "void *MediaList_CopyEntryAtPosition(void *source, void *destination, void *cursor, uint32_t flags)" }
+# MediaList_CopyEntryAtPosition's worker. A track entry: the record (copied with
+# SongRecord_CopyToTrackData into destination's TrackData when that differs), or with
+# MediaList_order_flags bit 0x10 the record's existing entry in destination, returned as is;
+# otherwise a new entry (MediaList_AllocateEntry) chained on the record's entries and linked
+# (MediaList_LinkEntryAfterCursor, invalidate_all 1). A group entry: with MediaList_flags bit 0x10 a
+# new group named through StringCache_CopyToken, otherwise none; its children are copied
+# recursively. Each new entry is posted as Notify_AddListItem on destination's MediaList_notifier.
+MediaList_CopyEntryTree = { at = 0x080c6a68, c = "void *MediaList_CopyEntryTree(struct MediaEntry *entry, struct MediaList *destination, void *cursor, uint32_t argument)" }
+# Takes an entry from MediaList_entry_pool and sets its list, a new MediaEntry_id and flags 0.
+MediaList_AllocateEntry = { at = 0x080833ec, c = "struct MediaEntry *MediaList_AllocateEntry(struct MediaList *list)" }
+# Adds record to list after cursor when record belongs to the list's TrackData. With
+# MediaList_order_flags bit 0x10 and an entry for the record already in the list it returns that
+# entry unchanged; otherwise it allocates an entry chained on MediaRecord_entries, runs
+# MediaList_LinkEntryAfterCursor(entry, cursor, 1) and Notify_AddListItem on MediaList_notifier,
+# and ORs MediaRecord_media_kind into list +0x1a8 (also when the allocation fails, returning null).
+# ITunesDB_ImportPlaylistDataset calls it for each track item, with order_flags bit 0x10 cleared.
+MediaList_AddRecordEntry = { at = 0x0803115c, c = "struct MediaEntry *MediaList_AddRecordEntry(struct MediaList *list, void *record, void *cursor)" }
+# Links entry under cursor {parent, predecessor} (null: append under the root; predecessor -1 the
+# tail, 0 the head) and adds its tracks and groups to every ancestor. At the root it runs
+# TrackData_SetChanged(1) and MediaList_InvalidateAllOrderCaches, or with invalidate_all 0
+# MediaList_InvalidateOrderCache(list, 1). With invalidate_all set, a track entry whose list's
+# database byte +3 is set ends with SongRecord_PostChanged(record, -, 0, 0x1000): high bit 0x1000,
+# the 64-bit field 0x100000000000 the smart-list rules use for playlist membership.
+MediaList_LinkEntryAfterCursor = { at = 0x08088fc0, c = "void MediaList_LinkEntryAfterCursor(struct MediaEntry *entry, void *cursor, uint32_t invalidate_all)" }
+# MediaEntry_song_record for a track entry, null for a group.
+MediaEntry_GetRecord = { at = 0x0804959c, c = "void *MediaEntry_GetRecord(struct MediaEntry *entry)" }
+# MediaList_receiver callback. Notify_RecordChanged for a record with entries: a mask meeting the
+# smart-list field mask at list +0x1d0 sets MediaList_kind_flags bit 1, play count fields run
+# Preferences_MarkPlayCountsDirty; then, without high bit 0x1000 and when the record has an entry
+# in this list, it invalidates the order caches whose fields meet the mask and posts 'cpli' for each
+# such entry on MediaList_notifier. Notify_RecordBookmark: Preferences_MarkPlayCountsDirty.
+MediaList_HandleTrackDataEvent = { at = 0x080bbbe4 }
+# Compares two entries on one field mask: 1 compares group names when either is a group, 0x1000
+# orders tracks before groups and tracks by MediaEntry_song_shuffle_rank, 0x8000 compares
+# MediaEntry_id; every other case goes to SongRecord_CompareField on the entries' records.
+MediaList_CompareEntryField = { at = 0x080d1760 }
+# The zero-terminated uint64_t sequence of MediaField_* masks an order mode sorts by, or null;
+# SongRecord_CompareField compares two records on one mask, other masks unverified.
+# MediaList_CompareEntryField compares MediaField_EntryId and MediaField_ShuffleRank itself.
+# MediaOrderMode_Shuffle sorts by {ShuffleRank}, and so does MediaOrderMode_Database while
+# MediaListFlags_Shuffled is set.
+MediaList_GetOrderSortFields = { at = 0x080da038, c = "const uint64_t *MediaList_GetOrderSortFields(struct MediaList *list, uint32_t order_mode)" }
+MediaList_GetEntryByOrderIndex = { at = 0x08047870, c = "struct MediaEntry *MediaList_GetEntryByOrderIndex(struct MediaList *list, int order_mode, uint32_t reverse, uint32_t index)" }
+MediaList_GetEntryOrderIndex = { at = 0x080497ac, c = "int MediaList_GetEntryOrderIndex(void *entry, uint32_t order_mode, uint32_t reverse)" }
+# Builds MediaList_order_index[order] on first use: the root's tracks in database order for mode 1,
+# a sorted MediaOrder_Copy of that for the others.
+MediaList_BuildOrderIndex = { at = 0x080d438c, c = "int MediaList_BuildOrderIndex(struct MediaList *list, uint32_t order)" }
+# MediaList_BuildOrderIndex for MediaList_entry_order_index, over the root's tracks and groups.
+MediaList_BuildEntryOrderIndex = { at = 0x080d1670, c = "int MediaList_BuildEntryOrderIndex(struct MediaList *list, uint32_t order)" }
+# Sets up the playlist name and description caches, MediaList_entry_pool (0x30-byte slots, 25 per
+# chunk) and the root and second entry.
+MediaList_InitializeStorage = { at = 0x080c0398, c = "int MediaList_InitializeStorage(struct MediaList *list)" }
+# Allocates a MediaList for track_data with kind (a four-character code, 'file' from every caller)
+# and flags, then MediaList_InitializeStorage; flag 2 also stores it at TrackData +0x3c.
+MediaList_Create = { at = 0x080534bc, c = "int MediaList_Create(void *track_data, uint32_t kind, uint32_t flags, uint32_t argument, struct MediaList **out_list)" }
+# File_GetStat, then a 'FILE' record (TrackData_CreateFileRecord) added with
+# MediaList_AddRecordEntry; null when path is not a regular file.
+MediaList_AddRecordFromPath = { at = 0x08031030, c = "struct MediaEntry *MediaList_AddRecordFromPath(struct MediaList *list, void *path, void *cursor, uint32_t flags)" }
+# Creates MediaBrowser_game_audio_files on first use, adds the file, sets MediaRecord_length_ms and,
+# for a video path (FUN_080e29a0), flags_8f bit 0x20 and media_kind 2 when 0. Returns the record.
+GameAudio_AddFile = { at = 0x08031070, c = "void *GameAudio_AddFile(void *browser, void *path, uint32_t unused, uint32_t length_ms)" }
+MediaList_IsValid = { at = 0x08056520, c = "int MediaList_IsValid(const struct MediaList *list)" }
+# callback(entry, argument), then the children of a group depth first; stops at the first nonzero
+# result and returns it; -50 for a null entry or callback.
+MediaEntry_WalkSubtree = { at = 0x080607d0, c = "int MediaEntry_WalkSubtree(struct MediaEntry *entry, void *callback, void *argument)" }
+# MediaList_Destroy walk callback: 'dpli' on MediaList_notifier when argument byte 0 is set, then
+# MediaEntry_DetachFromRecord(entry, 0, argument byte 1).
+MediaList_DestroyEntryCallback = { at = 0x080dbb94, c = "int MediaList_DestroyEntryCallback(struct MediaEntry *entry, const uint8_t *argument)" }
+# MediaList_SortOrderIndex comparator: MediaList_CompareEntryField per MediaList_GetOrderSortFields
+# mask, then 0x8000; results after the first field are negated when the reverse byte is set.
+MediaList_CompareEntriesBySortFields = { at = 0x080d88c0, c = "int MediaList_CompareEntriesBySortFields(void *left, void *right, void *context)" }
+# Unlinks entry from its parent and siblings and subtracts its counts up to the root, where it runs
+# TrackData_SetChanged(1) and MediaList_InvalidateAllOrderCaches, or with invalidate_all 0
+# MediaList_InvalidateOrderCache(list, 1). MediaEntry_Remove calls it.
+MediaEntry_Unlink = { at = 0x0809cd34, c = "void MediaEntry_Unlink(struct MediaEntry *entry, uint32_t invalidate_all)" }
+# Track: removes entry from MediaRecord_entries. Group with release set: releases the name token
+# (+0x28) in the list's StringCache at +0xcc.
+MediaEntry_DetachFromRecord = { at = 0x080cfa44, c = "void *MediaEntry_DetachFromRecord(struct MediaEntry *entry, uint32_t release, uint32_t post)" }
+# Groups only: MediaEntry_Remove on every child, then clears MediaEntryFlags_HasVideo.
+MediaEntry_RemoveChildren = { at = 0x080cd844, c = "void MediaEntry_RemoveChildren(struct MediaEntry *entry)" }
+# Depth-first search of the groups under entry (entry included) for MediaEntry_group_id.
+MediaEntry_FindGroupById = { at = 0x080cd9bc, c = "struct MediaEntry *MediaEntry_FindGroupById(struct MediaEntry *entry, uint32_t group_id)" }
+MediaEntry_IsAncestorOf = { at = 0x08056714, c = "int MediaEntry_IsAncestorOf(struct MediaEntry *group, struct MediaEntry *entry)" }
+# MediaList_GetEntryByOrderIndex when the root has no groups; otherwise the entry at index in
+# MediaList_entry_order_index (MediaList_BuildEntryOrderIndex) over tracks and groups.
+MediaList_GetEntryByEntryOrderIndex = { at = 0x0804791c, c = "struct MediaEntry *MediaList_GetEntryByEntryOrderIndex(struct MediaList *list, uint32_t order_mode, uint32_t reverse, uint32_t index)" }
+# A group entry (MediaEntryFlags_Group set, HasVideo clear), named (MediaEntry_SetName), linked with
+# invalidate_all 1, then 'apli' on MediaList_notifier.
+MediaList_AddGroupEntry = { at = 0x0803c878, c = "struct MediaEntry *MediaList_AddGroupEntry(struct MediaList *list, const uint16_t *name, void *cursor)" }
+# Group: replaces the name token (+0x28) in the list's StringCache at +0xcc and posts 'cpli'.
+# Track: FUN_0805cdac(record, name).
+MediaEntry_SetName = { at = 0x0805c328, c = "int MediaEntry_SetName(struct MediaEntry *entry, const uint16_t *name)" }
+# Recount when MediaList_kind_counts_dirty is set or force is nonzero, then return the count.
+MediaList_GetMusicTrackCount = { at = 0x0803c148, c = "uint32_t MediaList_GetMusicTrackCount(struct MediaList *list, uint32_t force)" }
+MediaList_GetVideoTrackCount = { at = 0x0803c188, c = "uint32_t MediaList_GetVideoTrackCount(struct MediaList *list, uint32_t force)" }
+# Zeroes MediaEntry_group_id of every entry, the root included.
+MediaList_ClearGroupIds = { at = 0x08061338, c = "void MediaList_ClearGroupIds(struct MediaList *list)" }
+# MediaList_media_kinds = OR of MediaRecord_media_kind over order mode 0x37, under a mutex.
+MediaList_RebuildMediaKinds = { at = 0x0806292c, c = "int MediaList_RebuildMediaKinds(struct MediaList *list)" }
+# Builds Songs and plays (MediaPlayer_PlayBrowserSelection) the first song named "Demo".
+DemoMode_PlayDemoSong = { at = 0x080f3d48 }
+# For a valid list: TrackData_SetChanged(1), 'tdnp' to the TrackData handler (+0x4c), and 'tdap' on
+# TrackData_notifier, which the MediaList receivers ignore. ITunesDB_ImportPlaylistDataset runs it
+# once per playlist.
+MediaList_PostAdded = { at = 0x08045f60, c = "void MediaList_PostAdded(struct MediaList *list)" }
+# MediaList_flags bit 1 = flag; when bit 0 differs from shuffle it sets it, posts 'cshf', builds the
+# shuffle order when on, then MediaList_NotifyChanged. Lists of kind 'dev ' and 'tune' are skipped.
+MediaList_SetShuffle = { at = 0x0805c4c8, c = "void MediaList_SetShuffle(struct MediaList *list, uint32_t shuffle, uint32_t flag)" }
+# MediaList_repeat_mode (0..2) with 'cprm' on MediaList_notifier.
+MediaList_SetRepeatMode = { at = 0x0805c464, c = "void MediaList_SetRepeatMode(struct MediaList *list, uint32_t mode)" }
+# The record's first entry in subtree's list that lies inside subtree; null when subtree is not a
+# group.
+MediaList_FindRecordEntryInSubtree = { at = 0x080cfc48, c = "struct MediaEntry *MediaList_FindRecordEntryInSubtree(struct MediaEntry *subtree, void *record)" }
+# MediaBrowser_CountSongs on App_browser; when it differs from App +0xd4 it stores it and notifies.
+App_RefreshSongCount = { at = 0x08106c38, c = "void App_RefreshSongCount(void *app)" }
+# The boot-time App_RefreshLibraryCounts caller, with player and preference setup.
+App_FinishLibraryLoad = { at = 0x08109bac, c = "int App_FinishLibraryLoad(void *app)" }
+# Destroys the child lists, runs MediaList_DestroyEntryCallback over every entry under the root and
+# second entry (it unlinks track entries from their records), then FixedPool_Destroy of
+# MediaList_entry_pool (entries are not freed one by one), the order caches, both string caches and
+# the list itself.
+MediaList_Destroy = { at = 0x0803e300, c = "void MediaList_Destroy(struct MediaList *list, uint32_t flags)" }
+MediaList_ResolveOrderMode = { at = 0x080a9ab0, c = "void MediaList_ResolveOrderMode(struct MediaList *list, uint32_t *order, uint8_t *reverse)" }
+MediaListController_AddSelectionToOnTheGo = { at = 0x0820f8d4, c = "int MediaListController_AddSelectionToOnTheGo(void *controller)" }
+MediaListController_DispatchAction = { at = 0x0820f5a4, c = "int MediaListController_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+MediaListController_HandleShowContextualMenu = { at = 0x082102b0, c = "void MediaListController_HandleShowContextualMenu(void *controller)" }
+# MediaListSelection_MapVisibleRow on MediaListSelection_GetInstance; it reads no list.
+MediaListController_MapVisibleRow = { at = 0x082573a8, c = "int MediaListController_MapVisibleRow(void *controller, int row)" }
+# The base initializer 0x082106cc over model_reference, then MediaListController_category,
+# MediaListController_list_option, MediaListController_reset_selection and argument (+0xcc); it
+# clears +0xc4 and +0xc5 and sets +0xc6 to 1. With a null model and no
+# "MediaListCntlr_LibraryToUse" navigator property the base creates a LibraryBrowser of
+# LibraryBrowserOwnership_Main over App_browser.
+MediaListController_InitList = { at = 0x082573dc, c = "void *MediaListController_InitList(void *controller, void *model_reference, uint32_t category, uint32_t list_option, uint32_t reset_selection, uint32_t argument)" }
+# The HandleSelect, HandleHilite and HandlePlayPause branches of
+# MediaListController_DispatchAction. Each maps SelectionModel_GetCurrentIndex through
+# MediaListController_map_visible_row_method and calls MediaListController_select_row_method,
+# hilite_row_method or play_row_method with the result. A current index of -1 returns 0.
+# HandleSelect passes whether the index differs from controller +0xb8 and then stores it there.
+MediaListController_HandleSelect = { at = 0x0820f788, c = "int MediaListController_HandleSelect(void *controller)" }
+MediaListController_HandleHilite = { at = 0x0820f738, c = "int MediaListController_HandleHilite(void *controller)" }
+MediaListController_HandlePlayPause = { at = 0x0820fc04, c = "int MediaListController_HandlePlayPause(void *controller)" }
+NestedPlaylists_MapVisibleRow = { at = 0x0822fa4c, c = "int NestedPlaylists_MapVisibleRow(void *controller, int row)" }
+MediaListSelection_SelectArtworkSource = { at = 0x08169c98, c = "uint32_t MediaListSelection_SelectArtworkSource(void *selection, uint32_t category)" }
+# Retains model_reference (a LibraryModelRef) at MediaListSelection_model. Category 1 becomes 2
+# when the model's vtable +0xac call reports 0x10; then stores category and options and selects
+# the artwork source for category.
+MediaListSelection_SetList = { at = 0x08169db4, c = "void MediaListSelection_SetList(void *selection, void *model_reference, uint32_t category, uint32_t list_option, uint8_t extra)" }
+# The shared selection behind the media lists, created on first use (0x850 bytes).
+MediaListSelection_GetInstance = { at = 0x08169178, c = "void *MediaListSelection_GetInstance(void)" }
+# Status-bar title of the next pushed media list; the Albums list sets the album name before pushing Songs.
+MediaListSelection_SetTitle = { at = 0x08169c7c, c = "void *MediaListSelection_SetTitle(void *selection, const struct NativeString *title)" }
+MediaListSelection_GetIndexedProperty = { at = 0x0816a04c, c = "int MediaListSelection_GetIndexedProperty(void *selection, uint32_t type, uint32_t property, int row, uintptr_t *out)" }
+# MediaListSelection_Property_slot. Answers Property_Count, Property_Minimum (0),
+# Property_LayoutSet and type 0x426f514e for most 0x78xx properties through methods of
+# LibraryModelRef_Get on MediaListSelection_model; 0x7801, 0x7809 to 0x780b and 0x7810 answer a
+# string whatever the type. Without a model it answers only Property_LayoutSet and property
+# 0x7801. Property_Count of Property_PodcastName is LibraryBrowser_build_podcasts_method. It adds
+# 1 to every Property_Count answer while MediaListSelection_all_row is set, and 0x781c also while
+# MediaListSelection_extra is set. Returns 1 when it answered.
+MediaListSelection_GetProperty = { at = 0x08169278, c = "int MediaListSelection_GetProperty(void *selection, uint32_t type, uint32_t property, uintptr_t *out)" }
+# Returns row - 1 while MediaListSelection_all_row or MediaListSelection_extra is set, else row.
+MediaListSelection_MapVisibleRow = { at = 0x0816d23c, c = "int MediaListSelection_MapVisibleRow(void *selection, int row)" }
+MediaListSelection_Destroy = { at = 0x0816d508, c = "void *MediaListSelection_Destroy(void *selection)" }
+# Deleting destructor: returns for 0, else MediaListSelection_Destroy and Runtime_OperatorDelete.
+MediaListSelection_Delete = { at = 0x0816d4f0, c = "void MediaListSelection_Delete(void *selection)" }
+ArtworkWindow_Center = { at = 0x0820b29c, c = "int ArtworkWindow_Center(void *window, int absolute, int value)" }
+# MediaRecord_genius_id of the item's record, 0 without one.
+MediaItem_GetGeniusId = { at = 0x0829acd8, c = "uint64_t MediaItem_GetGeniusId(struct MediaItem *item)" }
+# Bit 0x40 of MediaRecord_flags_1c (MediaRecordFlags1C_HasArtwork, set when iTunesDB mhit +0xa4 is
+# 1) for a valid item, else 0; MediaItem method +0xe0. FUN_081f3228, FUN_081f3298, FUN_081fec20
+# and FUN_081fec94 look up the item's ArtworkDB entry (FUN_0829aeac) only when it is set.
+MediaItem_HasArtwork = { at = 0x0829914c, c = "uint32_t MediaItem_HasArtwork(struct MediaItem *item)" }
+# MediaRecordFlags8F_HasLyrics of the item's record; 0 for an invalid item.
+MediaItem_HasLyrics = { at = 0x0829af50, c = "uint32_t MediaItem_HasLyrics(struct MediaItem *item)" }
+# MediaRecord_title of the item's record (TrackData_title_cache), up to 255 UTF-16 units; empty text
+# for an invalid item. MediaItem_title_method is this; Genius_SavePlaylist and the search full pass
+# SearchService_RunFullQuery call it.
+MediaItem_GetTitle = { at = 0x0829a154, c = "void MediaItem_GetTitle(struct MediaItem *item, struct NativeString *out)" }
+# MediaRecord_length_ms of the item's record, 0 for an invalid item. MediaItem_duration_method is
+# this; MediaPlayer_PlayIndex and CoverFlowModel_GetIndexedProperty call it.
+MediaItem_GetDurationMs = { at = 0x08299690, c = "uint32_t MediaItem_GetDurationMs(struct MediaItem *item)" }
+# MediaItem vtable +0x1a0. For a valid item whose MediaRecord_rating differs from rating, stores
+# rating clamped to 0..100, runs SongRecord_PostChanged(record, old rating, 0, 2) and then
+# TrackData_NotifyListsChanged on MediaRecord_track_data. NowPlayingModel_AdjustRating and
+# GameMetadata_TrackSetRating reach it.
+MediaItem_SetRating = { at = 0x08266c44, c = "void MediaItem_SetRating(struct MediaItem *item, int32_t rating)" }
+# MediaItem vtable +0xc: MediaRecord_dbid of the item's record, 0 for an invalid item.
+# MediaListController_PlayRow compares two of its results; GeniusPlaylist_WriteFile,
+# Genius_SavePlaylist and MediaListSelection_GetIndexedProperty call it too.
+MediaItem_GetDbid = { at = 0x0829a09c, c = "uint64_t MediaItem_GetDbid(struct MediaItem *item)" }
+# MediaItem_bookmark_method: MediaRecord_bookmark_ms, 0 for an invalid item.
+MediaItem_GetBookmarkMs = { at = 0x08299618, c = "uint32_t MediaItem_GetBookmarkMs(struct MediaItem *item)" }
+# MediaItem vtable +0x19c. For a valid item whose MediaRecord_bookmark_ms differs it stores
+# bookmark_ms, runs TrackData_SetChanged(1) and posts Notify_RecordBookmark on TrackData_notifier,
+# which MediaList_HandleTrackDataEvent answers with Preferences_MarkPlayCountsDirty.
+MediaItem_SetBookmarkMs = { at = 0x082666c4, c = "void MediaItem_SetBookmarkMs(struct MediaItem *item, uint32_t bookmark_ms)" }
+# MediaItem_remembers_position_method: MediaRecord_flags_8f bit 2 (0x4), 0 for an invalid item.
+# MediaTrack_RecordStop and MediaTrack_RecordCompletedPlay store a bookmark
+# (MediaItem_SetBookmarkMs) only for such items, and MediaItem_RecordSkipIfEarly counts no skip for
+# them.
+MediaItem_RemembersPosition = { at = 0x082994d0, c = "uint32_t MediaItem_RemembersPosition(struct MediaItem *item)" }
+# MediaItem vtable +0x1ac. Runs MediaItem_RecordPlay and returns 1 when position_ms is past the end
+# (stop_time_method, else duration_method) or at most 10000 ms before it for a span under 20 minutes
+# from start_time_method, at most 60000 ms before it for longer spans; otherwise returns 0.
+MediaItem_RecordPlayIfNearEnd = { at = 0x08266978, c = "int MediaItem_RecordPlayIfNearEnd(struct MediaItem *item, uint32_t position_ms)" }
+# MediaItem vtable +0x1b0. Unless MediaItem_RemembersPosition, runs MediaItem_RecordSkip when
+# position_ms lies 2001 to 20000 ms past start_time_method. MediaPlayer_AdvanceTrack calls it with
+# the position before it moves.
+MediaItem_RecordSkipIfEarly = { at = 0x08266a3c, c = "void MediaItem_RecordSkipIfEarly(struct MediaItem *item, uint32_t position_ms)" }
+# Positive bytes are read into a 1 KiB stack buffer and dropped, negative bytes seek back from the
+# current position. Returns 0 or the file status.
+File_DiscardBytes = { at = 0x080929e4, c = "int File_DiscardBytes(void *file, int bytes)" }
+# Lyrics come from the song file: the MP4 moov/udta/meta/ilst/©lyr data atom, the ID3 USLT
+# (ULT for ID3v2.2) frame, into a new heap block of at most 0x2800 bytes for MP4. The import drops
+# MHOD 10. Both are vtable methods; their callers are unverified.
+MP4File_ReadLyrics = { at = 0x08202784, c = "int MP4File_ReadLyrics(void *file, void **out_data, uint32_t *out_bytes)" }
+Id3File_ReadLyrics = { at = 0x0815cb9c, c = "int Id3File_ReadLyrics(void *file, void **out_data, uint32_t *out_bytes)" }
+# Assigns null refs to the LibraryModelRefs at App +0x540/+0x544 and notifies (Model notify_method)
+# 'Draw' 0x63c8 and 0x63c9.
+App_ResetLibraryRefs = { at = 0x08109174, c = "void App_ResetLibraryRefs(void *app)" }
+# Calls OnTheGo_AddBrowserSelection at +0xa8; seven callers.
+MediaListController_AddBrowserToOnTheGo = { at = 0x0820f924, c = "void MediaListController_AddBrowserToOnTheGo(void *controller, int row, int save)" }
+# Copies the matching entry at filtered row of source_list (MediaBrowser_CopyMatchingEntry), or all
+# of them for row -1 (MediaBrowser_CopyMatchingEntries), walked in order_mode and reverse, into the
+# list at destination_view +4. Returns 0 for a null source_list, else 1.
+MediaList_AppendSelection = { at = 0x0827a96c, c = "int MediaList_AppendSelection(void *destination_view, void *browser, int row, void *source_list, uint32_t order_mode, uint32_t reverse)" }
+# The playlist name: StringCache_CopyCountedUtf16 from the list's StringCache at +0xcc, token
+# +0x124, into counted_out. Leaves the count 0 for an invalid list and does nothing for a null
+# counted_out.
+MediaList_ReadName = { at = 0x08049624, c = "void MediaList_ReadName(struct MediaList *list, uint16_t *counted_out)" }
+# For a valid list and non-null settings, under a mutex: copies 0x1c bytes of settings to list
+# +0x1b0, sets MediaList_kind_flags bits 0 and 1 and rebuilds the 64-bit smart-list field mask at
+# list +0x1d0: with settings byte 0 set, the rules at settings +8 add their fields (FUN_08049c54)
+# when they are non-null and byte 2 is set, and the order mode at settings +0x14 adds its fields
+# (FUN_0804af00) when byte 1 is set; byte 3 adds high bit 0x40. Null rules clear byte 2 of the
+# copy. With bytes 0 and 1 set, order mode 2, MediaEntry_tracks of MediaList_root nonzero and
+# kind_flags bit 0 already set before, the list is rebuilt (FUN_0803d328, then
+# MediaList_NotifyChanged after FUN_0805c434) unless its previous settings had byte 1 set and order
+# mode 2. The 16 bytes at list +0x608 (FUN_0804965c, FUN_0805c434) get bit 0x40 of byte 8 when byte
+# 0 is clear or byte 1 is set with order mode 2, and bits 0x18 cleared. Sets TrackData_flags_21 bit
+# 0x40 on MediaList_track_data. ITunesDB_ImportPlaylistDataset builds settings from MHOD 0x32 with
+# the MHOD 0x33 rules at +8.
+MediaList_SetSmartSettings = { at = 0x0805c9d0, c = "void MediaList_SetSmartSettings(struct MediaList *list, const void *settings)" }
+# GameMediaKind_* bits to the MediaKind_* bits of the same names (GameMediaKind_Kind100 to 0x100).
+MediaKind_FromGameMediaKind = { at = 0x080b57d4, c = "uint32_t MediaKind_FromGameMediaKind(uint32_t game_kinds)" }
+
+[data]
+# +0xc MediaListView_IsValid, +0x10 returns MediaList_persistent_id, +0x14 MediaListView_GetName,
+# +0x18 MediaListView_GetCount, +0x20 MediaListView_IsOnTheGo, +0x24 tests for a list without
+# MediaList_parent, +0x3c FUN_0827ab80 (empty), +0x44 and +0x48 MediaList_GetVideoTrackCount and
+# MediaList_GetMusicTrackCount (force 0), +0x54 tests MediaList_genius_seed, +0x58
+# MediaList_kind_flags bit 0, +0x5c the item of the MediaList_genius_seed record
+# (TrackData_FindRecordByDbid), +0x60 MediaListOrderFlags_Reversed of MediaList_order_flags, +0x64
+# MediaList_Destroy on the list and clears MediaListView_list, +0x70 MediaListView_AddItem, +0x74
+# MediaList_AppendSelection, +0x78 MediaListView_RemoveEntryAtIndex, +0x7c MediaListView_Refresh.
+MediaListView_vtable = { at = 0x089ae504, c = "void *const MediaListView_vtable[]" }
+
+# The MediaOrderMode_Title sequence: Title, DisplayArtist, Album, DiscNumber, TrackNumber, Title,
+# EntryId, Artist. MediaList_SortOrderIndex also uses it for a mode without one.
+MediaOrder_TitleSortFields = { at = 0x083ea7b0, c = "const uint64_t MediaOrder_TitleSortFields[]" }
+
+[sites]
+# The sort of a new order index: the copy of the MediaOrderMode_Database index sorted for order.
+# MediaList_BuildOrderIndex reaches it only while MediaList_order_index[order] is empty, so an
+# order imported from MHOD 52 skips it.
+MediaList_BuildOrderIndex_SortOrderIndex_call = { at = 0x080d4450, kind = "call", in = "MediaList_BuildOrderIndex+0xc4", to = "MediaList_SortOrderIndex" }
+MediaListSelection_IndexedProperty_slot = { at = 0x08990cdc, kind = "slot" }
+MediaListSelection_Property_slot = { at = 0x08990cc0, kind = "slot" }
+MediaListSelection_Destroy_slot = { at = 0x08990c5c, kind = "slot" }
+MediaListSelection_Destroy_call = { at = 0x0816d4fc, kind = "call", in = "MediaListSelection_Delete+0xc", to = "MediaListSelection_Destroy" }
+Albums_CancelAppend_call = { at = 0x0821c004, kind = "call", in = "AlbumsController_ShowContextMenu+0x40", to = "ContextMenuItems_Append" }
+MediaListController_DispatchAction_entry = { at = 0x0820f5a4, kind = "entry" }
+MediaListController_HandleShowContextualMenu_entry = { at = 0x082102b0, kind = "entry" }
+# The blx of MediaListController_map_visible_row_method in each list action. Podcasts and most
+# media lists reach MediaListController_MapVisibleRow; the nested playlists reach
+# NestedPlaylists_MapVisibleRow. The controllers with vtables 0x089a6518 and 0x089aabec reach
+# 0x082305ac, a copy of MediaListController_MapVisibleRow.
+MediaListController_HandleSelect_MapVisibleRow_call = { at = 0x0820f7c0, kind = "call", in = "MediaListController_HandleSelect+0x38", to = "MediaListController_MapVisibleRow" }
+MediaListController_HandleHilite_MapVisibleRow_call = { at = 0x0820f76c, kind = "call", in = "MediaListController_HandleHilite+0x34", to = "MediaListController_MapVisibleRow" }
+MediaListController_HandlePlayPause_MapVisibleRow_call = { at = 0x0820fc38, kind = "call", in = "MediaListController_HandlePlayPause+0x34", to = "MediaListController_MapVisibleRow" }
+MediaListController_AddSelectionToOnTheGo_MapVisibleRow_call = { at = 0x0820f908, kind = "call", in = "MediaListController_AddSelectionToOnTheGo+0x34", to = "MediaListController_MapVisibleRow" }
+MediaListController_HandleShowContextualMenu_MapVisibleRow_call = { at = 0x082102e4, kind = "call", in = "MediaListController_HandleShowContextualMenu+0x34", to = "MediaListController_MapVisibleRow" }
+MediaList_CopyEntryTree_LinkEntryAfterCursor_call = { at = 0x080c6b58, kind = "call", in = "MediaList_CopyEntryTree+0xf0", to = "MediaList_LinkEntryAfterCursor" }
+MediaList_Destroy_entry = { at = 0x0803e300, kind = "entry" }
+MediaList_AddRecordEntry_LinkEntryAfterCursor_call = { at = 0x080311dc, kind = "call", in = "MediaList_AddRecordEntry+0x80", to = "MediaList_LinkEntryAfterCursor" }
+MediaList_PostAdded_call = { at = 0x0808a424, kind = "call", in = "ITunesDB_ImportPlaylistDataset+0xc88", to = "MediaList_PostAdded" }
+MediaListSelection_SelectArtworkSource_call = { at = 0x08169e30, kind = "call", in = "MediaListSelection_SetList+0x7c", to = "MediaListSelection_SelectArtworkSource" }
+MediaList_GetEntryOrderIndex_entry = { at = 0x080497ac, kind = "entry" }
+
+[offsets.MediaJumpEntry]
+label = 0x0
+first_index = 0x4
+bytes = 0x8
+
+[offsets.MediaEntry]
+# The iTunesDB MHIP group id of imported tracks and groups; MediaList_ClearGroupIds zeroes it.
+group_id = 0x14
+# The source MediaEntry_id MediaList_CopyEntryTree stores; no reader found.
+source_id = 0x18
+list = 0x0
+parent = 0x4
+next = 0x8
+previous = 0xc
+id = 0x10
+# Low byte: two match-state bits per BrowserRegistry slot (0 unevaluated, 1 accepted, 2 rejected).
+flags = 0x1c
+song_record = 0x20
+song_shuffle_rank = 0x24
+song_next_record_entry = 0x28
+group_first = 0x20
+group_last = 0x24
+groups = 0x2c
+tracks = 0x2e
+size = 0x30
+
+# entry_pool is the FixedPool of the list's MediaEntry slots; entry_order_index holds a MediaOrder
+# per order mode like order_index, over tracks and groups.
+[offsets.MediaList]
+track_data = 0xc
+# The parent list, null for a top-level list. The child lists start at first_child and chain through
+# next; child_count counts them (MediaListView vtable +0x30 walks them).
+parent = 0x10
+next = 0x14
+child_count = 0x20
+first_child = 0x24
+# The playlist's 64-bit persistent id, read by MediaListView vtable +0x10.
+persistent_id = 0x30
+entry_pool = 0x3c
+root = 0x40
+# 64-bit MediaRecord_dbid of a Genius playlist's seed track: ITunesDB_ImportPlaylistDataset stores
+# each id of MHOD 54 that TrackData_FindRecordByDbid finds a record for,
+# GeniusPlaylist_RestoreFromFile the saved seed. MediaListView vtable +0x54 tests it for nonzero and
+# +0x5c resolves it to a MediaItem.
+genius_seed = 0x218
+entry_order_index = 0x224
+order_mode = 0xc8
+repeat_mode = 0x184
+flags = 0x18c
+order_flags = 0x18d
+shuffle_index = 0x3b4
+order_index = 0x3ac
+jump_index = 0x544
+# From the mhyp: MediaListKindFlags_*.
+kind_flags = 0x1ac
+# OR of MediaRecord_media_kind (MediaList_AddRecordEntry, MediaList_RebuildMediaKinds).
+media_kinds = 0x1a8
+# One bit per BrowserRegistry slot, read by MediaBrowser_HasListMatchCache.
+match_cache_slots = 0x1ad
+# {entry, position} pairs sorted by entry, built by MediaList_GetEntryOrderIndex per order mode.
+order_position_map = 0x470
+# MediaList_GetMusicTrackCount and MediaList_GetVideoTrackCount: track entries with a media kind
+# bit of 0x20012d and 0x62; the byte is set by MediaList_Create and on changes.
+kind_counts_dirty = 0x618
+video_track_count = 0x61c
+music_track_count = 0x620
+# notifier posts to TrackData_receiver and, for the lists the browser adds itself to (playback,
+# On-The-Go, Genius and others), MediaBrowser_list_receiver; receiver gets the TrackData's posts.
+# kind is the four-character code of MediaList_Create.
+notifier = 0x48
+receiver = 0x7c
+kind = 0x198
+
+# The singleton MediaListSelection_GetInstance builds. It embeds eleven Bitmap objects from +0x30,
+# 0xb8 apart; status_icon and selected_status_icon are the 4th and 5th, and each surface borrows its
+# BMap payload.
+[offsets.MediaListSelection]
+# The LibraryModelRef MediaListSelection_SetList retains.
+model = 0x18
+# The list_option byte MediaListSelection_SetList stores.
+all_row = 0x25
+# The category MediaListSelection_SetList stores (ArtworkCategory_Podcasts for the Podcasts root).
+category = 0x24
+# The extra byte MediaListSelection_SetList stores, from controller +0xc4.
+extra = 0x26
+status_icon = 0x258
+selected_status_icon = 0x310
+artwork_category = 0x83f
+
+[offsets.MediaItem]
+# dbid_method is MediaItem_GetDbid, set_bookmark_method MediaItem_SetBookmarkMs, set_rating_method
+# MediaItem_SetRating, record_play_method MediaItem_RecordPlay, record_skip_method
+# MediaItem_RecordSkip, record_play_if_near_end_method MediaItem_RecordPlayIfNearEnd and
+# record_skip_if_early_method MediaItem_RecordSkipIfEarly.
+dbid_method = 0xc
+set_bookmark_method = 0x19c
+set_rating_method = 0x1a0
+record_play_method = 0x1a4
+record_skip_method = 0x1a8
+record_play_if_near_end_method = 0x1ac
+record_skip_if_early_method = 0x1b0
+# path_method returns the path by value: (struct NativeString *out, struct MediaItem *item).
+path_method = 0x10
+bookmark_method = 0x90
+start_time_method = 0x94
+stop_time_method = 0x98
+remembers_position_method = 0xe8
+entry = 0x4
+record = 0x8
+browser = 0xc
+generation = 0x10
+flags = 0x14
+bytes = 0x18
+title_method = 0x50
+album_method = 0x54
+artist_method = 0x58
+display_artist_method = 0x5c
+genre_method = 0x60
+composer_method = 0x64
+grouping_method = 0x68
+duration_method = 0xa0
+file_size_method = 0xac
+bitrate_method = 0xb0
+year_method = 0xb4
+rating_method = 0xb8
+track_number_method = 0xbc
+disc_number_method = 0xc0
+play_count_method = 0xc4
+skip_count_method = 0xcc
+chapter_count_method = 0x138
+chapter_start_method = 0x13c
+chapter_title_method = 0x140
+chapter_index_method = 0x144
+eq_settings_id_method = 0xd4
+file_type_method = 0x6c
+comment_method = 0x74
+category_method = 0x78
+description_method = 0x7c
+show_name_method = 0x80
+# Date methods take (struct DateTime *out, struct MediaItem *item), except release_date_method,
+# which takes (item, out) and returns 1 when a date exists.
+date_added_method = 0xa4
+date_modified_method = 0xa8
+last_played_method = 0xc8
+last_skipped_method = 0xd0
+release_date_method = 0xdc
+
+# Broken-down local time written by the MediaItem date methods.
+[offsets.DateTime]
+second = 0x0
+minute = 0x1
+hour = 0x2
+day = 0x3
+month = 0x4
+year = 0x6
+weekday = 0x8
+bytes = 0xa
+
+[offsets.MediaListView]
+list = 0x4
+browser = 0x8
+generation = 0xc
+
+[offsets.SongModel]
+get_item_method = 0x22c
+
+[constants]
+MediaListFlags_Shuffled = 0x1
+MediaListFlags_ShuffleAlbums = 0x2
+# Set once the shuffle order is built; cleared at the end of the list so the next pass reshuffles.
+MediaListFlags_ShuffleOrderBuilt = 0x4
+# Set on playback lists (MediaPlayer_CreatePlaybackList), on MediaBrowser_voice_memos, on
+# MediaBrowser_audiobooks when MediaBrowser_CountAudiobooks rebuilds it, and on the list
+# GeniusPlaylistBuilder_Start creates. Library_LoadDatabases leaves such lists out of
+# MediaBrowser_library and MediaBrowser_genius_mixes, and Library_BuildFilteredPlaylists leaves them
+# out of MediaBrowser_filtered_playlists.
+MediaListFlags_Unlisted = 0x80
+MediaListOrderFlags_Reversed = 0x4
+# Disables repeat, shuffle and auto-advance for the list; no 2.0.5 code sets it.
+MediaListOrderFlags_Restricted = 0x40
+MediaEntryFlags_Group = 0x100
+# Set on a group by MediaList_LinkEntryAfterCursor when a linked track's media kind has a bit of
+# 0x62; cleared by MediaEntry_RemoveChildren and MediaList_AddGroupEntry.
+MediaEntryFlags_HasVideo = 0x1000
+# 64-bit field masks for SongRecord_CompareField and MediaList_GetOrderSortFields. Text fields:
+# Title, Album, Artist, Genre, Composer, DisplayArtist; the others compare numbers.
+# MediaList_CompareEntryField compares ShuffleRank and EntryId on the entries.
+# MediaBrowser_BuildGroupedValues takes Album, Artist, Genre, Composer and Compilation. Compilation
+# groups the compilation albums; MediaBrowser_compilation_albums is set on every path that uses it,
+# so only compilation records reach the callback.
+MediaField_Title = 0x1
+MediaField_Album = 0x2
+MediaField_Artist = 0x4
+# SongRecord_CompareField compares MediaRecord_year.
+MediaField_Year = 0x20
+MediaField_Genre = 0x40
+# SongRecord_CompareField compares MediaRecord_date_added.
+MediaField_DateAdded = 0x2000000
+MediaField_Composer = 0x4000000
+MediaField_DisplayArtist = 0x8000000
+MediaField_Compilation = 0x80000000
+MediaField_TrackNumber = 0x200
+# MediaEntry_song_shuffle_rank; groups order after tracks.
+MediaField_ShuffleRank = 0x1000
+MediaField_RecordId = 0x4000
+# MediaEntry_id.
+MediaField_EntryId = 0x8000
+MediaField_DiscNumber = 0x100000000
+# Bits of MediaRecord_media_kind, as counted by ITunesDB_ImportTrackDataset.
+MediaKind_Music = 0x1
+MediaKind_Movie = 0x2
+MediaKind_Podcast = 0x4
+MediaKind_Audiobook = 0x8
+MediaKind_MusicVideo = 0x20
+MediaKind_TVShow = 0x40
+MediaKind_Rental = 0x8000
+MediaKind_ITunesU = 0x200000
+# MediaList_kind_flags bits from the mhyp: Podcasts from +0x2a; GeniusMix when the byte +0x52 is
+# 0x20, Kind22 when it is 0x22 (purpose unverified). Library_LoadDatabases keeps the Genius Mix
+# lists in MediaBrowser_genius_mixes and the Kind22 list at MediaBrowser +0xf48.
+MediaListKindFlags_Podcasts = 0x10
+MediaListKindFlags_Kind22 = 0x20
+MediaListKindFlags_GeniusMix = 0x40

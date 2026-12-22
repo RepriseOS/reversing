@@ -1,0 +1,417 @@
+# Audio effects chain and EQ.
+
+[functions]
+EQ_LoadPresetCoefficients = { at = 0x082734c0, c = "void EQ_LoadPresetCoefficients(struct ThreeBandEQ *eq)" }
+EQ_ResetAllBiquadStates = { at = 0x08273630, c = "void EQ_ResetAllBiquadStates(struct ThreeBandEQ *eq)" }
+EQ_ResetBiquadState = { at = 0x08273594, c = "void EQ_ResetBiquadState(struct ThreeBandEQ *eq, uint32_t stage)" }
+EQ_ProcessBiquadStereoS16 = { at = 0x08273658, c = "void EQ_ProcessBiquadStereoS16(struct ThreeBandEQ *eq, const int16_t *input, int16_t *output, uint32_t frames, uint32_t stage)" }
+EQ_ProcessThreeBiquadsInPlace = { at = 0x082737fc, c = "void EQ_ProcessThreeBiquadsInPlace(struct ThreeBandEQ *eq, int16_t *input, uint32_t frames, int16_t **output, uint32_t *output_frames)" }
+# Clamps presets above 22 to 0, reloads coefficients and resets the histories through reset_method.
+EQ_SetDspPreset = { at = 0x082735c4, c = "void EQ_SetDspPreset(struct ThreeBandEQ *eq, uint32_t preset)" }
+EQ_SetSampleRate = { at = 0x082735f4, c = "void EQ_SetSampleRate(struct ThreeBandEQ *eq, uint32_t rate_hz)" }
+EQ_InitThreeBiquadState = { at = 0x08273858, c = "struct ThreeBandEQ *EQ_InitThreeBiquadState(struct ThreeBandEQ *eq)" }
+EQ_SettingsIdToDspPreset = { at = 0x080b28a0, c = "uint32_t EQ_SettingsIdToDspPreset(uint32_t settings_id)" }
+# Returns 0 and the index of settings_id in EQ_PresetIds, else -50 and index 0xffffffff.
+EQ_SettingsIdToMenuIndex = { at = 0x080bb460, c = "int EQ_SettingsIdToMenuIndex(uint32_t settings_id, uint32_t *menu_index)" }
+# EQ_PresetIds[menu_index] without a bounds check; -50 only when settings_id is NULL.
+EQ_MenuIndexToSettingsId = { at = 0x0807bf94, c = "int EQ_MenuIndexToSettingsId(uint32_t menu_index, uint32_t *settings_id)" }
+# EQ_PresetNameIds[menu_index] without a bounds check; -50 only when out_string_id is NULL.
+EQ_MenuIndexToNameId = { at = 0x080cda0c, c = "int EQ_MenuIndexToNameId(uint32_t menu_index, uint32_t *out_string_id)" }
+# Returns EQ_PresetCount and ignores r0. All callers go through a one-word thunk: the
+# LibraryBrowser_vtable +0x1e4 method (which passes App +0x30), FUN_0816ea10, which sets
+# Preference_EQMenuIndex only for an index below the count, and FUN_08167bb8.
+EQ_GetPresetCount = { at = 0x0807b7a4, c = "uint32_t EQ_GetPresetCount(void)" }
+# Sends the DSP preset for the player's settings id to the audio task; a track's own id wins unless the
+# player's is Flat. Only for tracks MediaTrack_IsReady accepts.
+MediaTrack_ApplyEQ = { at = 0x08173b48, c = "void MediaTrack_ApplyEQ(struct MediaTrack *track)" }
+# Load state 3 or 4.
+MediaTrack_IsReady = { at = 0x0829394c, c = "int MediaTrack_IsReady(struct MediaTrack *track)" }
+Audio_SetPlaybackSource = { at = 0x081a64c4, c = "void Audio_SetPlaybackSource(void *source)" }
+Audio_InitEffectsChain = { at = 0x0818ced8 }
+Audio_ProcessEffectsAndOutput = { at = 0x0818cbe0 }
+# Stores the Q15 gain Audio_ProcessEffectsAndOutput applies after the effects. Reached only through
+# AudioProperty_PostGain, which nothing in 2.0.5 sends, so the gain stays at unity.
+Audio_SetPostEffectsGainQ15 = { at = 0x0818cec0, c = "void Audio_SetPostEffectsGainQ15(struct AudioEffectsContext *context, uint32_t gain_q15)" }
+# The audio service's property setter: AudioProperty_PostGain, AudioProperty_Speed and
+# AudioProperty_EQPreset read *value; AudioProperty_Unused is a no-op. Runs on the caller's task.
+# Both take the effects context as the second argument; a context of -1 returns -1. The first
+# argument, which AudioService_SetProperty sets to service + AudioService_effects, is not read.
+Audio_SetProperty = { at = 0x0815cff4, c = "int Audio_SetProperty(void *effects_slot, struct AudioEffectsContext *context, uint32_t property, const void *value)" }
+AudioService_SetProperty = { at = 0x220050ac, c = "int AudioService_SetProperty(void *service, struct AudioEffectsContext *context, uint32_t property, const void *value)" }
+# IRAM. Passes service + AudioService_effects to Audio_OutputDecodedBlock. MeCCADecodeTask_Run
+# calls it after every successful decode.
+AudioService_OutputDecodedBlock = { at = 0x220050b4, c = "void AudioService_OutputDecodedBlock(void *service)" }
+# Runs on the MeCCADecode task. It polls in Scheduler_YieldOrDelay(10) steps while
+# AudioOutputQueue_GetFreeBytes is at most AudioMixer_GetMaxOutputFrames * 4 and
+# Audio_DiscardOutput is 0. This wait is what holds the decoder back. It then reads the PCM slot
+# with Audio_AcquirePCMReadDescriptor and hands it to AudioMixer_ProcessBlock. Frames are 0 while
+# Audio_DiscardOutput is set. The queue write gets the block's start ms as tag and its flags.
+Audio_OutputDecodedBlock = { at = 0x0815d064, c = "void Audio_OutputDecodedBlock(void *effects_slot)" }
+# IRAM. Sets mixer +0x54 to 1, runs Audio_ProcessEffectsAndOutput on the mixer's effects context
+# with the descriptor words, then sets +0x54 to 0.
+AudioMixer_ProcessBlock = { at = 0x22008088 }
+# IRAM. Audio_GetOutputFrames of the effects context at mixer +0x20. The compiled loop over the
+# contexts exits after its first pass (adds r4,#1 / bcs at 0x22007b80), so only that context
+# counts.
+AudioMixer_GetMaxOutputFrames = { at = 0x22007b50, c = "void AudioMixer_GetMaxOutputFrames(void *mixer, uint32_t *frames)" }
+# AudioProperty_Speed: byte mode (0 off, 1 slower, 2 faster) and a 16-bit value.
+Audio_SetSpeed = { at = 0x0818cb4c, c = "void Audio_SetSpeed(struct AudioEffectsContext *context, const uint8_t *mode_and_value)" }
+# Called from Audio_AssignDecodedStream for every new stream: stores the source format and reconfigures
+# the converter only; it does not reset the EQ.
+Audio_SetSourceFormat = { at = 0x0818cdf0, c = "int Audio_SetSourceFormat(struct AudioEffectsContext *context, uint32_t rate_hz, uint32_t bits, uint32_t channels, uint8_t flag)" }
+Audio_SetInputFrames = { at = 0x0818ca7c, c = "void Audio_SetInputFrames(struct AudioEffectsContext *context, uint32_t frames)" }
+# Stores the output format and calls every effect's set_sample_rate_method, which for the EQ reloads
+# the coefficients and resets the histories when the rate changed.
+Audio_SetOutputFormat = { at = 0x0818ca88, c = "int Audio_SetOutputFormat(struct AudioEffectsContext *context, uint32_t rate_hz, uint32_t bits, uint32_t channels)" }
+# Asks every enabled effect for the frames it produces from AudioEffectsContext_input_frames.
+Audio_GetOutputFrames = { at = 0x0818cb68, c = "void Audio_GetOutputFrames(struct AudioEffectsContext *context, uint32_t *frames)" }
+Audio_SetEQPreset = { at = 0x0818ca70, c = "void Audio_SetEQPreset(struct AudioEffectsContext *audio, uint32_t preset)" }
+# IRAM. Returns the mixer that owns the effects contexts, creating it on the first call.
+AudioMixer_Get = { at = 0x22007490, c = "void *AudioMixer_Get(void)" }
+# IRAM. (frames, &buffer): the output device's fill callback, called by MeCCAIOTask_Run with 0x400
+# frames. It zeroes the next of Audio_OutputBuffer0 and Audio_OutputBuffer1 (0x1000 bytes). While
+# the mixer has output it sets CpuSpeed request 0x01 and reads the frames with
+# AudioOutputQueue_Read. It then runs AudioMixer_MixOutputBuffer and stores the buffer.
+Audio_FillOutputBuffer = { at = 0x22007840 }
+# IRAM. Scales the buffer by the mixer's own left and right Q15 levels (AudioMixer_ScaleStereoQ15,
+# skipped at unity; GameAudio_SetMixerLevel ramps them) and mixes the eight tone and game channels on
+# top. The music volume and Sound Check are not applied here.
+AudioMixer_MixOutputBuffer = { at = 0x22007d3c, c = "void AudioMixer_MixOutputBuffer(void *mixer, int16_t *pcm, uint32_t frames)" }
+AudioMixer_ScaleStereoQ15 = { at = 0x22007514, c = "void AudioMixer_ScaleStereoQ15(void *mixer, int16_t *pcm, uint32_t left_q15, uint32_t right_q15, uint32_t frames)" }
+# IRAM. Hands a channel level (0 to 255; channel 0 is music) to the output device's
+# set_level_method; the DRAM wrapper is Audio_SetOutputLevel.
+AudioMixer_SetOutputLevel = { at = 0x220077cc, c = "void AudioMixer_SetOutputLevel(void *mixer, uint32_t level, uint32_t channel)" }
+Audio_SetOutputLevel = { at = 0x081a66c0, c = "void Audio_SetOutputLevel(uint32_t level, uint32_t channel)" }
+# IRAM. Hands the Sound Check gain in whole dB to the output device's set_sound_check_method.
+AudioMixer_SetSoundCheckGain = { at = 0x22007c78, c = "void AudioMixer_SetSoundCheckGain(void *mixer, int16_t gain_db)" }
+# Accepts 8000..48000 Hz, 8 or 16 bits and 1 or 2 channels and answers 1, or 0 for any other
+# format. Stores rate, bits and channels at +0, +4 and +8, the rate ratio to the voice's output rate
+# (+0xc) as a float at +0x40 (1.0 when equal) and a 16.16 step at +0x48, then calls FUN_08117848.
+# Each field is stored as its check passes, so a rejected format can leave the rate or bits changed.
+AudioMixer_SetVoiceFormat = { at = 0x08118720, c = "int AudioMixer_SetVoiceFormat(void *voice, uint32_t sample_rate, uint32_t bits_per_sample, uint32_t channels)" }
+# Returns the hardware output device (the dock route when Audio_GetOutputRoute is nonzero).
+AudioOutputDevice_Get = { at = 0x0818d000, c = "void *AudioOutputDevice_Get(void)" }
+# The headphone device's set_sound_check_method: stores the dB and passes the low byte to the codec
+# driver.
+AudioOutputDevice_SetSoundCheckGain = { at = 0x081ea6f0, c = "int AudioOutputDevice_SetSoundCheckGain(void *device, uint16_t gain_db)" }
+# IRAM. Seek. For the audio track (stream byte +1) it sets Audio_DiscardOutput and rebuilds or
+# clears the output queue at position. It then runs AudioDecoderSlot_Pause and the decoder's
+# halt_method. AudioDecoderSlot_Pause returns once MeCCADecodeTask_Run sleeps in its condition
+# wait, so no fetch is in flight during the seek. StreamController_Seek follows: the stream engine
+# runs MediaStream_Seek (parser seek_to_time_method, track slots reset). It rebuilds the queue
+# again, clears Audio_DiscardOutput, and runs the decoder's unhalt_method and
+# AudioDecoderSlot_Resume. The decoder's next fetch waits in MediaStream_GetReadBlock for the
+# blocks the parser fills from the seek position; it carries flags bit 1. A seek answering 1 posts
+# end code 5 to EndOfStreamTask_Run. The effects keep their state.
+Audio_RepositionDecoder = { at = 0x220054c8, c = "int Audio_RepositionDecoder(void *stream, uint32_t position)" }
+# Reached through the IRAM jump at 0x220037e8 from FUN_220056f0. When rate or channels change it
+# waits for the queued output to play out. Passes rate, bits and channels at format +4/+8/+0xc to
+# Audio_SetSourceFormat and the frames at +0x28 to Audio_SetInputFrames, and stores the context in
+# out_context; with no context it stores 0xffffffff and returns -1.
+Audio_AssignDecodedStream = { at = 0x0815d10c, c = "int Audio_AssignDecodedStream(uint32_t unused, const uint8_t *format, struct AudioEffectsContext **out_context)" }
+# IRAM. Does nothing while the byte at 0x2200af95 is set; otherwise sets it, allocates the 128 KiB
+# ring if absent, zeroes it and resets every position. FUN_220071f0 (when the ring size at +0x24
+# changes) and FUN_220073d0 (after FUN_082024bc) clear the byte before calling it;
+# AudioOutputQueue_Get calls it while the byte is clear.
+AudioOutputQueue_Rebuild = { at = 0x220072ec, c = "int AudioOutputQueue_Rebuild(void *queue, int keep_position, uint32_t position)" }
+# IRAM. (queue, buffer, &frames, &started). Copies up to frames S16 stereo frames from the ring.
+# Available bytes / 4 at or below queue +0x20 count as empty (meaning of +0x20 unverified). An
+# empty queue zero-fills the buffer and counts AudioOutputQueue_underruns. A short one copies
+# what there is and stores the count. Both request a faster CPU (0x220044cc) and return -2. A
+# page whose flags have bit 1 runs AudioOutputQueue_HandlePlayedOut. Bit 0 sets *started and
+# calls AudioOutputQueue_start_callback. After a full read it requests a faster CPU below a
+# quarter full (0x220044cc) and a slower one above half full (0x220044a4). Returns 0.
+AudioOutputQueue_Read = { at = 0x22006b84 }
+# IRAM. Free bytes of the ring: the gap from the write to the read position, or the whole ring
+# when they are equal.
+AudioOutputQueue_GetFreeBytes = { at = 0x22006f30, c = "int AudioOutputQueue_GetFreeBytes(void *queue, uint32_t *bytes)" }
+# IRAM. Runs MeCCA_HandlePlayedOut(state, 0), then clears AudioOutputQueue_played_ms and the 32
+# page tags.
+AudioOutputQueue_HandlePlayedOut = { at = 0x22007280, c = "void AudioOutputQueue_HandlePlayedOut(void *queue)" }
+# IRAM. The play position in ms: AudioOutputQueue_played_ms while the mixer has output, else the
+# page tag of the page at the read position. MediaPlayer_GetPosition reaches it through the
+# MediaTrack position (0x08173724), 0x081a6648 and 0x220051f0. So the Now Playing position is the
+# start_ms that Audio_CommitPCMWriteBuffer got for the block being played, one value per 4 KiB page.
+AudioOutputQueue_GetPlayedMs = { at = 0x2200724c, c = "uint32_t AudioOutputQueue_GetPlayedMs(void *queue)" }
+# IRAM. Returns AudioOutputQueue, allocating its 128 KiB ring on the first call.
+AudioOutputQueue_Get = { at = 0x22006ea8, c = "void *AudioOutputQueue_Get(void)" }
+# IRAM. Copies frames of S16 stereo into the ring, stores tag and ors flags into the touched 4 KiB
+# pages; returns 0, or -1 without copying when no more than frames * 4 bytes are free. With 0
+# frames it copies nothing and ors flags into the page at the write position. That page holds the
+# end of the last block unless the block ended on a page boundary. That page's tag becomes the
+# empty block's tag unless it is the read page. Nothing pads the empty block. Every call sets the
+# byte at 0x22008d4c to flags bit 1.
+AudioOutputQueue_Write = { at = 0x22006f60, c = "int AudioOutputQueue_Write(void *queue, uint32_t unused, const int16_t *pcm, uint32_t frames, uint32_t unused2, uint32_t tag, uint32_t flags)" }
+# DRAM thunks (ldr pc into the IRAM body); the BLs in Audio_ProcessEffectsAndOutput target these.
+AudioOutputQueue_Get_thunk = { at = 0x0802d100, c = "void *AudioOutputQueue_Get_thunk(void)" }
+AudioOutputQueue_Write_thunk = { at = 0x0802d220, c = "int AudioOutputQueue_Write_thunk(void *queue, uint32_t unused, const int16_t *pcm, uint32_t frames, uint32_t unused2, uint32_t tag, uint32_t flags)" }
+
+Platform_UsesVolumeWarningPolicy = { at = 0x08047450 }
+# Volume_ceiling_method. 0x100 when neither Platform_HasRegionalVolumeLimit nor
+# Platform_UsesVolumeWarningPolicy answers nonzero. Otherwise 0xa8 while Settings_GetEUVolumeLimit
+# is on and 0xde while it is off.
+Volume_GetRegionalCeiling = { at = 0x081558c0, c = "uint32_t Volume_GetRegionalCeiling(void *volume)" }
+Volume_GetDefaultLimit = { at = 0x08155ad0 }
+VolumePolicy_IsWarningAcknowledged = { at = 0x08155a88 }
+MediaPlayer_FinishCurrentTrack = { at = 0x081731d8 }
+# Moves MediaTrack_state 1 to 2 and Started to StartedLoaded; MediaPlayer_PrepareNextTrack runs it
+# for the current track on player event 0 before it prepares the next one.
+MediaTrack_AdvanceLoadState = { at = 0x081737f0, c = "void MediaTrack_AdvanceLoadState(struct MediaTrack *track)" }
+# Runs when a track first starts: MediaTrack_Start from state 0, and MediaTrack_StartIfNew from
+# states 1 and 2: speed, MediaTrack_ApplyEQ, MediaTrack_ApplyVolumeAdjustment, then the
+# Sound Check gain from MediaRecord_sound_check as dB through AudioMixer_SetSoundCheckGain.
+MediaTrack_ApplyPlaybackSettings = { at = 0x081737b8, c = "void MediaTrack_ApplyPlaybackSettings(struct MediaTrack *track)" }
+# Stores the track's MediaRecord_volume as a factor (1.0 when none, at most 2.0) in
+# Volume_track_adjustment and reapplies the current volume through Volume_apply_method.
+MediaTrack_ApplyVolumeAdjustment = { at = 0x08173994, c = "void MediaTrack_ApplyVolumeAdjustment(struct MediaTrack *track)" }
+# Unless MediaTrack_state is 5: MediaItem_RecordPlayIfNearEnd on MediaTrack_item with position_ms,
+# then, for an item MediaItem_RemembersPosition answers nonzero for, MediaItem_SetBookmarkMs with
+# position_ms, or with MediaItem_start_time_method when the play counted. Sets MediaTrack_state to
+# 6. MediaPlayer_FinishCurrentTrack and MediaPlayer_AdvanceTrack pass the player position
+# (MediaPlayer_GetPosition, MediaPlayer_vtable +0x17c); MediaPlayer_ClearPreparedTrack passes 0 for
+# MediaPlayer_prepared_track. MediaTrack_RecordCompletedPlay handles MediaTrack_state 4.
+MediaTrack_RecordStop = { at = 0x08173ae4, c = "void MediaTrack_RecordStop(struct MediaTrack *track, uint32_t position_ms)" }
+# For MediaTrack_state 4 only: MediaItem_RecordPlay of MediaTrack_item, MediaItem_SetBookmarkMs to
+# its start_time_method when MediaItem_RemembersPosition, then state 5. MediaPlayer_FollowPlayedOutTrack,
+# MediaPlayer_HandlePlaybackEvent's handler for event 3, calls it before moving to the next entry.
+MediaTrack_RecordCompletedPlay = { at = 0x08173924, c = "void MediaTrack_RecordCompletedPlay(struct MediaTrack *track)" }
+# The volume controller singleton.
+Volume_Get = { at = 0x081557d0, c = "void *Volume_Get(void)" }
+# Volume_apply_method: clamps to 168 without the warning acknowledged, to Volume_limit and to
+# Volume_GetRegionalCeiling, stores Volume_current, multiplies by Volume_track_adjustment and sends the
+# result as channel 0 through Audio_SetOutputLevel.
+Volume_Apply = { at = 0x08155d00, c = "void Volume_Apply(void *volume, uint32_t level, int notify)" }
+# Volume_set_limit_method. Volume_limit becomes the larger of limit and FUN_0802c03c(ceiling_method,
+# 10). Then Preferences_SetVolumeLimit, and a tail call of Volume_apply_method with Volume_current and
+# notify 0.
+Volume_SetLimit = { at = 0x08155854, c = "void Volume_SetLimit(void *volume, uint32_t limit)" }
+# Volume_get_limit_method: Volume_limit.
+Volume_GetLimit = { at = 0x0815584c, c = "uint32_t Volume_GetLimit(void *volume)" }
+# The Volume_Get constructor. Sets Volume_limit_enabled to 1 and Volume_track_adjustment to 1.0,
+# then runs Volume_LoadPreferences. While byte 0x089d35bc is nonzero it then runs
+# Volume_Apply(volume, Volume_limit * 7 / 10, 0).
+Volume_Construct = { at = 0x08155e18 }
+# Stores Volume_current from 0x0804b278 of the browser, then Volume_set_limit_method with
+# 0x0804b190 (the saved limit). App_ApplyPreferences also calls it.
+Volume_LoadPreferences = { at = 0x0815590c, c = "void Volume_LoadPreferences(void *volume)" }
+MediaPlayer_PostVolumeExposureLimitEvent = { at = 0x080cfe74 }
+# Plays one click on the routes set in ClickerRoute. With ClickerRoute_Headphones it mixes the
+# object at 0x08a1ac94 (filled by FUN_081eb004 on first use) into the output through
+# AudioMixer_Get and, once the mixer returns a channel, also calls System_QueueTone(500, 2) when
+# ClickerRoute_Speaker is set too; with only ClickerRoute_Speaker it queues the same tone message
+# itself. Plays nothing while PowerController_clicks_enabled is 0. MenuListView_HandleInput,
+# App_ClickForWheelMotion and 25 other call sites reach it through the one-word b thunk at
+# 0x081b0d48; FUN_08196844 and FUN_081e047c call it directly.
+Clicker_PlayClick = { at = 0x0806364c, c = "void Clicker_PlayClick(void)" }
+
+[data]
+ThreeBandEQ_vtable = { at = 0x089ae0c4, c = "void *const ThreeBandEQ_vtable[]" }
+AudioOutputQueue = { at = 0x22010398, c = "uint8_t AudioOutputQueue[]" }
+# Set by the decoder stop (0x22005134) when its second argument is nonzero, and by
+# Audio_RepositionDecoder at entry for the audio track. Cleared by the restart (0x220050bc) and by
+# Audio_RepositionDecoder before it resumes the decoder. While set, Audio_OutputDecodedBlock skips
+# its wait and writes 0 frames.
+Audio_DiscardOutput = { at = 0x22008d54, c = "uint8_t Audio_DiscardOutput" }
+# The two DMA buffers Audio_FillOutputBuffer alternates: 0x400 S16 stereo frames each.
+Audio_OutputBuffer0 = { at = 0x22008dac, c = "int16_t Audio_OutputBuffer0[0x800]" }
+Audio_OutputBuffer1 = { at = 0x22009dac, c = "int16_t Audio_OutputBuffer1[0x800]" }
+EQ_Presets = { at = 0x089d4b58, c = "const uint8_t EQ_Presets[]" }
+EQ_PresetIds = { at = 0x083e4110, c = "const uint32_t EQ_PresetIds[]" }
+# EQ_PresetCount Resource_String ids in EQ menu order, the EQPreset_name column of EQ_Presets.
+EQ_PresetNameIds = { at = 0x083e40b4, c = "const uint32_t EQ_PresetNameIds[]" }
+
+[sites]
+AudioOutputQueue_SilenceFill_call = { at = 0x22006e80, kind = "call", in = "AudioOutputQueue_Read+0x2fc", to = "Memory_ZeroAligned" }
+# Last call before the processed PCM goes to AudioOutputQueue_Write: r6 is the buffer, r4 the frame
+# count, r9 the AudioEffectsContext; the buffer and count were just stored to sp+0x40 and sp+0x44.
+AudioOutputQueue_Get_call = { at = 0x0818cd7c, kind = "call", in = "Audio_ProcessEffectsAndOutput+0x19c", to = "AudioOutputQueue_Get" }
+EQ_Process_slot = { at = 0x089ae0e0, kind = "slot" }
+EQ_Reset_slot = { at = 0x089ae0d4, kind = "slot" }
+EQ_SetPreset_Load_call = { at = 0x082735dc, kind = "call", in = "EQ_SetDspPreset+0x18", to = "EQ_LoadPresetCoefficients" }
+EQ_SetRate_Load_call = { at = 0x08273610, kind = "call", in = "EQ_SetSampleRate+0x1c", to = "EQ_LoadPresetCoefficients" }
+EQ_DspCount_word = { at = 0x082735c8, kind = "word", in = "EQ_SetDspPreset+0x4" }
+EQ_TrackGuard_word = { at = 0x08173b74, kind = "word", in = "MediaTrack_ApplyEQ+0x2c" }
+# First MediaItem_GetEQSettingsId call; a 0 result skips the track's own preset.
+EQ_TrackPreset_call = { at = 0x08173b80, kind = "call", in = "MediaTrack_ApplyEQ+0x38", to = "MediaItem_GetEQSettingsId" }
+EQ_SettingsIdToDspPreset_entry = { at = 0x080b28a0, kind = "entry" }
+# MediaPlayer_vtable + MediaPlayer_apply_eq_method.
+EQ_ApplySettingsId_slot = { at = 0x08990e44, kind = "slot" }
+EQ_SettingsCount_word = { at = 0x080bb498, kind = "word", in = "EQ_SettingsIdToMenuIndex+0x38" }
+EQ_ProviderCount_word = { at = 0x081e1ae8, kind = "word" }
+EQ_MenuIds_literal = { at = 0x0807bfb0, kind = "literal" }
+EQ_SettingsIds_literal = { at = 0x080bb4ac, kind = "literal" }
+EQ_PreviewTable_literal = { at = 0x081e0fa8, kind = "literal" }
+EQ_NameTable_literal = { at = 0x081e0ff0, kind = "literal" }
+EQ_ResourceTable_literal = { at = 0x082955dc, kind = "literal" }
+
+VolumePolicy_RegionTest_word = { at = 0x0804745c, kind = "word", in = "Platform_UsesVolumeWarningPolicy+0xc" }
+Volume_EUOffCeiling_word = { at = 0x081558f4, kind = "word", in = "Volume_GetRegionalCeiling+0x34" }
+Volume_EUDefaultLimit_word = { at = 0x08155af0, kind = "word", in = "Volume_GetDefaultLimit+0x20" }
+VolumePolicy_WarningPolicyTest_word = { at = 0x08155a90, kind = "word", in = "VolumePolicy_IsWarningAcknowledged+0x8" }
+Volume_StartupClampTest_word = { at = 0x08058a30, kind = "word", in = "Preferences_LoadAndMigrate+0x23c" }
+VolumeExposure_TrackFinishTest_word = { at = 0x081732dc, kind = "word", in = "MediaPlayer_FinishCurrentTrack+0x104" }
+MediaPlayer_PostVolumeExposureLimitEvent_word = { at = 0x080cfe74, kind = "word", in = "MediaPlayer_PostVolumeExposureLimitEvent+0x0" }
+# Start of MediaTrack_RecordCompletedPlay, where a track that played to its end is counted.
+MediaTrack_RecordCompletedPlay_entry = { at = 0x08173924, kind = "entry" }
+# Start of Clicker_PlayClick, the one place every click passes through.
+Clicker_PlayClick_entry = { at = 0x0806364c, kind = "entry" }
+
+# The ring holds 0x8000, 0x10000 or 0x20000 bytes by rate (AudioMixer_SetOutputRate). At 44100 Hz
+# 0x20000 bytes are 32768 frames, about 743 ms.
+[offsets.AudioOutputQueue]
+ring_start = 0x0
+ring_end = 0x4
+# Pointers into the ring. AudioOutputQueue_Rebuild sets all three and queued_bytes; it can leave
+# the ring prefilled. Between rebuilds AudioOutputQueue_Read is the one writer of read.
+# AudioOutputQueue_Write is the one writer of write and committed_write. Read takes the bytes from
+# read up to committed_write. Equal pointers mean an empty ring. Write needs more than frames * 4
+# bytes free. The ring always keeps at least 4 bytes free. Read runs on MeCCAIOTask, or on
+# USBAudioTask for the USB audio device.
+read = 0x8
+write = 0xc
+# Write stores it last, after the copy, the page tags and flags, write and queued_bytes.
+committed_write = 0x10
+# Write adds the bytes it copied. Read subtracts the bytes it took. Each side updates it with a
+# load, add and store, without a lock or masked interrupts.
+queued_bytes = 0x18
+ring_bytes = 0x24
+underruns_since_reset = 0x28
+underruns = 0x2c
+# One word per 4 KiB page: the start ms tag of the block written there.
+page_tags = 0x34
+# One word per 4 KiB page: bit 0 first block, bit 1 end of stream.
+page_flags = 0xb8
+# The page tag of the page AudioOutputQueue_Read last read from (AudioOutputQueue_GetPlayedMs).
+played_ms = 0x13c
+start_callback = 0x148
+start_callback_argument = 0x14c
+
+[offsets.ThreeBandEQ]
+enable_method = 0x8
+is_enabled_method = 0xc
+reset_method = 0x10
+set_sample_rate_method = 0x14
+# Writes the input frame count back as the output count.
+output_frames_method = 0x18
+process_method = 0x1c
+sample_rate = 0x4
+enabled = 0x8
+stages = 0xc
+preset = 0xb4
+bytes = 0xb8
+
+# Coefficients are signed Q8.24; history is x1, x2, y1, y2 for the left then the right channel.
+[offsets.EQStage]
+a1 = 0x0
+a2 = 0x4
+b0 = 0x8
+b1 = 0xc
+b2 = 0x10
+history = 0x14
+bypass = 0x34
+bytes = 0x38
+
+# EQ_Presets rows: string and preview image resource ids.
+[offsets.EQPreset]
+name = 0x0
+preview = 0x4
+bytes = 0x8
+
+[offsets.AudioEffectsContext]
+eq = 0x18034
+speed = 0x180ec
+post_gain_q15 = 0x2a170
+# Set by Audio_SetInputFrames from AudioDecodeFormat_frames_per_read; Audio_GetOutputFrames is its
+# only reader and sizes no buffer from it. AudioMixer_GetMaxOutputFrames turns it into the output
+# frames Audio_OutputDecodedBlock waits room for. A committed block whose processed output is
+# larger can find the ring short: AudioOutputQueue_Write then copies nothing and
+# Audio_ProcessEffectsAndOutput drops the block.
+input_frames = 0x2a174
+source_rate = 0x2a178
+source_bits = 0x2a17c
+source_channels = 0x2a180
+# The three effect pointers Audio_ProcessEffectsAndOutput runs in order: converter, EQ, speed.
+effects = 0x2a190
+# Format of the PCM handed to AudioOutputQueue_Write; Audio_InitEffectsChain sets 44100, 16, 2.
+output_rate = 0x2a184
+output_bits = 0x2a188
+output_channels = 0x2a18c
+
+[offsets.AudioMixer]
+effects = 0x20
+
+# AudioService_SetProperty adds effects to the audio service pointer.
+[offsets.AudioService]
+effects = 0x8
+
+# Volume_Get's object. Levels run from 0 to Volume_ceiling_method.
+[offsets.Volume]
+# uint8, set by mute_method; cleared by unmute_method and by every Volume_Apply.
+muted = 0x51
+apply_method = 0x54
+get_method = 0x5c
+ceiling_method = 0x60
+# Returns the lower of Volume_limit and ceiling_method while the limit is on (byte +0x52, which
+# Volume_Apply also checks), else ceiling_method. GameAudio_GetVolumeLimit scales it to 0..255.
+effective_ceiling_method = 0x64
+# Sets Volume_muted and sends level 0 for channels 0 and 1 through Audio_SetOutputLevel;
+# Volume_current is kept.
+mute_method = 0x70
+# Clears Volume_muted and reapplies Volume_current through apply_method.
+unmute_method = 0x74
+# Calls unmute_method while Volume_muted is set, else mute_method. The TSilverGlobalCntlr
+# "HandleRemoteMute" action calls it through FUN_081c5354.
+toggle_mute_method = 0x78
+set_limit_method = 0x84
+get_limit_method = 0x88
+current = 0x58
+limit = 0x5c
+# IEEE single from MediaRecord_volume, 1.0 when the track has none.
+track_adjustment = 0x60
+# uint8, set to 1 by Volume_Construct and never cleared. Volume_Apply and
+# Volume_effective_ceiling_method clamp to Volume_limit only while it is set.
+limit_enabled = 0x52
+# Answers Volume_limit_enabled.
+get_limit_enabled_method = 0x8c
+
+# The device AudioOutputDevice_Get returns.
+[offsets.AudioOutputDevice]
+set_capture_callback_method = 0x4
+set_fill_callback_method = 0x8
+set_level_method = 0x14
+set_sound_check_method = 0x24
+# Nonzero selects capture in MeCCAIOTask_Run.
+capture = 0x28
+receive_device = 0x2c
+transmit_device = 0x30
+capture_callback = 0x34
+fill_callback = 0x38
+
+[offsets.MediaTrack]
+state = 0x0
+item = 0x4
+record = 0xc
+# The player's settings block; MediaPlayer_eq_settings_id is 5 bytes past it.
+playback_settings = 0x20
+
+[constants]
+# MediaTrack_state values. Starting a track (MediaTrack_Start, MediaTrack_StartPaused) stores Started from any
+# state, so a counted or stopped track that plays again is Started; MediaTrack_ApplyPlaybackSettings
+# runs on the first start. MediaTrack_AdvanceLoadState moves Started to StartedLoaded (and 1 to 2),
+# and MediaTrack_StartIfNew starts a track in state 1 as Started and in state 2 as StartedLoaded; the load
+# reading is unverified. MediaTrack_RecordCompletedPlay counts only a StartedLoaded track and sets
+# Counted; MediaTrack_RecordStop sets Stopped.
+MediaTrackState_Started = 3
+MediaTrackState_StartedLoaded = 4
+MediaTrackState_Counted = 5
+MediaTrackState_Stopped = 6
+# Audio_SetProperty selectors.
+AudioProperty_PostGain = 0
+AudioProperty_Speed = 1
+AudioProperty_EQPreset = 2
+AudioProperty_Unused = 3
+EQ_PresetCount = 23
+EQ_SettingsId_Off = 0
+EQ_SettingsId_First = 100
+EQ_SettingsId_Flat = 107
+EQ_SettingsId_Last = 121
