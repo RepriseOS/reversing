@@ -80,7 +80,8 @@ ResourceBlockList_Load = { at = 0x0817a82c }
 ResourceBlockList_Construct = { at = 0x0817a9bc }
 # A new ResourceBlockList (ResourceBlockList_Construct with SORC) over the source id; the caller owns it.
 Source_LoadDescriptors = { at = 0x0817a50c, c = "void *Source_LoadDescriptors(uint32_t resource_id)" }
-# Copies the 10-byte 'DtTm' resource 0x80aa, the default date of games users and media items.
+# Copies the 10-byte 'DtTm' resource 0x80aa: games users and media items take it as their default
+# date, and the alarm code (DateTime_GetCurrent) as the current time.
 ResourceDtTm_CopyDefault = { at = 0x0827b844, c = "void ResourceDtTm_CopyDefault(void *out_date)" }
 ResourceService_GetString = { at = 0x08268d94, c = "char *ResourceService_GetString(void *service, uint32_t id)" }
 ResourceService_GetBitmap = { at = 0x08268d84, c = "void *ResourceService_GetBitmap(void *service, uint32_t id)" }

@@ -399,6 +399,16 @@ AlarmsService_GetSelectedIndex = { at = 0x080fdf54, c = "int AlarmsService_GetSe
 # +0xbc: the alarm at index, 0 out of range.
 AlarmsService_GetAlarmAt = { at = 0x080ff974, c = "void *AlarmsService_GetAlarmAt(void *service, uint32_t index)" }
 AlarmsService_GetSelectedAlarm = { at = 0x080fe918, c = "void *AlarmsService_GetSelectedAlarm(void *service)" }
+# +0xc4. With hold nonzero it stores AlarmsService_GetSelectedAlarm in AlarmsService_held_alarm
+# and that alarm's Alarm_fire_time as a DateTime at AlarmsService_held_time. With hold 0 and a
+# held alarm whose Alarm_fire_time plus 60 s is not after now it runs Alarm_Advance; when that
+# returns 0 it restores AlarmsService_held_time through AlarmsService_SetSelectedTime. With hold 0
+# it then clears AlarmsService_held_alarm. It reschedules in every case. AlarmProperties_Activate
+# passes 1 when entering and AlarmProperties_Deactivate passes 0 when leaving. It sets no
+# AlarmsService_dirty.
+AlarmsService_HoldSelectedAlarm = { at = 0x080ff7bc, c = "int AlarmsService_HoldSelectedAlarm(void *service, int hold)" }
+# +0xc8: clears AlarmsService_held_alarm and reschedules when it was set.
+AlarmsService_ReleaseHeldAlarm = { at = 0x080fe17c, c = "int AlarmsService_ReleaseHeldAlarm(void *service)" }
 # Setters for the selected alarm (+0xcc, +0xd0, +0xd4, +0xd8, +0xdc). Out-of-range values do
 # nothing. Repeat notifies AlarmsProperty_Repeat. Label notifies AlarmsProperty_Label and
 # AlarmsProperty_LabelDetail. Tone and time reschedule; time also notifies 0x6208 to 0x620a.
@@ -411,12 +421,29 @@ AlarmsService_SetSelectedTime = { at = 0x080fef94, c = "int AlarmsService_SetSel
 # +0xe0, ToggleAlarm: Alarm_state 0 becomes 8 without a playlist and 4 with one; any other value
 # becomes 0. Notifies AlarmsProperty_State and reschedules.
 AlarmsService_ToggleSelectedAlarm = { at = 0x080fee1c, c = "int AlarmsService_ToggleSelectedAlarm(void *service)" }
+# +0x68. AlarmsProperty_Time passes value, a struct DateTime, to AlarmsService_SetSelectedTime and
+# returns 0. Property 0x6201 steps the halfword at +0x44 through 0 to 1439 with wrap-around, up
+# for a value word of Preference_Toggle and down otherwise, and returns 1. Other properties return
+# 0. That the alarm date and time pickers reach AlarmsService_SetSelectedTime here is unverified.
+AlarmsService_SetProperty = { at = 0x080fe898, c = "int AlarmsService_SetProperty(void *service, uint32_t type, uint32_t property, const void *value)" }
 # +0xe8, reached with reason 2 when the next alarm is due. Everything below runs only while
 # AlarmsService_next_alarm is set. Stores reason at +0x47 and notifies 0x6219 and 0x6218 (type
 # 'Alrm') unless +0xe4 reports busy. Unless busy, it starts the alarm's playlist through the App.
-# It passes a non-empty Alarm_tone to FUN_08198510 (purpose unverified). It then runs FUN_080fe060
-# on the alarm and reschedules. What the notifications show is unverified.
+# It passes a non-empty Alarm_tone to FUN_08198510 (purpose unverified). It then runs
+# AlarmsService_MoveToTriggered on the alarm and reschedules. What the notifications show is unverified.
 AlarmsService_Trigger = { at = 0x080fed28, c = "int AlarmsService_Trigger(void *service, uint32_t reason)" }
+# Inserts a copy of alarm (0x080fe09c) at the front of AlarmsService_triggered_alarms, notifies,
+# sets AlarmsService_selected_index to -1 and runs AlarmsService_RemoveAlarm on alarm.
+AlarmsService_MoveToTriggered = { at = 0x080fe060, c = "void AlarmsService_MoveToTriggered(void *service, void *alarm)" }
+# Row 0 of the alert handler 0x0818ece0 (row meaning unverified). Takes a copy (0x08268080) of the
+# first AlarmsService_triggered_alarms record and drops it from that array. When Alarm_Advance
+# returns nonzero it clears Alarm_override_time and runs AlarmsService_AddAlarm; otherwise it
+# destroys the copy.
+AlarmsService_RearmTriggered = { at = 0x080fdd94, c = "void AlarmsService_RearmTriggered(void *service)" }
+# Row 1 of the alert handler 0x0818ece0 (row meaning unverified). Takes a copy of the first
+# AlarmsService_triggered_alarms record with Alarm_override_time set to now plus 540 s, drops the
+# record and runs AlarmsService_AddAlarm on the copy.
+AlarmsService_SnoozeTriggered = { at = 0x080fdce0, c = "void AlarmsService_SnoozeTriggered(void *service)" }
 # The enabled alarm (Alarm_state nonzero) with the earliest Alarm_GetFireTime, skipping
 # AlarmsService_held_alarm.
 AlarmsService_FindNextAlarm = { at = 0x080fecbc, c = "void *AlarmsService_FindNextAlarm(void *service)" }
@@ -430,9 +457,18 @@ AlarmsService_ScheduleNextAlarm = { at = 0x080ff2cc, c = "int AlarmsService_Sche
 # deletes it first (0x08079f1c), and writes a 0x3a container of the alarms with Alarm_user set. It
 # clears dirty only after every write succeeds. It takes no disk hold and no lock.
 AlarmsService_SyncFile = { at = 0x080ffb18, c = "int AlarmsService_SyncFile(void *service, int save)" }
-# The boot load (from 0x0811bf00): removes calendar alarms, runs AlarmsService_SyncFile(service,
-# 0) and adds the calendar event alarms (FUN_080fe944).
+# The boot load (from 0x0811bf00): sets byte +0xcd, runs AlarmsService_RemoveCalendarAlarms and
+# AlarmsService_SyncFile(service, 0), adds the calendar event alarms (FUN_080fe944) and clears
+# +0xcd.
 AlarmsService_Load = { at = 0x080fde5c, c = "void AlarmsService_Load(void *service)" }
+# Removes every alarm with Alarm_user 0 through AlarmsService_RemoveAlarm and frees the calendar
+# event list at +0x6c.
+AlarmsService_RemoveCalendarAlarms = { at = 0x080fedb0, c = "void AlarmsService_RemoveCalendarAlarms(void *service)" }
+# The Date & Time screens 0x0818eec0 and 0x08190990 run it before rescheduling. It removes
+# calendar alarms and alarms whose fire time has passed when Alarm_Advance returns 0. It advances
+# the other passed alarms in place without setting AlarmsService_dirty. It then adds the calendar
+# event alarms through AlarmsService_AddAlarm.
+AlarmsService_AdvancePastAlarms = { at = 0x080fde94, c = "int AlarmsService_AdvancePastAlarms(void *service)" }
 # The world clock file iPod_Control/Device/clock. save nonzero returns 1 at once while the byte at
 # +0x5c is clear. Otherwise it holds the disk with TaskMessage_PostBegin(0x37, 1), reads (save 0)
 # or writes (save nonzero) the entries of the array at +0x28, clears +0x5c after a complete write
@@ -446,8 +482,10 @@ WorldClockService_Get = { at = 0x0827b824, c = "void *WorldClockService_Get(void
 # then a tail call of AlarmsService_SyncFile(AlarmsService_Get(), 1). Changes reach the files only
 # here.
 AlarmsService_Save = { at = 0x08063b00, c = "int AlarmsService_Save(void)" }
-# 0x38 bytes: label 3, state 8, repeat 0, playlist -1, empty tone, user 1, argument at +0x34
-# (meaning unverified).
+# 0x38 bytes: label 3, fire_time 0, state 8, repeat 0, playlist -1, tone "Beep", override_time 0,
+# user 1, argument at Alarm_init_argument. AlarmsService_CreateAlarm passes WorldClockService
+# vtable +0xd4 with 0; the file load, AlarmsService_SnoozeTriggered and
+# AlarmsService_RearmTriggered pass 0.
 Alarm_Init = { at = 0x08267f90, c = "void *Alarm_Init(void *alarm, uint32_t argument)" }
 # Alarm_override_time when nonzero, else Alarm_fire_time.
 Alarm_GetFireTime = { at = 0x08267d78, c = "uint32_t Alarm_GetFireTime(const void *alarm)" }
@@ -457,6 +495,10 @@ Alarm_Advance = { at = 0x08267ad8, c = "int Alarm_Advance(void *alarm)" }
 # Reads (write 0) or writes one tag 5 record: 6 fire_time, 7 state, 0x3b repeat, 0x1f label, 8
 # playlist, 0x3c tone name. Does nothing for a calendar alarm.
 Alarm_Serialize = { at = 0x08267d94, c = "int Alarm_Serialize(void *alarm, void *stream, int write)" }
+# The name of tone index (entry +4 of the array at +0x18; the count is the word at +0x1c) of the
+# AlarmsService_tones list. "Beep" becomes resource string 0x0dad02c2. Empty for an index at or
+# above the count. AlarmsService_SetSelectedTone stores the result in Alarm_tone.
+AlarmTones_GetName = { at = 0x08198148, c = "void AlarmTones_GetName(void *out_string, void *tones, int index)" }
 # TCAlarmMenu HandleSelect and HandleHilite. Row 0 is Create Alarm (CreateAlarm, SelectAlarm,
 # NewAlarmSelected; AlarmHilited on hilite). Row 1 is the Sleep Timer (SleepTimerSelected,
 # TimerHilited). Row n >= 2 is alarm n - 2 (SelectAlarm(n - 2), then AlarmSelected, AlarmHilited
@@ -466,6 +508,17 @@ AlarmsMenu_HandleHilite = { at = 0x081008f8 }
 # TCAlarmPropertiesMenu's action method: ToggleAlarm, HandleFrequencyChosen, HandleDateChosen,
 # HandleTimeChosen, HandleSoundChosen, HandleLabelChosen, HandleDeleteChosen.
 AlarmProperties_DispatchAction = { at = 0x081eb410, c = "int AlarmProperties_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+# The +0xec and +0xf0 methods of the TCAlarmPropertiesMenu vtable at 0x08997ec0. With entering
+# nonzero it runs AlarmsService_HoldSelectedAlarm(service, 1); with leaving nonzero
+# AlarmsService_HoldSelectedAlarm(service, 0) and AlarmsService_ReleaseHeldAlarm. Both then
+# tail-call 0x08103118.
+AlarmProperties_Activate = { at = 0x081eb5f4, c = "uint32_t AlarmProperties_Activate(void *controller, uint32_t entering)" }
+AlarmProperties_Deactivate = { at = 0x081eb6a8, c = "uint32_t AlarmProperties_Deactivate(void *controller, uint32_t leaving)" }
+# The +0xec and +0xf0 methods of the TSilverCntlrTransitionAddon<TCAlarmPropertiesMenu> vtable at
+# 0x089a0ea4, the controller the alarm edit screen runs. They handle the layout manager
+# subscription and call AlarmProperties_Activate and AlarmProperties_Deactivate directly (bl).
+AlarmPropertiesScreen_Activate = { at = 0x0839edd4, c = "uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering)" }
+AlarmPropertiesScreen_Deactivate = { at = 0x0839efec, c = "uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving)" }
 # Object_GetInterface(UI_FindServiceById(Service_ScreenLock), Service_ScreenLock). TC_LockScreen,
 # TC_LockediPod and TC_VolumeLimitLockScreen keep the result at controller +0xb4.
 ScreenLockService_Get = { at = 0x08275c10, c = "void *ScreenLockService_Get(void)" }
@@ -548,6 +601,16 @@ UI_TemplateEventsGet_call = { at = 0x081d6218, kind = "call", in = "UI_LoadLayou
 UI_LayoutEventsGet_call = { at = 0x081d62b4, kind = "call", in = "UI_LoadLayoutEventTables+0x104", to = "ResourceBank_GetResource" }
 UI_ControllerEventsGet_call = { at = 0x081d634c, kind = "call", in = "UI_LoadLayoutEventTables+0x19c", to = "ResourceBank_GetResource" }
 ResourceScreen_Deactivate_slot = { at = 0x0899d4ec, kind = "slot" }
+# AlarmsService_vtable slots. Every caller reaches these methods through the vtable.
+AlarmsService_HoldSelectedAlarm_slot = { at = 0x089888c8, kind = "slot" }
+AlarmsService_SetSelectedRepeat_slot = { at = 0x089888d0, kind = "slot" }
+AlarmsService_SetSelectedLabel_slot = { at = 0x089888d4, kind = "slot" }
+AlarmsService_SetSelectedTone_slot = { at = 0x089888d8, kind = "slot" }
+AlarmsService_SetSelectedPlaylist_slot = { at = 0x089888dc, kind = "slot" }
+AlarmsService_SetSelectedTime_slot = { at = 0x089888e0, kind = "slot" }
+AlarmsService_ToggleSelectedAlarm_slot = { at = 0x089888e4, kind = "slot" }
+# The TSilverCntlrTransitionAddon<TCAlarmPropertiesMenu> vtable +0xf0 (AlarmPropertiesScreen_Deactivate).
+AlarmPropertiesScreen_Deactivate_slot = { at = 0x089a0f94, kind = "slot" }
 UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_TransitionToLayout+0x7c", to = "UI_DisplayPreparedLayout" }
 # The one BL to Navigator_PopToScreen that every event-driven navigator.PopToScreen
 # runs through, after ResourceName_GetId resolved the name: (screen_id, 1, 0); r5 is the
@@ -634,8 +697,9 @@ sleep_timer_choice_count = 0x94
 # Sleep Timer rows.
 alarms = 0x4c
 alarm_count = 0x50
-# Array whose first Alarm properties 0x621a and 0x621b describe (alert texts); its writer was not
-# traced.
+# Array whose first Alarm properties 0x621a and 0x621b describe (alert texts).
+# AlarmsService_MoveToTriggered inserts at index 0; AlarmsService_SnoozeTriggered and
+# AlarmsService_RearmTriggered drop index 0.
 triggered_alarms = 0x5c
 triggered_count = 0x60
 # int32, the alarm index the edit screen works on; -1 for none.
@@ -645,10 +709,17 @@ frequencies = 0x98
 frequency_count = 0x9c
 labels = 0xa0
 label_count = 0xa4
-# Skipped by AlarmsService_FindNextAlarm; vtable +0xc8 clears it and reschedules (meaning
-# unverified).
+# LibraryBrowser_Create(0) on first use (0x080feb48). Its vtable +0x1ac count minus one bounds
+# Alarm_playlist.
+library_browser = 0xa8
+# The DateTime of the held alarm's fire time, stored by AlarmsService_HoldSelectedAlarm.
+held_time = 0xb4
+# Skipped by AlarmsService_FindNextAlarm. AlarmsService_HoldSelectedAlarm sets it while the alarm
+# edit screen is open.
 held_alarm = 0xc0
 next_alarm = 0xc4
+# The tone list (0x081982e8) that AlarmTones_GetName reads.
+tones = 0xc8
 # uint8, set by AlarmsService_AddAlarm and AlarmsService_RemoveAlarm, cleared by a successful save.
 dirty = 0xcc
 
@@ -661,19 +732,24 @@ fire_time = 0x8
 event_time = 0xc
 # The day of month of the set time; repeat Monthly keeps it.
 day = 0x10
-# 0 when off. AlarmsService_ToggleSelectedAlarm turns it on as 8 without a playlist and 4 with
-# one; the bit meaning is unverified.
+# 0 when off; AlarmsService_FindNextAlarm and the State text treat any nonzero value as on.
+# Alarm_Init writes 8. AlarmsService_ToggleSelectedAlarm writes 0, 8 without a playlist or 4 with
+# one. Alarm_Serialize reads any word from the file. AlarmsService_Trigger starts the timer
+# 0x080fef60 only for playlist -1 with both bits 0xc set, which no stock writer produces.
 state = 0x14
 repeat = 0x18
 # -1 for none.
 playlist = 0x1c
 # NativeString tone name.
 tone = 0x20
-# Alarm_GetFireTime prefers it when nonzero; its writer was not traced.
+# Alarm_GetFireTime prefers it when nonzero. AlarmsService_SnoozeTriggered sets it to now plus 540
+# s and AlarmsService_RearmTriggered clears it. Alarm_Serialize does not save it.
 override_time = 0x28
 # uint8: 1 for an alarm the user made, 0 for a calendar event alarm (not saved, not editable).
 user = 0x2c
 event = 0x30
+# The Alarm_Init argument; alarm code only copies it.
+init_argument = 0x34
 bytes = 0x38
 
 [offsets.ScreenLockService]
