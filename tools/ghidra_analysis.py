@@ -10,6 +10,18 @@ from pathlib import Path
 SHARD_BYTES = 4 << 20
 BOOKMARK_KINDS = {"Note", "Info"}
 KEPT_SOURCES = {"USER_DEFINED", "IMPORTED"}
+# Data types that auto-analysis applies on its own.
+AUTO_DATA_TYPES = {
+    "undefined1",
+    "undefined2",
+    "undefined4",
+    "undefined8",
+    "undefined *",
+    "pointer",
+    "string",
+    "unicode",
+    "byte",
+}
 
 
 def keep(rule, properties, record_kind=None):
@@ -32,6 +44,8 @@ def keep(rule, properties, record_kind=None):
         return properties.get("sourceType") in KEPT_SOURCES
     if rule == "bookmarks":
         return properties.get("kind") in BOOKMARK_KINDS
+    if rule == "defined_data":
+        return properties.get("typeName") not in AUTO_DATA_TYPES
     return False
 
 
@@ -107,7 +121,14 @@ def trim_sarif(source, spec, analysis):
     trim(results, spec, data, analysis_directory(spec, analysis))
 
 
-OVERLAY_RULES = ("datatype", "functions", "symbols", "comments", "bookmarks")
+OVERLAY_RULES = (
+    "datatype",
+    "defined_data",
+    "functions",
+    "symbols",
+    "comments",
+    "bookmarks",
+)
 
 
 def overlay(spec, analysis, destination):
