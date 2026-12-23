@@ -46,3 +46,7 @@ Per program, `ghidra/analysis/2.0.5/<program>/` holds:
 | `defined_data.jsonl` | data with a type auto-analysis does not apply | types of globals |
 
 Register values, references, code ranges, other defined data and analysis bookmarks come back from auto-analysis and are not kept. Files over 4 MiB are split into `<name>.NN.jsonl`.
+
+## Other firmware versions
+
+The profiles, manifest entries and import code for 2.0.1 and 2.0.4 are in [RepriseOS/repriseos at 5066a9a](https://github.com/RepriseOS/repriseos/tree/5066a9a631230a92ba210e4fe4b505bc86a2bbfe): `ghidra/profiles`, `ghidra/programs.json` and `tools/ghidra*.py`.
