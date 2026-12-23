@@ -11,6 +11,7 @@ import ghidra.app.util.bin.FileByteProvider;
 import ghidra.app.util.importer.MessageLog;
 import ghidra.program.model.address.Address;
 import ghidra.program.model.listing.*;
+import ghidra.program.model.symbol.Namespace;
 import ghidra.program.model.symbol.SourceType;
 import ghidra.program.model.symbol.Symbol;
 import java.nio.file.*;
@@ -61,7 +62,8 @@ public class ApplyAnalysis extends GhidraScript {
 
   // Auto-analysis misses some saved functions, often ones reached only through
   // tables or folded into a neighbour. The SARIF reader does not create them.
-  // Saved names win over names already in the program.
+  // Saved names win over names already in the program. Auto-analysis puts the
+  // default target of a jump table in a switchD_ namespace.
   private boolean createFunctions(JsonObject run) throws Exception {
     boolean created = false;
     for (JsonElement element : run.getAsJsonArray("results")) {
@@ -83,11 +85,15 @@ public class ApplyAnalysis extends GhidraScript {
         }
       }
       // The SARIF reader adds a second label instead of renaming a function
-      // that already has a user-defined name.
-      if (!p.get("sourceType").getAsString().equals("DEFAULT") && !function.getName().equals(name)) {
+      // that already has a user-defined name or moving it out of a namespace.
+      Namespace scope =
+          p.has("namespace") ? function.getParentNamespace() : currentProgram.getGlobalNamespace();
+      if (!p.get("sourceType").getAsString().equals("DEFAULT")
+          && (!function.getName().equals(name) || !function.getParentNamespace().equals(scope))) {
         for (Symbol label : currentProgram.getSymbolTable().getSymbols(entry))
           if (label.getName().equals(name) && !label.equals(function.getSymbol())) label.delete();
-        function.setName(name, SourceType.valueOf(p.get("sourceType").getAsString()));
+        function.getSymbol().setNameAndNamespace(
+            name, scope, SourceType.valueOf(p.get("sourceType").getAsString()));
       }
     }
     return created;
@@ -119,8 +125,14 @@ public class ApplyAnalysis extends GhidraScript {
       }
       if (thunked != null) function.setThunkedFunction(thunked);
     }
-    if (!p.get("sourceType").getAsString().equals("DEFAULT") && !function.getName().equals(name))
-      missing.add("name " + name + " at " + entry + " (is " + function.getName() + ")");
+    Namespace scope = function.getParentNamespace();
+    boolean placed =
+        p.has("namespace")
+            ? scope.getName(true).equals(p.get("namespace").getAsString())
+            : scope.isGlobal();
+    if (!p.get("sourceType").getAsString().equals("DEFAULT")
+        && (!function.getName().equals(name) || !placed))
+      missing.add("name " + name + " at " + entry + " (is " + function.getName(true) + ")");
     if (!p.get("signatureSource").getAsString().equals("DEFAULT")
         && function.getSignatureSource() == SourceType.DEFAULT)
       missing.add("signature of " + name);
@@ -128,8 +140,11 @@ public class ApplyAnalysis extends GhidraScript {
 
   private void checkSymbol(Address address, JsonObject p) {
     String name = p.get("name").getAsString();
+    // An empty location is the global namespace.
+    boolean global = p.get("location").getAsString().isEmpty();
     for (Symbol symbol : currentProgram.getSymbolTable().getSymbols(address))
-      if (symbol.getName().equals(name)) return;
+      if (symbol.getName().equals(name) && (!global || symbol.getParentNamespace().isGlobal()))
+        return;
     missing.add("symbol " + name + " at " + address);
   }
 
