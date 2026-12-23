@@ -464,7 +464,7 @@ AlarmsService_Load = { at = 0x080fde5c, c = "void AlarmsService_Load(void *servi
 # Removes every alarm with Alarm_user 0 through AlarmsService_RemoveAlarm and frees the calendar
 # event list at +0x6c.
 AlarmsService_RemoveCalendarAlarms = { at = 0x080fedb0, c = "void AlarmsService_RemoveCalendarAlarms(void *service)" }
-# The Date & Time screens 0x0818eec0 and 0x08190990 run it before rescheduling. It removes
+# DateTimeScreen_Deactivate and the time zone screen 0x08190990 run it before rescheduling. It removes
 # calendar alarms and alarms whose fire time has passed when Alarm_Advance returns 0. It advances
 # the other passed alarms in place without setting AlarmsService_dirty. It then adds the calendar
 # event alarms through AlarmsService_AddAlarm.

@@ -156,8 +156,26 @@ MediaPlayer_SetRepeatMode = { at = 0x08173008, c = "void MediaPlayer_SetRepeatMo
 MediaPlayer_GetRepeatMode = { at = 0x08172858, c = "uint32_t MediaPlayer_GetRepeatMode(void *player)" }
 # MediaPlayer_vtable +0xd8. speed in thousandths, 500 to 2000 (1000 normal); other values are
 # ignored. Under MediaPlayer_mutex it stores MediaPlayer_speed and, with a valid list and a current
-# track, runs FUN_081735fc, which hands it to AudioService_SetProperty as AudioProperty_Speed.
+# track, runs MediaTrack_ApplySpeed, which hands it to AudioService_SetProperty as AudioProperty_Speed.
 MediaPlayer_SetSpeed = { at = 0x0817260c, c = "void MediaPlayer_SetSpeed(void *player, uint32_t speed)" }
+# Sends MediaPlayer_speed as AudioProperty_Speed: mode 1 with the value for 500..2000, mode 0 with
+# value 0 for 1000.
+MediaTrack_ApplySpeed = { at = 0x081735fc }
+# MediaPlayer_vtable +0x90 (slot 0x08990e34). Under MediaPlayer_mutex it stores speed in
+# MediaPlayer_audiobook_speed. With a valid list and a current track it runs
+# MediaTrack_ApplyAudiobookSpeed. Returns the Mutex_Unlock result. Preferences_SetAudiobookSpeed
+# and AudiobookSettings_ApplyChoice call it. 0x082a02e0 is a this - 0x14 thunk to it.
+MediaPlayer_ApplyAudiobookSpeed = { at = 0x0816fae0, c = "int MediaPlayer_ApplyAudiobookSpeed(void *player, int8_t speed)" }
+# MediaPlayer_vtable +0x98 and +0x9c. Set passes (int8) speed to
+# PreferencesService_SetAudiobookSpeed. Get answers PreferencesService_GetAudiobookSpeed & 0xff,
+# so -1 reads as 0xff.
+MediaPlayer_SetAudiobookSpeedPreference = { at = 0x08171784, c = "void MediaPlayer_SetAudiobookSpeedPreference(void *player, int speed)" }
+MediaPlayer_GetAudiobookSpeedPreference = { at = 0x08171688, c = "uint8_t MediaPlayer_GetAudiobookSpeedPreference(void *player)" }
+# Returns unless MediaTrack_IsReady. For a track with MediaItem_HasKind8 it sends
+# AudioProperty_Speed mode 2 with step -1, 0 or 1 for MediaTrack_playback_settings +4 (0xff, 0 or
+# 1, 0x0807b780). For other tracks it sends mode 0 only while settings +8 (MediaPlayer_speed) is
+# 1000. MediaTrack_ApplyPlaybackSettings, MediaPlayer_ApplyAudiobookSpeed and 0x081730f8 call it.
+MediaTrack_ApplyAudiobookSpeed = { at = 0x08173814, c = "void MediaTrack_ApplyAudiobookSpeed(struct MediaTrack *track)" }
 # MediaPlayer_HandlePlaybackEvent runs it for event 0. Under MediaPlayer_mutex with a current track
 # and no MediaPlayer_prepared_track it advances the current track's load (MediaTrack_AdvanceLoadState) and takes
 # MediaPlayer_FindNextPlayableEntry(mode 3); unless that entry differs from the current one in
@@ -339,6 +357,12 @@ current_item_method = 0x15c
 item_at_index_method = 0x170
 stop_method = 0xec
 apply_eq_settings_id_method = 0xa0
+apply_audiobook_speed_method = 0x90
+set_audiobook_speed_preference_method = 0x98
+audiobook_speed_preference_method = 0x9c
+# int8 -1, 0 or 1 (stored as 0xff, 0, 1), MediaPlayer_playback_source +4; written by
+# MediaPlayer_ApplyAudiobookSpeed.
+audiobook_speed = 0x94c
 eq_settings_id_method = 0xa4
 eq_menu_index_method = 0xb4
 eq_settings_id = 0x94d

@@ -1,0 +1,49 @@
+# Radio model and Settings > Radio Regions.
+
+[functions]
+# Creates the 0xa0-byte RadioModel at RadioModel_instance on first use (constructor 0x08111b18).
+# The constructor registers it as UI service Service_Radio and stores the tuner (0x0824e8c0) at
+# RadioModel_tuner. It ends with RadioModel_ApplyRegion(model, RadioRegion_Americas).
+RadioModel_Get = { at = 0x081105dc, c = "void *RadioModel_Get(void)" }
+# RadioModel_select_region_method (slot 0x08989a40). It does nothing for row 5 or more. Otherwise
+# it runs RadioModel_ApplyRegion with the RadioRegions[row] code, then stores the code through
+# PreferencesService_GetRadioRecord and PreferencesService_SetRadioRecord.
+RadioModel_SelectRegion = { at = 0x08110f64, c = "void RadioModel_SelectRegion(void *model, uint32_t row)" }
+# Returns for code 0 or the current RadioModel_region. Otherwise it stores the code, calls tuner
+# vtable +0x30, then copies the 0x14-byte band record from tuner +0x2c(code) to model +0x74. It
+# rebuilds the station list at +0x30 from tuner +0x64, runs 0x081114a4 and notifies '****' 0x6286.
+# RadioModel_SelectRegion, PreferencesService_SyncFromFile and the constructor call it.
+RadioModel_ApplyRegion = { at = 0x08110740, c = "void RadioModel_ApplyRegion(void *model, uint32_t code)" }
+# Tuner vtable +0x20, which answers byte +0x4c of the tuner's device (0x08250e74) as 0 or 1.
+# Settings_UpdateRadioItems shows the Radio rows only while it is nonzero. The attached meaning is
+# unverified.
+RadioModel_IsTunerAttached = { at = 0x08110c78, c = "int RadioModel_IsTunerAttached(void *model)" }
+
+[data]
+RadioModel_instance = { at = 0x089d4964, c = "void *RadioModel_instance" }
+RadioModel_vtable = { at = 0x08989994, c = "void *const RadioModel_vtable[]" }
+# Settings > Radio Regions rows in menu order, RadioRegion records: Americas, Asia, Australia,
+# Europe, Japan.
+RadioRegions = { at = 0x089d496c, c = "const uint32_t RadioRegions[5][2]" }
+
+[offsets.RadioModel]
+# uint8 RadioRegion_* code, 0 until the constructor applies RadioRegion_Americas.
+region = 0x2d
+tuner = 0x88
+bytes = 0xa0
+select_region_method = 0xac
+
+# name is a RadioRegion_*_String id. code is a uint8 RadioRegion_* value.
+[offsets.RadioRegion]
+name = 0x0
+code = 0x4
+bytes = 0x8
+
+[constants]
+Service_Radio = 0x6280
+RadioRegion_Americas = 1
+RadioRegion_Europe = 2
+# Property 0x6286 picks its badge bitmap for this region.
+RadioRegion_Japan = 3
+RadioRegion_Australia = 4
+RadioRegion_Asia = 0xb

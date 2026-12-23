@@ -213,6 +213,8 @@ int Audio_SetProperty(void *effects_slot, struct AudioEffectsContext *context, u
 int Audio_SetSourceFormat(struct AudioEffectsContext *context, uint32_t rate_hz, uint32_t bits, uint32_t channels, uint8_t flag);
 void Audio_SetSpeed(struct AudioEffectsContext *context, const uint8_t *mode_and_value);
 int AudiobookChapters_SelectRow(void *controller, int row);
+int AudiobookSettings_ApplyChoice(void *controller, void *event);
+int AudiobookSettings_HandleEvent(void *controller, void *event);
 int Audiobooks_BuildAndShowContextualMenu(void *controller);
 int BTree_GetNode(void *control, uint32_t node, void *out_node);
 int BTree_ReleaseNode(void *control, void *node);
@@ -319,7 +321,11 @@ void CpuSpeed_SetRequest_thunk(int set, uint32_t bits);
 int DMA_ConfigureChannel(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_ConfigureChannel_thunk(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_WaitChannel(uint32_t controller, int32_t channel);
+int DateTimeScreen_Activate(void *controller, uint32_t entering);
+int DateTimeScreen_Deactivate(void *controller, uint32_t leaving);
+void DateTimeSettings_CommitDate(void *settings);
 void *DateTimeSettings_Get(void);
+void DateTimeSettings_SelectTimeZone(void *settings, uint32_t row);
 void DateTimeSettings_Toggle24HourClock(void *settings);
 void DateTimeSettings_ToggleDaylightSaving(void *settings);
 void DateTimeSettings_ToggleTimeInTitle(void *settings);
@@ -1582,12 +1588,14 @@ const char *MediaPlaybackSource_GetPath(void *source, struct MediaItem *item);
 uint32_t MediaPlaybackSource_GetStartMs(void *source, struct MediaItem *item);
 uint32_t MediaPlaybackSource_GetStopMs(void *source, struct MediaItem *item);
 int MediaPlayer_AdvanceTrack(void *player, uint32_t mode);
+int MediaPlayer_ApplyAudiobookSpeed(void *player, int8_t speed);
 void MediaPlayer_ApplyEQSettingsId(void *player, uint8_t settings_id);
 int MediaPlayer_ClearPreparedTrack(void *player);
 int MediaPlayer_CreatePlaybackList(void *player, void *browse_context, void **out_list);
 struct MediaEntry *MediaPlayer_FindNextPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed);
 struct MediaEntry *MediaPlayer_FindPreviousPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed);
 void MediaPlayer_FollowPlayedOutTrack(void *player);
+uint8_t MediaPlayer_GetAudiobookSpeedPreference(void *player);
 int MediaPlayer_GetCurrentItem(void *player, struct MediaItem *item);
 uint32_t MediaPlayer_GetEQMenuIndex(void *player);
 uint8_t MediaPlayer_GetEQSettingsId(void *player);
@@ -1624,6 +1632,7 @@ void MediaPlayer_ResetPlaybackList(void *player);
 int MediaPlayer_RestoreLists(void *player);
 void MediaPlayer_Resume(void *player);
 int MediaPlayer_Seek(void *player, uint32_t position_ms);
+void MediaPlayer_SetAudiobookSpeedPreference(void *player, int speed);
 void MediaPlayer_SetCurrentIndex(void *player, int index, int restart);
 void MediaPlayer_SetPlaybackOrder(void *player, uint32_t order);
 void MediaPlayer_SetPlayedOutCallback(void *callback, uint32_t argument);
@@ -1658,6 +1667,7 @@ int MediaStream_ReserveBlocks(void *stream);
 int MediaStream_Seek(void *stream, uint32_t position_ms);
 int MediaStream_TrimTrackBlocks(void *stream, int track);
 void MediaTrack_AdvanceLoadState(struct MediaTrack *track);
+void MediaTrack_ApplyAudiobookSpeed(struct MediaTrack *track);
 void MediaTrack_ApplyEQ(struct MediaTrack *track);
 void MediaTrack_ApplyPlaybackSettings(struct MediaTrack *track);
 void MediaTrack_ApplyVolumeAdjustment(struct MediaTrack *track);
@@ -1673,6 +1683,8 @@ void MemoryWindow_Restore(void);
 void Memory_Zero(void *destination, int32_t bytes);
 void *Memory_ZeroAligned(void *destination, uint32_t bytes);
 void *Memory_ZeroAligned_thunk(void *destination, uint32_t bytes);
+uint32_t MenuItemPreference_Bit(uint32_t preference);
+uint32_t MenuItemPreference_Group(uint32_t preference);
 int MenuItem_SetVisible(uint32_t item_id, uint32_t visible);
 int MenuItem_SetVisible_thunk(uint32_t item_id, uint32_t visible);
 void MenuItems_RegisterAll(void);
@@ -1825,12 +1837,21 @@ uint8_t Power_IsExternalPowerConnected(void);
 uint32_t Power_RestoreSleepWake(void);
 void *PreferencesService_Get(void);
 uint32_t PreferencesService_Get60BC(void *service);
+int PreferencesService_GetAudiobookSpeed(void *service);
 uint32_t PreferencesService_GetBrightness(void *service);
+void PreferencesService_GetRadioRecord(void *out, void *service);
 int PreferencesService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 uint32_t PreferencesService_GetSortBy(void *service);
+int PreferencesService_IsMenuItemVisible(void *service, uint32_t preference);
+int PreferencesService_IsMusicMenuItemVisible(void *service, uint32_t preference);
+void PreferencesService_ReconcileTimeZone(void *service);
+void PreferencesService_SetAudiobookSpeed(void *service, int speed);
 void PreferencesService_SetBrightness(void *service, uint32_t brightness);
 void PreferencesService_SetMenuItemVisible(void *service, uint32_t preference, int visible);
+void PreferencesService_SetMusicMenuItemVisible(void *service, uint32_t preference, int visible);
+void PreferencesService_SetRadioRecord(void *service, const void *record);
 int PreferencesService_SetResource(void *service, uint32_t type, uint32_t id, const void *value, uint32_t bytes);
+void PreferencesService_SetTimeZone(void *service, uint32_t zone_id);
 void PreferencesService_Start(void *service);
 void PreferencesService_SyncFromFile(void *service);
 void Preferences_ClearPlayCountsDirty(void *preferences);
@@ -1839,9 +1860,11 @@ uint32_t Preferences_GetClickerRoute(void *browser);
 uint32_t Preferences_GetLanguage(void);
 int32_t Preferences_GetLanguageIndex(void *browser);
 uint8_t Preferences_GetPlayCountsDirty(void *preferences);
+int Preferences_GetRadioRegion(void *browser);
 uint32_t Preferences_GetRepeatMode(void *browser);
 uint32_t Preferences_GetShuffleMode(void *browser);
 uint32_t Preferences_GetSortBy(void *browser);
+uint32_t Preferences_GetTimeZoneId(void *browser);
 void Preferences_LoadFile(void *preferences);
 void Preferences_MarkDirty(void *preferences);
 void Preferences_MarkPlayCountsDirty(void *preferences);
@@ -1849,13 +1872,17 @@ void Preferences_SetAudiobookSpeed(void *browser, int speed);
 void Preferences_SetBacklightTimer(void *browser, int32_t index);
 void Preferences_SetBrightness(void *browser, uint32_t brightness);
 void Preferences_SetClickerRoute(void *browser, uint32_t route);
+int Preferences_SetDaylightSaving(void *browser, uint32_t enabled);
 void Preferences_SetLanguageIndex(void *browser, int32_t index);
+void Preferences_SetRadioRegion(void *browser, int code);
 void Preferences_SetRepeatMode(void *browser, uint32_t mode);
 void Preferences_SetShuffleMode(void *browser, uint32_t mode);
 int Preferences_SetSortBy(void *browser, uint32_t index);
 void Preferences_SetSoundCheck(void *browser, uint32_t enabled);
 void Preferences_SetTimeFlags(void *browser, uint32_t flags);
+int Preferences_SetTimeZoneId(void *browser, uint32_t zone_id);
 void Preferences_SetVolumeLimit(void *browser, uint32_t limit);
+void Preferences_StoreClockOffset(void *browser);
 void *Process_GetCurrent(void);
 void *Process_GetCurrentContext(void);
 void *Process_Spawn(const char *name, int (*main)(int argc, char **argv), const char *arguments, uint32_t priority, uint32_t stack_bytes, int with_queue, uint32_t queue_entries);
@@ -1875,9 +1902,17 @@ void QuickScrollModel_ShowDigitsImage(void *model, int visible, int suppress);
 uint32_t QuickScroll_ClassifyLabel(const struct NativeString *label);
 uint32_t RGB565_BlendFixed(uint32_t first, uint32_t second, int weight);
 int RTC_ApplyDateTime(uint32_t bank, const void *date);
+int RTC_GetClockOffset(uint32_t *first, uint32_t *second);
 int RTC_GetZoneOffsets(int16_t *zone_minutes, uint8_t *dst_minutes);
 int RTC_ReadDateTime(struct DateTime *out);
+int RTC_SetDateTime(const struct DateTime *date);
 int RTC_SetZoneOffsets(int zone_minutes, int dst_minutes);
+void RTC_WriteClock(const void *clock);
+void RTC_WriteFields(const void *record, uint32_t mask);
+void RadioModel_ApplyRegion(void *model, uint32_t code);
+void *RadioModel_Get(void);
+int RadioModel_IsTunerAttached(void *model);
+void RadioModel_SelectRegion(void *model, uint32_t row);
 int Receiver_Init(void *receiver, void *callback, void *context);
 void Rect_Intersect(int32_t *rect, const int32_t *other);
 void Rect_Offset(int32_t *rect, int dx, int dy);
@@ -2002,6 +2037,8 @@ int SettingsModel_GetLanguageIndex(void *model);
 char *SettingsModel_GetLanguageName(void *model, uint32_t index);
 int SettingsModel_GetPackedLanguageCode(void *model);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out);
+void SettingsModel_InitMainMenuRows(void *model);
+void SettingsModel_InitMusicMenuRows(void *model);
 void SettingsModel_NotifyBrightness(void *model);
 void SettingsModel_NotifyClicker(void *model);
 void SettingsModel_NotifyRepeat(void *model);
@@ -2039,6 +2076,7 @@ int Settings_OpenVolumeLimitOrLockOrEU(void *controller);
 int Settings_SetEQPreset(void *browser, uint32_t menu_index);
 void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
+int Settings_UpdateRadioItems(void);
 void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
 void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller);
 int SilverGlobalController_HandleNext(void *controller);
@@ -2139,7 +2177,12 @@ uint32_t Thread_PriorityForClass(uint32_t priority_class);
 int Thread_RegisterName(uint32_t task, const char *name);
 void Thread_SetContext(void *context);
 void TimeManager_Arm(void *timer);
+void TimeZone_BuildSortedList(void);
+uint32_t TimeZone_FindSortedRow(uint32_t zone_id);
+void TimeZone_FreeSortedList(void);
+uint32_t TimeZone_GetCityName(uint32_t zone_id);
 int TimeZone_GetOffsetMinutes(uint32_t zone_id);
+const void *TimeZone_GetSortedRecord(uint32_t row);
 int TimeZone_IsDSTActive(uint32_t zone_id);
 void TimerEvent_Init(void *event, void *timer);
 int Timer_IsRunning(void *timer);
@@ -2705,6 +2748,9 @@ extern void *const PreferencesService_vtable[];
 extern void *const ProgressBarStyle8_vtable[];
 extern void *const ProgressBar_vtable[];
 extern void *const QuickScrollModel_vtable[];
+extern void *RadioModel_instance;
+extern void *const RadioModel_vtable[];
+extern const uint32_t RadioRegions[5][2];
 extern uint8_t ResourceNameMap[];
 extern const uint8_t ResourceRomImage[];
 extern void *const ResourceScreenController_vtable[];
@@ -2737,6 +2783,8 @@ extern void *const TextView_vtable[];
 extern uint32_t Thread_names[0x50][2];
 extern void *const ThreeBandEQ_vtable[];
 extern const uint8_t TimeZoneOffsets[];
+extern uint8_t TimeZone_sorted[];
+extern uint8_t *TimeZone_sorted_records;
 extern const uint8_t TimeZones[];
 extern void *const TrackLoader_vtable[];
 extern const uint8_t UIKeyNames_Audio[];
@@ -2965,6 +3013,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Audio_SetSpeed 0x0818cb4c
 #define ADDR_Audio_StartStream 0x220056f0
 #define ADDR_AudiobookChapters_SelectRow 0x08231bb0
+#define ADDR_AudiobookSettings_ApplyChoice 0x0821a9c0
+#define ADDR_AudiobookSettings_HandleEvent 0x0821ab1c
 #define ADDR_Audiobooks_BuildAndShowContextualMenu 0x0822ac40
 #define ADDR_BTree_GetNode 0x08048eb4
 #define ADDR_BTree_Open 0x080369d4
@@ -3085,7 +3135,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_PrepareTransfer 0x2200491c
 #define ADDR_DMA_WaitChannel 0x22008734
 #define ADDR_DateFormat_AddGlyphs 0x08290ee8
+#define ADDR_DateTimeScreen_Activate 0x0818ee44
+#define ADDR_DateTimeScreen_Deactivate 0x0818eec0
+#define ADDR_DateTimeSettings_CommitDate 0x081f9f4c
 #define ADDR_DateTimeSettings_Get 0x081fa208
+#define ADDR_DateTimeSettings_SelectTimeZone 0x081f9ec8
 #define ADDR_DateTimeSettings_Toggle24HourClock 0x081fa0f8
 #define ADDR_DateTimeSettings_ToggleDaylightSaving 0x081fa190
 #define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
@@ -4514,6 +4568,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlaybackSource_GetStartMs 0x08227fd8
 #define ADDR_MediaPlaybackSource_GetStopMs 0x08227f70
 #define ADDR_MediaPlayer_AdvanceTrack 0x081729e4
+#define ADDR_MediaPlayer_ApplyAudiobookSpeed 0x0816fae0
 #define ADDR_MediaPlayer_ApplyEQSettingsId 0x081723e0
 #define ADDR_MediaPlayer_ClearPreparedTrack 0x0817190c
 #define ADDR_MediaPlayer_CreatePlaybackList 0x081719d4
@@ -4521,6 +4576,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_FindPreviousPlayableEntry 0x08170fb0
 #define ADDR_MediaPlayer_FinishCurrentTrack 0x081731d8
 #define ADDR_MediaPlayer_FollowPlayedOutTrack 0x08171458
+#define ADDR_MediaPlayer_GetAudiobookSpeedPreference 0x08171688
 #define ADDR_MediaPlayer_GetCurrentItem 0x0816f790
 #define ADDR_MediaPlayer_GetEQMenuIndex 0x0816e9b4
 #define ADDR_MediaPlayer_GetEQSettingsId 0x081722f4
@@ -4560,6 +4616,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_RestoreLists 0x08171648
 #define ADDR_MediaPlayer_Resume 0x08172474
 #define ADDR_MediaPlayer_Seek 0x08172148
+#define ADDR_MediaPlayer_SetAudiobookSpeedPreference 0x08171784
 #define ADDR_MediaPlayer_SetCurrentIndex 0x0816f058
 #define ADDR_MediaPlayer_SetPlaybackOrder 0x0816ea74
 #define ADDR_MediaPlayer_SetPlayedOutCallback 0x081a6834
@@ -4602,8 +4659,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaStream_TrimTrackBlocks 0x081da69c
 #define ADDR_MediaStream_UpdateTrackWindow 0x081da2fc
 #define ADDR_MediaTrack_AdvanceLoadState 0x081737f0
+#define ADDR_MediaTrack_ApplyAudiobookSpeed 0x08173814
 #define ADDR_MediaTrack_ApplyEQ 0x08173b48
 #define ADDR_MediaTrack_ApplyPlaybackSettings 0x081737b8
+#define ADDR_MediaTrack_ApplySpeed 0x081735fc
 #define ADDR_MediaTrack_ApplyVolumeAdjustment 0x08173994
 #define ADDR_MediaTrack_IsReady 0x0829394c
 #define ADDR_MediaTrack_RecordCompletedPlay 0x08173924
@@ -4618,6 +4677,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Memory_Zero 0x08052104
 #define ADDR_Memory_ZeroAligned 0x2200027c
 #define ADDR_Memory_ZeroAligned_thunk 0x0802cee0
+#define ADDR_MenuItemPreference_Bit 0x080c73c4
+#define ADDR_MenuItemPreference_Group 0x080d7228
 #define ADDR_MenuItem_SetVisible 0x08194ff0
 #define ADDR_MenuItem_SetVisible_thunk 0x0827e3a8
 #define ADDR_MenuItems_RegisterAll 0x081951cc
@@ -4800,12 +4861,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Power_RestoreSleepWake 0x080d8f40
 #define ADDR_PreferencesService_Get 0x08167a54
 #define ADDR_PreferencesService_Get60BC 0x08168574
+#define ADDR_PreferencesService_GetAudiobookSpeed 0x0816736c
 #define ADDR_PreferencesService_GetBrightness 0x0816790c
+#define ADDR_PreferencesService_GetRadioRecord 0x08167320
 #define ADDR_PreferencesService_GetResource 0x08165198
 #define ADDR_PreferencesService_GetSortBy 0x081684fc
+#define ADDR_PreferencesService_IsMenuItemVisible 0x08167e80
+#define ADDR_PreferencesService_IsMusicMenuItemVisible 0x0816804c
+#define ADDR_PreferencesService_ReconcileTimeZone 0x081673d0
+#define ADDR_PreferencesService_SetAudiobookSpeed 0x081673a0
 #define ADDR_PreferencesService_SetBrightness 0x08167934
 #define ADDR_PreferencesService_SetMenuItemVisible 0x08167f40
+#define ADDR_PreferencesService_SetMusicMenuItemVisible 0x081682ec
+#define ADDR_PreferencesService_SetRadioRecord 0x08167330
 #define ADDR_PreferencesService_SetResource 0x08166180
+#define ADDR_PreferencesService_SetTimeZone 0x08165048
 #define ADDR_PreferencesService_Start 0x08167bb8
 #define ADDR_PreferencesService_SyncFromFile 0x0816859c
 #define ADDR_Preferences_ClearPlayCountsDirty 0x08059a60
@@ -4814,9 +4884,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Preferences_GetLanguage 0x0816748c
 #define ADDR_Preferences_GetLanguageIndex 0x08048968
 #define ADDR_Preferences_GetPlayCountsDirty 0x08060604
+#define ADDR_Preferences_GetRadioRegion 0x08049b3c
 #define ADDR_Preferences_GetRepeatMode 0x08049c14
 #define ADDR_Preferences_GetShuffleMode 0x08049f28
 #define ADDR_Preferences_GetSortBy 0x08046c7c
+#define ADDR_Preferences_GetTimeZoneId 0x0804a144
 #define ADDR_Preferences_LoadAndMigrate 0x080587f4
 #define ADDR_Preferences_LoadFile 0x0809c69c
 #define ADDR_Preferences_MarkDirty 0x080537bc
@@ -4825,13 +4897,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Preferences_SetBacklightTimer 0x0805bf94
 #define ADDR_Preferences_SetBrightness 0x0805bfb0
 #define ADDR_Preferences_SetClickerRoute 0x0805bef0
+#define ADDR_Preferences_SetDaylightSaving 0x0805cc58
 #define ADDR_Preferences_SetLanguageIndex 0x0805c230
+#define ADDR_Preferences_SetRadioRegion 0x0805c6dc
 #define ADDR_Preferences_SetRepeatMode 0x0805c700
 #define ADDR_Preferences_SetShuffleMode 0x0805c7dc
 #define ADDR_Preferences_SetSortBy 0x0805c02c
 #define ADDR_Preferences_SetSoundCheck 0x0805cbbc
 #define ADDR_Preferences_SetTimeFlags 0x0805bfe8
+#define ADDR_Preferences_SetTimeZoneId 0x0805cc84
 #define ADDR_Preferences_SetVolumeLimit 0x0805cec4
+#define ADDR_Preferences_StoreClockOffset 0x0805ae6c
 #define ADDR_Process_AddMessageHandler 0x081217a0
 #define ADDR_Process_AddMessageHandlers 0x08121854
 #define ADDR_Process_GetCurrent 0x080c09f4
@@ -4860,9 +4936,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_QuickScroll_ClassifyLabel 0x080cffd0
 #define ADDR_RGB565_BlendFixed 0x0826a9a8
 #define ADDR_RTC_ApplyDateTime 0x080639a8
+#define ADDR_RTC_GetClockOffset 0x0804b284
 #define ADDR_RTC_GetZoneOffsets 0x080a072c
 #define ADDR_RTC_ReadDateTime 0x08083ba4
+#define ADDR_RTC_SetDateTime 0x0808d7bc
 #define ADDR_RTC_SetZoneOffsets 0x080d15bc
+#define ADDR_RTC_WriteClock 0x0805c5f0
+#define ADDR_RTC_WriteFields 0x0804b954
+#define ADDR_RadioModel_ApplyRegion 0x08110740
+#define ADDR_RadioModel_Get 0x081105dc
+#define ADDR_RadioModel_IsTunerAttached 0x08110c78
+#define ADDR_RadioModel_SelectRegion 0x08110f64
 #define ADDR_Receiver_Init 0x0803c7e0
 #define ADDR_Rect_Intersect 0x08262b54
 #define ADDR_Rect_Offset 0x08262f00
@@ -5009,6 +5093,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_GetLanguageName 0x081e1ea8
 #define ADDR_SettingsModel_GetPackedLanguageCode 0x081e3b4c
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
+#define ADDR_SettingsModel_InitMainMenuRows 0x081e23e0
+#define ADDR_SettingsModel_InitMusicMenuRows 0x081e2bac
 #define ADDR_SettingsModel_LoadPreferences 0x081e3f00
 #define ADDR_SettingsModel_NotifyBrightness 0x081e3388
 #define ADDR_SettingsModel_NotifyClicker 0x081e22f8
@@ -5049,6 +5135,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Settings_SetEQPreset 0x0805c0b8
 #define ADDR_Settings_SetEUVolumeLimit 0x0805ce10
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
+#define ADDR_Settings_UpdateRadioItems 0x082851cc
 #define ADDR_SilverGlobalController_HandleMikeyCenterDoubleClick 0x081c6314
 #define ADDR_SilverGlobalController_HandleMikeyCenterTripleClick 0x081c6348
 #define ADDR_SilverGlobalController_HandleNext 0x081c39b8
@@ -5166,7 +5253,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TimeManager_Arm 0x0806f3ec
 #define ADDR_TimeManager_Init 0x080b3100
 #define ADDR_TimeManager_Run 0x08084884
+#define ADDR_TimeZone_BuildSortedList 0x080f4f10
+#define ADDR_TimeZone_FindSortedRow 0x080f4d44
+#define ADDR_TimeZone_FreeSortedList 0x080f5048
+#define ADDR_TimeZone_GetCityName 0x080f4be8
 #define ADDR_TimeZone_GetOffsetMinutes 0x080f4ed0
+#define ADDR_TimeZone_GetSortedRecord 0x080f4cc8
 #define ADDR_TimeZone_IsDSTActive 0x080f5080
 #define ADDR_TimerEventManager_Run 0x0812170c
 #define ADDR_TimerEvent_Init 0x08288a44
@@ -5768,6 +5860,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ProgressBarStyle8_vtable 0x0899ab84
 #define ADDR_ProgressBar_vtable 0x0899a3dc
 #define ADDR_QuickScrollModel_vtable 0x0898f1bc
+#define ADDR_RadioModel_instance 0x089d4964
+#define ADDR_RadioModel_vtable 0x08989994
+#define ADDR_RadioRegions 0x089d496c
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceRomImage 0x084020dc
 #define ADDR_ResourceScreenController_vtable 0x0899d3fc
@@ -5800,6 +5895,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Thread_names 0x08a18ec8
 #define ADDR_ThreeBandEQ_vtable 0x089ae0c4
 #define ADDR_TimeZoneOffsets 0x083eb8ec
+#define ADDR_TimeZone_sorted 0x08a812c8
+#define ADDR_TimeZone_sorted_records 0x089d3aa4
 #define ADDR_TimeZones 0x083eb96c
 #define ADDR_TrackLoader_vtable 0x08998bb4
 #define ADDR_UIKeyNames_Audio 0x083e48b0
@@ -6589,6 +6686,10 @@ extern const uint8_t tt_driver_class[];
 #define DateTime_year 0x6
 #define DateTime_weekday 0x8
 #define DateTime_bytes 0xa
+#define DateTimeSettings_date_edited 0x18
+#define DateTimeSettings_date 0x1a
+#define DateTimeSettings_zone_row 0x24
+#define DateTimeSettings_preferences 0x44
 #define DirectoryIterator_bytes 0x44
 #define DiskDevice_media 0x4
 #define DiskDevice_lock 0x10
@@ -7758,6 +7859,10 @@ extern const uint8_t tt_driver_class[];
 #define MediaPlayer_item_at_index_method 0x170
 #define MediaPlayer_stop_method 0xec
 #define MediaPlayer_apply_eq_settings_id_method 0xa0
+#define MediaPlayer_apply_audiobook_speed_method 0x90
+#define MediaPlayer_set_audiobook_speed_preference_method 0x98
+#define MediaPlayer_audiobook_speed_preference_method 0x9c
+#define MediaPlayer_audiobook_speed 0x94c
 #define MediaPlayer_eq_settings_id_method 0xa4
 #define MediaPlayer_eq_menu_index_method 0xb4
 #define MediaPlayer_eq_settings_id 0x94d
@@ -8004,12 +8109,14 @@ extern const uint8_t tt_driver_class[];
 #define PreferencesFile_time_flags 0xb20
 #define PreferencesFile_main_menu_items 0xb30
 #define PreferencesFile_audiobook_speed 0xb3c
+#define PreferencesFile_radio_region 0xb52
 #define PreferencesFile_preference_60bc 0xb4c
 #define PreferencesFile_volume_limit 0xb54
 #define PreferencesFile_brightness 0xb58
 #define PreferencesFile_eq_settings_id 0xb64
 #define PreferencesFile_time_zone_id 0xb74
 #define PreferencesFile_daylight_saving 0xb70
+#define PreferencesFile_clock_offset 0xb7c
 #define PreferencesFile_music_menu_items 0xb84
 #define PreferencesFile_main_menu_items_group1 0xb8c
 #define PreferencesFile_eu_volume_limit 0xb90
@@ -8023,6 +8130,8 @@ extern const uint8_t tt_driver_class[];
 #define PreferencesService_eq_menu_index 0x30
 #define PreferencesService_backlight_timer 0x34
 #define PreferencesService_brightness 0x38
+#define PreferencesService_time_zone 0x5c
+#define PreferencesService_radio_region 0x7c
 #define PreferencesService_sort_by 0x4e
 #define PreferencesService_language_index 0x40
 #define PreferencesService_time_format_24 0x44
@@ -8090,6 +8199,13 @@ extern const uint8_t tt_driver_class[];
 #define QuickScrollModel_visible 0x24
 #define QuickScrollModel_text 0x28
 #define QuickScrollModel_digits_image 0x30
+#define RadioModel_region 0x2d
+#define RadioModel_tuner 0x88
+#define RadioModel_bytes 0xa0
+#define RadioModel_select_region_method 0xac
+#define RadioRegion_name 0x0
+#define RadioRegion_code 0x4
+#define RadioRegion_bytes 0x8
 #define Rect_top 0x0
 #define Rect_left 0x4
 #define Rect_bottom 0x8
@@ -8217,6 +8333,8 @@ extern const uint8_t tt_driver_class[];
 #define SettingsMenuListController_settings_model 0xb0
 #define SettingsMenuListScreenController_screen_definition 0xc0
 #define SettingsMenuListScreenController_bytes 0xfc
+#define SettingsModel_main_radio_row 0x18
+#define SettingsModel_music_radio_row 0x20
 #define SilverBridgeView_font_index 0x11c
 #define SilverBridgeView_build_count 0x120
 #define SleepTimerChoice_label 0x0
@@ -9131,6 +9249,9 @@ extern const uint8_t tt_driver_class[];
 #define PowerState_RequestedSleep 0xc
 #define PreferenceType_Uint32 0x55693332
 #define Preference_60BC 0x60bc
+#define Preference_AudiobookFaster 0x6048
+#define Preference_AudiobookNormal 0x6047
+#define Preference_AudiobookSlower 0x6046
 #define Preference_AudiobookSpeed 0x6045
 #define Preference_BacklightTimer 0x6031
 #define Preference_Brightness 0x6056
@@ -9188,6 +9309,11 @@ extern const uint8_t tt_driver_class[];
 #define QuickScrollProperty_DigitsImage 0x286
 #define QuickScrollProperty_Text 0x285
 #define QuickScrollProperty_Visible 0x284
+#define RadioRegion_Americas 0x1
+#define RadioRegion_Asia 0xb
+#define RadioRegion_Australia 0x4
+#define RadioRegion_Europe 0x2
+#define RadioRegion_Japan 0x3
 #define ResourceBankKind_Heap 0x1
 #define ResourceBankKind_Rom 0x2
 #define ResourceRomImage_bytes 0x431924
@@ -9231,6 +9357,7 @@ extern const uint8_t tt_driver_class[];
 #define Service_NowPlaying 0x7f00
 #define Service_PhotoBrowse 0x8480
 #define Service_Preferences 0x6000
+#define Service_Radio 0x6280
 #define Service_ScreenLock 0x5780
 #define Service_Search 0x7680
 #define Service_Settings 0x8900
@@ -9786,6 +9913,11 @@ extern const uint8_t tt_driver_class[];
 #define RES_QuickScroll_Template 0x0dad01aa
 #define RES_QuickScroll_Text 0x0dad01ad
 #define RES_QuickScroll_Text_Color 0x0dad00d0
+#define RES_RadioRegion_Americas_String 0x0dad0bb5
+#define RES_RadioRegion_Asia_String 0x0dad0bb6
+#define RES_RadioRegion_Australia_String 0x0dad0bb7
+#define RES_RadioRegion_Europe_String 0x0dad0bb8
+#define RES_RadioRegion_Japan_String 0x0dad0bb9
 #define RES_RentalInfo_White_Background_View 0x0dad09ae
 #define RES_Search_Input_Text 0x0dad0ddc
 #define RES_SettingsInfo_Template_Brightness_Layout 0x0dad0c39
@@ -9826,6 +9958,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_SettingsPreview_Capacity_Template 0x0dad07c6
 #define RES_SettingsPreview_Caption_Text 0x0dad0618
 #define RES_SettingsPreview_Template 0x0dad0c2e
+#define RES_Settings_AudiobookFaster_String 0x0dad0bb4
+#define RES_Settings_AudiobookNormal_String 0x0dad0bb3
+#define RES_Settings_AudiobookSlower_String 0x0dad0bb2
 #define RES_Settings_Both_String 0x0dad0bd5
 #define RES_Settings_Brightness_Bar 0x0dad0c60
 #define RES_Settings_Brightness_Image 0x0dad0bff

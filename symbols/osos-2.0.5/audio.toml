@@ -54,7 +54,10 @@ AudioMixer_ProcessBlock = { at = 0x22008088 }
 # contexts exits after its first pass (adds r4,#1 / bcs at 0x22007b80), so only that context
 # counts.
 AudioMixer_GetMaxOutputFrames = { at = 0x22007b50, c = "void AudioMixer_GetMaxOutputFrames(void *mixer, uint32_t *frames)" }
-# AudioProperty_Speed: byte mode (0 off, 1 slower, 2 faster) and a 16-bit value.
+# AudioProperty_Speed: byte mode and a signed 16-bit value. Mode 0 turns speed off. Mode 1 plays
+# the value per mille (MediaTrack_ApplySpeed sends 500..2000). Mode 2 takes the value as a step:
+# -3..3 give 0.5, 2/3, 0.8, 1, 1.25, 1.5 and 2 times, and other steps give 1 (switch at 0x082856c4
+# in the body 0x08285650).
 Audio_SetSpeed = { at = 0x0818cb4c, c = "void Audio_SetSpeed(struct AudioEffectsContext *context, const uint8_t *mode_and_value)" }
 # Called from Audio_AssignDecodedStream for every new stream: stores the source format and reconfigures
 # the converter only; it does not reset the EQ.
