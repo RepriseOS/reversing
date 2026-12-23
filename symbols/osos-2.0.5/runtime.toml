@@ -601,6 +601,7 @@ Array_GetAt = { at = 0x0829b720, c = "int Array_GetAt(void *array, int index, vo
 Array_ElementAt = { at = 0x0829b708, c = "void *Array_ElementAt(void *array, int index)" }
 
 [sites]
+TimeZone_IsDSTActive_GetOffsetMinutes_call = { at = 0x080f50b4, kind = "call", in = "TimeZone_IsDSTActive+0x34", to = "TimeZone_GetOffsetMinutes" }
 Runtime_ReportUncaughtException_slot = { at = 0x08a18260, kind = "slot" }
 # The 10000 ms not-busy wait in ATA_Open after power-up.
 ATA_Open_WaitNotBusy_call = { at = 0x08362e00, kind = "call", in = "ATA_Open+0xe8", to = "ATA_WaitNotBusy" }

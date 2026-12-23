@@ -177,6 +177,7 @@ GameBacklight = { at = 0x089d2970, c = "uint8_t GameBacklight[]" }
 GameList_vtable = { at = 0x08989c54, c = "void *const GameList_vtable[]" }
 
 [sites]
+GameSettings_TimeFormatTable_word = { at = 0x089d297c, kind = "word" }
 GameInput_ReadWheel_entry = { at = 0x082bda94, kind = "entry" }
 # The two scans of GamesService_BuildList: GamesService_ScanRoot(service, list,
 # FileVolume_BuiltIn, "Resources/Games/games_RO/"), then (..., FileVolume_Disk, "iPod_Control/games_RO/").

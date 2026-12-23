@@ -317,3 +317,6 @@ GameMediaKind_TVShow = 0x20
 GameMediaKind_Kind100 = 0x40
 GameMediaKind_Rental = 0x80
 GameMediaKind_ITunesU = 0x200000
+
+[sites]
+GameMetadata_ImageGetThumbAt_slot = { at = 0x08a18ab8, kind = "slot" }
