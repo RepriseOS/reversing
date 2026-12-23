@@ -212,6 +212,7 @@ MediaArtworkShowcaseAlbumsPerBlock = { at = 0x083ecfb0, c = "const int32_t Media
 MediaArtworkShowcaseAlbumLimit = { at = 0x083ecfc0, c = "const int32_t MediaArtworkShowcaseAlbumLimit[4]" }
 
 [sites]
+NowPlaying_ClearEvents_call = { at = 0x083a2e84, kind = "call", to = "UI_ClearLayoutEventTables" }
 MusicNowPlaying_AfterScrub_call = { at = 0x08213dbc, kind = "call" }
 MusicNowPlaying_SkipSlider_call = { at = 0x082141b0, kind = "call" }
 MusicNowPlaying_SliderReady_call = { at = 0x082142cc, kind = "call" }

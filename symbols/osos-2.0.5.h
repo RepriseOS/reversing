@@ -2248,6 +2248,7 @@ void UITask_Main(void);
 void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateInstanceOut(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
 int UI_BuildFontGlyphs(void *preloader, uint32_t kind, int incremental);
+void UI_ClearLayoutEventTables(void *layout);
 void UI_CompositeRoots(void);
 void *UI_ConstructLayout(void *layout, uint32_t layout_id, uint8_t kind, const void *screen_list_record);
 void *UI_ConstructScreenDefinition(void *definition, uint32_t screen_id, int load_layouts);
@@ -3071,6 +3072,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BTree_Open 0x080369d4
 #define ADDR_BTree_ReleaseNode 0x0805971c
 #define ADDR_BTree_SearchRecord 0x08036e70
+#define ADDR_BacklightDriver_Enable 0x0813090c
+#define ADDR_BacklightDriver_SetLevel 0x081308f4
 #define ADDR_Backlight_BrightnessToPercent 0x080db94c
 #define ADDR_Backlight_Get 0x08148a74
 #define ADDR_Backlight_SetLevel 0x08148b40
@@ -4076,9 +4079,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesDB_MapSortType 0x080cbb14
 #define ADDR_ITunesDB_ReadImportBytes 0x08068fd4
 #define ADDR_ITunesDB_SkipImportBytes 0x08069000
+#define ADDR_ITunesDB_ZeroHeaderTail 0x0809b5c0
 #define ADDR_ITunesUEpisodes_BuildAndShowContextualMenu 0x08230d2c
 #define ADDR_ITunesUEpisodes_DispatchAction 0x08230ad8
 #define ADDR_Id3File_ReadLyrics 0x0815cb9c
+#define ADDR_IdleClock_Create 0x0820df38
+#define ADDR_IdleClock_Delete 0x08217c48
+#define ADDR_IdleClock_Destroy 0x08217c60
 #define ADDR_ImportGlyphFields_AddUtf16 0x081c346c
 #define ADDR_ImportGlyphFields_Get 0x081c34dc
 #define ADDR_ImportGlyphFields_GetField 0x081c3510
@@ -5221,6 +5228,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SilverGlobalController_HandleMikeyCenterTripleClick 0x081c6348
 #define ADDR_SilverGlobalController_HandleNext 0x081c39b8
 #define ADDR_SilverGlobalController_HandlePrevious 0x081c4f68
+#define ADDR_SleepService_Get 0x08280088
+#define ADDR_SleepService_HandleTimer 0x0828049c
 #define ADDR_SocTimer_ReadCounter_thunk 0x0802d368
 #define ADDR_SocTimer_SetHandler 0x0836474c
 #define ADDR_SocTimer_SetRate 0x08364648
@@ -5384,6 +5393,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_AnimateSharedInstance 0x08176b28
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
 #define ADDR_UI_BuildFontGlyphs 0x081af248
+#define ADDR_UI_ClearLayoutEventTables 0x081d647c
 #define ADDR_UI_CompositeRoots 0x08288cb8
 #define ADDR_UI_ConstructLayout 0x081d6adc
 #define ADDR_UI_ConstructScreenDefinition 0x0813ca44
@@ -6057,6 +6067,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AudioOutputQueue_SilenceFill_call 0x22006e80
 #define SITE_Audiobooks_Action_slot 0x089a5ae8
 #define SITE_Audiobooks_CancelAppend_call 0x0822ac80
+#define SITE_BacklightDriver_Enable_slot 0x08997d74
+#define SITE_BacklightDriver_SetLevel_slot 0x08997d6c
 #define SITE_BitmapView_Blit_call 0x081002e4
 #define SITE_BitmapView_DrawColor_call 0x0810020c
 #define SITE_BitmapView_TileBlit_call 0x08100278
@@ -6179,8 +6191,12 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ITunesDB_SkipMhod_call 0x0808b1ac
 #define SITE_ITunesDB_SortAlbumArtist_word 0x0808ade8
 #define SITE_ITunesDB_SortArtist_word 0x0808add0
+#define SITE_ITunesDB_TrackHeader_call 0x0808a58c
 #define SITE_ITunesUEpisodes_Action_slot 0x089a6900
 #define SITE_ITunesUEpisodes_CancelAppend_call 0x08230d6c
+#define SITE_IdleClock_Create_literal 0x08280998
+#define SITE_IdleClock_Delete_slot 0x089a27f8
+#define SITE_IdleClock_Destroy_slot 0x089a27f4
 #define SITE_InputWheel_ConsumeMotionAndExtra_entry 0x080d1a78
 #define SITE_KeyboardView_DrawColor_call 0x08203f2c
 #define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
@@ -6193,6 +6209,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call 0x08132dc0
 #define SITE_LibraryBrowser_Destroy_entry 0x08133c30
 #define SITE_LibraryBrowser_Reset_SelectListIndex_branch 0x08131384
+#define SITE_Library_DestroyArtwork_call 0x08039e70
 #define SITE_MP4Parser_ReadEditEndTest_word 0x081bc114
 #define SITE_MP4Parser_ReadEditStartTest_word 0x081bc0f4
 #define SITE_MP4Parser_SeekAudioTrack_entry 0x081bb188
@@ -6352,6 +6369,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_NowPlayingModel_Property_slot 0x08998708
 #define SITE_NowPlaying_Action_slot 0x0899be50
 #define SITE_NowPlaying_CancelAppend_call 0x0821526c
+#define SITE_NowPlaying_ClearEvents_call 0x083a2e84
 #define SITE_NowPlaying_SecondaryAction_slot 0x089a2e00
 #define SITE_OnTheGo_AddBrowserSelection_AddToOnTheGo_call 0x0810960c
 #define SITE_OnTheGo_AddSelection_BuildSongs_call 0x0807c868
@@ -6448,6 +6466,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Settings_SecondaryAction_slot 0x089a7c3c
 #define SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call 0x081c6334
 #define SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call 0x081c6364
+#define SITE_SleepService_HandleTimer_call 0x082806c0
 #define SITE_Sleep_Idle_call 0x0819b32c
 #define SITE_Sleep_Request_call 0x0819bba8
 #define SITE_SongList_CancelAppend_call 0x082195ec
@@ -8523,6 +8542,7 @@ extern const uint8_t tt_driver_class[];
 #define SettingsModel_music_radio_row 0x20
 #define SilverBridgeView_font_index 0x11c
 #define SilverBridgeView_build_count 0x120
+#define SleepService_second_timer 0x60
 #define SleepTimerChoice_label 0x0
 #define SleepTimerChoice_minutes 0x4
 #define SleepTimerChoice_bytes 0x8

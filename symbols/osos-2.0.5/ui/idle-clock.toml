@@ -1,0 +1,23 @@
+# Idle clock creation, teardown and wake events.
+
+[functions]
+IdleClock_Create = { at = 0x0820df38 }
+IdleClock_Destroy = { at = 0x08217c60 }
+IdleClock_Delete = { at = 0x08217c48 }
+SleepService_Get = { at = 0x08280088 }
+SleepService_HandleTimer = { at = 0x0828049c }
+BacklightDriver_SetLevel = { at = 0x081308f4 }
+BacklightDriver_Enable = { at = 0x0813090c }
+
+[sites]
+IdleClock_Create_literal = { at = 0x08280998, kind = "literal" }
+IdleClock_Destroy_slot = { at = 0x089a27f4, kind = "slot" }
+IdleClock_Delete_slot = { at = 0x089a27f8, kind = "slot" }
+# The event dispatcher tests Event_kind for Event_Timer before this call.
+SleepService_HandleTimer_call = { at = 0x082806c0, kind = "call", to = "SleepService_HandleTimer" }
+BacklightDriver_SetLevel_slot = { at = 0x08997d6c, kind = "slot" }
+BacklightDriver_Enable_slot = { at = 0x08997d74, kind = "slot" }
+
+[offsets.SleepService]
+# Second timer compared with TimerEventPayload_timer in SleepService_HandleTimer.
+second_timer = 0x60

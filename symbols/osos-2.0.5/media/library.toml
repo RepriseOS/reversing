@@ -1,6 +1,8 @@
 # Library: database import, track data and records, play counts, On-The-Go, the block cache.
 
 [functions]
+# Zeroes the remainder when the bytes read fall short of the expected header size.
+ITunesDB_ZeroHeaderTail = { at = 0x0809b5c0 }
 # Imports the MHOD type 2 location string of a track.
 ITunesDB_ImportLocation = { at = 0x080da060 }
 # stored_path is MediaRecord_path. With byte +0x24 set it writes the "iPod_Control" music prefix
@@ -203,6 +205,8 @@ SongRecord_FindEntryInList = { at = 0x08045d64, c = "struct MediaEntry *SongReco
 SongRecord_IsInList = { at = 0x0804ed9c, c = "int SongRecord_IsInList(void *record, struct MediaList *list)" }
 
 [sites]
+ITunesDB_TrackHeader_call = { at = 0x0808a58c, kind = "call", in = "ITunesDB_ImportTrackDataset+0x104", to = "ITunesDB_ZeroHeaderTail" }
+Library_DestroyArtwork_call = { at = 0x08039e70, kind = "call", in = "Library_UnloadArtworkDatabase+0xc", to = "ArtworkDatabase_Destroy" }
 ITunesDB_ImportLibrary_call = { at = 0x0805d95c, kind = "call", in = "Library_LoadDatabases+0x294", to = "ITunesDB_ImportLibrary" }
 ITunesDB_ImportLocation_call = { at = 0x0808ae0c, kind = "call", in = "ITunesDB_ImportTrackDataset+0x984", to = "ITunesDB_ImportLocation" }
 SongRecord_StorePath_call = { at = 0x080da144, kind = "call", in = "ITunesDB_ImportLocation+0xe4", to = "SongRecord_StorePath" }
