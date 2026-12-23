@@ -39,12 +39,18 @@ void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, 
 int ATA_Standby(int reopen);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
 int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
+uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering);
+uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
+uint32_t AlarmProperties_Activate(void *controller, uint32_t entering);
+uint32_t AlarmProperties_Deactivate(void *controller, uint32_t leaving);
 int AlarmProperties_DispatchAction(void *controller, const char *action, uint32_t argument);
+void AlarmTones_GetName(void *out_string, void *tones, int index);
 int Alarm_Advance(void *alarm);
 uint32_t Alarm_GetFireTime(const void *alarm);
 void *Alarm_Init(void *alarm, uint32_t argument);
 int Alarm_Serialize(void *alarm, void *stream, int write);
 int AlarmsService_AddAlarm(void *service, void *alarm);
+int AlarmsService_AdvancePastAlarms(void *service);
 int AlarmsService_CreateAlarm(void *service);
 void AlarmsService_DeleteAlarmAt(void *service, int index);
 void *AlarmsService_FindNextAlarm(void *service);
@@ -52,17 +58,24 @@ void *AlarmsService_Get(void);
 void *AlarmsService_GetAlarmAt(void *service, uint32_t index);
 void *AlarmsService_GetSelectedAlarm(void *service);
 int AlarmsService_GetSelectedIndex(void *service);
+int AlarmsService_HoldSelectedAlarm(void *service, int hold);
 void AlarmsService_Load(void *service);
+void AlarmsService_MoveToTriggered(void *service, void *alarm);
+void AlarmsService_RearmTriggered(void *service);
+int AlarmsService_ReleaseHeldAlarm(void *service);
 void AlarmsService_RemoveAlarm(void *service, void *alarm);
+void AlarmsService_RemoveCalendarAlarms(void *service);
 int AlarmsService_Save(void);
 int AlarmsService_ScheduleNextAlarm(void *service);
 int AlarmsService_SelectAlarm(void *service, int index);
 void AlarmsService_SelectSleepTimer(void *service, uint32_t choice);
+int AlarmsService_SetProperty(void *service, uint32_t type, uint32_t property, const void *value);
 void AlarmsService_SetSelectedLabel(void *service, uint32_t label);
 void AlarmsService_SetSelectedPlaylist(void *service, int playlist);
 void AlarmsService_SetSelectedRepeat(void *service, uint32_t frequency);
 int AlarmsService_SetSelectedTime(void *service, const struct DateTime *time);
 void AlarmsService_SetSelectedTone(void *service, int tone);
+void AlarmsService_SnoozeTriggered(void *service);
 int AlarmsService_SyncFile(void *service, int save);
 int AlarmsService_ToggleSelectedAlarm(void *service);
 int AlarmsService_Trigger(void *service, uint32_t reason);
@@ -311,6 +324,8 @@ void DateTimeSettings_ToggleDaylightSaving(void *settings);
 void DateTimeSettings_ToggleTimeInTitle(void *settings);
 void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out);
 void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local);
+void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
+void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
 void DirectoryIterator_Destroy(struct DirectoryIterator *iterator);
@@ -1887,6 +1902,8 @@ void ResourceService_SetResource(void *service, uint32_t type, uint32_t id, cons
 void Runtime_Abort(void);
 void Runtime_Free(void *allocation);
 void *Runtime_Malloc(uint32_t byte_count);
+void Runtime_Memcpy(void *destination, const void *source, uint32_t bytes);
+void Runtime_Memcpy_thunk(void *destination, const void *source, uint32_t bytes);
 void Runtime_OperatorDelete(void *allocation);
 void *Runtime_OperatorNew(uint32_t byte_count);
 void *Runtime_OperatorNewChecked(uint32_t byte_count);
@@ -2748,8 +2765,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ATA_WriteSectors 0x083638ec
 #define ADDR_AVSManager_StartWorker 0x080eae14
 #define ADDR_AVSManager_WorkerMain 0x080ea710
+#define ADDR_AlarmPropertiesScreen_Activate 0x0839edd4
+#define ADDR_AlarmPropertiesScreen_Deactivate 0x0839efec
+#define ADDR_AlarmProperties_Activate 0x081eb5f4
+#define ADDR_AlarmProperties_Deactivate 0x081eb6a8
 #define ADDR_AlarmProperties_DispatchAction 0x081eb410
 #define ADDR_AlarmTask_Run 0x083898b4
+#define ADDR_AlarmTones_GetName 0x08198148
 #define ADDR_Alarm_Advance 0x08267ad8
 #define ADDR_Alarm_GetFireTime 0x08267d78
 #define ADDR_Alarm_Init 0x08267f90
@@ -2757,6 +2779,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlarmsMenu_HandleHilite 0x081008f8
 #define ADDR_AlarmsMenu_HandleSelect 0x08100998
 #define ADDR_AlarmsService_AddAlarm 0x080ff924
+#define ADDR_AlarmsService_AdvancePastAlarms 0x080fde94
 #define ADDR_AlarmsService_CreateAlarm 0x080fda44
 #define ADDR_AlarmsService_DeleteAlarmAt 0x080fec50
 #define ADDR_AlarmsService_FindNextAlarm 0x080fecbc
@@ -2764,17 +2787,24 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlarmsService_GetAlarmAt 0x080ff974
 #define ADDR_AlarmsService_GetSelectedAlarm 0x080fe918
 #define ADDR_AlarmsService_GetSelectedIndex 0x080fdf54
+#define ADDR_AlarmsService_HoldSelectedAlarm 0x080ff7bc
 #define ADDR_AlarmsService_Load 0x080fde5c
+#define ADDR_AlarmsService_MoveToTriggered 0x080fe060
+#define ADDR_AlarmsService_RearmTriggered 0x080fdd94
+#define ADDR_AlarmsService_ReleaseHeldAlarm 0x080fe17c
 #define ADDR_AlarmsService_RemoveAlarm 0x080fdb10
+#define ADDR_AlarmsService_RemoveCalendarAlarms 0x080fedb0
 #define ADDR_AlarmsService_Save 0x08063b00
 #define ADDR_AlarmsService_ScheduleNextAlarm 0x080ff2cc
 #define ADDR_AlarmsService_SelectAlarm 0x080fdbb4
 #define ADDR_AlarmsService_SelectSleepTimer 0x080fdf5c
+#define ADDR_AlarmsService_SetProperty 0x080fe898
 #define ADDR_AlarmsService_SetSelectedLabel 0x080ff258
 #define ADDR_AlarmsService_SetSelectedPlaylist 0x080ff878
 #define ADDR_AlarmsService_SetSelectedRepeat 0x080ff8c4
 #define ADDR_AlarmsService_SetSelectedTime 0x080fef94
 #define ADDR_AlarmsService_SetSelectedTone 0x080ff03c
+#define ADDR_AlarmsService_SnoozeTriggered 0x080fdce0
 #define ADDR_AlarmsService_SyncFile 0x080ffb18
 #define ADDR_AlarmsService_ToggleSelectedAlarm 0x080fee1c
 #define ADDR_AlarmsService_Trigger 0x080fed28
@@ -3053,6 +3083,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
 #define ADDR_DateTime_FromFat 0x0809f90c
 #define ADDR_DateTime_FromHfs 0x0809fb30
+#define ADDR_DateTime_FromUnixSeconds 0x0808b694
+#define ADDR_DateTime_GetCurrent 0x0809ba6c
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
 #define ADDR_DemoMode_PlayDemoSong 0x080f3d48
@@ -4854,6 +4886,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Runtime_Abort 0x0802606c
 #define ADDR_Runtime_Free 0x08023ef0
 #define ADDR_Runtime_Malloc 0x08023ed4
+#define ADDR_Runtime_Memcpy 0x22000020
+#define ADDR_Runtime_Memcpy_thunk 0x0802ced8
 #define ADDR_Runtime_OperatorDelete 0x082a1730
 #define ADDR_Runtime_OperatorNew 0x082a17e0
 #define ADDR_Runtime_OperatorNewChecked 0x0825d5fc
@@ -5773,6 +5807,14 @@ extern const uint8_t tt_driver_class[];
 
 #define SITE_ATA_Open_WaitNotBusy_call 0x08362e00
 #define SITE_Abort_entry 0x0802606c
+#define SITE_AlarmPropertiesScreen_Deactivate_slot 0x089a0f94
+#define SITE_AlarmsService_HoldSelectedAlarm_slot 0x089888c8
+#define SITE_AlarmsService_SetSelectedLabel_slot 0x089888d4
+#define SITE_AlarmsService_SetSelectedPlaylist_slot 0x089888dc
+#define SITE_AlarmsService_SetSelectedRepeat_slot 0x089888d0
+#define SITE_AlarmsService_SetSelectedTime_slot 0x089888e0
+#define SITE_AlarmsService_SetSelectedTone_slot 0x089888d8
+#define SITE_AlarmsService_ToggleSelectedAlarm_slot 0x089888e4
 #define SITE_AlbumArt_ClearColor_call 0x08164230
 #define SITE_AlbumArt_EdgeLines_call 0x0815cd7c
 #define SITE_AlbumArt_RendererDraw_call 0x0815cd54
@@ -6268,6 +6310,7 @@ extern const uint8_t tt_driver_class[];
 #define Alarm_override_time 0x28
 #define Alarm_user 0x2c
 #define Alarm_event 0x30
+#define Alarm_init_argument 0x34
 #define Alarm_bytes 0x38
 #define AlarmsService_sleep_timer_choice 0x48
 #define AlarmsService_sleep_timer_choices 0x90
@@ -6281,8 +6324,11 @@ extern const uint8_t tt_driver_class[];
 #define AlarmsService_frequency_count 0x9c
 #define AlarmsService_labels 0xa0
 #define AlarmsService_label_count 0xa4
+#define AlarmsService_library_browser 0xa8
+#define AlarmsService_held_time 0xb4
 #define AlarmsService_held_alarm 0xc0
 #define AlarmsService_next_alarm 0xc4
+#define AlarmsService_tones 0xc8
 #define AlarmsService_dirty 0xcc
 #define AlbumArtworkProvider_selector 0x4
 #define AlbumArtworkProvider_source_kind 0x8

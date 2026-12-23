@@ -23,6 +23,11 @@ Runtime_OperatorNew = { at = 0x082a17e0, c = "void *Runtime_OperatorNew(uint32_t
 Runtime_OperatorDelete = { at = 0x082a1730, c = "void Runtime_OperatorDelete(void *allocation)" }
 # Runtime_OperatorNew; on null calls the runtime error hook FUN_0825d448(3) and returns null.
 Runtime_OperatorNewChecked = { at = 0x0825d5fc, c = "void *Runtime_OperatorNewChecked(uint32_t byte_count)" }
+# IRAM. Copies bytes from source to destination. Its exits return with mov pc, lr (moveq at
+# 0x220001d0), so a Thumb caller, or a tail chain that ends here, resumes in ARM state.
+Runtime_Memcpy = { at = 0x22000020, c = "void Runtime_Memcpy(void *destination, const void *source, uint32_t bytes)" }
+# A DRAM thunk (ldr pc) into Runtime_Memcpy; 0x0826ce6c branches to it. 0x0802cef8 is a second one.
+Runtime_Memcpy_thunk = { at = 0x0802ced8, c = "void Runtime_Memcpy_thunk(void *destination, const void *source, uint32_t bytes)" }
 Mutex_Lock = { at = 0x08258b34, c = "int Mutex_Lock(void *mutex)" }
 Mutex_Unlock = { at = 0x08258b38, c = "int Mutex_Unlock(void *mutex)" }
 Mutex_Init = { at = 0x08258b3c, c = "void *Mutex_Init(void *mutex)" }
@@ -101,6 +106,13 @@ DateTime_FromHfs = { at = 0x0809fb30, c = "void DateTime_FromHfs(uint32_t hfs_se
 # Broken-down fields as seconds since 1970 counted from those fields with no time zone; 0 for a
 # date before 1970-01-01.
 DateTime_ToUnixSeconds = { at = 0x08088dfc, c = "int DateTime_ToUnixSeconds(const void *date, int unused)" }
+# DateTime_ToUnixSeconds seconds as broken-down fields: year, month, day and weekday (0 Sunday)
+# from 0x08073cc0 with day number seconds / 86400 + 719163, then hour, minute and second. Bytes +5
+# and +9 are not written.
+DateTime_FromUnixSeconds = { at = 0x0808b694, c = "void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out)" }
+# Copies the 10-byte 'DtTm' resource 0x80aa of UI_GetSelectionModel() (cached at 0x089d395c) to
+# out, as ResourceDtTm_CopyDefault does. The alarm code takes it as the current time.
+DateTime_GetCurrent = { at = 0x0809ba6c, c = "void DateTime_GetCurrent(struct DateTime *out)" }
 # Broken-down fields as HFS+ seconds since 1904 (DateTime_ToUnixSeconds plus 2082844800); with local
 # set and RTC_GetZoneOffsets returning 1 it subtracts 60 x (zone + DST minutes), giving UTC.
 # MediaItem_RecordPlay and MediaItem_RecordSkip call it.
