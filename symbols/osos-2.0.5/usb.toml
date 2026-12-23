@@ -10,7 +10,15 @@ USB_GetControlWriteBuffer = { at = 0x0828a8f8, c = "void *USB_GetControlWriteBuf
 USB_StartControlTransfer = { at = 0x0828a3b4, c = "void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length)" }
 USB_RunDeviceLoop = { at = 0x0828afd8 }
 USB_ContinueControlWrite = { at = 0x0828acd4 }
-USB_SelectConfigurationOrder = { at = 0x0828b668 }
+# Mode 0 exposes two configurations (USBDevice_configuration_count 2): mass storage first, then
+# audio control, audio streaming and HID. Any other mode exposes one configuration with the audio
+# and HID interfaces. A set DebugOptions_usb_swap_configs first turns mode 0 into 1 and any other
+# mode into 0. USBDeviceTask_Run passes USB_IsAccessoryMode. Returns 0.
+USB_SelectConfigurationOrder = { at = 0x0828b668, c = "int USB_SelectConfigurationOrder(void *usb, uint32_t mode)" }
+# Stores in DebugOptions_usb_swap_configs whether the file iPod_Control\Device\_usb_swap_configs
+# exists. The name is stored with each byte shifted left by one. Runs while
+# DebugOptions_enable_options is set.
+DebugOptions_ReadUsbSwapConfigs = { at = 0x081c9a0c, c = "void DebugOptions_ReadUsbSwapConfigs(void)" }
 USBDeviceTask_Run = { at = 0x0813e598 }
 USB_IsAccessoryMode = { at = 0x0813e560, c = "int USB_IsAccessoryMode(void)" }
 SCSI_AcquireMedium = { at = 0x080ed98c, c = "void SCSI_AcquireMedium(void *out_result, void *context, int set_sense)" }
@@ -192,6 +200,10 @@ USBHID_vtable = { at = 0x08996b20, c = "void *const USBHID_vtable[]" }
 # The interface at USBHID_transport through which the iAP stack sends and resumes; its entries adjust
 # `this` by -8 and branch to USBHID_SendFramedBytes and USBHID_ResumeReceive.
 USBHIDTransport_vtable = { at = 0x08996b64, c = "void *const USBHIDTransport_vtable[]" }
+# Apple's debug options, one byte or word per marker file in iPod_Control\Device\.
+# Library_LoadDatabases clears and rereads them. Most, usb_swap_configs among them, are read while
+# the file _enable_options exists.
+DebugOptions = { at = 0x089d3590, c = "uint8_t DebugOptions[]" }
 # The audio streaming interface's state.
 USBAudioState = { at = 0x089d8bac, c = "uint8_t USBAudioState[]" }
 USBAudioStream_vtable = { at = 0x089886e8, c = "void *const USBAudioStream_vtable[]" }
@@ -345,3 +357,7 @@ activate_method = 0x18
 deactivate_method = 0x1c
 set_interface_method = 0x24
 control_write_method = 0x2c
+
+[offsets.DebugOptions]
+enable_options = 0x1
+usb_swap_configs = 0x1c

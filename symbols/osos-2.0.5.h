@@ -344,6 +344,7 @@ void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
+void DebugOptions_ReadUsbSwapConfigs(void);
 void DirectoryIterator_Destroy(struct DirectoryIterator *iterator);
 struct DirectoryIterator *DirectoryIterator_Init(struct DirectoryIterator *iterator, const char *path, uint8_t recursive, uint32_t volume);
 int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath *path, uint8_t *is_directory);
@@ -2353,6 +2354,7 @@ void *USB_InitDevice(void *usb, void *mass_storage, void *controller);
 int USB_IsAccessoryMode(void);
 void USB_ReleaseEndpoint(void *usb, uint32_t endpoint);
 int USB_RequestStop(void *usb);
+int USB_SelectConfigurationOrder(void *usb, uint32_t mode);
 void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length);
 int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
@@ -2668,6 +2670,7 @@ extern const uint32_t DMA_DestinationWidthBits[3];
 extern const uint32_t DMA_PeripheralAddresses[29];
 extern const uint32_t DMA_SourceBurstBits[13];
 extern const uint32_t DMA_SourceWidthBits[3];
+extern uint8_t DebugOptions[];
 extern uint8_t DiskClient[];
 extern void *const DiskClient_vtable[];
 extern void *DiskDevice_shared_lock;
@@ -3276,6 +3279,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTime_GetCurrent 0x0809ba6c
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
+#define ADDR_DebugOptions_ReadUsbSwapConfigs 0x081c9a0c
 #define ADDR_DemoMode_PlayDemoSong 0x080f3d48
 #define ADDR_DirectoryIterator_Destroy 0x081e5928
 #define ADDR_DirectoryIterator_Init 0x081e57dc
@@ -5906,6 +5910,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_PeripheralAddresses 0x22008b98
 #define ADDR_DMA_SourceBurstBits 0x22008b30
 #define ADDR_DMA_SourceWidthBits 0x22008b18
+#define ADDR_DebugOptions 0x089d3590
 #define ADDR_DiskClient 0x08a7e920
 #define ADDR_DiskClient_vtable 0x08996b78
 #define ADDR_DiskDevice_shared_lock 0x089d8a08
@@ -7032,6 +7037,8 @@ extern const uint8_t tt_driver_class[];
 #define DateTimeSettings_date 0x1a
 #define DateTimeSettings_zone_row 0x24
 #define DateTimeSettings_preferences 0x44
+#define DebugOptions_enable_options 0x1
+#define DebugOptions_usb_swap_configs 0x1c
 #define DirectoryIterator_bytes 0x44
 #define DiskDevice_media 0x4
 #define DiskDevice_lock 0x10
