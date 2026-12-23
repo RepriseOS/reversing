@@ -1,4 +1,4 @@
-# iAP accessory authentication.
+# iAP accessory authentication, the Digital Audio lingo and the accessory notification center.
 
 [functions]
 IAP_VerifyDeviceSignatureRSA = { at = 0x0812dca8, c = "int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes)" }
@@ -6,6 +6,50 @@ IAP_VerifyDeviceSignatureAlternate = { at = 0x081592fc, c = "int IAP_VerifyDevic
 IAP_HandleDeviceAuthenticationSignature = { at = 0x081892b8 }
 IAP_SetAccessoryAuthState = { at = 0x08185e18 }
 
+# Digital Audio lingo (0x0a) command handler. On the accessory's sample rate list (command 3) that
+# holds 32000, 44100 and 48000 and no rate outside IAPDigitalAudio_IsRateSupported's, it sets
+# IAPDigitalAudioState_supported_rates and posts NotificationTopic_DigitalAudio with
+# DigitalAudioNotification_Connected. Another list is answered with status 4 and asked for again up
+# to 3 times.
+IAPDigitalAudio_HandleCommand = { at = 0x081e7aec, c = "int IAPDigitalAudio_HandleCommand(void *lingo, uint32_t *packet)" }
+# Digital Audio lingo events. 4: an accessory on port `value` (0..2) starts the lingo (meaning
+# unverified); clears IAPDigitalAudioState_supported_rates and sets IAPDigitalAudioState_active. 8:
+# that accessory went away, IAPDigitalAudio_Reset and DigitalAudioNotification_Disconnected. 0x20: a
+# timer fired; the request timer sends command 2 again (at most 3 times), the attribute timer calls
+# IAPDigitalAudio_SendTrackAudioAttributes(lingo, 1). 0x40: the port's authentication changed. While
+# the port is authenticated, value 4 sends command 2 and value 6 sets IAPDigitalAudioState_active.
+# Otherwise value 0 or -1 clears it.
+IAPDigitalAudio_HandleEvent = { at = 0x081e7e7c, c = "uint32_t IAPDigitalAudio_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+# Clears IAPDigitalAudioState and sets IAPDigitalAudioState_sample_rate to 44100.
+IAPDigitalAudio_Reset = { at = 0x081e80f0, c = "int IAPDigitalAudio_Reset(void *lingo)" }
+# 1 when `rate` has its bit in IAPDigitalAudioState_supported_rates: 8000 bit 0, 11025 bit 1,
+# 12000 bit 2, 16000 bit 3, 22050 bit 4, 24000 bit 5, 32000 bit 6, 44100 bit 7, 48000 bit 8.
+IAPDigitalAudio_IsRateSupported = { at = 0x081e8040, c = "int IAPDigitalAudio_IsRateSupported(uint32_t rate)" }
+# Sends TrackNewAudioAttributes (lingo 0x0a, command 4) with the rate, Sound Check value and volume
+# adjustment when they differ from the last sent values and the rate is supported.
+IAPDigitalAudio_SendTrackAudioAttributes = { at = 0x081e8180, c = "int IAPDigitalAudio_SendTrackAudioAttributes(void *lingo, int force)" }
+# The notification center, created on first use: 13 topics of 12 bytes, each a vector of observers.
+NotificationCenter_Get = { at = 0x0824e32c, c = "void *NotificationCenter_Get(void)" }
+# Calls method +4 of every observer of `topic` with (topic, arg, data, bytes).
+NotificationCenter_Broadcast = { at = 0x0824e35c, c = "int NotificationCenter_Broadcast(void *center, uint32_t topic, uint32_t arg, const void *data, uint32_t bytes)" }
+# NotificationCenter_Broadcast on NotificationCenter_Get.
+NotificationCenter_Post = { at = 0x0824e4ec, c = "void NotificationCenter_Post(uint32_t topic, uint32_t arg, const void *data, uint32_t bytes)" }
 [sites]
 IAP_VerifyDeviceSignatureRSA_call = { at = 0x081893a8, kind = "call", in = "IAP_HandleDeviceAuthenticationSignature+0xf0", to = "IAP_VerifyDeviceSignatureRSA" }
 IAP_VerifyDeviceSignatureAlternate_call = { at = 0x081893fc, kind = "call", in = "IAP_HandleDeviceAuthenticationSignature+0x144", to = "IAP_VerifyDeviceSignatureAlternate" }
+
+[data]
+IAPDigitalAudioState = { at = 0x089d5084, c = "uint8_t IAPDigitalAudioState[]" }
+
+# active is set while the lingo runs for an accessory. The check at 0x081e8010 reads it with the
+# 32000, 44100 and 48000 bits of supported_rates.
+[offsets.IAPDigitalAudioState]
+active = 0x0
+supported_rates = 0x10
+sample_rate = 0x14
+
+[constants]
+NotificationTopic_DigitalAudio = 10
+# Byte 0 of the 12-byte NotificationTopic_DigitalAudio payload.
+DigitalAudioNotification_Connected = 1
+DigitalAudioNotification_Disconnected = 2
