@@ -44,7 +44,8 @@ uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
 uint32_t AlarmProperties_Activate(void *controller, uint32_t entering);
 uint32_t AlarmProperties_Deactivate(void *controller, uint32_t leaving);
 int AlarmProperties_DispatchAction(void *controller, const char *action, uint32_t argument);
-void AlarmTones_GetName(void *out_string, void *tones, int index);
+void *AlarmTones_FindByName(void *tones, const struct NativeString *name);
+void AlarmTones_GetName(struct NativeString *out_string, void *tones, int index);
 int Alarm_Advance(void *alarm);
 uint32_t Alarm_GetFireTime(const void *alarm);
 void *Alarm_Init(void *alarm, uint32_t argument);
@@ -1707,13 +1708,17 @@ int Mutex_Unlock(void *mutex);
 struct NativePath *NativePath_Destroy(struct NativePath *path);
 struct NativePath *NativePath_InitEmpty(struct NativePath *path);
 struct NativePath *NativePath_InitFromString(struct NativePath *path, const struct NativeString *string);
+struct NativeString *NativeString_Assign(struct NativeString *string, const struct NativeString *source);
 void NativeString_AssignUtf16(struct NativeString *string, const uint16_t *text, int characters);
 void NativeString_AssignUtf8(struct NativeString *string, const char *text);
+int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8);
 struct NativeString *NativeString_Destroy(struct NativeString *string);
+int NativeString_Equals(const struct NativeString *left, const struct NativeString *right);
 char *NativeString_GetUtf8(struct NativeString *string);
 struct NativeString *NativeString_InitCopy(struct NativeString *string, const struct NativeString *source);
 struct NativeString *NativeString_InitEmpty(struct NativeString *string);
 struct NativeString *NativeString_InitUtf8(struct NativeString *string, const char *utf8);
+int NativeString_NotEquals(const struct NativeString *left, const struct NativeString *right);
 int NavigatorProperties_GetInteger(void *properties, void *key);
 void *NavigatorProperties_GetPointer(void *properties, void *key);
 int NavigatorProperties_Has(void *properties, void *key);
@@ -2100,6 +2105,7 @@ int StringCache_TrimData(void *cache);
 void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage);
 void StringInputStream_Init(void *stream, void *string, uint32_t mode);
 int String_CompareCString(const char *left, const char *right);
+int String_CompareUtf8(const char *left, const char *right);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
 void SysInfo_BuildExtendedXml(void *info);
 void SysInfo_PopulateDeviceCapabilities(void *info);
@@ -2673,6 +2679,7 @@ extern void *const MoviesController_vtable[];
 extern void *const MoviesScreenController_vtable[];
 extern void *const MusicLoadingTask_vtable[];
 extern uint32_t MusicMenuSettingsRows[];
+extern void *const NativeString_vtable[];
 extern uint8_t Navigator[];
 extern uint8_t NavigatorProperties[];
 extern void *const Navigator_vtable[];
@@ -2771,6 +2778,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlarmProperties_Deactivate 0x081eb6a8
 #define ADDR_AlarmProperties_DispatchAction 0x081eb410
 #define ADDR_AlarmTask_Run 0x083898b4
+#define ADDR_AlarmTones_FindByName 0x0819820c
 #define ADDR_AlarmTones_GetName 0x08198148
 #define ADDR_Alarm_Advance 0x08267ad8
 #define ADDR_Alarm_GetFireTime 0x08267d78
@@ -4651,13 +4659,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NativePath_Destroy 0x0826fcf4
 #define ADDR_NativePath_InitEmpty 0x0826fcc4
 #define ADDR_NativePath_InitFromString 0x0826fc94
+#define ADDR_NativeString_Assign 0x0826dea0
 #define ADDR_NativeString_AssignUtf16 0x0826cfa0
 #define ADDR_NativeString_AssignUtf8 0x0826cd94
+#define ADDR_NativeString_CompareUtf8 0x0829bd78
 #define ADDR_NativeString_Destroy 0x0826de7c
+#define ADDR_NativeString_Equals 0x082a1758
 #define ADDR_NativeString_GetUtf8 0x0829bac0
 #define ADDR_NativeString_InitCopy 0x0826ddd8
 #define ADDR_NativeString_InitEmpty 0x0826de38
 #define ADDR_NativeString_InitUtf8 0x0826dcfc
+#define ADDR_NativeString_NotEquals 0x082a17a0
 #define ADDR_NavigatorProperties_GetInteger 0x080f7348
 #define ADDR_NavigatorProperties_GetPointer 0x080f7374
 #define ADDR_NavigatorProperties_Has 0x080f70bc
@@ -5108,6 +5120,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StringInputStream_Destroy 0x0829e81c
 #define ADDR_StringInputStream_Init 0x0829e7b8
 #define ADDR_String_CompareCString 0x0838886c
+#define ADDR_String_CompareUtf8 0x0826d75c
 #define ADDR_Surface_FillRect 0x08069a5c
 #define ADDR_SysInfo_BuildExtendedXml 0x08145938
 #define ADDR_SysInfo_GenerateExtendedXml 0x08147930
@@ -5729,6 +5742,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MoviesScreenController_vtable 0x089a3980
 #define ADDR_MusicLoadingTask_vtable 0x08994174
 #define ADDR_MusicMenuSettingsRows 0x08a81898
+#define ADDR_NativeString_vtable 0x089adf48
 #define ADDR_Navigator 0x08a822cc
 #define ADDR_NavigatorProperties 0x08a82268
 #define ADDR_Navigator_vtable 0x089892c4

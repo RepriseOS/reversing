@@ -495,10 +495,17 @@ Alarm_Advance = { at = 0x08267ad8, c = "int Alarm_Advance(void *alarm)" }
 # Reads (write 0) or writes one tag 5 record: 6 fire_time, 7 state, 0x3b repeat, 0x1f label, 8
 # playlist, 0x3c tone name. Does nothing for a calendar alarm.
 Alarm_Serialize = { at = 0x08267d94, c = "int Alarm_Serialize(void *alarm, void *stream, int write)" }
-# The name of tone index (entry +4 of the array at +0x18; the count is the word at +0x1c) of the
-# AlarmsService_tones list. "Beep" becomes resource string 0x0dad02c2. Empty for an index at or
-# above the count. AlarmsService_SetSelectedTone stores the result in Alarm_tone.
-AlarmTones_GetName = { at = 0x08198148, c = "void AlarmTones_GetName(void *out_string, void *tones, int index)" }
+# Initialises out_string itself (NativeString_InitEmpty) and copies the name of tone index (the
+# NativeString at entry +4 of the array at +0x18; the count is the word at +0x1c) of the
+# AlarmsService_tones list. A name equal to "Beep" becomes resource string 0x0dad02c2. Empty for
+# an index at or above the count; a negative index is not checked. AlarmsService_SetSelectedTone
+# stores the result in Alarm_tone. The caller destroys out_string. Returns with pop pc.
+AlarmTones_GetName = { at = 0x08198148, c = "void AlarmTones_GetName(struct NativeString *out_string, void *tones, int index)" }
+# The tone entry whose name at entry +4 is NativeString_Equals to name, or 0 when none is or name
+# is empty. It compares the raw entry names, without the 0x0dad02c2 replacement. 0x08198510 calls
+# it with Alarm_tone from AlarmsService_Trigger; 0x0820c858 also calls 0x08198510 with an
+# AlarmTones_GetName result.
+AlarmTones_FindByName = { at = 0x0819820c, c = "void *AlarmTones_FindByName(void *tones, const struct NativeString *name)" }
 # TCAlarmMenu HandleSelect and HandleHilite. Row 0 is Create Alarm (CreateAlarm, SelectAlarm,
 # NewAlarmSelected; AlarmHilited on hilite). Row 1 is the Sleep Timer (SleepTimerSelected,
 # TimerHilited). Row n >= 2 is alarm n - 2 (SelectAlarm(n - 2), then AlarmSelected, AlarmHilited
@@ -740,7 +747,9 @@ state = 0x14
 repeat = 0x18
 # -1 for none.
 playlist = 0x1c
-# NativeString tone name.
+# NativeString tone name. Alarm_Init writes "Beep". AlarmsService_SetSelectedTone writes the
+# AlarmTones_GetName text (resource string 0x0dad02c2 for Beep, empty for a negative tone), and
+# Alarm_Serialize writes the name it reads.
 tone = 0x20
 # Alarm_GetFireTime prefers it when nonzero. AlarmsService_SnoozeTriggered sets it to now plus 540
 # s and AlarmsService_RearmTriggered clears it. Alarm_Serialize does not save it.
