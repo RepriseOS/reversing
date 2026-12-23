@@ -1,6 +1,8 @@
 # UI framework: services, controllers, layouts, navigation, events and timers.
 
 [functions]
+# Clears Layout_events and the loaded byte at +0x54.
+UI_ClearLayoutEventTables = { at = 0x081d647c, c = "void UI_ClearLayoutEventTables(void *layout)" }
 SilverGlobalController_HandleMikeyCenterDoubleClick = { at = 0x081c6314, c = "void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller)" }
 SilverGlobalController_HandleMikeyCenterTripleClick = { at = 0x081c6348, c = "void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller)" }
 # Both actions stop an active scan. Otherwise mode 1 tries a chapter before a track.
