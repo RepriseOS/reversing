@@ -6140,6 +6140,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
 #define SITE_GameManifest_InitReader_call 0x080f9418
+#define SITE_GameMetadata_ImageGetThumbAt_slot 0x08a18ab8
+#define SITE_GameSettings_TimeFormatTable_word 0x089d297c
 #define SITE_GamesMenuScreenController_Deactivate_slot 0x0899c888
 #define SITE_GamesService_BuildList_entry 0x080f543c
 #define SITE_GamesService_GetArtworkId_entry 0x080f5af0
@@ -6502,6 +6504,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TextView_DrawTextLayout_call 0x082884a8
 #define SITE_TextView_DrawTextWithColor_call 0x08288514
 #define SITE_TextView_Draw_slot 0x089af0f0
+#define SITE_TimeZone_IsDSTActive_GetOffsetMinutes_call 0x080f50b4
 #define SITE_TrackCount_0803b2d8_word 0x0803b2d8
 #define SITE_TrackCount_0803bf9c_word 0x0803bf9c
 #define SITE_TrackCount_0803c9bc_word 0x0803c9bc
