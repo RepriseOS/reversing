@@ -291,6 +291,7 @@ Audio_ReleasePCMReadBuffer = { at = 0x082026a0, c = "void Audio_ReleasePCMReadBu
 Audio_BindPCMDoubleBuffers = { at = 0x0820264c }
 
 [data]
+MeCCADecoder_instance = { at = 0x220106dc, c = "uint8_t MeCCADecoder_instance[]" }
 # 0x4000 bytes each: 4096 stereo 16-bit frames. Audio_BindPCMDoubleBuffers sets Buffer1 to
 # Buffer0 + 0x4000.
 Audio_PCMBuffer0 = { at = 0x08ae4e00, c = "int16_t Audio_PCMBuffer0[0x2000]" }
@@ -503,6 +504,10 @@ AudioPCMFlags_End = 2
 AudioDecoder_WaitTimeout = 0xbb8
 
 [sites]
+MeCCADecoder_StreamControllerFirst_call = { at = 0x2200621c, kind = "call", in = "MeCCADecoder_DecodeFrame+0x7c", to = "StreamController_Get" }
+MeCCADecoder_StreamControllerSecond_call = { at = 0x22006590, kind = "call", in = "MeCCADecoder_DecodeFrame+0x3f0", to = "StreamController_Get" }
+MeCCA_SubmitFrame_ALACImageFirst_call = { at = 0x0809ad70, kind = "call", in = "MeCCA_SubmitFrame+0x4d8", to = "MeCCA_GetALACImage" }
+MeCCA_SubmitFrame_ALACImageSecond_call = { at = 0x0809aed8, kind = "call", in = "MeCCA_SubmitFrame+0x640", to = "MeCCA_GetALACImage" }
 # Start of AudioDecoder_SelectForCodec (IRAM), reached only from Audio_StartStream. The first two
 # words are stmdb sp!,{r4,r5,r6,lr} and mov r4,r0; neither depends on pc, so they run unchanged
 # from another address.

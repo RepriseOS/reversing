@@ -211,6 +211,11 @@ UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *
 # own_layer 0 the view is a UI_MoveViewToLayer copy, released at the end. Otherwise the layer
 # returns to 0,0, except layer 1. Returns early when the layer already moved in this transition.
 UI_SlideLayerIn = { at = 0x081786c8, c = "void UI_SlideLayerIn(void *manager, void *view, uint32_t layer, int from_left, int own_layer)" }
+# Vtable +8 of the ease-out node 0x081769b8 builds when its last argument is nonzero (vtable
+# 0x0898fce0; UI_SlideLayerIn passes 1). Sets the value to 1 - (1 - input)^exponent in 16.16 fixed
+# point (0x0824dd38) for an input strictly between 0 and 1, else copies the input. The exponent node
+# (+0x18) is UI_SlideEaseExponent, the input (+0x1c) the slide's timeline.
+AnimationEaseOut_Update = { at = 0x0815d2e4, c = "void AnimationEaseOut_Update(void *ease)" }
 # The layer moves 320 px right (to_left 0) or left in 270 ms. The view hides at the end. ease_in
 # selects the ease-in curve (styles 20 to 23). A layer that already moved hides the view after the
 # slides.
@@ -594,8 +599,13 @@ Navigator_vtable = { at = 0x089892c4, c = "void *const Navigator_vtable[]" }
 # Five words, the display layer of compositor layers 0 to 4: 0, 1, 2, 3 and 5.
 CompositorLayer_DisplayLayers = { at = 0x083ee818, c = "const uint32_t CompositorLayer_DisplayLayers[]" }
 NavigatorProperties = { at = 0x08a82268, c = "uint8_t NavigatorProperties[]" }
+# A constant animation value node (vtable 0x0898e604) whose word +4 is 0x20000, 2.0 in 16.16, built
+# at start-up at UI_SlideEaseExponent_word. 0x081769b8 makes it the exponent of every slide ease
+# node, so UI_SlideLayerIn eases out quadratically.
+UI_SlideEaseExponent = { at = 0x08a819c4, c = "uint8_t UI_SlideEaseExponent[]" }
 
 [sites]
+App_PrepareDiskMode_call = { at = 0x0810687c, kind = "call", to = "App_PrepareDiskMode" }
 SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call = { at = 0x081c6334, kind = "call", in = "SilverGlobalController_HandleMikeyCenterDoubleClick+0x20", to = "SilverGlobalController_HandleNext" }
 SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call = { at = 0x081c6364, kind = "call", in = "SilverGlobalController_HandleMikeyCenterTripleClick+0x1c", to = "SilverGlobalController_HandlePrevious" }
 
@@ -646,6 +656,9 @@ Navigator_PopControllers_Enter_call = { at = 0x08104fd0, kind = "call", in = "Na
 ScreenController_Enter_Activate_call = { at = 0x0810321c, kind = "call", in = "ScreenController_Enter+0x58", to = "ResourceScreen_Activate" }
 # blx through ScreenController_deactivate_method, r1 = 1.
 ScreenController_Leave_Deactivate_call = { at = 0x0810314c, kind = "call", in = "ScreenController_Leave+0x24", to = "ResourceScreen_Deactivate" }
+# mov r1,#0x20000 before the 0x08147a40 call that builds UI_SlideEaseExponent. Ghidra has no
+# function here.
+UI_SlideEaseExponent_word = { at = 0x082a5e98, kind = "word" }
 
 [offsets.Model]
 notify_method = 0x58
@@ -1262,6 +1275,8 @@ VolumeLimitLockScreen_TumblerDigit0_View = 0x0dad0698
 VolumeLimitLockScreen_TumblerDigit1_View = 0x0dad0699
 VolumeLimitLockScreen_TumblerDigit2_View = 0x0dad069a
 VolumeLimitLockScreen_TumblerDigit3_View = 0x0dad069b
+# An image view of the DateTimePicker view resource (0x0dad025f).
+DateTimePicker_Focus = 0x0dad0263
 DateTimePicker_Value1 = 0x0dad0264
 DateTimePicker_Value2 = 0x0dad0265
 DateTimePicker_Value3 = 0x0dad0266

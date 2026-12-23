@@ -254,3 +254,8 @@ index = 0x0
 data = 0x8
 type_count = 0xc
 types = 0x10
+
+[resources]
+StatusBarWhite_Battery = 0x0dad01a3
+NowPlaying_StatusBar_Image = 0x0dad0863
+NowPlaying_Battery_ImageView = 0x0dad08d3

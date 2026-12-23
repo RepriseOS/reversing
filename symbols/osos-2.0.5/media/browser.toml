@@ -286,6 +286,45 @@ MediaGroupAccumulator = { at = 0x089d2bcc, c = "uint8_t MediaGroupAccumulator[]"
 LibraryBrowser_vtable = { at = 0x0898ca84, c = "void *const LibraryBrowser_vtable[]" }
 
 [sites]
+# beq past the genre predicate when MediaBrowser_genre_filter's count is 0; target
+# MediaBrowser_ArtistFilter_state. The words below skip their predicates the same way.
+MediaBrowser_GenreFilterEmptyBranch_word = { at = 0x080d7b3c, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0xa4" }
+# Each predicate's MediaBrowser_GetEntryMatchState check (_state) and its field read
+# (_field), the targets of the words above.
+MediaBrowser_ArtistFilter_state = { at = 0x080d7b88, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0xf0" }
+MediaBrowser_ArtistFilter_field = { at = 0x080d7b9c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x104" }
+MediaBrowser_ArtistFilterEmptyBranch_word = { at = 0x080d7ba8, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x110" }
+MediaBrowser_ComposerFilter_state = { at = 0x080d7be4, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x14c" }
+MediaBrowser_ComposerFilter_field = { at = 0x080d7bf8, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x160" }
+MediaBrowser_ComposerFilterEmptyBranch_word = { at = 0x080d7c04, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x16c" }
+MediaBrowser_AlbumFilter_state = { at = 0x080d7c40, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x1a8" }
+MediaBrowser_AlbumFilter_field = { at = 0x080d7c54, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x1bc" }
+MediaBrowser_AlbumFilterEmptyBranch_word = { at = 0x080d7c60, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x1c8" }
+MediaBrowser_CompilationAlbums_state = { at = 0x080d7c9c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x204" }
+MediaBrowser_CompilationAlbums_field = { at = 0x080d7cb0, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x218" }
+MediaBrowser_CompilationAlbumsEmptyBranch_word = { at = 0x080d7cb8, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x220" }
+MediaBrowser_ExcludeCompilations_state = { at = 0x080d7ccc, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x234" }
+MediaBrowser_ExcludeCompilations_field = { at = 0x080d7ce0, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x248" }
+# beq when the list's MediaList_kind_flags lacks MediaListKindFlags_Podcasts.
+MediaBrowser_PodcastListBranch_word = { at = 0x080d7d14, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x27c" }
+MediaBrowser_Kind22List_state = { at = 0x080d7d4c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x2b4" }
+MediaBrowser_Kind22List_field = { at = 0x080d7d60, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x2c8" }
+MediaBrowser_PodcastGroupFilterEmptyBranch_word = { at = 0x080d7d24, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x28c" }
+MediaBrowser_IncludeKinds_state = { at = 0x080d7db4, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x31c" }
+MediaBrowser_IncludeKinds_field = { at = 0x080d7dc8, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x330" }
+MediaBrowser_Kind22GroupFilterEmptyBranch_word = { at = 0x080d7d78, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x2e0" }
+MediaBrowser_IncludeKindsEmptyBranch_word = { at = 0x080d7dd0, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x338" }
+MediaBrowser_ExcludeKinds_state = { at = 0x080d7df8, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x360" }
+MediaBrowser_ExcludeKinds_field = { at = 0x080d7e0c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x374" }
+MediaBrowser_ExcludeKindsEmptyBranch_word = { at = 0x080d7e14, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x37c" }
+MediaBrowser_SeriesNameFilter_state = { at = 0x080d7e38, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x3a0" }
+MediaBrowser_SeriesNameFilter_field = { at = 0x080d7e4c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x3b4" }
+MediaBrowser_SeriesNameFilterEmptyBranch_word = { at = 0x080d7e58, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x3c0" }
+MediaBrowser_SeasonFilter_state = { at = 0x080d7e94, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x3fc" }
+MediaBrowser_SeasonFilter_field = { at = 0x080d7ea8, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x410" }
+# bne to the closing MediaBrowser_GetEntryMatchState call (+0x43c) when the entry's match
+# state is already nonzero.
+MediaBrowser_CachedStateBranch_word = { at = 0x080d7ab8, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x20" }
 AlbumSubtitle_slot = { at = 0x0898cbf4, kind = "slot" }
 MediaBrowser_CopyMatchingEntries_CopyEntryAtPosition_call = { at = 0x0803c0c4, kind = "call", in = "MediaBrowser_CopyMatchingEntries+0x14c", to = "MediaList_CopyEntryAtPosition" }
 # The only exit of MediaBrowser_CopyMatchingEntries: a tail branch to TrackData_ReleaseStringCaches.

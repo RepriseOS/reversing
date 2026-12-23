@@ -19,6 +19,9 @@ GraphicsContext_InitWithBitmap = { at = 0x0825aefc, c = "void *GraphicsContext_I
 GraphicsContext_InitFromBitmapResource = { at = 0x0825af2c, c = "void *GraphicsContext_InitFromBitmapResource(void *context, void *bitmap, const void *resource)" }
 GraphicsContext_SetOrigin = { at = 0x0825aef0, c = "void GraphicsContext_SetOrigin(void *context, int x, int y)" }
 Bitmap_Construct = { at = 0x08103e8c, c = "void *Bitmap_Construct(void *bitmap)" }
+# Points bitmap at an ArtworkSessionImage through 0x08103aa0. NowPlayingModel_GetProperty,
+# MediaListSelection_GetIndexedProperty, GamesService_GetIndexedProperty and six others call it.
+Bitmap_SetFromArtworkSessionImage = { at = 0x08261c34, c = "void Bitmap_SetFromArtworkSessionImage(const void *image, void *bitmap)" }
 Bitmap_ConstructWithBounds = { at = 0x08103c90, c = "void *Bitmap_ConstructWithBounds(void *bitmap, const int32_t *rect, uint32_t format, uint32_t a, uint32_t b, void *heap)" }
 # Allocates stride x height pixel bytes (tag 0x1c) from the heap at bitmap +0xb0, or else
 # Heap_AllocateWithTag, then sets up the surface (FUN_080893d8). When the allocation fails it
@@ -271,6 +274,12 @@ UI_PreloadScreenGlyphs_BuildNormal_call = { at = 0x081af48c, kind = "call", in =
 GraphicsContext_FillRect_call = { at = 0x0825ae9c, kind = "call", in = "GraphicsContext_FillRect+0x68", to = "Surface_FillRect" }
 GraphicsContext_ClearRect_call = { at = 0x0825adb4, kind = "call", in = "GraphicsContext_ClearRect+0x68", to = "Surface_FillRect" }
 ArtworkReflection_Blend_call = { at = 0x0826a890, kind = "call", in = "ArtworkReflection_GenerateRGB565+0xd0", to = "RGB565_BlendFixed" }
+# 0xffff (white) in ArtworkReflection_GenerateRGB565's literal pool, loaded at +0xc8 for
+# RGB565_BlendFixed.
+ArtworkReflection_WhiteRGB565_word = { at = 0x0826a9a4, kind = "word" }
+# sub r0,r7,#1 and two shifts to 16 bits: the per-pixel count-down of the row loop (r7 starts at
+# the halfword at r6 +4).
+ArtworkReflection_PixelCountDown_word = { at = 0x0826a898, kind = "word", in = "ArtworkReflection_GenerateRGB565+0xd8" }
 
 [offsets.BitmapCache]
 service = 0x0

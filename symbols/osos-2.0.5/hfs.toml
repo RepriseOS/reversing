@@ -2,6 +2,15 @@
 # caches and the catalog hint cache.
 
 [functions]
+# Answers 7 when Catalog_Lookup fails.
+HfsVolume_GetInfo = { at = 0x081b4a9c, c = "int HfsVolume_GetInfo(void *volume, struct NativeString *path, void *out_info)" }
+# Zeroes 0x2c bytes at +0x208 and points +0x210 at the inline buffer +0x214.
+CatalogRecord_Init = { at = 0x081b55cc, c = "void *CatalogRecord_Init(void *record)" }
+# Frees +0x210 with Runtime_OperatorDelete when bit 0 of the halfword +0x208 is set.
+CatalogRecord_Destroy = { at = 0x081b55fc, c = "void *CatalogRecord_Destroy(void *record)" }
+# The index-th record of folder folder_id; 0x30 when folder_id is 0, index is 0x7fff or past the
+# end. With out_record null it writes only out_id and out_kind.
+Catalog_ReadFolderEntry = { at = 0x08046b64, c = "int Catalog_ReadFolderEntry(void *catalog, uint32_t folder_id, uint16_t index, void *out_record, uint32_t *out_id, uint16_t *out_kind)" }
 # HfsVolume_open_method, called by FileHandle_OpenNative. Resolves the parent directory with
 # HfsVolume_ResolveParent, looks the name up in the catalog again (Catalog_Lookup) and builds a file
 # object (0x108 bytes) from the catalog record's fork. Stores a new handle id in out_descriptor and

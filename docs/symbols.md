@@ -20,6 +20,7 @@
 | `entry` | a function start for a jump hook |
 | `branch` | a one-word `B` thunk that tail-calls a function, redirected like a `call` |
 | `literal` | an address held in a literal pool |
+| `label` | an instruction a patched branch jumps to |
 
 `in` names the containing function and offset. `to` names the function a call or branch site reaches: the target of its `BL` or `B` (a thunk's target for a call to a thunk), or the method a `BLX` through a register reaches. `verify` checks `in`, checks that `to` is in `[functions]`, and with `--image <osos.bin>` decodes the `BL` or `B` at the address and compares its target with `to`.
 
@@ -42,4 +43,4 @@ CI runs `check` and `verify`.
 
 ## Using the output
 
-Code links with `-Wl,--just-symbols=osos-2.0.5.ld` and includes the header. A function without `c` gets only its linker symbol and `ADDR_` define; add a prototype before calling it from C. The [RepriseOS repository](https://github.com/RepriseOS/repriseos) maintains its own files in `rvx-sdk/` and a header in `eapp-sdk/firmware/`. Check symbol names and prototypes before updating either SDK.
+Code links with `-Wl,--just-symbols=osos-2.0.5.ld` and includes the header. A function without `c` gets only its linker symbol and `ADDR_` define; add a prototype before calling it from C. The [RVX SDK](https://github.com/RepriseOS/repriseos) copies both files into `rvx-sdk/`. The [eApp SDK](https://github.com/RepriseOS/eapp-sdk) copies the header into `firmware/`. Each pins the copied commit in `reversing.lock`. A workflow in each SDK opens a PR for every commit here that changes either file.

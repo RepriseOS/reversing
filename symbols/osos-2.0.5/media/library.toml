@@ -1,6 +1,12 @@
 # Library: database import, track data and records, play counts, On-The-Go, the block cache.
 
 [functions]
+# Imports the MHOD type 2 location string of a track.
+ITunesDB_ImportLocation = { at = 0x080da060 }
+# stored_path is MediaRecord_path. With byte +0x24 set it writes the "iPod_Control" music prefix
+# and the stored path after the count halfword; otherwise it uses 0x0808f9ac/0x080c1d10 or copies
+# the path. Answers 0, or -50 for a null argument.
+SongRecord_GetFullPath = { at = 0x0806066c, c = "int SongRecord_GetFullPath(const char *stored_path, uint16_t *out_counted)" }
 # Maps an iTunesDB MHOD 52/53 sort type to an order mode (0 for none): 1 to 0x25 except 0x20.
 # 3 -> MediaOrderMode_Title, 4 -> MediaOrderMode_Album, 5 -> MediaOrderMode_Artist,
 # 7 -> MediaOrderMode_Genre, 0xd -> MediaOrderMode_Year, 0x10 -> MediaOrderMode_DateAdded,
@@ -197,6 +203,17 @@ SongRecord_FindEntryInList = { at = 0x08045d64, c = "struct MediaEntry *SongReco
 SongRecord_IsInList = { at = 0x0804ed9c, c = "int SongRecord_IsInList(void *record, struct MediaList *list)" }
 
 [sites]
+ITunesDB_ImportLibrary_call = { at = 0x0805d95c, kind = "call", in = "Library_LoadDatabases+0x294", to = "ITunesDB_ImportLibrary" }
+ITunesDB_ImportLocation_call = { at = 0x0808ae0c, kind = "call", in = "ITunesDB_ImportTrackDataset+0x984", to = "ITunesDB_ImportLocation" }
+SongRecord_StorePath_call = { at = 0x080da144, kind = "call", in = "ITunesDB_ImportLocation+0xe4", to = "SongRecord_StorePath" }
+# In FUN_0804825c, which takes entry N of MediaBrowser_voice_memos (record +0x16 == 1).
+SongRecord_GetFullPath_VoiceMemo_call = { at = 0x080482a8, kind = "call", to = "SongRecord_GetFullPath" }
+SongRecord_GetFullPath_CreateFileRecord_call = { at = 0x080cc3e0, kind = "call", to = "SongRecord_GetFullPath" }
+# In FUN_080d7ff4 (from MediaItem_GetPath through FUN_0806060c), the branches for kind
+# words 'FILE' and 'MFIL'.
+SongRecord_GetFullPath_ItemFile_call = { at = 0x080d804c, kind = "call", to = "SongRecord_GetFullPath" }
+SongRecord_GetFullPath_ItemMfil_call = { at = 0x080d8088, kind = "call", to = "SongRecord_GetFullPath" }
+SongRecord_GetFullPath_Lookup_call = { at = 0x080da228, kind = "call", to = "SongRecord_GetFullPath" }
 MediaList_OnTheGoAdd_call = { at = 0x0820f9cc, kind = "call", in = "MediaListController_AddBrowserToOnTheGo+0xa8", to = "OnTheGo_AddBrowserSelection" }
 ITunesDB_ImportTrackDataset_call = { at = 0x08058f1c, kind = "call", in = "ITunesDB_ImportLibrary+0x420", to = "ITunesDB_ImportTrackDataset" }
 ITunesDB_AlbumArtist_word = { at = 0x0808adcc, kind = "word", in = "ITunesDB_ImportTrackDataset+0x944" }

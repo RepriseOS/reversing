@@ -21,6 +21,11 @@ MediaListController_ShowContextMenuDefault = { at = 0x08210674, c = "int MediaLi
 SelectionModel_GetCurrentIndex = { at = 0x0817de04, c = "int SelectionModel_GetCurrentIndex(void *model)" }
 # SelectionModel_scroll_view_method: SelectionModel_ScrollViewInLayout with model +0x30.
 SelectionModel_ScrollView = { at = 0x0817cee8, c = "int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta)" }
+# The instructions of SelectionModel_find_view_method (0x0817cc7c): model vtable +0x100 with
+# model +0x30 and view_id. That method (0x0817cb88) asks the View_find_view_method of the view at
+# model +0x30. Without a match it builds the view from the matching entry of 'View' resource 0x809a
+# (unverified). Returns the view or NULL.
+SelectionModel_FindView = { at = 0x0817d4b8, c = "void *SelectionModel_FindView(void *model, uint32_t view_id)" }
 # Finds the view with view_id through model vtable +0x100, takes its interface 0x1180 and calls
 # View_scroll_by_method(view, 0, delta, 1, NULL). Delta 1000 and -1000 scroll by the view's height.
 # Returns 1 when the first child's View_bounds changed.

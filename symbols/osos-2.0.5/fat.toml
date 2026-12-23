@@ -3,6 +3,14 @@
 # library's drive record (0x1fc bytes, one per drive), a different struct from FatVolume.
 
 [functions]
+# Converts path to '/' separators and prefixes "X:\" with FatVolume_drive_letter; every FatVolume
+# method does this before calling the FAT library.
+FatVolume_ToDrivePath = { at = 0x081b3464, c = "void FatVolume_ToDrivePath(void *volume, struct NativeString *path)" }
+Fat_FindFirst = { at = 0x082d8cb8, c = "int Fat_FindFirst(void *search, const char *pattern)" }
+Fat_FindNext = { at = 0x082d8de4, c = "int Fat_FindNext(void *search)" }
+Fat_CloseSearch = { at = 0x082d8704, c = "void Fat_CloseSearch(void *search)" }
+# Fat_LookupName with sector -1.
+Fat_LookupChild = { at = 0x082d8a38, c = "void *Fat_LookupChild(void *iterator, void *directory, const char *name, void *unused, uint32_t flags)" }
 # FatVolume_open_method, called by FileHandle_OpenNative. Converts path to '/' separators, prefixes
 # "X:\" with FatVolume_drive_letter (the FAT library's drive is the letter minus 'A'), rejects
 # a component over 255 or a path over 259 characters (0xe), then opens it with Fat_Open. For a
@@ -115,7 +123,7 @@ Fat_Lseek = { at = 0x082dccc0 }
 Fat_GetDescriptor = { at = 0x082d7850, c = "void *Fat_GetDescriptor(int descriptor, uint32_t flags)" }
 # Sets up the static pools once: Fat_SectorBufferCount sector buffers, 0x88 iterators, 0x88 nodes
 # and 64 descriptors, and zeroes Fat_sector_clock. FatVolume_Construct and the directory close
-# path (0x082d8704) call it.
+# path (Fat_CloseSearch) call it.
 Fat_InitPools = { at = 0x082a7f84, c = "int Fat_InitPools(void)" }
 # The FAT state of the calling task (8 slots of 0x38 bytes, slot 0 reused when all are taken):
 # task at +0, error at +4, current drive at +8, current directory iterators per drive from +0x10.
@@ -198,6 +206,9 @@ Fat_drive_lock_resources = { at = 0x08ae3cc4, c = "uint32_t Fat_drive_lock_resou
 Fat_task_contexts = { at = 0x08ae3ce4, c = "uint8_t Fat_task_contexts[8][0x38]" }
 
 [sites]
+Fat_LongNameContinue_call = { at = 0x082daf94, kind = "call" }
+Fat_ResolveDirectory_LookupChild_call = { at = 0x082d80dc, kind = "call", in = "Fat_ResolveDirectory+0xd0", to = "Fat_LookupChild" }
+Fat_UnmountDrive_InvalidateDriveBuffers_call = { at = 0x082d71c0, kind = "call", in = "Fat_UnmountDrive+0x50", to = "Fat_InvalidateDriveBuffers" }
 Fat_ResolveDirectory_entry = { at = 0x082d800c, kind = "entry" }
 # The root open for a path starting with a separator (r0 = the drive record); the only root open in
 # Fat_ResolveDirectory. The other branch opens the task's current directory.
@@ -207,6 +218,7 @@ FatVolume_Mount_slot = { at = 0x08994828, kind = "slot" }
 FatVolume_Unmount_slot = { at = 0x0899482c, kind = "slot" }
 
 [offsets.FatVolume]
+flush_method = 0x30
 # 1 while the FAT drive is mounted (FatVolume_Mount, FatVolume_Unmount).
 mounted = 0x8
 # 'A' + the FAT library drive.

@@ -13,8 +13,8 @@ AudioCodec_SetRate = { at = 0x080a78e4, c = "int AudioCodec_SetRate(uint32_t *ra
 # 8000 for rates up to 8000; otherwise the nearest step up of 11025, 12000, 16000, 22050, 24000,
 # 32000, 44100 and 48000, capped at 48000.
 AudioCodec_RoundRate = { at = 0x080d9370, c = "uint32_t AudioCodec_RoundRate(uint32_t rate)" }
-# Two-byte I2C write {reg, value} to address 0x4a through I2C0_Write, between 0x0805f66c and
-# 0x0805970c.
+# Two-byte I2C write {reg, value} to address 0x4a through I2C0_Write, between I2C0_Lock and
+# I2C0_Unlock.
 AudioCodec_WriteRegister = { at = 0x080a7a68, c = "void AudioCodec_WriteRegister(uint8_t reg, uint8_t value)" }
 # Reads reg into *out.
 AudioCodec_ReadRegister = { at = 0x0809f234, c = "void AudioCodec_ReadRegister(uint8_t reg, uint16_t *out)" }
