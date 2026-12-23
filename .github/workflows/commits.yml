@@ -12,7 +12,8 @@ jobs:
       - name: Check commit subjects
         run: |
           if [ "${{ github.event_name }}" = pull_request ]; then
-            range="origin/${{ github.base_ref }}..HEAD"
+            # GitHub checks out a synthetic merge commit for pull requests.
+            range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
           elif [ "${{ github.event.before }}" = 0000000000000000000000000000000000000000 ]; then
             range="HEAD"
           else
