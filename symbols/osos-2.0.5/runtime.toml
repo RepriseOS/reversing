@@ -157,6 +157,19 @@ Preferences_GetPlayCountsDirty = { at = 0x08060604, c = "uint8_t Preferences_Get
 Preferences_ClearPlayCountsDirty = { at = 0x08059a60, c = "void Preferences_ClearPlayCountsDirty(void *preferences)" }
 Preferences_SetClickerRoute = { at = 0x0805bef0, c = "void Preferences_SetClickerRoute(void *browser, uint32_t route)" }
 Preferences_GetClickerRoute = { at = 0x080465fc, c = "uint32_t Preferences_GetClickerRoute(void *browser)" }
+# PreferencesFile_radio_region as int8. PreferencesService_SyncFromFile copies a nonzero value
+# into PreferencesService_radio_region. It then runs RadioModel_ApplyRegion with
+# PreferencesService_radio_region.
+Preferences_GetRadioRegion = { at = 0x08049b3c, c = "int Preferences_GetRadioRegion(void *browser)" }
+# Stores PreferencesFile_radio_region and marks PreferencesFile_dirty when code differs.
+# PreferencesService_SetRadioRecord tail-branches to it.
+Preferences_SetRadioRegion = { at = 0x0805c6dc, c = "void Preferences_SetRadioRegion(void *browser, int code)" }
+# Copies the 12 bytes at service +0x78 to out. Its only caller is RadioModel_SelectRegion. The
+# words at +0x78 and +0x80 are unverified.
+PreferencesService_GetRadioRecord = { at = 0x08167320, c = "void PreferencesService_GetRadioRecord(void *out, void *service)" }
+# Returns for a NULL record. Otherwise it copies 12 bytes of record to service +0x78 and
+# tail-calls Preferences_SetRadioRegion(App_browser, (int8) PreferencesService_radio_region).
+PreferencesService_SetRadioRecord = { at = 0x08167330, c = "void PreferencesService_SetRadioRecord(void *service, const void *record)" }
 # PreferencesService_SetResource's Preference_Shuffle store. mode 0 off, 1 songs, 2 albums.
 # PreferencesFile_shuffle becomes mode != 0 and PreferencesFile_shuffle_albums mode == 2. When either
 # changes it runs Preferences_MarkDirty. Then, unless MediaPlayer_IsStopped, it calls
@@ -191,9 +204,20 @@ Preferences_SetVolumeLimit = { at = 0x0805cec4, c = "void Preferences_SetVolumeL
 # It stores PreferencesFile_time_flags and marks PreferencesFile_dirty when the value changes.
 Preferences_SetTimeFlags = { at = 0x0805bfe8, c = "void Preferences_SetTimeFlags(void *browser, uint32_t flags)" }
 # The Preference_AudiobookSpeed store. When speed differs from PreferencesFile_audiobook_speed it
-# stores it and runs Preferences_MarkDirty. Then it tail-calls MediaPlayer_vtable +0x90 with 0xff
-# for -1, 1 for 1 and 0 for any other value.
+# stores it and runs Preferences_MarkDirty. Then it tail-calls
+# MediaPlayer_apply_audiobook_speed_method with 0xff for -1, 1 for 1 and 0 for any other value.
 Preferences_SetAudiobookSpeed = { at = 0x0805bf18, c = "void Preferences_SetAudiobookSpeed(void *browser, int speed)" }
+# Preferences_get_typed_method(service, Preference_AudiobookSpeed, Service_Preferences,
+# PreferenceType_Uint32) as int8: -1, 0 or 1. App_ApplyPreferences, App_SyncCurrentItem,
+# NowPlaying_BuildAndShowContextualMenu, MediaPlayer_GetAudiobookSpeedPreference and 0x080f5d6c
+# call it.
+PreferencesService_GetAudiobookSpeed = { at = 0x0816736c, c = "int PreferencesService_GetAudiobookSpeed(void *service)" }
+# Stores speed through Preferences_set_typed_method as PreferenceType_Uint32, which reaches
+# Preferences_SetAudiobookSpeed. MusicNowPlaying_DispatchAction passes -1 for
+# "HandleAudiobookSlower" and 1 for "HandleAudiobookFaster". The games service stores 0 before a
+# game (0x080f5d6c, which keeps the old value at +0xf8), and 0x080f5b30, which
+# GamesService_ResetAfterGame calls, restores it.
+PreferencesService_SetAudiobookSpeed = { at = 0x081673a0, c = "void PreferencesService_SetAudiobookSpeed(void *service, int speed)" }
 PreferencesService_Get = { at = 0x08167a54, c = "void *PreferencesService_Get(void)" }
 # Preference_60BC through Preferences_get_method, as uint16.
 PreferencesService_Get60BC = { at = 0x08168574, c = "uint32_t PreferencesService_Get60BC(void *service)" }
@@ -215,6 +239,25 @@ PreferencesService_GetSortBy = { at = 0x081684fc, c = "uint32_t PreferencesServi
 # PreferencesService_SetResource calls it for 0x8214, 0x8215, 0x8218..0x821f and 0x8221..0x8237
 # except 0x8225..0x8227, 0x822b, 0x822d and 0x8234.
 PreferencesService_SetMenuItemVisible = { at = 0x08167f40, c = "void PreferencesService_SetMenuItemVisible(void *service, uint32_t preference, int visible)" }
+# 1 when the MenuItemPreference_Bit of preference is set in the MenuItemPreference_Group word:
+# group 0 PreferencesFile_main_menu_items, group 1 PreferencesFile_main_menu_items_group1.
+# PreferencesService_GetResource, PreferencesService_SetResource,
+# SettingsModel_ApplyMainMenuPreferences and 0x0812abd8 call it.
+PreferencesService_IsMenuItemVisible = { at = 0x08167e80, c = "int PreferencesService_IsMenuItemVisible(void *service, uint32_t preference)" }
+# 1 when the MenuItemPreference_Bit of a 0x8240..0x824c preference is set in
+# PreferencesFile_music_menu_items. SettingsModel_ApplyMusicMenuPreferences calls it.
+PreferencesService_IsMusicMenuItemVisible = { at = 0x0816804c, c = "int PreferencesService_IsMusicMenuItemVisible(void *service, uint32_t preference)" }
+# Sets the MenuItemPreference_Bit of preference in PreferencesFile_music_menu_items when visible
+# is nonzero, else clears it. It marks PreferencesFile_dirty on a change (0x0805c2c4).
+# SettingsModel_ResetMusicMenu calls it. SettingsModel_ToggleMusicMenuItem tail-calls it.
+PreferencesService_SetMusicMenuItemVisible = { at = 0x081682ec, c = "void PreferencesService_SetMusicMenuItemVisible(void *service, uint32_t preference, int visible)" }
+# The menu bit of a 0x8214..0x824c menu-item preference, 0 for ids without one. 0x8223 has bit
+# 0x10000000 only while 0x080f8e18 answers nonzero. Main Menu Radio, 0x8233, is bit 0x2000000.
+# Music Menu Radio, 0x8248, is bit 0x80.
+MenuItemPreference_Bit = { at = 0x080c73c4, c = "uint32_t MenuItemPreference_Bit(uint32_t preference)" }
+# 1 for preferences 0x8237 and 0x823f (PreferencesFile_main_menu_items_group1), 0 for every other
+# id.
+MenuItemPreference_Group = { at = 0x080d7228, c = "uint32_t MenuItemPreference_Group(uint32_t preference)" }
 File_DeleteLegacyPath = { at = 0x0804f99c, c = "int File_DeleteLegacyPath(void *path)" }
 Runtime_Abort = { at = 0x0802606c, c = "void Runtime_Abort(void)" }
 # Writes "CPU exception handler" through swi 0x123456 (r0 = 4, r1 = the string) and branches to
@@ -309,12 +352,37 @@ Clock_GetMicroseconds = { at = 0x0804b7ac, c = "uint32_t Clock_GetMicroseconds(v
 # RTC_GetZoneOffsets returns 1 when a zone is set, else 0.
 RTC_ReadDateTime = { at = 0x08083ba4, c = "int RTC_ReadDateTime(struct DateTime *out)" }
 RTC_GetZoneOffsets = { at = 0x080a072c, c = "int RTC_GetZoneOffsets(int16_t *zone_minutes, uint8_t *dst_minutes)" }
-# DateTimeSettings_ToggleDaylightSaving, the zone setter 0x08165048 and 0x0817cf2c call it. It
-# passes zone and dst (0 or 60) to 0x0804b954 with flags 0x180, which stores zone / 15 at
+# DateTimeSettings_ToggleDaylightSaving, PreferencesService_SetTimeZone and 0x0817cf2c call it. It
+# passes zone and dst (0 or 60) to RTC_WriteFields with mask 0x180, which stores zone / 15 at
 # 0x08a6e938 +6 and dst / 60 at +7 through 0x0806205c. It calls the hook at 0x089d293c +0xc when
-# set. Then it rewrites the RTC time shifted by the change in zone plus DST minutes (0x0808d7bc),
-# so the local clock moves with it. It does not write the preferences file. Returns 1.
+# set. Then it rewrites the RTC time shifted by the change in zone plus DST minutes
+# (RTC_SetDateTime), so the local clock moves with it. It does not write the preferences file.
+# Returns 1.
 RTC_SetZoneOffsets = { at = 0x080d15bc, c = "int RTC_SetZoneOffsets(int zone_minutes, int dst_minutes)" }
+# Copies second, minute, hour, day, month and year into a zeroed 0x14-byte record at +2, +3, +4,
+# +5, +6 and +8. It writes them with RTC_WriteFields(record, 0x7f), then calls the hook at
+# 0x089d293c +8 when set. Returns 0. RTC_SetZoneOffsets, DateTimeScreen_Activate and
+# DateTimeSettings_CommitDate call it with 0x3f in r1, which it does not read.
+RTC_SetDateTime = { at = 0x0808d7bc, c = "int RTC_SetDateTime(const struct DateTime *date)" }
+# Reads the current 12-byte clock record (0x08059408). Mask bits 0x70 replace the date from record
+# +5, +6 and +8, and bits 0xf the time from +2, +3 and +4. Any of 0x7f sets bit 0 of byte +0xb and
+# writes it with RTC_WriteClock. Bit 0x80 stores the int16 zone minutes at +0xa / 15 and bit 0x100
+# the int8 DST minutes at +0xc / 60, both through 0x0806205c. RTC_SetDateTime, RTC_SetZoneOffsets
+# and 0x0825203c call it.
+RTC_WriteFields = { at = 0x0804b954, c = "void RTC_WriteFields(const void *record, uint32_t mask)" }
+# Copies the 12-byte clock record, filling it through 0x080cc204 when byte +2 is 0. Under kernel
+# resource 3 it calls RTC_ApplyDateTime(0, ...). On success it copies bytes +6, +7 and +0xb to
+# 0x08a6e938. Then it runs 0x08051bf8 and WakeAlarm_ProgramEarliest. RTC_WriteFields and
+# 0x080efd7c call it.
+RTC_WriteClock = { at = 0x0805c5f0, c = "void RTC_WriteClock(const void *clock)" }
+# The two words RTC_ApplyDateTime bank 0 keeps at 0x089d30e4 and 0x089d30e8. Returns 0.
+# Preferences_StoreClockOffset, SysInfo_BuildExtendedXml and 0x080635a0 (a FairPlay time reader)
+# call it.
+RTC_GetClockOffset = { at = 0x0804b284, c = "int RTC_GetClockOffset(uint32_t *first, uint32_t *second)" }
+# Stores RTC_GetClockOffset in PreferencesFile_clock_offset and marks PreferencesFile_dirty on a
+# change. App_ExitDiskMode, PreferencesService_SetTimeZone and 0x0810a258 (system event
+# 0x63800026) call it.
+Preferences_StoreClockOffset = { at = 0x0805ae6c, c = "void Preferences_StoreClockOffset(void *browser)" }
 # Stores a 0x14-byte alarm record (date at +0, +0xf set, semaphore 9, 10 or 11 at +0x10) for kind
 # 0, 1 or 2 in slot 2, 3 or 4 through WakeAlarm_SetSlot. Returns -50 for another kind.
 WakeAlarm_Set = { at = 0x0805aeb8, c = "int WakeAlarm_Set(uint32_t kind, const void *date)" }
@@ -362,6 +430,43 @@ TimeZone_GetOffsetMinutes = { at = 0x080f4ed0, c = "int TimeZone_GetOffsetMinute
 # 1 while the zone's DST rule covers the current RTC time. The rules come from
 # /iPod_Control/Device/dst, or a built-in table without it, loaded by Library_LoadDatabases.
 TimeZone_IsDSTActive = { at = 0x080f5080, c = "int TimeZone_IsDSTActive(uint32_t zone_id)" }
+# TimeZone_city_name of the TimeZones record with zone_id, 0 for an unknown id.
+TimeZone_GetCityName = { at = 0x080f4be8, c = "uint32_t TimeZone_GetCityName(uint32_t zone_id)" }
+# Runs only while TimeZone_sorted_records is NULL. It copies TimeZones to the heap
+# (Heap_AllocateWithTag(0x1004, 1)) as TimeZone_sorted_records. It appends a pointer to each
+# copied record to TimeZone_sorted and sorts them by TimeZone_map_x through 0x0812a814. The
+# comparator is 0x08294c50, slot +0x24 of the vtable at 0x08996454. The order does not depend on
+# the language. The TCTimeZoneScreen constructor 0x08190a40 calls it.
+TimeZone_BuildSortedList = { at = 0x080f4f10, c = "void TimeZone_BuildSortedList(void)" }
+# Frees TimeZone_sorted_records, sets it to NULL and empties TimeZone_sorted (vtable +0x30).
+# 0x08190ae0 calls it.
+TimeZone_FreeSortedList = { at = 0x080f5048, c = "void TimeZone_FreeSortedList(void)" }
+# TimeZone record at row of TimeZone_sorted. NULL while TimeZone_sorted_records is NULL or for a
+# row of TimeZone_Count or more.
+TimeZone_GetSortedRecord = { at = 0x080f4cc8, c = "const void *TimeZone_GetSortedRecord(uint32_t row)" }
+# Row of TimeZone_sorted whose TimeZone_zone_id is zone_id. 0 when TimeZone_sorted_records is NULL
+# or zone_id is 0, 0x7fffffff when no row matches.
+TimeZone_FindSortedRow = { at = 0x080f4d44, c = "uint32_t TimeZone_FindSortedRow(uint32_t zone_id)" }
+# Caches zone_id at PreferencesService_time_zone (0x08113b68). It stores it with
+# Preferences_SetTimeZoneId, and the zone's TimeZone_IsDSTActive with
+# Preferences_SetDaylightSaving. It then calls RTC_SetZoneOffsets(TimeZone_GetOffsetMinutes, 60 or
+# 0). When either store changed, it runs Model_notify_method '****' 0x6094, 0x6095 and 0x6096 on
+# the service and posts system event 0x60000004 (0x081c7fc8). It ends with
+# Preferences_StoreClockOffset. DateTimeSettings_SelectTimeZone,
+# PreferencesService_ReconcileTimeZone and PreferencesService_Start call it.
+PreferencesService_SetTimeZone = { at = 0x08165048, c = "void PreferencesService_SetTimeZone(void *service, uint32_t zone_id)" }
+# Returns at once while 0x0809bcd4 answers 0 (meaning unverified). Otherwise it reads
+# RTC_GetZoneOffsets and stores the DST flag in byte +4 of the PreferencesService_time_zone cache.
+# When the cached offset or DST differs from the RTC, it applies the saved
+# Preferences_GetTimeZoneId if that zone's offset and DST match the RTC, else the zone 0x080f4d9c
+# picks for them. PreferencesService_Start and 0x0810a258 call it.
+PreferencesService_ReconcileTimeZone = { at = 0x081673d0, c = "void PreferencesService_ReconcileTimeZone(void *service)" }
+# PreferencesFile_time_zone_id.
+Preferences_GetTimeZoneId = { at = 0x0804a144, c = "uint32_t Preferences_GetTimeZoneId(void *browser)" }
+# Store PreferencesFile_time_zone_id and PreferencesFile_daylight_saving. Each marks
+# PreferencesFile_dirty and returns 1 when the value changes, else returns 0.
+Preferences_SetTimeZoneId = { at = 0x0805cc84, c = "int Preferences_SetTimeZoneId(void *browser, uint32_t zone_id)" }
+Preferences_SetDaylightSaving = { at = 0x0805cc58, c = "int Preferences_SetDaylightSaving(void *browser, uint32_t enabled)" }
 SetWarmBootModeTag = { at = 0x082b3a44, c = "char *SetWarmBootModeTag(uint32_t mode)" }
 ResetSocAndWait = { at = 0x0835e934, c = "void ResetSocAndWait(void)" }
 Timer_Stop = { at = 0x081219d0, c = "void Timer_Stop(void *timer)" }
@@ -551,6 +656,12 @@ eq_menu_index = 0x30
 backlight_timer = 0x34
 # uint32, the 0..100 Preference_Brightness value.
 brightness = 0x38
+# Pointer to the zone cache: +0 TimeZone_zone_id, +4 DST byte, +8 TimeZone_GetOffsetMinutes, +0xc
+# TimeZone_GetCityName (filled by 0x08113b68). The cache's DST getter 0x08113b50 ignores +4 and
+# calls TimeZone_IsDSTActive on +0.
+time_zone = 0x5c
+# uint32 holding a RadioRegion_* code; PreferencesService_SetRadioRecord stores it.
+radio_region = 0x7c
 # uint16, Preference_SortBy minus SortBy_First.
 sort_by = 0x4e
 # int8, Preference_Language minus Preference_LanguageFirst. PreferencesService_Start sets it to 0.
@@ -586,6 +697,8 @@ time_flags = 0xb20
 main_menu_items = 0xb30
 # int8, the Preference_AudiobookSpeed value.
 audiobook_speed = 0xb3c
+# int8, a RadioRegion_* code (Preferences_SetRadioRegion).
+radio_region = 0xb52
 # uint8, Preference_60BC.
 preference_60bc = 0xb4c
 # uint32, Volume_limit.
@@ -596,9 +709,13 @@ brightness = 0xb58
 eq_settings_id = 0xb64
 # uint32, the TimeZone_zone_id chosen in Date & Time.
 time_zone_id = 0xb74
-# uint8, 1 while daylight saving is on. 0x0805cc58 stores it; the zone setter 0x08165048,
-# 0x0810a258 (system event 0x63800026), 0x081081e8 and 0x08167b08 call it.
+# uint8, 1 while daylight saving is on. Preferences_SetDaylightSaving stores it;
+# PreferencesService_SetTimeZone, 0x0810a258 (system event 0x63800026), 0x081081e8 and 0x08167b08
+# call that.
 daylight_saving = 0xb70
+# Two uint32 words at +0xb7c and +0xb80: RTC_GetClockOffset, stored by
+# Preferences_StoreClockOffset.
+clock_offset = 0xb7c
 # uint32, menu bits of the Music Menu items (preferences 0x8240..0x824b). Compilations, preference
 # 0x8245, is bit 0x10.
 music_menu_items = 0xb84
@@ -722,6 +839,13 @@ ClickerRoute = { at = 0x089d2bdc, c = "uint32_t ClickerRoute" }
 # The Date & Time zone list, TimeZone_Count records in ROM order; the picker shows a sorted copy.
 TimeZones = { at = 0x083eb96c, c = "const uint8_t TimeZones[]" }
 TimeZoneOffsets = { at = 0x083eb8ec, c = "const uint8_t TimeZoneOffsets[]" }
+# The Array object (vtable at +0) of TimeZone record pointers TimeZone_BuildSortedList fills,
+# sorted by TimeZone_map_x. Records with the same map_x keep the order the sort leaves from ROM
+# order, the same in every language.
+TimeZone_sorted = { at = 0x08a812c8, c = "uint8_t TimeZone_sorted[]" }
+# The heap copy of TimeZones the pointers in TimeZone_sorted point into, NULL while no list is
+# built.
+TimeZone_sorted_records = { at = 0x089d3aa4, c = "uint8_t *TimeZone_sorted_records" }
 IRQ_Nesting = { at = 0x22008af4, c = "uint8_t IRQ_Nesting" }
 
 [offsets.IRQFrame]
@@ -816,9 +940,15 @@ BacklightTimer_15s = 0x603a
 Preference_TimeFormat = 0x60a8
 # Settings > Date & Time > Time in Title, a boolean in bit 1 of PreferencesFile_time_flags.
 Preference_TimeInTitle = 0x60ac
-# Audiobook speed. As 'prID' the values 0x6046, 0x6047 and 0x6048 store -1, 0 and 1. The
-# slower/normal/faster meaning is unverified.
+# Settings > Audiobooks speed. As 'prID' the values Preference_AudiobookSlower,
+# Preference_AudiobookNormal and Preference_AudiobookFaster store -1, 0 and 1.
+# SettingsModel_GetProperty shows them as Settings_AudiobookSlower_String,
+# Settings_AudiobookNormal_String and Settings_AudiobookFaster_String.
+# MediaTrack_ApplyAudiobookSpeed plays -1 at 0.8 times and 1 at 1.25 times.
 Preference_AudiobookSpeed = 0x6045
+Preference_AudiobookSlower = 0x6046
+Preference_AudiobookNormal = 0x6047
+Preference_AudiobookFaster = 0x6048
 # Settings > Sort By, the name order of Contacts. PreferencesService_SetResource keeps the value
 # minus SortBy_First. The store sends no notification.
 Preference_SortBy = 0x60db

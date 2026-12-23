@@ -44,6 +44,19 @@ SettingsModel_ApplyMainMenuPreferences = { at = 0x081e2a50, c = "void *SettingsM
 SettingsModel_ApplyMusicMenuPreferences = { at = 0x081e2e48, c = "void *SettingsModel_ApplyMusicMenuPreferences(void *model)" }
 SettingsModel_ResetMainMenu = { at = 0x081e1024, c = "void *SettingsModel_ResetMainMenu(void *model)" }
 SettingsModel_ResetMusicMenu = { at = 0x081e1134, c = "void *SettingsModel_ResetMusicMenu(void *model)" }
+# Fill MainMenuSettingsRows (MainMenuSettings_row_count) and MusicMenuSettingsRows
+# (MusicMenuSettings_row_count) with MenuSettingsRow records. They store
+# SettingsModel_main_radio_row (8, preference 0x8233) and SettingsModel_music_radio_row (7,
+# preference 0x8248).
+SettingsModel_InitMainMenuRows = { at = 0x081e23e0, c = "void SettingsModel_InitMainMenuRows(void *model)" }
+SettingsModel_InitMusicMenuRows = { at = 0x081e2bac, c = "void SettingsModel_InitMusicMenuRows(void *model)" }
+# Returns 0 unless the selection model finds SettingsList_View with interface 0x1700. Otherwise it
+# sets SettingsMenu_RadioRegions_Item visible to RadioModel_IsTunerAttached. It sets
+# MainMenu_Radio_Item to the Main Radio row's MenuSettingsRow_visible and MusicMenu_Radio_Item to
+# the Music Radio row's, both 0 without a tuner. It returns MenuItem_SetVisible's result. It does
+# not read r0. SettingsModel_ToggleMainMenuItem, SettingsModel_ToggleMusicMenuItem,
+# MusicMenu_Activate, RadioModel_vtable +0x30 (0x081115c4) and 0x0828061c call it.
+Settings_UpdateRadioItems = { at = 0x082851cc, c = "int Settings_UpdateRadioItems(void)" }
 SettingsModel_LoadPreferences = { at = 0x081e3f00 }
 SettingsModel_GetEQPresetPreview = { at = 0x081e0f74, c = "void *SettingsModel_GetEQPresetPreview(void *model, uint32_t menu_index)" }
 SettingsModel_GetEQPresetName = { at = 0x081e0fc0, c = "void *SettingsModel_GetEQPresetName(void *model, uint32_t menu_index)" }
@@ -77,6 +90,13 @@ EULimitConfirmation_CreateForScreen = { at = 0x082232f8 }
 EULimitConfirmation_Activate = { at = 0x0822322c, c = "int EULimitConfirmation_Activate(void *controller)" }
 EULimitConfirmation_HandleEvent = { at = 0x08223350, c = "int EULimitConfirmation_HandleEvent(void *controller, void *event)" }
 EULimitConfirmation_ApplyChoice = { at = 0x08223264, c = "int EULimitConfirmation_ApplyChoice(void *controller, void *event)" }
+# TCSettings_AudiobookSettings. HandleEvent passes an InputEvent_ButtonUp of UIKey_Center to
+# ApplyChoice. ApplyChoice maps SelectionModel_current_index_method rows 0, 1 and 2 to -1, 0 and
+# 1. For each it calls MediaPlayer_set_audiobook_speed_preference_method, then
+# MediaPlayer_apply_audiobook_speed_method. Then it calls ScreenController_pop_self_method with
+# 0x10 and returns 1. Another index skips both calls.
+AudiobookSettings_HandleEvent = { at = 0x0821ab1c, c = "int AudiobookSettings_HandleEvent(void *controller, void *event)" }
+AudiobookSettings_ApplyChoice = { at = 0x0821a9c0, c = "int AudiobookSettings_ApplyChoice(void *controller, void *event)" }
 # SettingsEQ_ApplySelection's store. Preferences_set_typed_method(model Preferences_object,
 # Preference_EQMenuIndex, Service_Preferences, &menu_index, PreferenceType_Uint32).
 # PreferencesService_SetResource keeps the index and calls Settings_SetEQPreset. No notification.
@@ -166,6 +186,20 @@ DateTimeSettings_ToggleTimeInTitle = { at = 0x081fa144, c = "void DateTimeSettin
 # zone minutes and 60 when the daylight-saving minutes are 0, or 0 otherwise. Then Model_Notify
 # 'Str ' 0x8e89 and 0x8e82 on settings.
 DateTimeSettings_ToggleDaylightSaving = { at = 0x081fa190, c = "void DateTimeSettings_ToggleDaylightSaving(void *settings)" }
+# Zone picker row: stores row at DateTimeSettings_zone_row and +0x28. It passes the
+# TimeZone_GetSortedRecord TimeZone_zone_id to PreferencesService_SetTimeZone without a NULL
+# check. Then it runs Model_Notify 'Str ' 0x8e8c, 0x8e8d and 0x8e8e on settings. The
+# TCTimeZoneScreen functions 0x08190a40 and 0x08190990 call it.
+DateTimeSettings_SelectTimeZone = { at = 0x081f9ec8, c = "void DateTimeSettings_SelectTimeZone(void *settings, uint32_t row)" }
+# RTC_SetDateTime(settings + DateTimeSettings_date) while DateTimeSettings_date_edited is set.
+DateTimeSettings_CommitDate = { at = 0x081f9f4c, c = "void DateTimeSettings_CommitDate(void *settings)" }
+# TCDateTimeScreen. Activate sets DateTimeSettings_date_edited and writes the
+# ResourceDtTm_CopyDefault time through RTC_SetDateTime, then runs 0x08103118. Deactivate runs
+# DateTimeSettings_CommitDate, clears DateTimeSettings_date_edited and calls selection-model
+# vtable +0x1d4. Then it runs AlarmsService_AdvancePastAlarms, AlarmsService_ScheduleNextAlarm,
+# 0x0811ccbc(0x0811cc70(), 1) and the base deactivate 0x08103290, which returns 1.
+DateTimeScreen_Activate = { at = 0x0818ee44, c = "int DateTimeScreen_Activate(void *controller, uint32_t entering)" }
+DateTimeScreen_Deactivate = { at = 0x0818eec0, c = "int DateTimeScreen_Deactivate(void *controller, uint32_t leaving)" }
 # Index of the Preference_Language value in Settings_LanguageTable. -1 when the value is outside
 # the 21 or the lookup answers NULL.
 SettingsModel_GetLanguageIndex = { at = 0x081e21e0, c = "int SettingsModel_GetLanguageIndex(void *model)" }
@@ -297,6 +331,14 @@ Settings_SortByFirstInfo_String = 0x0dad0b98
 Settings_SortByLastInfo_String = 0x0dad0b99
 Settings_SoundCheckOffDetailed_String = 0x0dad0bd1
 Settings_SoundCheckOnDetailed_String = 0x0dad0bd2
+Settings_AudiobookSlower_String = 0x0dad0bb2
+Settings_AudiobookNormal_String = 0x0dad0bb3
+Settings_AudiobookFaster_String = 0x0dad0bb4
+RadioRegion_Americas_String = 0x0dad0bb5
+RadioRegion_Asia_String = 0x0dad0bb6
+RadioRegion_Australia_String = 0x0dad0bb7
+RadioRegion_Europe_String = 0x0dad0bb8
+RadioRegion_Japan_String = 0x0dad0bb9
 Settings_Speaker_String = 0x0dad0bd3
 Settings_Headphones_String = 0x0dad0bd4
 Settings_Both_String = 0x0dad0bd5
@@ -365,6 +407,20 @@ layout_kind = 0x8
 preference = 0xc
 visible = 0x10
 bytes = 0x14
+
+# Row indices that SettingsModel_ToggleMainMenuItem and SettingsModel_ToggleMusicMenuItem use to
+# mirror a Radio row's MenuSettingsRow_visible into the other menu.
+[offsets.SettingsModel]
+main_radio_row = 0x18
+music_radio_row = 0x20
+
+[offsets.DateTimeSettings]
+# uint8, set by DateTimeScreen_Activate, cleared by DateTimeScreen_Deactivate.
+date_edited = 0x18
+# struct DateTime, the date the Set Date and Set Time screens edit.
+date = 0x1a
+zone_row = 0x24
+preferences = 0x44
 
 # name is the Str resource id of the language's own name.
 # code is a four-character language and region code read big-endian ('jaJP'); English has 0.
