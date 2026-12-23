@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
-// Apply saved annotations (types, functions, symbols, comments, bookmarks) to an
-// auto-analysed program, then check that every saved annotation is present.
+// Apply saved annotations (types, typed data, functions, symbols, comments,
+// bookmarks) to an auto-analysed program, then check that every saved
+// annotation is present.
 // Arguments: overlay directory, project folder. The overlay is <dir>/<folder>/<name>.sarif.
 // @category RepriseOS
 
@@ -46,6 +47,7 @@ public class ApplyAnalysis extends GhidraScript {
         case "SYMBOLS" -> checkSymbol(location(row), p);
         case "COMMENTS" -> checkComment(location(row), p);
         case "BOOKMARKS" -> checkBookmark(location(row), p);
+        case "DEFINED_DATA" -> checkData(location(row), p);
         default -> {}
       }
       counts.merge(rule.toLowerCase(), 1, Integer::sum);
@@ -143,6 +145,13 @@ public class ApplyAnalysis extends GhidraScript {
     String comment = currentProgram.getListing().getComment(type, address);
     if (comment == null || !comment.contains(p.get("value").getAsString()))
       missing.add("comment at " + address);
+  }
+
+  private void checkData(Address address, JsonObject p) {
+    Data data = getDataAt(address);
+    String type = p.get("typeName").getAsString();
+    if (data == null || !data.getDataType().getName().equals(type))
+      missing.add("data " + type + " at " + address);
   }
 
   private void checkBookmark(Address address, JsonObject p) {

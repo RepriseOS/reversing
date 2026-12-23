@@ -11,6 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".build"
 SCRIPTS = ROOT / "ghidra/scripts"
 NAME = "osos"
+ARM_CONTEXT_CONFLICT = (
+    "ERROR Unexpected Exception (ArmAnalyzer) "
+    "ghidra.program.model.listing.ContextChangeException: "
+    "Context register change conflicts with one or more instructions"
+)
 
 
 def ghidra_dir():
@@ -85,16 +90,11 @@ def headless(project, folder, options, phase, markers=()):
     missing = [marker for marker in markers if output.count(marker) != 1]
     # Analyzer diagnostics do not fail an import; script and framework errors do.
     errors = [line for line in output.splitlines() if "ERROR " in line]
-    arm_context_conflict = (
-        "ERROR Unexpected Exception (ArmAnalyzer) "
-        "ghidra.program.model.listing.ContextChangeException: "
-        "Context register change conflicts with one or more instructions"
-    )
     fatal = [
         line
         for line in errors
         if "(ClearFlowAndRepairCmd)" not in line
-        and line.strip() != arm_context_conflict
+        and line.strip() != ARM_CONTEXT_CONFLICT
     ]
     if result.returncode or fatal or missing:
         raise RuntimeError(

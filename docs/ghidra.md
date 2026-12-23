@@ -22,7 +22,7 @@ python tools/ghidra.py export                                      # writes ghid
 
 | Command | Does |
 |---|---|
-| `import` | builds ELF images of OSOS and every NOR module, checks them against `ghidra/programs.json`, runs auto-analysis, applies the saved analysis and verifies the result. Fails if any saved function, symbol, comment or bookmark does not apply |
+| `import` | builds ELF images of OSOS and every NOR module, checks them against `ghidra/programs.json`, runs auto-analysis, applies the saved analysis and verifies the result. Fails if any saved function, symbol, comment, bookmark or data type does not apply |
 | `push` | makes the project match the symbols file: functions get name and prototype, data a label, sites a Note bookmark in category `site`. Splits out, at the symbols-file address, a function that auto-analysis merged into a tail-jumping caller |
 | `refresh` | the other way, for entries that already exist: updates `at`, `thumb` and `c` from the project and moves sites with their function |
 | `export` | writes what auto-analysis cannot reproduce to `ghidra/analysis` |
@@ -43,5 +43,6 @@ Per program, `ghidra/analysis/2.0.5/<program>/` holds:
 | `comments.jsonl` | every comment | analyst notes |
 | `datatype.jsonl` | every data type | structures, unions, enums |
 | `bookmarks.jsonl` | Note and Info bookmarks | core sites and analyst notes |
+| `defined_data.jsonl` | data with a type auto-analysis does not apply | types of globals |
 
-Register values, references, code ranges, defined data and analysis bookmarks come back from auto-analysis and are not kept. Files over 4 MiB are split into `<name>.NN.jsonl`.
+Register values, references, code ranges, other defined data and analysis bookmarks come back from auto-analysis and are not kept. Files over 4 MiB are split into `<name>.NN.jsonl`.
