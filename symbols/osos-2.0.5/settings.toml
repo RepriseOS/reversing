@@ -171,7 +171,7 @@ DateTimeSettings_ToggleDaylightSaving = { at = 0x081fa190, c = "void DateTimeSet
 SettingsModel_GetLanguageIndex = { at = 0x081e21e0, c = "int SettingsModel_GetLanguageIndex(void *model)" }
 # Selects Settings_LanguageTable[menu_index] in Service_String and stores Preference_Language.
 # Then it refreshes the root view (View_ReloadTree) and reloads the cached video library strings.
-# That reload is a tail call (0x0824f52c object vtable +0x24 = 0x0824f960, then 0x0826ce6c) that
+# That reload is a tail call (0x0824f52c object vtable +0x24 = 0x0824f960, then 0x0826ce6c, a copy of NativeString_AssignUtf8) that
 # ends in Runtime_Memcpy_thunk when the last string (0x0dad0e4a) is non-empty and its vtable +8
 # succeeds, so the function returns with mov pc, lr: ARM callers only.
 SettingsModel_SetLanguage = { at = 0x081e226c, c = "void SettingsModel_SetLanguage(void *model, uint32_t menu_index)" }

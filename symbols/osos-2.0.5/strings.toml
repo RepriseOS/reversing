@@ -9,11 +9,34 @@ StringInputStream_Init = { at = 0x0829e7b8, c = "void StringInputStream_Init(voi
 StringInputStream_Destroy = { at = 0x0829e81c, c = "void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage)" }
 NativeString_InitCopy = { at = 0x0826ddd8, c = "struct NativeString *NativeString_InitCopy(struct NativeString *string, const struct NativeString *source)" }
 NativeString_InitEmpty = { at = 0x0826de38, c = "struct NativeString *NativeString_InitEmpty(struct NativeString *string)" }
+# Frees NativeString_data with heap tag 0x34 through 0x0826c76c; the object itself stays.
 NativeString_Destroy = { at = 0x0826de7c, c = "struct NativeString *NativeString_Destroy(struct NativeString *string)" }
+# Returns NativeString_data, or a shared "" (0x083e4a12) when it is null. The pointer belongs to
+# the string.
 NativeString_GetUtf8 = { at = 0x0829bac0, c = "char *NativeString_GetUtf8(struct NativeString *string)" }
 NativeString_InitUtf8 = { at = 0x0826dcfc, c = "struct NativeString *NativeString_InitUtf8(struct NativeString *string, const char *utf8)" }
+# Sizes the buffer through vtable +8 and copies the text and NUL with Runtime_Memcpy. Null or
+# empty text tail-calls vtable +0xc (0x0826c76c), which frees the buffer. The copy path ends in a
+# tail call of Runtime_Memcpy_thunk, so it returns with mov pc, lr: ARM callers only. 0x0826ce6c
+# is a second copy (it calls the strlen+1 helper 0x0826c818). About 170 sites call it, and
+# functions that tail-branch to it (0x0824f960, 0x08190fc4) inherit that return;
+# NativeString_InitCopy, NativeString_Assign and AlarmTones_GetName call it with bl.
 NativeString_AssignUtf8 = { at = 0x0826cd94, c = "void NativeString_AssignUtf8(struct NativeString *string, const char *text)" }
 NativeString_AssignUtf16 = { at = 0x0826cfa0, c = "void NativeString_AssignUtf16(struct NativeString *string, const uint16_t *text, int characters)" }
+# Copies source's text into string unless both are the same object; returns string. Returns with
+# pop pc.
+NativeString_Assign = { at = 0x0826dea0, c = "struct NativeString *NativeString_Assign(struct NativeString *string, const struct NativeString *source)" }
+# 1 when String_CompareUtf8 of both texts is 0, else 0.
+NativeString_Equals = { at = 0x082a1758, c = "int NativeString_Equals(const struct NativeString *left, const struct NativeString *right)" }
+# 1 when String_CompareUtf8 of both texts is nonzero, else 0.
+NativeString_NotEquals = { at = 0x082a17a0, c = "int NativeString_NotEquals(const struct NativeString *left, const struct NativeString *right)" }
+# String_CompareUtf8 of string's text and utf8.
+NativeString_CompareUtf8 = { at = 0x0829bd78, c = "int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8)" }
+# Compares two NUL-terminated UTF-8 strings one code point at a time (decoder 0x0826cc0c, 2- and
+# 3-byte sequences) and returns the difference of the first unequal code points, 0 when equal. Any
+# other lead byte with bit 7 set decodes as 0 and ends the comparison. A null pointer counts as an
+# empty string. Case-sensitive.
+String_CompareUtf8 = { at = 0x0826d75c, c = "int String_CompareUtf8(const char *left, const char *right)" }
 SongText_CompareUtf16 = { at = 0x0803a574, c = "int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units)" }
 # Skips leading units below 0x21 on both sides, sorts an empty string after a nonempty one and
 # compares the rest with FUN_0803a3c4; collation is unused.
@@ -67,6 +90,11 @@ StringCache_FinalizeAll = { at = 0x080d799c, c = "int StringCache_FinalizeAll(vo
 [data]
 # SongText_CompareUtf16 sets it to 0x1d when 0 and passes it as options; nothing else reads it.
 SongText_CompareOptions = { at = 0x089d37fc, c = "uint32_t SongText_CompareOptions" }
+# Slots: +0 NativeString_Destroy, +4 deleting destructor 0x0826de50 (Runtime_OperatorDelete), +8
+# resizes the buffer (0x0826cbcc: 0x080e2dd0 with the old data, size and heap tag 0x34; it stores
+# the result in NativeString_data and writes a NUL first byte when data was null), +0xc frees the
+# buffer (0x0826c76c).
+NativeString_vtable = { at = 0x089adf48, c = "void *const NativeString_vtable[]" }
 
 [constants]
 # StringCache_flags bits. Counted keeps a count per token: a new string starts at 1, a string found
@@ -107,6 +135,9 @@ bytes = 0x58
 bytes = 0x4
 
 [offsets.NativeString]
+# +0 is NativeString_vtable. data is the heap copy of the text, NUL-terminated UTF-8 with heap tag
+# 0x34, or null when no buffer is held (NativeString_GetUtf8 then returns ""). An empty text can
+# also be a 1-byte buffer. There is no length or capacity field.
 data = 0x4
 bytes = 0x8
 

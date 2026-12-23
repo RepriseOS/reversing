@@ -26,7 +26,8 @@ Runtime_OperatorNewChecked = { at = 0x0825d5fc, c = "void *Runtime_OperatorNewCh
 # IRAM. Copies bytes from source to destination. Its exits return with mov pc, lr (moveq at
 # 0x220001d0), so a Thumb caller, or a tail chain that ends here, resumes in ARM state.
 Runtime_Memcpy = { at = 0x22000020, c = "void Runtime_Memcpy(void *destination, const void *source, uint32_t bytes)" }
-# A DRAM thunk (ldr pc) into Runtime_Memcpy; 0x0826ce6c branches to it. 0x0802cef8 is a second one.
+# A DRAM thunk (ldr pc) into Runtime_Memcpy with about 670 callers. NativeString_AssignUtf8, its
+# copy 0x0826ce6c and DateTime_GetCurrent tail-branch to it. 0x0802cef8 is a second one.
 Runtime_Memcpy_thunk = { at = 0x0802ced8, c = "void Runtime_Memcpy_thunk(void *destination, const void *source, uint32_t bytes)" }
 Mutex_Lock = { at = 0x08258b34, c = "int Mutex_Lock(void *mutex)" }
 Mutex_Unlock = { at = 0x08258b38, c = "int Mutex_Unlock(void *mutex)" }
@@ -112,6 +113,7 @@ DateTime_ToUnixSeconds = { at = 0x08088dfc, c = "int DateTime_ToUnixSeconds(cons
 DateTime_FromUnixSeconds = { at = 0x0808b694, c = "void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out)" }
 # Copies the 10-byte 'DtTm' resource 0x80aa of UI_GetSelectionModel() (cached at 0x089d395c) to
 # out, as ResourceDtTm_CopyDefault does. The alarm code takes it as the current time.
+# It ends in a tail call of Runtime_Memcpy_thunk, so it returns with mov pc, lr: ARM callers only.
 DateTime_GetCurrent = { at = 0x0809ba6c, c = "void DateTime_GetCurrent(struct DateTime *out)" }
 # Broken-down fields as HFS+ seconds since 1904 (DateTime_ToUnixSeconds plus 2082844800); with local
 # set and RTC_GetZoneOffsets returning 1 it subtracts 60 x (zone + DST minutes), giving UTC.
