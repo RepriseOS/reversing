@@ -1,6 +1,8 @@
 # LCD display pipe: RGB windows and a scaled YUV window composited by the display controller.
 
 [functions]
+# Writes color to DISPLAY_PIPE_BASE + DisplayPipe_background_color and answers 0; display is unused.
+DisplayPipe_SetBackgroundColor = { at = 0x08144818, c = "int DisplayPipe_SetBackgroundColor(void *display, uint32_t color)" }
 # Runs only while DisplayLayer_dirty is set. Moves DisplayLayer_pending_surface into
 # DisplayLayer_committed_surface and writes the window registers through the display vtable. With
 # DisplayLayer_tv_out and byte +0x34 set it returns without a change while the committed surface
@@ -249,6 +251,7 @@ LcdPanelReg_off_sequence = { at = 0x089d33f9, c = "const uint8_t LcdPanelReg_off
 DisplayPipe_instance = { at = 0x08acf384, c = "uint8_t DisplayPipe_instance[]" }
 
 [sites]
+DisplayPipe_SetBackgroundColor_slot = { at = 0x0898e590, kind = "slot" }
 DisplayPipe_Init_SetGammaTables_call = { at = 0x081441bc, kind = "call", in = "DisplayPipe_Init+0x64", to = "DisplayPipe_SetGammaTables" }
 # blx r1 through display vtable +0x78. Reached when a layer was committed or the order changed.
 GraniteLayerManager_Update_RequestFrame_call = { at = 0x081cebf4, kind = "call", in = "GraniteLayerManager_Update+0x1cc", to = "DisplayPipe_RequestFrame" }
@@ -282,6 +285,7 @@ DisplayFormat_YUV420 = 8
 DisplayVideoMode_YUV420 = 0x100
 
 [offsets.DisplayPipe]
+background_color = 0x24
 control = 0x8
 video_mode = 0x28
 video_strides = 0x2c

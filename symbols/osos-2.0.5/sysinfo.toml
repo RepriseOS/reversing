@@ -30,6 +30,9 @@ PlistWriter_WriteString = { at = 0x08118b50, c = "void PlistWriter_WriteString(v
 PlistWriter_CloseDict = { at = 0x08118cf0, c = "void PlistWriter_CloseDict(void *writer, uint32_t indent)" }
 
 [sites]
+# mov r1,#0x3500: the first XML buffer size in the SysInfo constructor 0x081479fc;
+# SysInfo_GenerateExtendedXml grows it (below 0x3c10) on overflow.
+SysInfo_XmlCapacity_word = { at = 0x08147a04, kind = "word" }
 # Closes AudioCodecs with indent 1 in r1. Extra codec dicts written before it go at indent 2.
 SysInfo_AudioCodecs_CloseDict_call = { at = 0x08145cfc, kind = "call", in = "SysInfo_BuildExtendedXml+0x3c4", to = "PlistWriter_CloseDict" }
 # Integer writes at indent 3: value 48000 in r2 for the rates, 16 for the bit depths.

@@ -39,6 +39,10 @@ ArtworkSession_Start = { at = 0x08221d80, c = "int ArtworkSession_Start(void *se
 # format -1 uses the one set by ArtworkSession_SetFormat. out_image[0] holds the pixel pointer
 # when *out_available is set.
 ArtworkSession_GetImage = { at = 0x082168f0, c = "int ArtworkSession_GetImage(void *session, void *out_image, int index, uint8_t *out_available, int format)" }
+# ArtworkSession_GetImage's last step (through 0x08221734). Returns 0 after setting *out_available,
+# ArtworkSessionImage_pixels and copying 0x20 bytes to out_image + 8; 1 to 8 for its failed checks,
+# with *out_available cleared. entry comes from 0x08395c7c (meaning unverified).
+ArtworkSession_FillImage = { at = 0x08222098, c = "int ArtworkSession_FillImage(void *session, void *entry, void *out_image, uint8_t *out_available)" }
 ArtworkSource_CreateProvider = { at = 0x08138b84 }
 AlbumArtworkProvider_Create = { at = 0x08140030, c = "void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
 # Deletes the list artwork session at 0x089d3834.
@@ -65,6 +69,19 @@ bytes = 0x8ac
 # Vtable of the object given to ArtworkSession_Attach; only this slot is called.
 [offsets.ArtworkSessionListener]
 cover_loaded_method = 0x8
+
+# What ArtworkSession_GetImage fills when *out_available is set. Bitmap_SetFromArtworkSessionImage
+# builds a Bitmap with bounds {top, left, top + height, left + width}, pixels, row_bytes and format.
+[offsets.ArtworkSessionImage]
+pixels = 0x0
+height = 0x8
+width = 0xc
+row_bytes = 0x10
+left = 0x18
+top = 0x1c
+# uint16, the Surface pixel format.
+format = 0x24
+bytes = 0x28
 
 [constants]
 # The source kind (source +4) under which ArtworkSource_CreateProvider dispatches the selectors

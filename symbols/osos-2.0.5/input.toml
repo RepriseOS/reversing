@@ -92,6 +92,9 @@ InputWheel_ConsumeMotionAndExtra_entry = { at = 0x080d1a78, kind = "entry" }
 GlobalController_Action_slot = { at = 0x0899ffc4, kind = "slot" }
 
 [data]
+# The configuration word of GPIO port 14 (0x3cf00000 + 14 x 0x20); Gpio_ReadPin reads its data
+# word at +4.
+GPIO_PCON14 = { at = 0x3cf001c0, c = "volatile uint32_t GPIO_PCON14" }
 WindowManager = { at = 0x089d3944, c = "uint8_t WindowManager[]" }
 EventManager = { at = 0x089d38c0, c = "uint8_t EventManager[]" }
 WheelController = { at = 0x3c200000, c = "volatile uint32_t WheelController[]" }

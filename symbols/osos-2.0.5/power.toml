@@ -1,13 +1,20 @@
 # Sleep, state saving and disk power.
 
 [functions]
+# Answers 1 when PMU register 0x1a bit 0 is set (FUN_082b3194). FUN_082b3194 reads it only while
+# GPIO pin 0x59 reads; otherwise this compares an unwritten stack word. BatteryGauge_GetLevel
+# holds its level for up to six calls while this answers 1. Meaning of the bit unverified.
+Battery_IsPmuReg1aBit0Set = { at = 0x08047480, c = "int Battery_IsPmuReg1aBit0Set(void)" }
+# 0 without external power (FUN_080aa088) or while FUN_082b3094 answers 1 or 2; 3 when it
+# answers 4, 1 when it answers 6, else 0. Meaning of the values unverified.
+Power_GetChargeState = { at = 0x080498b8, c = "uint32_t Power_GetChargeState(void)" }
 PMU_SetBacklightEnabled = { at = 0x08363c70, c = "void PMU_SetBacklightEnabled(int enabled)" }
 PMU_ReadMemory = { at = 0x082dc2e8, c = "int PMU_ReadMemory(uint32_t offset, uint32_t count, void *buffer)" }
 PMU_WriteMemory = { at = 0x082dc5e4, c = "int PMU_WriteMemory(uint32_t offset, uint32_t count, const void *buffer)" }
-# Clamps level to 6..the maximum byte at 0x089d3514 and, when it differs from the cached byte at
-# 0x089d3515, stores it there and writes it to PMU register 0x28 over I2C.
+# Clamps level to 6..PMU_BacklightMaxLevel. When it differs from PMU_BacklightLevel it stores it
+# there and tail-calls PMU_WriteRegisters(0x28, 1, &PMU_BacklightLevel). Takes no lock.
 PMU_SetBacklightLevel = { at = 0x08363e78, c = "void PMU_SetBacklightLevel(uint32_t level)" }
-# Under the PMU lock writes (percent x the maximum level byte at 0x089d3514 + 99) / 100 through
+# Under the PMU lock writes (percent x PMU_BacklightMaxLevel + 99) / 100 through
 # PMU_SetBacklightLevel, then PMU_SetBacklightEnabled(percent), so 0 turns the backlight off.
 # Returns the I2C status of the enable write (0 on success). Reached through the thunk at
 # 0x080c8fac from FUN_08361c4c, the path of vtable +0x18 of the LcdDevice_Get device.
@@ -19,6 +26,17 @@ PMU_ReadRegisters = { at = 0x08363dec, c = "int PMU_ReadRegisters(uint8_t reg, u
 # Returns 0 on success, 0x60 on failure.
 I2C0_Write = { at = 0x083625b8, c = "int I2C0_Write(uint32_t address, uint32_t count, const uint8_t *bytes)" }
 I2C0_Read = { at = 0x08362384, c = "int I2C0_Read(uint32_t address, uint32_t count, uint8_t *bytes)" }
+# Kernel_LockResource_thunk(0x11) and Kernel_UnlockResource_thunk(0x11): the PMU lock. PMU_ReadRtc,
+# PMU_WriteRtc, PMU_ReadMemory, PMU_WriteMemory, PMU_SetBacklightPercent, PMU_ConfigureInterrupts,
+# HoldSwitch_ReadHardwareBit, Power_EnterLightSleep and Hibernate_Enter take it before I2C0_Lock and
+# drop it after I2C0_Unlock. Both return the kernel call's result through pop pc.
+PMU_Lock = { at = 0x0805f67c, c = "int PMU_Lock(void)" }
+PMU_Unlock = { at = 0x08059768, c = "int PMU_Unlock(void)" }
+# Kernel_LockResource_thunk(5) and Kernel_UnlockResource_thunk(5). Every I2C0_Write and I2C0_Read
+# caller holds it for the transfer: the PMU (0x73), AudioCodec_WriteRegister (0x4a) and the devices
+# at 0x39 and 0x1a.
+I2C0_Lock = { at = 0x0805f66c, c = "int I2C0_Lock(void)" }
+I2C0_Unlock = { at = 0x0805970c, c = "int I2C0_Unlock(void)" }
 # Under the PMU lock. Bank 0 is the clock at registers 0x59..0x5f, bank 1 the alarm at 0x60..0x66,
 # as seven BCD bytes {sec, min, hour, weekday, day, month, year}. A bank 1 write first stores 0xaa
 # in 0x66 and 7 in 0x63 and skips the weekday. A bank 0 write also skips the weekday.
@@ -81,9 +99,9 @@ PowerController_Get = { at = 0x0819aeec, c = "void *PowerController_Get(void)" }
 # a battery reading through the 15-entry threshold table of FUN_082b2f9c to 0..15 and answers it
 # as 0..256, 256 while the word at 0x089d2fcc is set, 257 when the read failed. GetLevel scales a
 # reading to 0..22, keeps the previous level for a failed read, limits a fall to one step per call
-# unless `allow_drop` is nonzero, holds the level for up to six calls while the check at
-# 0x08047480 answers 1 (unverified: charging), and answers 5 while the byte at 0x089d35b7 is set
-# (purpose unverified). Its state is the global at 0x089d8470 (+8 the level, +0xc the counter),
+# unless `allow_drop` is nonzero, holds the level for up to six calls while Battery_IsPmuReg1aBit0Set
+# answers 1 (unverified: charging), and answers 5 while BatteryGauge_LowOverride is set. Its state
+# is BatteryGauge_State (BatteryGauge_level, +0xc the counter),
 # not the `gauge` argument; the level starts at 23, no reading yet. Other callers are not traced.
 Battery_GetChargeFraction = { at = 0x08046624, c = "uint32_t Battery_GetChargeFraction(void)" }
 # raw x 2000 / 1023 + 2250: the battery voltage in mV for a Battery_ReadAdc value.
@@ -278,6 +296,9 @@ System_ReleaseVolumesForDiskMode = { at = 0x08059658, c = "void System_ReleaseVo
 App_SetDiskModeFlag = { at = 0x0810b69c, c = "void App_SetDiskModeFlag(void *app, int on)" }
 # Mailbox records to task 1 of kinds 3, 5 and 6 (see TaskMessage_PostBegin); purpose unverified.
 TaskMessage_PostKind3 = { at = 0x0803d000, c = "void TaskMessage_PostKind3(uint32_t client)" }
+# DiskHoldTask_Run forwards kind 4 as DiskPowerTask_Run command 2 (power down). PostKind4 does
+# not wait for PowerController_WaitAwake.
+TaskMessage_PostKind4 = { at = 0x0803d0cc, c = "void TaskMessage_PostKind4(void)" }
 TaskMessage_PostKind5 = { at = 0x0803cf18, c = "void TaskMessage_PostKind5(void)" }
 TaskMessage_PostKind6 = { at = 0x0803cf74, c = "void TaskMessage_PostKind6(void)" }
 # System_PrepareDiskMode's audio step and App_ExitDiskMode's counterpart (flag at 0x089d3888 +2);
@@ -478,6 +499,9 @@ Gpio_ReadPin = { at = 0x08362100, c = "int Gpio_ReadPin(uint32_t pin, uint32_t *
 GpioInterrupt_Install = { at = 0x080404c4, c = "int GpioInterrupt_Install(uint32_t pin, uint32_t a, uint32_t b, void (*handler)(void *), void *argument, void *semaphore)" }
 
 [sites]
+ATA_DriverTable_ReadSectors_slot = { at = 0x089d3148, kind = "slot" }
+ATA_DriverTable_WriteSectors_slot = { at = 0x089d314c, kind = "slot" }
+MusicLoadingTask_Run_LoadDatabases_call = { at = 0x081aec20, kind = "call", in = "MusicLoadingTask_Run+0x1c", to = "Library_LoadDatabases" }
 # The tail branch of the frameless ScsiDiskMedia_HandlePowerEvent; lr belongs to its caller.
 ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch = { at = 0x08130c0c, kind = "branch", in = "ScsiDiskMedia_HandlePowerEvent+0x24", to = "Disk_InitAndOpen" }
 System_PrepareDiskMode_ReleaseVolumes_call = { at = 0x0805e188, kind = "call", in = "System_PrepareDiskMode+0x254", to = "System_ReleaseVolumesForDiskMode" }
@@ -511,8 +535,24 @@ SystemUI_HandleHoldChange_call = { at = 0x0810af14, kind = "call", in = "SystemU
 SystemUI_HandleEvent_TimerStart_call = { at = 0x0810c25c, kind = "call", in = "SystemUI_HandleEvent+0xfc", to = "Timer_Start" }
 MusicLoadingTask_Run_slot = { at = 0x0899417c, kind = "slot" }
 DiskModeExit_PopToMainScreen_call = { at = 0x0810b65c, kind = "call", in = "App_ExitDiskMode+0x7c", to = "Navigator_PopToMainScreen" }
+# mov r0,#0x73: the I2C address (PMU_I2CWriteAddress >> 1). PMU_ReadRegisters has a second one for
+# I2C0_Read at +0x34.
+PMU_ReadRegisters_Address_word = { at = 0x08363dfc, kind = "word", in = "PMU_ReadRegisters+0x10" }
+PMU_WriteRegisters_Address_word = { at = 0x08363f88, kind = "word", in = "PMU_WriteRegisters+0x30" }
+# cmp r0,#6: the lowest level PMU_SetBacklightLevel writes. The movcc r0,#6 at +0xc applies it.
+PMU_SetBacklightLevel_MinLevel_word = { at = 0x08363e7c, kind = "word", in = "PMU_SetBacklightLevel+0x4" }
+# PMU_SetBacklightLevel's pointers to PMU_BacklightMaxLevel and PMU_BacklightLevel.
+PMU_BacklightMaxLevel_literal = { at = 0x08363eb0, kind = "literal" }
+PMU_BacklightLevel_literal = { at = 0x08363eb4, kind = "literal" }
 
 [data]
+BatteryGauge_State = { at = 0x089d8470, c = "uint8_t BatteryGauge_State[]" }
+# Byte +0x27 of the flag block at 0x089d3590. FUN_081c9fcc sets it when
+# iPod_Control\Device\_battery_always_low exists. BatteryGauge_GetLevel answers 5 while it is set.
+BatteryGauge_LowOverride = { at = 0x089d35b7, c = "uint8_t BatteryGauge_LowOverride" }
+# DiskHoldTask_Run's words: +0 a pending client id it marks held (no end) and clears; +4 1 while
+# any of the 61 client hold bytes at 0x08a1a5a8 is set, else 0.
+DiskHoldTask_status = { at = 0x089d2bc4, c = "volatile uint32_t DiskHoldTask_status[2]" }
 DiskReader_instance = { at = 0x08a12650, c = "void *DiskReader_instance" }
 # Pointer to the counted lock {resource handle, 0, hold count} (0xc heap bytes) that
 # DiskDevice_Get allocates on first use and passes to every unit as DiskDevice_lock.
@@ -547,6 +587,11 @@ PowerController_Instance = { at = 0x089d4e18, c = "void *PowerController_Instanc
 # for state 0x24, so entry n is the handler of state n up to 0x23 and of state n + 1 after.
 PowerController_Transitions = { at = 0x083ed4ec, c = "const uint32_t PowerController_Transitions[]" }
 PowerController_StateHandlers = { at = 0x083ed3bc, c = "const uint32_t PowerController_StateHandlers[]" }
+# The highest level PMU_SetBacklightLevel writes and the 100 % level of PMU_SetBacklightPercent;
+# 0x2e in the image. Ghidra shows only reads.
+PMU_BacklightMaxLevel = { at = 0x089d3514, c = "uint8_t PMU_BacklightMaxLevel" }
+# The level last written to PMU register 0x28; PMU_SetBacklightLevel skips the write when it matches.
+PMU_BacklightLevel = { at = 0x089d3515, c = "uint8_t PMU_BacklightLevel" }
 
 # current_item is the App's copy of the player's current MediaItem and current_index the player
 # index it was taken at; App_SyncCurrentItem keeps both.
@@ -728,3 +773,6 @@ boost = 0xc
 # Set from AudioOutputQueue_Read.
 queue_level = 0x10
 governor_level = 0x14
+
+[offsets.BatteryGauge]
+level = 0x8

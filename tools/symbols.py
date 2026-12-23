@@ -35,6 +35,7 @@ from struct import unpack_from
 ROOT = Path(__file__).resolve().parents[1]
 ANALYSIS = ROOT / "ghidra/analysis/2.0.5/osos"
 
+SITE_KINDS = ("branch", "call", "entry", "label", "literal", "slot", "word")
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 STRUCT = re.compile(r"\bstruct\s+([A-Za-z_][A-Za-z0-9_]*)")
 SPDX = "/* SPDX-License-Identifier: GPL-3.0-only */"
@@ -85,6 +86,8 @@ def load(path):
         for name, entry in data[table].items():
             if not IDENT.match(name):
                 raise SystemExit(f"{name}: not a C identifier")
+            if table == "sites" and entry.get("kind") not in SITE_KINDS:
+                raise SystemExit(f"{name}: missing or unknown site kind")
             if "at" not in entry:
                 raise SystemExit(f"{name}: missing address")
     return data

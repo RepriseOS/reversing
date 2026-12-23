@@ -1,6 +1,13 @@
 # Views: text, bitmaps, option bars, keyboards, calendars and descriptors.
 
 [functions]
+View_IsVisible = { at = 0x082990d8, c = "int View_IsVisible(void *view)" }
+CompositeView_FitChildren = { at = 0x0814d634, c = "void CompositeView_FitChildren(void *view)" }
+CompositeView_DrawClipped = { at = 0x0814da34, c = "void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
+# View_refresh_method of TPowerStatusView. Runs FUN_08193b14 (updates every view in
+# PowerStatusView_Instances) while View_flags & 0x1800 is 0x800 or the word at 0x08a12544 is 0.
+# It then tail-calls View_InvalidateBounds.
+PowerStatusView_Refresh = { at = 0x08193be4, c = "void PowerStatusView_Refresh(void *view)" }
 View_InitOptionsFromDescriptor = { at = 0x0829b090, c = "void View_InitOptionsFromDescriptor(const void *descriptor, void *options)" }
 View_ResolveBounds = { at = 0x08264f9c, c = "void View_ResolveBounds(void *view, int32_t *bounds)" }
 # Turns a descriptor edge {offset, reference view id, AnchorMode_* byte} into the runtime triple
@@ -17,7 +24,8 @@ View_SetEdgeConstraints = { at = 0x082641dc, c = "void View_SetEdgeConstraints(v
 View_UpdatePendingBounds = { at = 0x08263f98, c = "void View_UpdatePendingBounds(void *view)" }
 # The base View_set_bounds_method. Stores rect in View_bounds when it differs or
 # ViewFlags_SizeToContent is set, runs View_CenterInParent for ViewFlags_CenterInParent and ends in
-# vtable +0x60.
+# vtable +0x60. With invalidate set, View_InvalidateRect over a rect 0x08262d64 builds from the old
+# bounds and rect runs only when View_bounds then differs from rect (compare at +0x74).
 View_SetBounds = { at = 0x08265b30, c = "void View_SetBounds(void *view, const int32_t *rect, int invalidate)" }
 # With ViewFlags_CenterInParent: a left edge with reference 0 whose mode has bit 6 moves the view
 # to the horizontal centre of the parent's View_bounds, a top edge with it to the vertical centre.
@@ -240,14 +248,25 @@ GeniusSliderView_Draw = { at = 0x08196d2c, c = "void GeniusSliderView_Draw(void 
 GeniusSliderView_DrawLabel = { at = 0x08196dd4, c = "void GeniusSliderView_DrawLabel(void *view, void *context, const int32_t *rect)" }
 
 [data]
+PowerStatusView_vtable = { at = 0x08992924, c = "void *const PowerStatusView_vtable[]" }
+PowerStatusView_Instances = { at = 0x08aeda7c, c = "uint8_t PowerStatusView_Instances[]" }
 View_vtable = { at = 0x089ad8ec, c = "void *const View_vtable[]" }
 BitmapView_vtable = { at = 0x08988900, c = "void *const BitmapView_vtable[]" }
 TemplateView_vtable = { at = 0x08997824, c = "void *const TemplateView_vtable[]" }
 TextView_vtable = { at = 0x089af07c, c = "void *const TextView_vtable[]" }
 SelectedRowTextView_vtable = { at = 0x08993504, c = "void *const SelectedRowTextView_vtable[]" }
 GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_vtable[]" }
+# Installed by OptionBarView_Construct; + View_draw_method holds OptionBarView_Draw. Construct
+# stores the vtable + 0x128 at view + 0xa4.
+OptionBarView_vtable = { at = 0x089979c4, c = "void *const OptionBarView_vtable[]" }
 
 [sites]
+# PowerStatusView_vtable + View_draw_clipped_method; holds CompositeView_DrawClipped.
+PowerStatusView_DrawClipped_slot = { at = 0x08992994, kind = "slot" }
+# PowerStatusView_vtable + View_fit_children_method; holds CompositeView_FitChildren.
+PowerStatusView_FitChildren_slot = { at = 0x089929a8, kind = "slot" }
+# PowerStatusView_vtable + View_refresh_method.
+PowerStatusView_Refresh_slot = { at = 0x089929f8, kind = "slot" }
 TextView_DrawColor_call = { at = 0x082872a8, kind = "call", in = "TextView_DrawTextWithColor+0x90", to = "GraphicsContext_SetColor" }
 View_BackgroundFill_call = { at = 0x082636b4, kind = "call", in = "View_DrawBackgroundAndBorder+0x184", to = "GraphicsContext_FillRect" }
 MarqueeTextView_DrawColor_call = { at = 0x081a8f0c, kind = "call", in = "MarqueeTextView_Draw+0x144", to = "GraphicsContext_SetColor" }
@@ -279,9 +298,13 @@ CalendarView_DrawColor_call = { at = 0x081365e4, kind = "call", in = "CalendarVi
 GeniusSliderView_DrawColor_call = { at = 0x08196e24, kind = "call", in = "GeniusSliderView_DrawLabel+0x50", to = "GraphicsContext_SetColor" }
 
 [offsets.View]
+fit_children_method = 0x84
 # The containing view, set when the view attaches to its parent.
 parent = 0x34
 model = 0x38
+# The resource type of View_property. BitmapView_LoadBitmap loads View_property from View_model as
+# a Resource_BMap or Resource_Draw resource by this type.
+property_type = 0x40
 property = 0x44
 refresh_method = 0xd4
 destroy_method = 0x4
@@ -396,6 +419,13 @@ style = 0x121
 selected = 0x124
 label_color = 0x1cc
 selected_label_color = 0x1d0
+# The view's GraphicsContext (GraphicsContext_ConstructDefault in OptionBarView_Construct).
+# OptionBarView_Draw binds it and measures and draws the labels in it.
+context = 0xd8
+# uint8. When set, OptionBarView_Draw ends with 0x082892e0(view + 0xa4), which removes view + 0xa4
+# from the clients that 0x08289048 calls on every UI_RunMessageLoop pass. No direct store was
+# found; meaning unverified.
+remove_tick_client = 0x1ac
 
 [offsets.CalendarView]
 header_color = 0x104

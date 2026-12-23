@@ -463,6 +463,10 @@ MeCCAPlayer_state = { at = 0x089d3888, c = "uint8_t MeCCAPlayer_state[]" }
 StreamCache_wake_semaphore = { at = 0x08a123d0, c = "void *StreamCache_wake_semaphore" }
 
 [sites]
+# Target word of the IRAM thunk 0x22003798 (ldr pc), StreamController_Get;
+# MeCCADecoder_DecodeFrame, Audio_StartStream, Audio_RepositionDecoder and MeCCADecoder_Close
+# call the thunk.
+StreamController_GetIramThunk_literal = { at = 0x2200379c, kind = "literal" }
 # MediaStream_vtable + MediaStream_seek_method.
 MediaStream_Seek_slot = { at = 0x08996c00, kind = "slot" }
 # The one MediaParserFactory_Create call that runs on this model.

@@ -1,6 +1,7 @@
 # C++ and native strings, string caches.
 
 [functions]
+String_ConvertCountedUtf16 = { at = 0x0803be14, c = "uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes)" }
 CppString_Init = { at = 0x083cf82c, c = "void *CppString_Init(void *string, const char *text)" }
 CppString_InitBytes = { at = 0x083cf87c, c = "void *CppString_InitBytes(void *string, const void *data, uint32_t bytes, void *allocator)" }
 CppString_Destroy = { at = 0x083cf7d4, c = "void CppString_Destroy(void *string)" }

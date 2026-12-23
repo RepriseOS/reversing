@@ -71,6 +71,32 @@ NowPlaying_HandleNextTrack = { at = 0x0820dae8, c = "int NowPlaying_HandleNextTr
 # the conditions in NowPlaying_HandleNextTrack, else item interface +0xc4 with mode 3); otherwise,
 # or without an item, it calls item interface +0xc4 with mode 3. Then it frees the copy.
 NowPlaying_HandlePreviousTrack = { at = 0x0820db7c, c = "int NowPlaying_HandlePreviousTrack(void *controller)" }
+# Stops the EventTimer at controller +0xb8, sets its period to 4000 ms and starts it again.
+# NowPlaying_HandleNextTrack, NowPlaying_HandlePreviousTrack, NowPlaying_HandleWheelShuffleSlider
+# and about 20 other Now Playing handlers call it. What its expiry does is unverified.
+NowPlaying_RestartTimer = { at = 0x0820d7f0, c = "void NowPlaying_RestartTimer(void *controller)" }
+# HandleWheelShuffleSlider. Runs NowPlaying_RestartTimer, then sets controller byte +0xd9 when the
+# Interface_OptionBar of ShuffleSlider_Option_View (SelectionModel_FindView) selects another index
+# than controller +0xdc. Returns 1.
+NowPlaying_HandleWheelShuffleSlider = { at = 0x08215404, c = "int NowPlaying_HandleWheelShuffleSlider(void *controller)" }
+# HandleSelectShuffleSlider. Runs NowPlaying_CommitShuffleSlider; on nonzero it calls
+# MusicNowPlayingScreenController_show_default_layout_method. On 0 it stops the +0xb8 timer and
+# emits GotoChapterArtLayout when the current item has chapters (MediaItem_GetChapterCount) and
+# 0x0829aeac and 0x08299d2c answer nonzero. Otherwise it takes the GotoExtraInfoLayout path
+# (0x08214610) when 0x081ef374 answers nonzero, else show_default_layout_method. Returns 1.
+NowPlaying_HandleSelectShuffleSlider = { at = 0x082154cc, c = "int NowPlaying_HandleSelectShuffleSlider(void *controller)" }
+# Sets controller +0xdc to -1 and returns 0 while byte +0xd9 is clear. Otherwise clears it and
+# returns 1. With ShuffleSlider_Option_View present it maps the bar's index 0, 1, 2 to
+# Preference_ShuffleOff, Preference_ShuffleSongs, Preference_ShuffleAlbums. When that differs from
+# the mode item interface +0x48 answers, it stores it with
+# ResourceService_SetResource(PreferencesService_Get(), 'prID', Preference_Shuffle) and sets the
+# mode through item interface +0x44 and +0x54. Callers: NowPlaying_HandleSelectShuffleSlider and
+# the vtable +0x134 handler 0x08215028.
+NowPlaying_CommitShuffleSlider = { at = 0x0821484c, c = "int NowPlaying_CommitShuffleSlider(void *controller)" }
+# MusicNowPlayingScreenController_show_default_layout_method. Emits GotoDefaultLayout, or
+# GotoDefaultSubtitlesLayout, GotoDefaultVideoLayout or GotoStatusBarVideoLayout depending on
+# controller bytes +0xe5 and +0xe4 and the current item.
+MusicNowPlaying_ShowDefaultLayout = { at = 0x08214c44, c = "void MusicNowPlaying_ShowDefaultLayout(void *controller)" }
 # GLAlbumArtView_vtable + View_draw_method.
 GLAlbumArtView_Draw = { at = 0x08163efc, c = "void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 # The view's Resource_Draw image from its model (View_model, View_property).
@@ -186,6 +212,10 @@ MediaArtworkShowcaseAlbumsPerBlock = { at = 0x083ecfb0, c = "const int32_t Media
 MediaArtworkShowcaseAlbumLimit = { at = 0x083ecfc0, c = "const int32_t MediaArtworkShowcaseAlbumLimit[4]" }
 
 [sites]
+MusicNowPlaying_AfterScrub_call = { at = 0x08213dbc, kind = "call" }
+MusicNowPlaying_SkipSlider_call = { at = 0x082141b0, kind = "call" }
+MusicNowPlaying_SliderReady_call = { at = 0x082142cc, kind = "call" }
+OptionBarView_DrawClipped_slot = { at = 0x08997a34, kind = "slot" }
 # ProgressBar_vtable and ProgressBarStyle8_vtable + View_draw_method.
 ProgressBar_Draw_slot = { at = 0x0899a450, kind = "slot" }
 ProgressBarStyle8_Draw_slot = { at = 0x0899abf8, kind = "slot" }
@@ -272,6 +302,9 @@ renderer = 0x128
 [offsets.MusicNowPlayingScreenController]
 screen_definition = 0xec
 layout = 0x11c
+# MusicNowPlaying_ShowDefaultLayout in the vtables at 0x0899bd3c and 0x089a2cec (those of
+# NowPlaying_Action_slot and NowPlaying_SecondaryAction_slot); a bare return in 0x0899b3ec.
+show_default_layout_method = 0x138
 
 # MediaArtworkProvider: windows holds four MediaArtworkShowcaseWindow records and showcases four
 # MediaArtworkShowcase records, both MediaArtworkShowcase_bytes apart; showcase_blocks is the total
@@ -345,6 +378,19 @@ NowPlaying_White_Shuffle_ImageView = 0x0dad08c9
 NowPlaying_Classic_Shuffle_Image = 0x0dad0868
 NowPlaying_Classic_Repeat_Image = 0x0dad0869
 NowPlaying_Classic_Repeat_Once_Image = 0x0dad086a
+# The Shuffle slider template. Its View holds ShuffleSlider_Option_View, an 'opbr' on SORC 0x4fd
+# (NowPlaying_ShuffleOff_String, NowPlaying_ShuffleSongs_String, NowPlaying_ShuffleAlbums_String),
+# and ShuffleSlider_Icon_View, an image view on SORC 0x4fe (NowPlaying_Large_Shuffle_Image). SSin
+# 0x11e instances it with NowPlaying_ShuffleSelector_Template_Default.
+NowPlaying_ShuffleSelector_Template = 0x0dad0900
+NowPlaying_ShuffleSelector_Template_Default = 0x0dad0903
+ShuffleSlider_Option_View = 0x0dad0901
+ShuffleSlider_Icon_View = 0x0dad0902
+NowPlaying_ShuffleOff_String = 0x0dad0852
+NowPlaying_ShuffleSongs_String = 0x0dad0853
+NowPlaying_ShuffleAlbums_String = 0x0dad0854
+# 25 x 19.
+NowPlaying_Large_Shuffle_Image = 0x0dad087f
 NowPlaying_Idle_Template = 0x0dad0925
 NowPlaying_ChapterArt_BackgroundImage_View = 0x0dad092d
 CoverFlow_Backside_AlbumTitle_Text = 0x0dad05e6

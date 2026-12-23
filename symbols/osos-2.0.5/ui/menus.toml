@@ -182,6 +182,8 @@ TextMenuRow_vtable = { at = 0x0899b904, c = "void *const TextMenuRow_vtable[]" }
 MenuListModel_vtable = { at = 0x08992c70, c = "void *const MenuListModel_vtable[]" }
 
 [sites]
+Movies_SecondaryContextMenu_slot = { at = 0x089a7b14, kind = "slot" }
+TVEpisodes_SecondaryContextMenu_slot = { at = 0x089aa080, kind = "slot" }
 # TPhotosMenuCntlr's two ScreenController_action_method slots hold PhotosMenu_DispatchAction.
 # Photos_Action_slot is PhotosMenuScreenController_vtable +0x114, installed by
 # PhotosMenuController_CreateScreen on the controller of every PhotosMenu_Screen push.

@@ -9,6 +9,9 @@ runtime_file_offset = 0x0000b798
 native_heap_base = 0x08b3b1b0
 
 [constants]
+# End of the 0xaf98 bytes the startup code copies to IRAM_BASE (code and initialised data such as
+# DMA_ChannelEvents and CpuSpeed_state). Startup zeroes the 0x57dc bytes from here.
+IRAM_IMAGE_END = 0x2200af98
 DRAM_BASE = 0x08000000
 DRAM_END = 0x0c000000
 DRAM_UNCACHED_ALIAS = 0x80000000

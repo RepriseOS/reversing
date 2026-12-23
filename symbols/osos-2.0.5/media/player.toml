@@ -29,6 +29,12 @@ MediaPlayer_GetItemInterface = { at = 0x0824ff20, c = "void *MediaPlayer_GetItem
 MediaPlayer_GetInstance = { at = 0x08172824, c = "void *MediaPlayer_GetInstance(void)" }
 MediaPlayer_ClearPreparedTrack = { at = 0x0817190c, c = "int MediaPlayer_ClearPreparedTrack(void *player)" }
 MediaPlayer_RebuildArtwork = { at = 0x08170238, c = "int MediaPlayer_RebuildArtwork(void *player)" }
+# MediaPlayer_vtable + MediaPlayer_current_artwork_method. Under MediaPlayer_mutex, when
+# MediaListView_IsValid(player + MediaPlayer_playback_view), calls ArtworkSession_GetImage(player +
+# MediaPlayer_artwork_session, out_image, MediaPlayer_current_index, out_available, format);
+# otherwise it writes neither output. Every exit returns through pop pc. NowPlayingModel_GetProperty
+# calls it with format -1 (blx at +0x694).
+MediaPlayer_GetCurrentArtwork = { at = 0x0816fe20, c = "void MediaPlayer_GetCurrentArtwork(void *player, void *out_image, uint8_t *out_available, int format)" }
 MediaPlayer_GetCurrentItem = { at = 0x0816f790, c = "int MediaPlayer_GetCurrentItem(void *player, struct MediaItem *item)" }
 MediaPlayer_GetItemAtIndex = { at = 0x0816ec38, c = "int MediaPlayer_GetItemAtIndex(void *player, uint32_t index, struct MediaItem *item)" }
 # Compares the item at index (MediaPlayer_item_at_index_method) with the items of
@@ -354,6 +360,7 @@ remove_entry_method = 0x130
 rebuild_from_browser_method = 0x134
 current_index_method = 0x158
 current_item_method = 0x15c
+current_artwork_method = 0x148
 item_at_index_method = 0x170
 stop_method = 0xec
 apply_eq_settings_id_method = 0xa0
