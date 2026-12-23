@@ -75,6 +75,38 @@ USBDeviceTask_SetState = { at = 0x0813e524, c = "int USBDeviceTask_SetState(void
 USBDeviceTask_Start = { at = 0x0813e590, c = "int USBDeviceTask_Start(void *task)" }
 # USBDeviceTask_vtable + USBDeviceTask_stop_method: USB_RequestStop on USBDeviceTask_usb. Returns 1.
 USBDeviceTask_RequestStop = { at = 0x0813e578, c = "int USBDeviceTask_RequestStop(void *task)" }
+# The audio streaming interface (USBDevice_interfaces index 2). USBAudioStream_vtable +
+# USBAudioStream_activate_method: raises the task's priority to 3, configures endpoint 0x81 as
+# isochronous with 0xc0-byte packets and stores the speed in USBAudioState_high_speed. Returns 1, or
+# 0 when USB_ConfigureEndpoint returns -1.
+USBAudioStream_Activate = { at = 0x080fa508, c = "int USBAudioStream_Activate(void *stream, uint32_t high_speed)" }
+# USBAudioStream_vtable + USBAudioStream_set_interface_method. SET_INTERFACE (setup byte 1 = 0x0b)
+# with alternate setting 1 calls USBAudioStream_Start, with 0 USBAudioStream_Stop, and stores the
+# setting at stream +4. 1 when it handled the request, else 0.
+USBAudioStream_HandleSetInterface = { at = 0x080fa308, c = "int USBAudioStream_HandleSetInterface(void *stream, const uint8_t *setup)" }
+# USBAudioStream_vtable + USBAudioStream_control_write_method. SET_CUR of the sampling frequency
+# (bRequest 1, control 1, 3 bytes from stream +0x18): stores 8000, 11025, 12000, 16000, 22050, 24000,
+# 32000, 44100 or 48000 in USBAudioState_host_rate under USBAudioState_lock, clears
+# USBAudioState_remainder and ends the transfer on endpoint 0x81. -1 for another request or rate,
+# else 0.
+USBAudioStream_HandleControlWrite = { at = 0x080fa414, c = "int USBAudioStream_HandleControlWrite(void *stream, const uint8_t *setup, uint32_t length)" }
+# While USBAudioState_streaming is 0: enables endpoint 0x81, sets it and posts
+# USBAudioState_semaphore. Returns 1.
+USBAudioStream_Start = { at = 0x080fa144, c = "int USBAudioStream_Start(void)" }
+# While USBAudioState_streaming is set: clears IAPDigitalAudioState +0x20, +0x24 and +0x28 through
+# the digital audio singleton at 0x08a125c4 (method +0x44), clears it and releases endpoint 0x81.
+# Returns 1.
+USBAudioStream_Stop = { at = 0x080fa100, c = "int USBAudioStream_Stop(void)" }
+# Fills five isochronous packets from USBAudioState_host_rate (4 bytes a frame, the remainder carried
+# in USBAudioState_remainder) and queues them on endpoint 0x81. Playback PCM from
+# USBAudio_PcmCallback(frames, &buffer) goes in while IAPDigitalAudioState_active is set with the
+# 32000, 44100 and 48000 bits, IAPDigitalAudioState_sample_rate equals host_rate, the callback is
+# set and the byte at 0x089d35ad is 0. Other packets point to the 0x180-byte buffer at 0x08ae0a98
+# +4.
+USBAudioStream_FillPackets = { at = 0x080f9ec0, c = "void USBAudioStream_FillPackets(void *packets)" }
+# The task Apple's task table names "USBAudioTask". Waits on USBAudioState_semaphore, then fills and
+# sends packets, two sets in turn, while USBAudioState_streaming is set.
+USBAudioTask_Run = { at = 0x080fa060, c = "void USBAudioTask_Run(void)" }
 # The task Apple's task table names "USBRoleManager". Sets USBRoleManager_instance to a manager on its
 # stack, registers the idle client (role 0) and the USBDeviceTask (role 1), and enters and leaves
 # role 1 as the cable comes and goes.
@@ -160,6 +192,12 @@ USBHID_vtable = { at = 0x08996b20, c = "void *const USBHID_vtable[]" }
 # The interface at USBHID_transport through which the iAP stack sends and resumes; its entries adjust
 # `this` by -8 and branch to USBHID_SendFramedBytes and USBHID_ResumeReceive.
 USBHIDTransport_vtable = { at = 0x08996b64, c = "void *const USBHIDTransport_vtable[]" }
+# The audio streaming interface's state.
+USBAudioState = { at = 0x089d8bac, c = "uint8_t USBAudioState[]" }
+USBAudioStream_vtable = { at = 0x089886e8, c = "void *const USBAudioStream_vtable[]" }
+# The dock-route output device's fill callback: slot +8 of its vtable (0x08996d9c) stores it.
+# USBAudioStream_FillPackets calls it with (frames, &buffer). The return type is unverified.
+USBAudio_PcmCallback = { at = 0x08a123b0, c = "void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer)" }
 # Points to the manager USBRoleManager_Run keeps on its stack. Role 1 is the USBDeviceTask. Role 0 is a
 # USBRoleClient whose methods only set its phase. No client registers role 2.
 USBRoleManager_instance = { at = 0x089d2f08, c = "void *USBRoleManager_instance" }
@@ -288,3 +326,22 @@ lock = 0x10
 phase = 0x4
 role = 0x5
 role_method = 0x8
+
+[offsets.USBAudioState]
+high_speed = 0x0
+# 1 from USBAudioStream_Start (alternate setting 1) until USBAudioStream_Stop (alternate setting 0,
+# the deactivate method or the destructor). It records the host's selection, not packets taken.
+streaming = 0x1
+usb = 0x4
+semaphore = 0x8
+lock = 0xc
+# The rate the host set with SET_CUR, in Hz. 44100 until a SET_CUR, and kept after Stop.
+host_rate = 0x10
+# The frame remainder USBAudioStream_FillPackets carries between packets.
+remainder = 0x14
+
+[offsets.USBAudioStream]
+activate_method = 0x18
+deactivate_method = 0x1c
+set_interface_method = 0x24
+control_write_method = 0x2c

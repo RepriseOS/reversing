@@ -2304,6 +2304,13 @@ void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by
 void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward);
 void UI_StartPendingAnimations(void *manager);
 void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key);
+int USBAudioStream_Activate(void *stream, uint32_t high_speed);
+void USBAudioStream_FillPackets(void *packets);
+int USBAudioStream_HandleControlWrite(void *stream, const uint8_t *setup, uint32_t length);
+int USBAudioStream_HandleSetInterface(void *stream, const uint8_t *setup);
+int USBAudioStream_Start(void);
+int USBAudioStream_Stop(void);
+void USBAudioTask_Run(void);
 int USBController_IsSessionValid(void *controller);
 void USBController_Shutdown(void *controller);
 void *USBDeviceTask_Create(void *task);
@@ -2891,6 +2898,9 @@ extern const uint8_t UIKeyNames_Remote[];
 extern const uint8_t UIKeyNames_Video[];
 extern const uint32_t UIMessageHandlers[][3];
 extern uint8_t UI_SlideEaseExponent[];
+extern uint8_t USBAudioState[];
+extern void *const USBAudioStream_vtable[];
+extern void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer);
 extern uint8_t USBDeviceState[];
 extern void *const USBDeviceTask_vtable[];
 extern uint8_t USBEndpointSlots[];
@@ -5516,6 +5526,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_StartPendingAnimations 0x081788ac
 #define ADDR_UI_TransitionToLayout 0x0817518c
 #define ADDR_UIntPointerMap_GetOrInsert 0x083d25fc
+#define ADDR_USBAudioStream_Activate 0x080fa508
+#define ADDR_USBAudioStream_FillPackets 0x080f9ec0
+#define ADDR_USBAudioStream_HandleControlWrite 0x080fa414
+#define ADDR_USBAudioStream_HandleSetInterface 0x080fa308
+#define ADDR_USBAudioStream_Start 0x080fa144
+#define ADDR_USBAudioStream_Stop 0x080fa100
+#define ADDR_USBAudioTask_Run 0x080fa060
 #define ADDR_USBController_IsSessionValid 0x080fcb7c
 #define ADDR_USBController_Shutdown 0x080fd460
 #define ADDR_USBDeviceTask_Create 0x0813e644
@@ -6119,6 +6136,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UIKeyNames_Video 0x083e47f8
 #define ADDR_UIMessageHandlers 0x083e4980
 #define ADDR_UI_SlideEaseExponent 0x08a819c4
+#define ADDR_USBAudioState 0x089d8bac
+#define ADDR_USBAudioStream_vtable 0x089886e8
+#define ADDR_USBAudio_PcmCallback 0x08a123b0
 #define ADDR_USBDeviceState 0x089d8af4
 #define ADDR_USBDeviceTask_vtable 0x0898e264
 #define ADDR_USBEndpointSlots 0x089d8b1c
@@ -8828,6 +8848,17 @@ extern const uint8_t tt_driver_class[];
 #define UIKeyName_code 0x0
 #define UIKeyName_name 0x4
 #define UIKeyName_bytes 0x8
+#define USBAudioState_high_speed 0x0
+#define USBAudioState_streaming 0x1
+#define USBAudioState_usb 0x4
+#define USBAudioState_semaphore 0x8
+#define USBAudioState_lock 0xc
+#define USBAudioState_host_rate 0x10
+#define USBAudioState_remainder 0x14
+#define USBAudioStream_activate_method 0x18
+#define USBAudioStream_deactivate_method 0x1c
+#define USBAudioStream_set_interface_method 0x24
+#define USBAudioStream_control_write_method 0x2c
 #define USBDevice_controller 0x34
 #define USBDevice_interfaces 0x38
 #define USBDevice_hid 0x44
