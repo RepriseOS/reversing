@@ -10,12 +10,226 @@ USB_GetControlWriteBuffer = { at = 0x0828a8f8, c = "void *USB_GetControlWriteBuf
 USB_StartControlTransfer = { at = 0x0828a3b4, c = "void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length)" }
 USB_RunDeviceLoop = { at = 0x0828afd8 }
 USB_ContinueControlWrite = { at = 0x0828acd4 }
-USB_SelectConfigurationOrder = { at = 0x0828b668 }
+# Mode 0 exposes two configurations (USBDevice_configuration_count 2): mass storage first, then
+# audio control, audio streaming and HID. Any other mode exposes one configuration with the audio
+# and HID interfaces. A set DebugOptions_usb_swap_configs first turns mode 0 into 1 and any other
+# mode into 0. USBDeviceTask_Run passes USB_IsAccessoryMode. Returns 0.
+USB_SelectConfigurationOrder = { at = 0x0828b668, c = "int USB_SelectConfigurationOrder(void *usb, uint32_t mode)" }
+# Stores in DebugOptions_usb_swap_configs whether the file iPod_Control\Device\_usb_swap_configs
+# exists. The name is stored with each byte shifted left by one. Runs while
+# DebugOptions_enable_options is set.
+DebugOptions_ReadUsbSwapConfigs = { at = 0x081c9a0c, c = "void DebugOptions_ReadUsbSwapConfigs(void)" }
 USBDeviceTask_Run = { at = 0x0813e598 }
 USB_IsAccessoryMode = { at = 0x0813e560, c = "int USB_IsAccessoryMode(void)" }
 SCSI_AcquireMedium = { at = 0x080ed98c, c = "void SCSI_AcquireMedium(void *out_result, void *context, int set_sense)" }
+# USB_DispatchControlRead's handler for standard device requests: GET_STATUS (0), GET_DESCRIPTOR (6)
+# and GET_CONFIGURATION (8). Other requests return NULL with *inout_length untouched.
+USB_HandleStandardDeviceRead = { at = 0x08289bac, c = "void *USB_HandleStandardDeviceRead(void *usb, uint32_t *inout_length)" }
+# GET_DESCRIPTOR. Device (1) and device qualifier (6) come from USB_DeviceDescriptor and
+# USB_DeviceQualifierDescriptor with bNumConfigurations set from USBDevice_configuration_count. Strings:
+# index 0 the language list, 1 USBDevice_manufacturer_string, 2 USBDevice_product_string, 3 the serial
+# number, 4 an interface string; index 5 and above return no data. Configuration (2) and other-speed (7)
+# are built in USBDevice_descriptor_buffer from the interfaces of the selected order. Other types,
+# BOS (0x0f) included, set *inout_length to 0. Copies into USBDevice_descriptor_buffer and returns it.
+USB_HandleGetDescriptor = { at = 0x0828abf0, c = "void *USB_HandleGetDescriptor(void *usb, uint32_t *inout_length)" }
+# Sets USBDeviceState_stop_requested and wakes the controller's event wait while a session is valid
+# (USBController_IsSessionValid). USB_RunDeviceLoop then returns, and USBDeviceTask_Run shuts the
+# controller down (USBController_Shutdown) and waits for the next USBDeviceTask_Start. Returns 0.
+USB_RequestStop = { at = 0x0828b330, c = "int USB_RequestStop(void *usb)" }
+# Builds the device: endpoint 0, the interfaces (USBDevice_interfaces: mass storage, audio control,
+# audio streaming, HID) and the "iPod USB Interface" string. Stores usb in USBDeviceState_device.
+USB_InitDevice = { at = 0x0828b8e0, c = "void *USB_InitDevice(void *usb, void *mass_storage, void *controller)" }
+# Index 0..3 of `endpoint` (address with direction bit) in USBEndpointSlots, -1 when none matches.
+USB_FindEndpointSlot = { at = 0x08289a54, c = "int USB_FindEndpointSlot(void *usb, uint32_t endpoint)" }
+# Programs the controller for the slot of `endpoint`. type 1 marks the slot isochronous, 3 interrupt.
+# max_packet 0 picks 64 bytes at full speed and 512 at high speed. Stores the controller's transfer
+# size in USBEndpointSlot_max_transfer. Returns 0, -1 when no slot matches or the controller returns
+# 0, or the controller's negative error. unknown4 is not read. unknown5 goes to the controller
+# (meaning unverified).
+USB_ConfigureEndpoint = { at = 0x0828a1cc, c = "int USB_ConfigureEndpoint(void *usb, uint32_t endpoint, uint32_t type, uint32_t max_packet, uint32_t unknown4, uint32_t unknown5)" }
+# Activates `endpoint` in the controller and sets USBEndpointSlot_enabled.
+USB_EnableEndpoint = { at = 0x08289d28, c = "void USB_EnableEndpoint(void *usb, uint32_t endpoint)" }
+# Disables `endpoint`, aborts its transfer, clears the slot and wakes a waiter in USB_WaitTransfer.
+USB_ReleaseEndpoint = { at = 0x08289d90, c = "void USB_ReleaseEndpoint(void *usb, uint32_t endpoint)" }
+# Releases every enabled endpoint, then calls each interface's deactivate method for the current
+# configuration. Runs on USB reset, SET_ADDRESS, SET_CONFIGURATION, the end of USB_RunDeviceLoop, and
+# from FUN_0828b72c in the configured state. Does nothing while USBDevice_configuration is 0.
+USB_DeactivateConfiguration = { at = 0x0828b4a0, c = "void USB_DeactivateConfiguration(void *usb)" }
+# Sends `bytes` from `data` on an IN endpoint. Ignores OUT endpoints. See USB_SubmitTransfer.
+USB_SubmitInTransfer = { at = 0x0828b390, c = "int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait)" }
+# Splits the transfer into USBEndpointSlot_max_transfer pieces, submits each to the controller and,
+# unless no_wait is set, blocks in USB_WaitTransfer until it completes. -1 for endpoint 0, when the
+# endpoint is not enabled, or when bytes exceed max_transfer with no_wait set; else the controller's
+# or the slot's status. A piece shorter than max_transfer ends the transfer, and *out_sent receives
+# the bytes sent. With no_wait set, *out_sent receives the slot index and only the first piece is
+# submitted.
+USB_SubmitTransfer = { at = 0x08289dec, c = "int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait)" }
+# Waits on the slot's semaphore until it is no longer enabled and busy. Stores the residual byte count
+# and returns USBEndpointSlot_status. USB_RunDeviceLoop posts the semaphore when the transfer ends.
+USB_WaitTransfer = { at = 0x0828ab6c, c = "int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual)" }
+# 1 while the controller sees a valid B session (GOTGCTL bit 19) and bit 0 of the PHY register at
+# 0x3c400028 is set.
+USBController_IsSessionValid = { at = 0x080fcb7c, c = "int USBController_IsSessionValid(void *controller)" }
+# Sets DCTL to soft disconnect, waits up to 1 ms for the line state (HPRT bits 10-11), and powers the
+# controller and PHY down.
+USBController_Shutdown = { at = 0x080fd460, c = "void USBController_Shutdown(void *controller)" }
+# Initialises `task` as a USBRoleClient of role 1 with USBDeviceTask_vtable and state 1, and spawns the
+# "USBDeviceTask" process (priority 0x20, 4 KiB stack, 0x14-entry queue). Returns task.
+USBDeviceTask_Create = { at = 0x0813e644, c = "void *USBDeviceTask_Create(void *task)" }
+# Stores `state` in USBDeviceTask_state and posts USBDeviceTask_event. USBDeviceTask_Run runs the
+# device loop while the state is 3.
+USBDeviceTask_SetState = { at = 0x0813e524, c = "int USBDeviceTask_SetState(void *task, uint8_t state)" }
+# USBDeviceTask_vtable + USBDeviceTask_start_method: USBDeviceTask_SetState(task, 3).
+USBDeviceTask_Start = { at = 0x0813e590, c = "int USBDeviceTask_Start(void *task)" }
+# USBDeviceTask_vtable + USBDeviceTask_stop_method: USB_RequestStop on USBDeviceTask_usb. Returns 1.
+USBDeviceTask_RequestStop = { at = 0x0813e578, c = "int USBDeviceTask_RequestStop(void *task)" }
+# The audio streaming interface (USBDevice_interfaces index 2). USBAudioStream_vtable +
+# USBAudioStream_activate_method: raises the task's priority to 3, configures endpoint 0x81 as
+# isochronous with 0xc0-byte packets and stores the speed in USBAudioState_high_speed. Returns 1, or
+# 0 when USB_ConfigureEndpoint returns -1.
+USBAudioStream_Activate = { at = 0x080fa508, c = "int USBAudioStream_Activate(void *stream, uint32_t high_speed)" }
+# USBAudioStream_vtable + USBAudioStream_set_interface_method. SET_INTERFACE (setup byte 1 = 0x0b)
+# with alternate setting 1 calls USBAudioStream_Start, with 0 USBAudioStream_Stop, and stores the
+# setting at stream +4. 1 when it handled the request, else 0.
+USBAudioStream_HandleSetInterface = { at = 0x080fa308, c = "int USBAudioStream_HandleSetInterface(void *stream, const uint8_t *setup)" }
+# USBAudioStream_vtable + USBAudioStream_control_write_method. SET_CUR of the sampling frequency
+# (bRequest 1, control 1, 3 bytes from stream +0x18): stores 8000, 11025, 12000, 16000, 22050, 24000,
+# 32000, 44100 or 48000 in USBAudioState_host_rate under USBAudioState_lock, clears
+# USBAudioState_remainder and ends the transfer on endpoint 0x81. -1 for another request or rate,
+# else 0.
+USBAudioStream_HandleControlWrite = { at = 0x080fa414, c = "int USBAudioStream_HandleControlWrite(void *stream, const uint8_t *setup, uint32_t length)" }
+# While USBAudioState_streaming is 0: enables endpoint 0x81, sets it and posts
+# USBAudioState_semaphore. Returns 1.
+USBAudioStream_Start = { at = 0x080fa144, c = "int USBAudioStream_Start(void)" }
+# While USBAudioState_streaming is set: clears IAPDigitalAudioState +0x20, +0x24 and +0x28 through
+# the digital audio singleton at 0x08a125c4 (method +0x44), clears it and releases endpoint 0x81.
+# Returns 1.
+USBAudioStream_Stop = { at = 0x080fa100, c = "int USBAudioStream_Stop(void)" }
+# Fills five isochronous packets from USBAudioState_host_rate (4 bytes a frame, the remainder carried
+# in USBAudioState_remainder) and queues them on endpoint 0x81. Playback PCM from
+# USBAudio_PcmCallback(frames, &buffer) goes in while IAPDigitalAudioState_active is set with the
+# 32000, 44100 and 48000 bits, IAPDigitalAudioState_sample_rate equals host_rate, the callback is
+# set and the byte at 0x089d35ad is 0. Other packets point to the 0x180-byte buffer at 0x08ae0a98
+# +4.
+USBAudioStream_FillPackets = { at = 0x080f9ec0, c = "void USBAudioStream_FillPackets(void *packets)" }
+# The task Apple's task table names "USBAudioTask". Waits on USBAudioState_semaphore, then fills and
+# sends packets, two sets in turn, while USBAudioState_streaming is set.
+USBAudioTask_Run = { at = 0x080fa060, c = "void USBAudioTask_Run(void)" }
+# The task Apple's task table names "USBRoleManager". Sets USBRoleManager_instance to a manager on its
+# stack, registers the idle client (role 0) and the USBDeviceTask (role 1), and enters and leaves
+# role 1 as the cable comes and goes.
+USBRoleManager_Run = { at = 0x08060b60 }
+# The manager in USBRoleManager_instance once USBRoleManager_Run has set it up; waits in
+# Scheduler_YieldOrDelay(2) steps until then.
+USBRoleManager_Get = { at = 0x0804afd4, c = "void *USBRoleManager_Get(void)" }
+# Role 0 and a heap array of three empty client slots.
+USBRoleManager_Init = { at = 0x08156b90, c = "void *USBRoleManager_Init(void *manager)" }
+# Calls method +0x10 of client and puts it in the slot of the role USBRoleClient_role_method returns. 0
+# on success, 1 for a NULL client, 4 when method +0x10 returns 0, 7 for a role above 2.
+USBRoleManager_Register = { at = 0x08156b5c, c = "int USBRoleManager_Register(void *manager, void *client)" }
+# From role 0 to `role`: methods +0x24 and +0x28 of the role 0 client, then +0x14 and +0x18 of the
+# `role` client, stopping at the first that returns 0. 0 when the manager is in `role` afterwards, 1
+# for an empty slot, 2 when another role is active, 4 when a method returns 0, 6 when `role` has no
+# client.
+USBRoleManager_Enter = { at = 0x08156920, c = "int USBRoleManager_Enter(void *manager, uint32_t role)" }
+# From `role` back to role 0: methods +0x24 and +0x28 of the `role` client, then +0x14 and +0x18 of
+# the role 0 client, stopping at the first that returns 0. 0 when the manager is in role 0 afterwards
+# (also when it already was), 1 for role 0 or an empty slot, 3 when another role is active, 4 when a
+# method returns 0.
+USBRoleManager_Leave = { at = 0x081568ec, c = "int USBRoleManager_Leave(void *manager, uint32_t role)" }
+USBRoleManager_GetRole = { at = 0x081569bc, c = "uint8_t USBRoleManager_GetRole(void *manager)" }
+# Sets USBRoleClient_vtable, phase 0 and `role`.
+USBRoleClient_Init = { at = 0x0826e378, c = "void *USBRoleClient_Init(void *client, uint8_t role)" }
+# USBDeviceTask_vtable + USBDeviceTask_powered_method. 1 while USBDevice_device_state is 2 (powered,
+# before the host's first bus reset) and the session is valid.
+USBDeviceTask_IsPowered = { at = 0x0813e558, c = "int USBDeviceTask_IsPowered(void *task)" }
+# Fills the HID object: USBHID_vtable, USBHIDTransport_vtable at USBHID_transport, the report map,
+# locks and the receive state. Returns hid.
+USBHID_Init = { at = 0x081d7cbc, c = "void *USBHID_Init(void *hid)" }
+# USBHID_vtable + USBHID_activate_method. Selects the report map for the speed, allocates the IN and OUT
+# report buffers (largest report + 1), configures endpoint 0x83 as interrupt, tells the listener
+# (method +8, argument 1), enables the endpoint and sets USBHID_active. Returns 1, or 0 when no
+# listener can be made, a buffer fails or USB_ConfigureEndpoint returns -1.
+USBHID_Activate = { at = 0x081d79dc, c = "int USBHID_Activate(void *hid, uint32_t high_speed)" }
+# USBHID_vtable + USBHID_deactivate_method. While active: releases endpoint 0x83, clears USBHID_active,
+# frees the report buffers and tells the listener (method +8, argument 2).
+USBHID_Deactivate = { at = 0x081d796c, c = "void USBHID_Deactivate(void *hid)" }
+# USBHID_vtable + USBHID_control_write_method. For SET_REPORT (setup byte 1 = 9) passes the report in
+# USBHID_out_buffer to USBHID_ReceiveReport. Else -2.
+USBHID_HandleControlWrite = { at = 0x081d7944, c = "int USBHID_HandleControlWrite(void *hid, const uint8_t *setup, uint32_t length)" }
+# Report byte 0 is the report id, byte 1 the link control (0 whole, 2 first, 3 middle, 1 last),
+# the payload follows. Checks the sequence (USBHID_CheckLinkControl) and hands the payload to the
+# listener (method +0xc: data, length, 0, flag). flag is 3 when the link control is out of sequence;
+# the payload is then empty, except when a new message started early (-5). Returns 0, -1 while
+# inactive or on a listener error, or -5 when the listener answers 2. In that case
+# USBHID_receive_paused is set and the SET_REPORT's status stage waits for USBHID_ResumeReceive.
+USBHID_ReceiveReport = { at = 0x081d7660, c = "int USBHID_ReceiveReport(void *hid, const uint8_t *report, uint32_t length)" }
+# Tracks USBHID_link_state across link control values. 0 when the value fits the sequence, -2 when it
+# does not, -5 when a new message starts before the last one ended.
+USBHID_CheckLinkControl = { at = 0x081d7814, c = "int USBHID_CheckLinkControl(void *hid, uint32_t link_control)" }
+# USBHID_vtable + USBHID_resume_receive_method. While active and USBHID_receive_paused is set,
+# completes the deferred SET_REPORT with its zero-length status packet (resume nonzero) or stalls
+# endpoint 0 (resume 0).
+USBHID_ResumeReceive = { at = 0x081d7898, c = "void USBHID_ResumeReceive(void *hid, int resume)" }
+# USBHID_vtable + USBHID_send_method. Splits data into IN reports: each report gets the smallest id of
+# the report map that fits (USBReportMap_FindInReport), the link control byte and the payload, zero
+# padded. Sends each on endpoint 0x83 with USB_SubmitInTransfer and waits for it. transfer_mode must be
+# 0. Returns byte_count minus what is left; on success that includes the last report's zero padding.
+# Stops at the first failed report. Holds USBHID_send_lock.
+USBHID_SendFramedBytes = { at = 0x081d7b4c, c = "uint32_t USBHID_SendFramedBytes(void *hid, const uint8_t *data, uint32_t byte_count, int transfer_mode)" }
+# Frees both report buffers.
+USBHID_FreeBuffers = { at = 0x081d7704, c = "void USBHID_FreeBuffers(void *hid)" }
+# Sets USBReportMap_high_speed and points USBReportMap_in_table at the matching IN table.
+USBReportMap_SetSpeed = { at = 0x0815b82c, c = "void USBReportMap_SetSpeed(void *map, uint32_t high_speed)" }
+# Size of the last (largest) report of the IN (in nonzero) or OUT table for the current speed.
+USBReportMap_GetLargestReport = { at = 0x0815b758, c = "uint32_t USBReportMap_GetLargestReport(void *map, int in)" }
+# The first IN report whose size is at least `bytes`, else the last row before the table's zero-size
+# end row. Stores its size and returns its id.
+USBReportMap_FindInReport = { at = 0x0815b7b4, c = "uint16_t USBReportMap_FindInReport(void *map, uint32_t bytes, uint32_t *out_size)" }
+
+[data]
+# USB_InitDevice's state: stop_requested, the device and the endpoint slots.
+USBDeviceState = { at = 0x089d8af4, c = "uint8_t USBDeviceState[]" }
+# Four slots of USBEndpointSlot_size bytes, inside USBDeviceState.
+USBEndpointSlots = { at = 0x089d8b1c, c = "uint8_t USBEndpointSlots[]" }
+# The 18-byte device descriptor and the 10-byte device qualifier USB_HandleGetDescriptor sends.
+USB_DeviceDescriptor = { at = 0x089d8b8f, c = "uint8_t USB_DeviceDescriptor[18]" }
+USB_DeviceQualifierDescriptor = { at = 0x089d8b85, c = "uint8_t USB_DeviceQualifierDescriptor[10]" }
+USBDeviceTask_vtable = { at = 0x0898e264, c = "void *const USBDeviceTask_vtable[]" }
+USBHID_vtable = { at = 0x08996b20, c = "void *const USBHID_vtable[]" }
+# The interface at USBHID_transport through which the iAP stack sends and resumes; its entries adjust
+# `this` by -8 and branch to USBHID_SendFramedBytes and USBHID_ResumeReceive.
+USBHIDTransport_vtable = { at = 0x08996b64, c = "void *const USBHIDTransport_vtable[]" }
+# Apple's debug options, one byte or word per marker file in iPod_Control\Device\.
+# Library_LoadDatabases clears and rereads them. Most, usb_swap_configs among them, are read while
+# the file _enable_options exists.
+DebugOptions = { at = 0x089d3590, c = "uint8_t DebugOptions[]" }
+# The audio streaming interface's state.
+USBAudioState = { at = 0x089d8bac, c = "uint8_t USBAudioState[]" }
+USBAudioStream_vtable = { at = 0x089886e8, c = "void *const USBAudioStream_vtable[]" }
+# The dock-route output device's fill callback: slot +8 of its vtable (0x08996d9c) stores it.
+# USBAudioStream_FillPackets calls it with (frames, &buffer). The return type is unverified.
+USBAudio_PcmCallback = { at = 0x08a123b0, c = "void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer)" }
+# Points to the manager USBRoleManager_Run keeps on its stack. Role 1 is the USBDeviceTask. Role 0 is a
+# USBRoleClient whose methods only set its phase. No client registers role 2.
+USBRoleManager_instance = { at = 0x089d2f08, c = "void *USBRoleManager_instance" }
+USBRoleClient_vtable = { at = 0x089adf60, c = "void *const USBRoleClient_vtable[]" }
 
 [sites]
+# USBHID_vtable + USBHID_activate_method.
+USBHID_Activate_slot = { at = 0x08996b38, kind = "slot" }
+# USBHID_vtable + USBHID_deactivate_method.
+USBHID_Deactivate_slot = { at = 0x08996b3c, kind = "slot" }
+# USBHID_vtable + USBHID_control_write_method.
+USBHID_HandleControlWrite_slot = { at = 0x08996b4c, kind = "slot" }
+# USBHID_vtable + USBHID_send_method.
+USBHID_SendFramedBytes_slot = { at = 0x08996b54, kind = "slot" }
+# USBHIDTransport_vtable + USBHIDTransport_send_method: the path the iAP stack sends through. Holds a
+# thunk that subtracts 8 from `this` and branches to USBHID_SendFramedBytes, so a handler receives
+# USBHID_transport.
+USBHIDTransport_SendFramedBytes_slot = { at = 0x08996b64, kind = "slot" }
+USB_HandleStandardDeviceRead_call = { at = 0x0828a828, kind = "call", in = "USB_DispatchControlRead+0x54", to = "USB_HandleStandardDeviceRead" }
+USB_SelectConfigurationOrder_call = { at = 0x0813e624, kind = "call", in = "USBDeviceTask_Run+0x8c", to = "USB_SelectConfigurationOrder" }
 USB_ContinueControlWrite_call = { at = 0x0828b1e0, kind = "call", in = "USB_RunDeviceLoop+0x208", to = "USB_ContinueControlWrite" }
 USB_HandleVendorDeviceRead_call = { at = 0x0828a820, kind = "call", in = "USB_DispatchControlRead+0x4c", to = "USB_HandleVendorDeviceRead" }
 USB_DispatchNoDataRequest_call = { at = 0x0828a458, kind = "call", in = "USB_HandleSetupPacket+0x54", to = "USB_DispatchNoDataRequest" }
@@ -23,10 +237,16 @@ USB_GetControlWriteBuffer_call = { at = 0x0828a434, kind = "call", in = "USB_Han
 
 [offsets.USBDevice]
 controller = 0x34
+# Interface objects by index: 0 mass storage, 1 audio control, 2 audio streaming, 3 HID.
 interfaces = 0x38
+hid = 0x44
 configuration_count = 0x5c
+# Where USB_HandleGetDescriptor builds its answer.
+descriptor_buffer = 0x70
 # The SysInfo object USB_HandleVendorDeviceRead builds on the first SysInfoExtended request.
 sysinfo = 0x7c
+manufacturer_string = 0x88
+product_string = 0x8c
 setup = 0x90
 request_type = 0x90
 request = 0x91
@@ -37,5 +257,107 @@ max_packet = 0xa0
 ep0_buffer = 0xb4
 host_to_device = 0xb8
 data_length = 0xbc
+# USB device state: 0 stopped, 2 powered, 3 default (after bus reset), 4 addressed, 5 configured.
+device_state = 0xc1
 configuration = 0xc4
 bytes = 0xd0
+
+[offsets.USBDeviceState]
+stop_requested = 0x1
+device = 0x10
+endpoint_slots = 0x28
+
+[offsets.USBEndpointSlot]
+endpoint = 0x0
+semaphore = 0x4
+residual = 0x8
+max_transfer = 0xc
+status = 0x10
+isochronous = 0x11
+interrupt = 0x12
+enabled = 0x13
+busy = 0x14
+size = 0x18
+
+# A USBRoleClient of role 1.
+[offsets.USBDeviceTask]
+state = 0x6
+lock = 0x8
+event = 0x10
+process = 0x14
+usb = 0x18
+start_method = 0x18
+stop_method = 0x24
+powered_method = 0x30
+
+[offsets.USBHID]
+transport = 0x8
+usb = 0xc
+# Object whose method +8 receives 1 on activate and 2 on deactivate, and method +0xc each OUT
+# report's payload. Created on the first activate and given USBHID_transport through its method 0.
+listener = 0x10
+active = 0x14
+report_map = 0x1c
+in_buffer = 0x2c
+out_buffer = 0x30
+in_capacity = 0x34
+out_capacity = 0x38
+send_lock = 0x44
+receive_paused = 0x4c
+receive_lock = 0x50
+link_state = 0x58
+activate_method = 0x18
+deactivate_method = 0x1c
+control_write_method = 0x2c
+send_method = 0x34
+resume_receive_method = 0x38
+
+[offsets.USBHIDTransport]
+send_method = 0x0
+resume_receive_method = 0x8
+
+# Report counts per table and the selected IN table. Each table row is 8 bytes: the report id at +0
+# (uint16) and its size at +4 (low 16 bits), the size counting the link control byte and the payload
+# but not the id.
+[offsets.USBReportMap]
+high_speed = 0x0
+hs_in_count = 0x2
+fs_in_count = 0x4
+hs_out_count = 0x6
+fs_out_count = 0x8
+in_table = 0xc
+
+# clients points to a heap array of one client pointer per role (0..2), indexed by USBRoleClient_role.
+[offsets.USBRoleManager]
+role = 0x0
+clients = 0x4
+lock = 0x10
+
+# The base methods set phase: +0x10 to 1, +0x14 to 2, +0x18 to 3, +0x24 to 5, +0x28 to 6.
+[offsets.USBRoleClient]
+phase = 0x4
+role = 0x5
+role_method = 0x8
+
+[offsets.USBAudioState]
+high_speed = 0x0
+# 1 from USBAudioStream_Start (alternate setting 1) until USBAudioStream_Stop (alternate setting 0,
+# the deactivate method or the destructor). It records the host's selection, not packets taken.
+streaming = 0x1
+usb = 0x4
+semaphore = 0x8
+lock = 0xc
+# The rate the host set with SET_CUR, in Hz. 44100 until a SET_CUR, and kept after Stop.
+host_rate = 0x10
+# The frame remainder USBAudioStream_FillPackets carries between packets.
+remainder = 0x14
+
+[offsets.USBAudioStream]
+activate_method = 0x18
+deactivate_method = 0x1c
+set_interface_method = 0x24
+control_write_method = 0x2c
+
+[offsets.DebugOptions]
+enable_options = 0x1
+usb_swap_configs = 0x1c

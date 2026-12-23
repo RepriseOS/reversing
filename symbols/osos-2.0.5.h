@@ -344,6 +344,7 @@ void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
+void DebugOptions_ReadUsbSwapConfigs(void);
 void DirectoryIterator_Destroy(struct DirectoryIterator *iterator);
 struct DirectoryIterator *DirectoryIterator_Init(struct DirectoryIterator *iterator, const char *path, uint8_t recursive, uint32_t volume);
 int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath *path, uint8_t *is_directory);
@@ -1088,6 +1089,11 @@ int I2S_Configure_thunk(uint32_t block, uint32_t direction, uint32_t high, uint3
 uint32_t I2S_GetBase(uint32_t block);
 int I2S_Start(uint32_t block, uint32_t direction);
 int I2S_Start_thunk(uint32_t block, uint32_t direction);
+int IAPDigitalAudio_HandleCommand(void *lingo, uint32_t *packet);
+uint32_t IAPDigitalAudio_HandleEvent(void *lingo, uint32_t event, uint32_t value);
+int IAPDigitalAudio_IsRateSupported(uint32_t rate);
+int IAPDigitalAudio_Reset(void *lingo);
+int IAPDigitalAudio_SendTrackAudioAttributes(void *lingo, int force);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
 uint32_t ID3v2_SyncsafeToUint32(const uint8_t *bytes);
@@ -1772,6 +1778,9 @@ void Navigator_Push(void *navigator, void *controller, uint32_t flags);
 int NestedPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
 int NestedPlaylists_MapVisibleRow(void *controller, int row);
 int NestedVideoPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
+int NotificationCenter_Broadcast(void *center, uint32_t topic, uint32_t arg, const void *data, uint32_t bytes);
+void *NotificationCenter_Get(void);
+void NotificationCenter_Post(uint32_t topic, uint32_t arg, const void *data, uint32_t bytes);
 int Notifier_AddReceiver(void *notifier, void *receiver);
 int Notifier_Init(void *notifier);
 void Notifier_Post(void *notifier, uint32_t code, void *a, void *b, void *c);
@@ -2296,14 +2305,60 @@ void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by
 void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward);
 void UI_StartPendingAnimations(void *manager);
 void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key);
+int USBAudioStream_Activate(void *stream, uint32_t high_speed);
+void USBAudioStream_FillPackets(void *packets);
+int USBAudioStream_HandleControlWrite(void *stream, const uint8_t *setup, uint32_t length);
+int USBAudioStream_HandleSetInterface(void *stream, const uint8_t *setup);
+int USBAudioStream_Start(void);
+int USBAudioStream_Stop(void);
+void USBAudioTask_Run(void);
+int USBController_IsSessionValid(void *controller);
+void USBController_Shutdown(void *controller);
+void *USBDeviceTask_Create(void *task);
+int USBDeviceTask_IsPowered(void *task);
+int USBDeviceTask_RequestStop(void *task);
+int USBDeviceTask_SetState(void *task, uint8_t state);
+int USBDeviceTask_Start(void *task);
+int USBHID_Activate(void *hid, uint32_t high_speed);
+int USBHID_CheckLinkControl(void *hid, uint32_t link_control);
+void USBHID_Deactivate(void *hid);
+void USBHID_FreeBuffers(void *hid);
+int USBHID_HandleControlWrite(void *hid, const uint8_t *setup, uint32_t length);
+void *USBHID_Init(void *hid);
+int USBHID_ReceiveReport(void *hid, const uint8_t *report, uint32_t length);
+void USBHID_ResumeReceive(void *hid, int resume);
+uint32_t USBHID_SendFramedBytes(void *hid, const uint8_t *data, uint32_t byte_count, int transfer_mode);
+uint16_t USBReportMap_FindInReport(void *map, uint32_t bytes, uint32_t *out_size);
+uint32_t USBReportMap_GetLargestReport(void *map, int in);
+void USBReportMap_SetSpeed(void *map, uint32_t high_speed);
+void *USBRoleClient_Init(void *client, uint8_t role);
+int USBRoleManager_Enter(void *manager, uint32_t role);
+void *USBRoleManager_Get(void);
+uint8_t USBRoleManager_GetRole(void *manager);
+void *USBRoleManager_Init(void *manager);
+int USBRoleManager_Leave(void *manager, uint32_t role);
+int USBRoleManager_Register(void *manager, void *client);
+int USB_ConfigureEndpoint(void *usb, uint32_t endpoint, uint32_t type, uint32_t max_packet, uint32_t unknown4, uint32_t unknown5);
+void USB_DeactivateConfiguration(void *usb);
 void *USB_DispatchControlRead(void *usb, uint32_t *inout_length);
 int USB_DispatchNoDataRequest(void *usb);
+void USB_EnableEndpoint(void *usb, uint32_t endpoint);
+int USB_FindEndpointSlot(void *usb, uint32_t endpoint);
 void *USB_GetControlWriteBuffer(void *usb, uint32_t length);
 int USB_HandleAppleVendorCommand(void *usb, uint32_t setup0, uint32_t setup1);
+void *USB_HandleGetDescriptor(void *usb, uint32_t *inout_length);
 void USB_HandleSetupPacket(void *usb);
+void *USB_HandleStandardDeviceRead(void *usb, uint32_t *inout_length);
 void *USB_HandleVendorDeviceRead(void *usb, uint32_t *inout_length);
+void *USB_InitDevice(void *usb, void *mass_storage, void *controller);
 int USB_IsAccessoryMode(void);
+void USB_ReleaseEndpoint(void *usb, uint32_t endpoint);
+int USB_RequestStop(void *usb);
+int USB_SelectConfigurationOrder(void *usb, uint32_t mode);
 void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length);
+int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
+int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
+int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
 int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
 void View_BindGraphicsContext(void *view, void *context);
 void View_BindGraphicsContextToBounds(void *view, void *context);
@@ -2615,6 +2670,7 @@ extern const uint32_t DMA_DestinationWidthBits[3];
 extern const uint32_t DMA_PeripheralAddresses[29];
 extern const uint32_t DMA_SourceBurstBits[13];
 extern const uint32_t DMA_SourceWidthBits[3];
+extern uint8_t DebugOptions[];
 extern uint8_t DiskClient[];
 extern void *const DiskClient_vtable[];
 extern void *DiskDevice_shared_lock;
@@ -2678,6 +2734,7 @@ extern void *const GamesMenuScreenController_vtable[];
 extern void *const GeniusSliderView_vtable[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
+extern uint8_t IAPDigitalAudioState[];
 extern uint8_t IRQ_Nesting;
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
@@ -2844,6 +2901,18 @@ extern const uint8_t UIKeyNames_Remote[];
 extern const uint8_t UIKeyNames_Video[];
 extern const uint32_t UIMessageHandlers[][3];
 extern uint8_t UI_SlideEaseExponent[];
+extern uint8_t USBAudioState[];
+extern void *const USBAudioStream_vtable[];
+extern void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer);
+extern uint8_t USBDeviceState[];
+extern void *const USBDeviceTask_vtable[];
+extern uint8_t USBEndpointSlots[];
+extern void *const USBHIDTransport_vtable[];
+extern void *const USBHID_vtable[];
+extern void *const USBRoleClient_vtable[];
+extern void *USBRoleManager_instance;
+extern uint8_t USB_DeviceDescriptor[18];
+extern uint8_t USB_DeviceQualifierDescriptor[10];
 extern void *const View_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
@@ -3210,6 +3279,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTime_GetCurrent 0x0809ba6c
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
+#define ADDR_DebugOptions_ReadUsbSwapConfigs 0x081c9a0c
 #define ADDR_DemoMode_PlayDemoSong 0x080f3d48
 #define ADDR_DirectoryIterator_Destroy 0x081e5928
 #define ADDR_DirectoryIterator_Init 0x081e57dc
@@ -4059,6 +4129,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_I2S_GetBase 0x22004cc4
 #define ADDR_I2S_Start 0x22008884
 #define ADDR_I2S_Start_thunk 0x0802d168
+#define ADDR_IAPDigitalAudio_HandleCommand 0x081e7aec
+#define ADDR_IAPDigitalAudio_HandleEvent 0x081e7e7c
+#define ADDR_IAPDigitalAudio_IsRateSupported 0x081e8040
+#define ADDR_IAPDigitalAudio_Reset 0x081e80f0
+#define ADDR_IAPDigitalAudio_SendTrackAudioAttributes 0x081e8180
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
 #define ADDR_IAP_VerifyDeviceSignatureAlternate 0x081592fc
@@ -4830,6 +4905,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NestedPlaylists_DispatchAction 0x0822ea1c
 #define ADDR_NestedPlaylists_MapVisibleRow 0x0822fa4c
 #define ADDR_NestedVideoPlaylists_DispatchAction 0x08254c00
+#define ADDR_NotificationCenter_Broadcast 0x0824e35c
+#define ADDR_NotificationCenter_Get 0x0824e32c
+#define ADDR_NotificationCenter_Post 0x0824e4ec
 #define ADDR_Notifier_AddReceiver 0x08050d84
 #define ADDR_Notifier_Init 0x0803c834
 #define ADDR_Notifier_Post 0x0805bd1c
@@ -5452,18 +5530,64 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_StartPendingAnimations 0x081788ac
 #define ADDR_UI_TransitionToLayout 0x0817518c
 #define ADDR_UIntPointerMap_GetOrInsert 0x083d25fc
+#define ADDR_USBAudioStream_Activate 0x080fa508
+#define ADDR_USBAudioStream_FillPackets 0x080f9ec0
+#define ADDR_USBAudioStream_HandleControlWrite 0x080fa414
+#define ADDR_USBAudioStream_HandleSetInterface 0x080fa308
+#define ADDR_USBAudioStream_Start 0x080fa144
+#define ADDR_USBAudioStream_Stop 0x080fa100
+#define ADDR_USBAudioTask_Run 0x080fa060
+#define ADDR_USBController_IsSessionValid 0x080fcb7c
+#define ADDR_USBController_Shutdown 0x080fd460
+#define ADDR_USBDeviceTask_Create 0x0813e644
+#define ADDR_USBDeviceTask_IsPowered 0x0813e558
+#define ADDR_USBDeviceTask_RequestStop 0x0813e578
 #define ADDR_USBDeviceTask_Run 0x0813e598
+#define ADDR_USBDeviceTask_SetState 0x0813e524
+#define ADDR_USBDeviceTask_Start 0x0813e590
+#define ADDR_USBHID_Activate 0x081d79dc
+#define ADDR_USBHID_CheckLinkControl 0x081d7814
+#define ADDR_USBHID_Deactivate 0x081d796c
+#define ADDR_USBHID_FreeBuffers 0x081d7704
+#define ADDR_USBHID_HandleControlWrite 0x081d7944
+#define ADDR_USBHID_Init 0x081d7cbc
+#define ADDR_USBHID_ReceiveReport 0x081d7660
+#define ADDR_USBHID_ResumeReceive 0x081d7898
+#define ADDR_USBHID_SendFramedBytes 0x081d7b4c
+#define ADDR_USBReportMap_FindInReport 0x0815b7b4
+#define ADDR_USBReportMap_GetLargestReport 0x0815b758
+#define ADDR_USBReportMap_SetSpeed 0x0815b82c
+#define ADDR_USBRoleClient_Init 0x0826e378
+#define ADDR_USBRoleManager_Enter 0x08156920
+#define ADDR_USBRoleManager_Get 0x0804afd4
+#define ADDR_USBRoleManager_GetRole 0x081569bc
+#define ADDR_USBRoleManager_Init 0x08156b90
+#define ADDR_USBRoleManager_Leave 0x081568ec
+#define ADDR_USBRoleManager_Register 0x08156b5c
+#define ADDR_USBRoleManager_Run 0x08060b60
+#define ADDR_USB_ConfigureEndpoint 0x0828a1cc
 #define ADDR_USB_ContinueControlWrite 0x0828acd4
+#define ADDR_USB_DeactivateConfiguration 0x0828b4a0
 #define ADDR_USB_DispatchControlRead 0x0828a7d4
 #define ADDR_USB_DispatchNoDataRequest 0x0828a780
+#define ADDR_USB_EnableEndpoint 0x08289d28
+#define ADDR_USB_FindEndpointSlot 0x08289a54
 #define ADDR_USB_GetControlWriteBuffer 0x0828a8f8
 #define ADDR_USB_HandleAppleVendorCommand 0x0828a054
+#define ADDR_USB_HandleGetDescriptor 0x0828abf0
 #define ADDR_USB_HandleSetupPacket 0x0828a404
+#define ADDR_USB_HandleStandardDeviceRead 0x08289bac
 #define ADDR_USB_HandleVendorDeviceRead 0x0828a27c
+#define ADDR_USB_InitDevice 0x0828b8e0
 #define ADDR_USB_IsAccessoryMode 0x0813e560
+#define ADDR_USB_ReleaseEndpoint 0x08289d90
+#define ADDR_USB_RequestStop 0x0828b330
 #define ADDR_USB_RunDeviceLoop 0x0828afd8
 #define ADDR_USB_SelectConfigurationOrder 0x0828b668
 #define ADDR_USB_StartControlTransfer 0x0828a3b4
+#define ADDR_USB_SubmitInTransfer 0x0828b390
+#define ADDR_USB_SubmitTransfer 0x08289dec
+#define ADDR_USB_WaitTransfer 0x0828ab6c
 #define ADDR_VideosMenu_DispatchAction 0x0822a780
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_View_ApplyPropertyBindings 0x08175b7c
@@ -5786,6 +5910,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_PeripheralAddresses 0x22008b98
 #define ADDR_DMA_SourceBurstBits 0x22008b30
 #define ADDR_DMA_SourceWidthBits 0x22008b18
+#define ADDR_DebugOptions 0x089d3590
 #define ADDR_DiskClient 0x08a7e920
 #define ADDR_DiskClient_vtable 0x08996b78
 #define ADDR_DiskDevice_shared_lock 0x089d8a08
@@ -5849,6 +5974,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GeniusSliderView_vtable 0x08992d20
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
+#define ADDR_IAPDigitalAudioState 0x089d5084
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
@@ -6015,6 +6141,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UIKeyNames_Video 0x083e47f8
 #define ADDR_UIMessageHandlers 0x083e4980
 #define ADDR_UI_SlideEaseExponent 0x08a819c4
+#define ADDR_USBAudioState 0x089d8bac
+#define ADDR_USBAudioStream_vtable 0x089886e8
+#define ADDR_USBAudio_PcmCallback 0x08a123b0
+#define ADDR_USBDeviceState 0x089d8af4
+#define ADDR_USBDeviceTask_vtable 0x0898e264
+#define ADDR_USBEndpointSlots 0x089d8b1c
+#define ADDR_USBHIDTransport_vtable 0x08996b64
+#define ADDR_USBHID_vtable 0x08996b20
+#define ADDR_USBRoleClient_vtable 0x089adf60
+#define ADDR_USBRoleManager_instance 0x089d2f08
+#define ADDR_USB_DeviceDescriptor 0x089d8b8f
+#define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
 #define ADDR_View_vtable 0x089ad8ec
 #define ADDR_VolumeLockRecord 0x08a7f76c
 #define ADDR_WAVParser_vtable 0x089af230
@@ -6582,10 +6720,17 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UI_RunMessageLoop_IsGameActive_call 0x08288c28
 #define SITE_UI_SlideEaseExponent_word 0x082a5e98
 #define SITE_UI_TemplateEventsGet_call 0x081d6218
+#define SITE_USBHIDTransport_SendFramedBytes_slot 0x08996b64
+#define SITE_USBHID_Activate_slot 0x08996b38
+#define SITE_USBHID_Deactivate_slot 0x08996b3c
+#define SITE_USBHID_HandleControlWrite_slot 0x08996b4c
+#define SITE_USBHID_SendFramedBytes_slot 0x08996b54
 #define SITE_USB_ContinueControlWrite_call 0x0828b1e0
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458
 #define SITE_USB_GetControlWriteBuffer_call 0x0828a434
+#define SITE_USB_HandleStandardDeviceRead_call 0x0828a828
 #define SITE_USB_HandleVendorDeviceRead_call 0x0828a820
+#define SITE_USB_SelectConfigurationOrder_call 0x0813e624
 #define SITE_Videos_Action_slot 0x089a9da8
 #define SITE_Videos_SecondaryAction_slot 0x089a59b4
 #define SITE_View_BackgroundFill_call 0x082636b4
@@ -6892,6 +7037,8 @@ extern const uint8_t tt_driver_class[];
 #define DateTimeSettings_date 0x1a
 #define DateTimeSettings_zone_row 0x24
 #define DateTimeSettings_preferences 0x44
+#define DebugOptions_enable_options 0x1
+#define DebugOptions_usb_swap_configs 0x1c
 #define DirectoryIterator_bytes 0x44
 #define DiskDevice_media 0x4
 #define DiskDevice_lock 0x10
@@ -7407,6 +7554,9 @@ extern const uint8_t tt_driver_class[];
 #define I2SDevice_direction 0x1e
 #define I2SDevice_transmit_high 0x1f
 #define I2SDevice_transmit_low 0x20
+#define IAPDigitalAudioState_active 0x0
+#define IAPDigitalAudioState_supported_rates 0x10
+#define IAPDigitalAudioState_sample_rate 0x14
 #define IRQFrame_spsr 0x0
 #define IRQFrame_r0 0x4
 #define IRQFrame_lr 0x38
@@ -8705,10 +8855,25 @@ extern const uint8_t tt_driver_class[];
 #define UIKeyName_code 0x0
 #define UIKeyName_name 0x4
 #define UIKeyName_bytes 0x8
+#define USBAudioState_high_speed 0x0
+#define USBAudioState_streaming 0x1
+#define USBAudioState_usb 0x4
+#define USBAudioState_semaphore 0x8
+#define USBAudioState_lock 0xc
+#define USBAudioState_host_rate 0x10
+#define USBAudioState_remainder 0x14
+#define USBAudioStream_activate_method 0x18
+#define USBAudioStream_deactivate_method 0x1c
+#define USBAudioStream_set_interface_method 0x24
+#define USBAudioStream_control_write_method 0x2c
 #define USBDevice_controller 0x34
 #define USBDevice_interfaces 0x38
+#define USBDevice_hid 0x44
 #define USBDevice_configuration_count 0x5c
+#define USBDevice_descriptor_buffer 0x70
 #define USBDevice_sysinfo 0x7c
+#define USBDevice_manufacturer_string 0x88
+#define USBDevice_product_string 0x8c
 #define USBDevice_setup 0x90
 #define USBDevice_request_type 0x90
 #define USBDevice_request 0x91
@@ -8719,8 +8884,62 @@ extern const uint8_t tt_driver_class[];
 #define USBDevice_ep0_buffer 0xb4
 #define USBDevice_host_to_device 0xb8
 #define USBDevice_data_length 0xbc
+#define USBDevice_device_state 0xc1
 #define USBDevice_configuration 0xc4
 #define USBDevice_bytes 0xd0
+#define USBDeviceState_stop_requested 0x1
+#define USBDeviceState_device 0x10
+#define USBDeviceState_endpoint_slots 0x28
+#define USBDeviceTask_state 0x6
+#define USBDeviceTask_lock 0x8
+#define USBDeviceTask_event 0x10
+#define USBDeviceTask_process 0x14
+#define USBDeviceTask_usb 0x18
+#define USBDeviceTask_start_method 0x18
+#define USBDeviceTask_stop_method 0x24
+#define USBDeviceTask_powered_method 0x30
+#define USBEndpointSlot_endpoint 0x0
+#define USBEndpointSlot_semaphore 0x4
+#define USBEndpointSlot_residual 0x8
+#define USBEndpointSlot_max_transfer 0xc
+#define USBEndpointSlot_status 0x10
+#define USBEndpointSlot_isochronous 0x11
+#define USBEndpointSlot_interrupt 0x12
+#define USBEndpointSlot_enabled 0x13
+#define USBEndpointSlot_busy 0x14
+#define USBEndpointSlot_size 0x18
+#define USBHID_transport 0x8
+#define USBHID_usb 0xc
+#define USBHID_listener 0x10
+#define USBHID_active 0x14
+#define USBHID_report_map 0x1c
+#define USBHID_in_buffer 0x2c
+#define USBHID_out_buffer 0x30
+#define USBHID_in_capacity 0x34
+#define USBHID_out_capacity 0x38
+#define USBHID_send_lock 0x44
+#define USBHID_receive_paused 0x4c
+#define USBHID_receive_lock 0x50
+#define USBHID_link_state 0x58
+#define USBHID_activate_method 0x18
+#define USBHID_deactivate_method 0x1c
+#define USBHID_control_write_method 0x2c
+#define USBHID_send_method 0x34
+#define USBHID_resume_receive_method 0x38
+#define USBHIDTransport_send_method 0x0
+#define USBHIDTransport_resume_receive_method 0x8
+#define USBReportMap_high_speed 0x0
+#define USBReportMap_hs_in_count 0x2
+#define USBReportMap_fs_in_count 0x4
+#define USBReportMap_hs_out_count 0x6
+#define USBReportMap_fs_out_count 0x8
+#define USBReportMap_in_table 0xc
+#define USBRoleClient_phase 0x4
+#define USBRoleClient_role 0x5
+#define USBRoleClient_role_method 0x8
+#define USBRoleManager_role 0x0
+#define USBRoleManager_clients 0x4
+#define USBRoleManager_lock 0x10
 #define View_fit_children_method 0x84
 #define View_parent 0x34
 #define View_model 0x38
@@ -8975,6 +9194,8 @@ extern const uint8_t tt_driver_class[];
 #define DRAM_END 0xc000000
 #define DRAM_UNCACHED_ALIAS 0x80000000
 #define DateTime_DefaultYear 0x7d2
+#define DigitalAudioNotification_Connected 0x1
+#define DigitalAudioNotification_Disconnected 0x2
 #define DiskModeProperty_Detail 0x8c82
 #define DiskModeProperty_Progress 0x8ca8
 #define DiskModeProperty_SyncArrows 0x8c83
@@ -9432,6 +9653,7 @@ extern const uint8_t tt_driver_class[];
 #define MenuRowStyle_TwoLineSubmenu 0x7
 #define MusicMenuSettings_row_count 0xd
 #define Mutex_bytes 0x1c
+#define NotificationTopic_DigitalAudio 0xa
 #define Notification_LayoutChanged 0x2503
 #define Notification_LayoutShown 0x2502
 #define Notify_AddListItem 0x61706c69
