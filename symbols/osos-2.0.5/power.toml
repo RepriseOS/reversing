@@ -19,6 +19,15 @@ PMU_SetBacklightLevel = { at = 0x08363e78, c = "void PMU_SetBacklightLevel(uint3
 # Returns the I2C status of the enable write (0 on success). Reached through the thunk at
 # 0x080c8fac from FUN_08361c4c, the path of vtable +0x18 of the LcdDevice_Get device.
 PMU_SetBacklightPercent = { at = 0x082dc3c4, c = "int PMU_SetBacklightPercent(uint32_t percent)" }
+# Writes LDO index (0 to 6 at registers 0x2d + 2 x index, 7 at 0x26): out | (enable & 0x40) >> 1,
+# then enable & 0x3f. Returns the PMU_WriteRegisters status, or 1 for an index above 7.
+PMU_WriteLdo = { at = 0x08363ae8, c = "int PMU_WriteLdo(uint32_t index, uint8_t out, uint32_t enable)" }
+# Under PMU_Lock and I2C0_Lock: 0 writes PMU_HcldoIndex with out 0x18 and enable 0; any other value
+# writes out (millivolts - 801) / 100 with enable 1. Accessory_SetPowerMode calls it.
+PMU_SetHcldo = { at = 0x082dbe9c, c = "void PMU_SetHcldo(uint32_t millivolts)" }
+# Reads a PMU ADC value into out_raw: kind 1 for ResistorAccessory_ReadId, kind 2 for the
+# battery (Battery_ReadAdc). Other kinds are unverified.
+PMU_ReadAdc = { at = 0x082dc208, c = "int PMU_ReadAdc(uint32_t kind, uint32_t *out_raw)" }
 # Writes count bytes to PMU registers from reg through I2C0_Write at address 0x73
 # (PMU_I2CWriteAddress >> 1).
 PMU_WriteRegisters = { at = 0x08363f58, c = "int PMU_WriteRegisters(uint8_t reg, uint32_t count, const uint8_t *bytes)" }
@@ -109,7 +118,7 @@ Battery_AdcToMillivolts = { at = 0x082dbf80, c = "uint16_t Battery_AdcToMillivol
 # Battery_ReadAdc converted as Battery_AdcToMillivolts does; 2250 when no read succeeds. Held in
 # the vtable slot at 0x089afc74 (class unverified).
 Battery_GetMillivolts = { at = 0x0825132c, c = "int Battery_GetMillivolts(void)" }
-# Reads the 10-bit battery ADC value into out_raw through FUN_082dc208 kind 2 (FUN_08363c94
+# Reads the 10-bit battery ADC value into out_raw through PMU_ReadAdc kind 2 (FUN_08363c94
 # channel 1), one more time than the count in the word at 0x089d30fc, calling FUN_08362560 after
 # each failed read; then clears that count and returns the status of the last read (0 on
 # success). out_raw is written only by a successful read. Battery_AdcToMillivolts converts the
@@ -731,6 +740,10 @@ PMU_I2CWriteAddress = 0xe6
 PMU_BacklightEnableRegister = 0x29
 PMU_BacklightEnabled = 1
 PowerGate1_I2C0 = 0x10
+# The UART clock gate UART_SetClockGate switches.
+PowerGate1_UART = 0x200
+# The PMU_WriteLdo index of the HCLDO (registers 0x39 and 0x3a), the dock accessory supply.
+PMU_HcldoIndex = 6
 # Clock 0 in ClockRegister_Control1. With Enable set the divider is 2 x (field + 1), without it 1.
 # CpuSpeed_Apply sets dividers 1, 2, 6 and 12 for CpuSpeed_level 0 to 3 (table 0x2200add8).
 ClockControl1_CpuDividerShift = 24
