@@ -53,7 +53,7 @@ MARKER = re.compile(r"(?:/[/*]|#|;|--)\s*raw:\s*\S")
 EXPECTED = re.compile(r"(?:^|[{,])\s*expected\s*=")
 NUMBER = r"(?:0[xX][0-9a-fA-F]+|0|[1-9][0-9]*)[uU]?[lL]{0,2}[uU]?"
 ACCESSORS = re.compile(r"\b(RV_FIELD|RV_METHOD|osos_method)\s*\(")
-VTABLE_SLOT = re.compile(rf"\[\s*({NUMBER})\s*/\s*4\s*\]")
+VTABLE_SLOT = re.compile(rf"\b(?:\w+_)?vtable\s*\[\s*({NUMBER})\s*/\s*4\s*\]")
 BYTE_CAST = r"\(\s*(?:const\s+)?(?:unsigned\s+char|u?int8_t|char)\s*\*\s*\)"
 BYTE_POINTER = re.compile(
     rf"(?:{BYTE_CAST}\s*&?\w+(?:(?:->|\.)\w+)*|{BYTE_CAST}\s*\([^()]*\)"
@@ -156,20 +156,24 @@ def arguments(text, start):
         char = text[index]
         if quote:
             if char == "\\":
+                current.append(text[index : index + 2])
                 index += 2
                 continue
             if char == quote:
                 quote = None
         elif text.startswith("//", index):
-            index = text.find("\n", index)
-            if index < 0:
+            end = text.find("\n", index)
+            if end < 0:
                 return None
+            current.append(" " * (end - index))
+            index = end
             continue
         elif text.startswith("/*", index):
-            index = text.find("*/", index)
-            if index < 0:
+            end = text.find("*/", index + 2)
+            if end < 0:
                 return None
-            index += 2
+            current.append(" " * (end + 2 - index))
+            index = end + 2
             continue
         elif char in "\"'":
             quote = char
