@@ -102,6 +102,11 @@ ResourceName_GetId = { at = 0x08286e74, c = "uint32_t ResourceName_GetId(void *n
 
 [data]
 ResourceNameMap = { at = 0x08ae02c4, c = "uint8_t ResourceNameMap[]" }
+# ResourceNameTable_count {const char *name, uint32_t id} pairs. LanguageBanks_Construct calls
+# 0x08286fac. That code ends in the loop at 0x08286ed0. The loop stores each id under its name in
+# ResourceNameMap while ResourceNameMap is empty. 0x08286e90 returns the name of the first pair with
+# a given id, or "???".
+ResourceNameTable = { at = 0x083fa38c, c = "const uint32_t ResourceNameTable[]" }
 # The ROM resource image: a ResourceRomHeader, ResourceRomHeader_type_count ResourceRomType records,
 # their ResourceRomEntry tables, and the payloads from ResourceRomHeader_index_bytes in. A payload
 # is at ResourceRomImage + ResourceRomHeader_index_bytes + ResourceRomEntry_offset.
@@ -154,6 +159,7 @@ ResourceBankKind_Heap = 1
 ResourceBankKind_Rom = 2
 ResourceRomImage_bytes = 0x431924
 LanguageBankImages_bytes = 0xcc8f0
+ResourceNameTable_count = 0xf94
 # The lowest BMap payload in the image and the span to the end of the highest.
 BMapPayloads_address = 0x0841b158
 BMapPayloads_bytes = 0x314506

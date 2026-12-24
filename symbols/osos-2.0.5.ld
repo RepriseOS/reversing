@@ -3174,6 +3174,7 @@ RadioModel_instance = 0x089d4964;
 RadioModel_vtable = 0x08989994;
 RadioRegions = 0x089d496c;
 ResourceNameMap = 0x08ae02c4;
+ResourceNameTable = 0x083fa38c;
 ResourceRomImage = 0x084020dc;
 ResourceScreenController_vtable = 0x0899d3fc;
 RootView_vtable = 0x0898a99c;

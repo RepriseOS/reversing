@@ -1124,7 +1124,8 @@ Property_Layout = 0x4c4c6179
 Property_LayoutSet = 0x4c4c6180
 Property_Bitmap = 0x424d6170
 # Property_Bitmap properties of Service_ScreenLock, one per tumbler digit. The digit at
-# ScreenLockService_focused_digit gets bitmap 0x0dad0673, the other digits get bitmap 0.
+# ScreenLockService_focused_digit gets bitmap LockScreen_TumblerFocus_Image, the other digits get
+# bitmap 0.
 Property_ScreenLockFocus0 = 0x5799
 Property_ScreenLockFocus1 = 0x579a
 Property_ScreenLockFocus2 = 0x579b

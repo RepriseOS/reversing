@@ -29,8 +29,10 @@ SettingsModel_ToggleClicker = { at = 0x081e300c, c = "void SettingsModel_ToggleC
 # The ShowSetting_Clicker handler. Model_Notify '****' SettingsProperty_ClickerImage, then
 # SettingsProperty_ClickerValue and SettingsProperty_ClickerDescription.
 SettingsModel_NotifyClicker = { at = 0x081e22f8, c = "void SettingsModel_NotifyClicker(void *model)" }
-# ToggleSetting_SoundCheck. The same with Preference_SoundCheck, then
-# SettingsModel_NotifySoundCheck.
+# The ShowSetting_SoundCheck handler. Model_Notify '****' 0x8924 (a BMap of
+# Settings_SoundCheckOff_Image or Settings_SoundCheckOn_Image), then 0x8911
+# (Settings_SoundCheckOffDetailed_String or Settings_SoundCheckOnDetailed_String by
+# Preference_SoundCheck).
 SettingsModel_ToggleSoundCheck = { at = 0x081e37e0, c = "void SettingsModel_ToggleSoundCheck(void *model)" }
 # The ShowSetting_SoundCheck handler. Model_Notify '****' 0x8924 (a BMap of 0x0dad0c01 or
 # 0x0dad0c02), then 0x8911 (Settings_SoundCheckOffDetailed_String or
