@@ -388,6 +388,11 @@ GameImage_MaxVersion = 0x10001000
 GameImage_MaxEntries = 5
 GameImage_LoadAddress = 0x18000000
 GameImage_MaxBytes = 0x100000
+# GameImageHeader_entries slots. GameRuntime_init_entry, GameRuntime_shutdown_entry and
+# GameRuntime_frame_entry hold them; slots 2 and 3 are never read.
+GameImageEntry_Init = 0
+GameImageEntry_Shutdown = 1
+GameImageEntry_Frame = 4
 # eglGetCurrentSurface selectors, the EGL draw and read surfaces.
 GameSurface_Draw = 0x3059
 GameSurface_Read = 0x305a

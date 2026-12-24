@@ -95,6 +95,9 @@ GlobalController_Action_slot = { at = 0x0899ffc4, kind = "slot" }
 # The configuration word of GPIO port 14 (0x3cf00000 + 14 x 0x20); Gpio_ReadPin reads its data
 # word at +4.
 GPIO_PCON14 = { at = 0x3cf001c0, c = "volatile uint32_t GPIO_PCON14" }
+# The data word of GPIO port 6 (0x3cf00000 + 6 x 0x20 + 4). LcdPanel_GetType reads LcdTypeGpio0
+# and LcdTypeGpio1 from bits 4 and 5 through Gpio_ReadPin.
+GPIO_PDAT6 = { at = 0x3cf000c4, c = "volatile uint32_t GPIO_PDAT6" }
 WindowManager = { at = 0x089d3944, c = "uint8_t WindowManager[]" }
 EventManager = { at = 0x089d38c0, c = "uint8_t EventManager[]" }
 WheelController = { at = 0x3c200000, c = "volatile uint32_t WheelController[]" }
@@ -132,6 +135,9 @@ touch = 0x24
 [constants]
 WheelController_Ready = 1
 WheelController_Acknowledge = 7
+# WheelController_control bit. The setup 0x0806dc3c sets it last. 0x083644dc clears it, waits
+# through 0x22001f38(1) and sets it again before each transmit. Meaning unverified.
+WheelController_Enable = 0x200000
 WheelPacket_Mask = 0xbc0000ff
 WheelPacket_Value = 0x8000001a
 WheelPacket_ButtonsMask = 0x8000ffff
@@ -241,6 +247,8 @@ UIKey_MikeyVolumeUp = 0x7b
 UIKey_MikeyAll = 0x7e
 WheelPositions = 96
 WheelTouch_Down = 0x40000000
+# The angle byte of InputWheel_ConvertPosition.
+WheelTouch_PositionMask = 0xff
 WheelEvent_Signal = 5
 EventMessage_Wheel = 0x5765656c
 EventManager_EventCount = 100
@@ -276,6 +284,12 @@ message = 0x4
 bytes = 0x20
 
 [offsets.WheelController]
+control = 0x0
+# 0x083644dc ORs in 1 after writing transmit.
+transmit_start = 0x4
 status = 0xc
 acknowledge = 0x14
 packet = 0x18
+# 0x083644dc writes packet >> 1 | 0x80000000, then waits while status bit 3 is
+# set, for at most 0x5dc ticks.
+transmit = 0x1c

@@ -690,6 +690,14 @@ scratch = 0x98
 browser = 0xa8
 
 [offsets.PreferencesFile]
+# Preferences_LoadAndMigrate passes object + data to Preferences_LoadFile. Preferences_LoadFile
+# zeroes PreferencesFile_DataBytes from there and reads at most that many bytes of the file over
+# them.
+data = 0x4
+# uint32, the first word of the file data. Preferences_LoadAndMigrate migrates records below 0x3f
+# and sets it to 0x3f. It resets the record through 0x080b31a4 when version is 0 or the word after
+# it is nonzero.
+version = 0x4
 # int32: 0 off, 1 Repeat All, 2 Repeat One.
 repeat = 0x18
 # uint8, 1 while shuffle is on.
@@ -773,6 +781,12 @@ bytes = 0x8
 [offsets.LegacyPath]
 volume = 0x0
 text = 0x2
+
+# VolumeAccess_Init: a FileVolumeRef (FileVolumeRef_Init) with vtable 0x08999604 and lock pointing
+# at FileVolume_lock of the volume, held until VolumeAccess_Destroy.
+[offsets.VolumeAccess]
+lock = 0xc
+bytes = 0x10
 
 # A FileVolume (FileVolume_Construct, FileVolumeTable_Instance slots).
 [offsets.FileVolume]
@@ -882,6 +896,15 @@ FileVolume_BuiltIn = 4
 FileSeek_Start = 0
 FileSeek_Current = 1
 FileSeek_End = 2
+# The fork every Apple caller of File_OpenLegacyPath passes ('data'). File_OpenLegacyPath does not
+# read it.
+FileFork_Data = 0x64617461
+# File_OpenLegacyPath modes: Read opens read-only. Write and 3 both open for writing. Other values
+# answer -50.
+FileOpenMode_Read = 1
+FileOpenMode_Write = 2
+# The bytes from PreferencesFile_data that Preferences_LoadFile zeroes and reads.
+PreferencesFile_DataBytes = 0xb90
 # Legacy statuses from File_OpenLegacyPath and File_ReadLegacyHandle, as uint32_t.
 FileError_NotFound = 0xffffffd5
 FileError_EndOfFile = 0xffffffd9

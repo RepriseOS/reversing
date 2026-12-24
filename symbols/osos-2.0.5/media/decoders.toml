@@ -406,6 +406,11 @@ rate = 0x50
 # AudioDecodeFormat_bitrate and AudioDecodeFormat_duration_ms; the decoder reads neither again.
 bitrate = 0x54
 codec = 0x58
+# AudioDecodeFormat_alac_bit_depth, _pb, _mb and _kb, copied by MeCCADecoder_Configure for codec 3;
+# MeCCA_SubmitFrame writes them to MeCCAEngineConfig_alac_params.
+alac_config = 0x59
+# AudioDecodeFormat_aac_config, copied for codecs 0 and 7.
+aac_config = 0x5d
 duration_ms = 0x64
 # Counted by MeCCADecoder_ScheduleNext.
 frames = 0x68
@@ -477,8 +482,18 @@ end_ms = 0x24
 frames_per_read = 0x28
 # MediaStreamInfo_alac_config, four bytes.
 alac_config = 0x2c
+# The 'alac' configuration bytes from MP4ALACDescription_bit_depth on; MeCCA_SubmitFrame logs them
+# as "alac: bit depth = %d, pb = 0x%X, mb = 0x%X, kb = 0x%X".
+alac_bit_depth = 0x2c
+alac_pb = 0x2d
+alac_mb = 0x2e
+alac_kb = 0x2f
 # MediaStreamInfo_aac_ext_object_type, _sbr_present, _he_aac and _ps_present, in that order.
 aac_config = 0x30
+# MediaStreamInfo_track_configs pointer and size of the kind 1 track; Audio_StartStream writes them
+# only for a stream with a video track.
+video_config = 0x34
+video_config_bytes = 0x38
 # MeCCADecoder_HasGaplessInfo's argument: the queued entry's words from MediaItem vtable +0x148,
 # +0x14c (pregap), +0x150 (postgap) and +0x154 (sample count, 64-bit at +0x50).
 gapless = 0x40
@@ -487,6 +502,13 @@ postgap = 0x48
 sample_count = 0x50
 # 1 when the 64-bit sample count is nonzero; Audio_StartStream clears it for codec 5.
 gapless_valid = 0x58
+# The queued entry's UTF-8 path. TrackLoader_StartStream copies it with an unbounded strcpy
+# (0x0802611c at 0x081f77b8). Readers unverified.
+path = 0x60
+# TrackLoader_StartStream builds the block from sp+8 to sp+0x170 of its 0x174-byte frame. For a
+# video track Audio_StartStream also writes MediaTrackInfo +0x10 and +0x14 to +0x160 and +0x164,
+# then hands the block to 0x081b13e0, which copies bytes of it to its object +0x18.
+bytes = 0x168
 
 # MediaTrackCodec_AAC, _ALAC and _HEAAC (0, 3 and 7) are in media/streams.toml,
 # MediaTrackCodec_Audible (5) in media/audible.toml.

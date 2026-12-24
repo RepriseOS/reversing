@@ -605,6 +605,16 @@ ViewFlags_SizeToContent = 0x10
 ViewFlags_LayoutPending = 0x20
 # Set by an edge mode with bit 6 (AnchorMode_CenterX, AnchorMode_CenterY); see View_CenterInParent.
 ViewFlags_CenterInParent = 0x100
+# View_flags & ViewFlags_Hidden is the View_SetShown state. View_IsVisible is 1 only for Visible.
+# ShowPending is a view shown while its parent is not.
+ViewFlags_Visible = 0x800
+ViewFlags_ShowPending = 0x1000
+ViewFlags_Hidden = 0x1800
+# View_flags & ViewFlags_Disabled is the View_SetEnabled state. EnablePending is a view enabled
+# while its parent is not.
+ViewFlags_Enabled = 0x200
+ViewFlags_EnablePending = 0x400
+ViewFlags_Disabled = 0x600
 # Bits 15 to 17 of View_flags choose the background View_DrawBackgroundAndBorder fills: none, a
 # Palette grey, or the view's own or model colour.
 ViewFlags_BackgroundStyle = 0x38000

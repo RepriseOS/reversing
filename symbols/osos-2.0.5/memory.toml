@@ -127,6 +127,17 @@ weight = 0x40
 flags = 0x44
 desired_bytes = 0x48
 
+# The node BlockCache_PushFreeBlock allocates per block and links at the tail of
+# BlockCache_free_blocks. owner is a copy of the list's word 0. BlockList_Erase unlinks a node only
+# when owner matches its list (0x083ccb2c). It then destroys block through its vtable +4 and
+# decrements the list's +0x10 count.
+[offsets.BlockListNode]
+owner = 0x0
+next = 0x4
+previous = 0x8
+block = 0xc
+bytes = 0x10
+
 [offsets.EAppBlockManager]
 client = 0x14
 block_list = 0x28

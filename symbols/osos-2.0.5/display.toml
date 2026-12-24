@@ -318,6 +318,10 @@ command = 0x4
 status = 0x1c
 # The write FIFO, DMA_PeripheralAddresses entry 0.
 data = 0x40
+# DisplayPipe_Open writes 1 here last; no other writer was found. Meaning unverified.
+pipe_open = 0x70
+# DisplayPipe_Open writes 0x014000f0 (320 << 16 | 240).
+pipe_size = 0x74
 frame_control = 0x80
 frame_status = 0x8c
 

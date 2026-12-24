@@ -209,6 +209,12 @@ bytes = 0x34
 current_index_method = 0x168
 scroll_view_method = 0x140
 find_view_method = 0xf8
+# The view SelectionModel_GetCurrentIndex reads the selected row of. UI_RestoreScreenState and
+# UI_SaveScreenState take Interface_List from it.
+focused_view = 0x38
+# (model): returns SelectionModel_focused_view. Both SelectionModel vtables (0x08991390, 0x08995394)
+# hold 0x0817cda8 here, `ldr r0, [r0, #0x38]; bx lr`.
+focused_view_method = 0xe4
 # uint8, SelectionModel_GlyphsReady. The constructor and SelectionModel_StartGlyphPreload with
 # deferred set store 0. UI_PreloadScreenGlyphs writes 0 after each deferred step and 1 when the
 # pass finishes its last stage.

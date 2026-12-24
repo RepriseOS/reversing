@@ -133,6 +133,8 @@ write_method = 0x20
 unmount_method = 0x4c
 # Map of descriptor to HfsFork.
 handles = 0x3ec
+# The catalog object Catalog_Lookup and Catalog_ReadFolderEntry take (HfsVolume + 0x10 + 0x208).
+catalog = 0x218
 
 [offsets.HfsFork]
 volume = 0x4
@@ -141,3 +143,51 @@ runs = 0x9c
 run_count = 0xe0
 run_capacity = 0xe4
 bytes = 0x108
+
+# HfsVolume_catalog. Catalog_Lookup and 0x0804ee78 read HFS+ records when the halfword at signature
+# is Hfs_PlusSignature, else HFS records, which 0x0803b114 converts.
+[offsets.HfsCatalog]
+signature = 0x2
+
+# The out_info record HfsVolume_GetInfo fills (0x081b4894), the Mac CInfoPBRec layout. It zeroes
+# the record and keeps the word at name.
+[offsets.HfsCatalogInfo]
+# Unaligned pointer to a name buffer of at least 0xff bytes, or 0. The name is cut at 0xfe bytes.
+name = 0x12
+# 0x10 for a folder. For a file it is the low byte of CatalogRecord_flags.
+attributes = 0x1e
+# CatalogRecord_id: the folder id of a folder, the file id of a file.
+id = 0x30
+# uint16, folders only: the low half of CatalogRecord_valence.
+valence = 0x34
+# Files only: the low word of CatalogRecord_data_length.
+data_length = 0x36
+parent = 0x64
+bytes = 0x6c
+
+# The record CatalogRecord_Init prepares and Catalog_Lookup and Catalog_ReadFolderEntry fill: the
+# HFS+ catalog record in native byte order, then the key's parent and the UTF-8 name.
+[offsets.CatalogRecord]
+# 1 folder, 2 file.
+kind = 0x0
+flags = 0x2
+valence = 0x4
+id = 0x8
+create_date = 0xc
+modify_date = 0x10
+# Bytes 8-9 of the 16-byte Finder info at +0x30, which HfsVolume_GetInfo copies to info +0x20.
+finder_flags = 0x38
+# Low word of the 64-bit data fork length. HfsVolume_Open reports only this word as the size.
+data_length = 0x58
+# High word. 0x0803b114 writes the sign extension of an HFS 32-bit length here.
+data_length_high = 0x5c
+# Bit 0 of the halfword: name is a heap block that CatalogRecord_Destroy frees.
+name_flags = 0x208
+parent = 0x20c
+# Pointer to the name: the buffer at +0x214 (CatalogRecord_Init) or a heap block (name_flags bit 0).
+name = 0x210
+bytes = 0x238
+
+[constants]
+# 'H+', compared with HfsCatalog_signature.
+Hfs_PlusSignature = 0x482b

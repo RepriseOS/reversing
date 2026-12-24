@@ -14,7 +14,10 @@ GraphicsContext_SetTextPen = { at = 0x0825aba0, c = "void GraphicsContext_SetTex
 GraphicsContext_SetDrawMode = { at = 0x082596fc, c = "void GraphicsContext_SetDrawMode(void *context, uint8_t mode)" }
 GraphicsContext_DrawUtf8 = { at = 0x08259648, c = "void GraphicsContext_DrawUtf8(void *context, const char *text)" }
 GraphicsContext_MeasureUtf8 = { at = 0x08259d10, c = "int GraphicsContext_MeasureUtf8(void *context, const char *text)" }
-GraphicsContext_CopyRect = { at = 0x08259568, c = "void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, uint32_t flags)" }
+# fade_rect is the rect GraphicsDrawMode_FadedText fades at its right edge. Both calls in
+# MarqueeTextView_Draw pass View_bounds there; the other 46 calls pass 0. source_rect and rect are
+# moved by the context origin, fade_rect is passed unchanged.
+GraphicsContext_CopyRect = { at = 0x08259568, c = "void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, const int32_t *fade_rect)" }
 GraphicsContext_InitWithBitmap = { at = 0x0825aefc, c = "void *GraphicsContext_InitWithBitmap(void *context, void *bitmap)" }
 GraphicsContext_InitFromBitmapResource = { at = 0x0825af2c, c = "void *GraphicsContext_InitFromBitmapResource(void *context, void *bitmap, const void *resource)" }
 GraphicsContext_SetOrigin = { at = 0x0825aef0, c = "void GraphicsContext_SetOrigin(void *context, int x, int y)" }
@@ -311,6 +314,12 @@ depth = 0x6
 bounds = 0x8
 payload_bytes = 0x18
 payload = 0x1c
+# Paletted formats (BMapFormat_Indexed8, BMapFormat_Indexed16) start the payload with the colour
+# count, then that many 4-byte palette entries, then the rows. All 308 paletted BMaps in
+# ResourceRomImage fill BMap_payload_bytes exactly this way. The blitter 0x080e67e0 reads an 8-bit
+# source's colour as payload word index + 1.
+colors = 0x1c
+palette = 0x20
 
 [constants]
 # Font_style bits. The scalable font sets Bold for FreeType style flag 0x2 and Italic for 0x1.
@@ -325,6 +334,12 @@ GlyphStrikeKind_Permanent = 3
 GraphicsDrawMode_Copy = 0x0
 GraphicsDrawMode_Text = 0x21
 GraphicsDrawMode_Blend = 0x22
+# MarqueeTextView_Draw sets it before GraphicsContext_CopyRect of its cached line bitmaps. For a
+# BMapFormat_Mask8 source on a 32-bit destination the blitter 0x080a7c14 draws it as Text, except
+# that columns less than 6 from Rect_right of GraphicsContext_CopyRect's fade_rect get their
+# coverage scaled by TextFade_Weights[right - x] / 256. MarqueeTextView_Draw passes View_bounds
+# there. The 8-bit to 16-bit path at 0x080cb514 accepts it like Text, without the table.
+GraphicsDrawMode_FadedText = 0x23
 BMapFormat_Mask4 = 0x4
 BMapFormat_Mask8 = 0x8
 BMapFormat_Indexed8 = 0x64
@@ -578,6 +593,14 @@ size = 0x4
 style = 0x8
 bytes = 0xc
 
+# The two-word handle Font_Construct writes. GraphicsContext_SetFont copies both words to
+# GraphicsContext_font and the word after it. font is the font object; bit 0 of it marks style bit
+# 0x4 and becomes bit 0x4 of GraphicsContext_font_flags. Word 0x4 is 0 for scaled fonts and the
+# built-in table entry's +8 for built-in fonts.
+[offsets.FontHandle]
+font = 0x0
+bytes = 0x8
+
 [data]
 FontFile_slots = { at = 0x08adfeb8, c = "void *FontFile_slots[3]" }
 # The FT_Library, set by FontScaler_Init (FT_Init_FreeType) on the first font directory scan.
@@ -596,6 +619,10 @@ SbitFont_vtable = { at = 0x089af018, c = "void *const SbitFont_vtable[]" }
 # size 7, then CJK11. Text drawing and measuring try them for characters the primary font has no
 # built glyph for. A character no font has built is skipped, without drawing or advancing.
 FontFallback_Table = { at = 0x083fa358, c = "const uint32_t FontFallback_Table[]" }
+# Six coverage weights out of 256 (36, 73, 110, 147, 184, 220), indexed by the distance from the
+# right edge, for GraphicsDrawMode_FadedText. 0x080a89d0 in the blitter 0x080a7c14 is the only
+# reader.
+TextFade_Weights = { at = 0x083fa30c, c = "const uint32_t TextFade_Weights[6]" }
 # +0 byte: directory scanned; +4 the font file list; +8 the scaled font entry list. Both lists are
 # Arrays of pointers. FontCache_CreateScaled creates the scaled list on first use and appends each
 # new ScaledFontEntry to it.
