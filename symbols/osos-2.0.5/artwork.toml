@@ -71,6 +71,28 @@ ArtworkFormat_IdForIndex = { at = 0x080fac14, c = "int ArtworkFormat_IdForIndex(
 # ListArtworkSession_Get's setup (0x082005dc) and the photo session setup (0x081c2ca8, indexes 0,
 # 3, 4, 5 and 6) call it for each index they register. Its other callers are unverified.
 ArtworkFormat_DescribeIndex = { at = 0x080fad18, c = "void ArtworkFormat_DescribeIndex(struct GameImageFormat *out, int index)" }
+# An artwork library over the browser's artwork database (MediaBrowser_artwork_database), vtable
+# 0x0898fd64: the database at +0x40, mode at +0x44.
+ArtworkLibrary_Construct = { at = 0x0815e378, c = "void *ArtworkLibrary_Construct(void *library, uint8_t mode)" }
+ArtworkLibrary_Create = { at = 0x0825099c, c = "void *ArtworkLibrary_Create(void)" }
+# Vtable +0x34: a new 12-byte ArtworkValue for the track's image
+# (MediaBrowser_FindArtworkForTrackDbid).
+ArtworkLibrary_GetTrackArtwork = { at = 0x0815e318, c = "void *ArtworkLibrary_GetTrackArtwork(void *library, uint32_t unused, uint64_t track_dbid)" }
+ArtworkLibrary_DescribeFormat = { at = 0x08134004, c = "void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, int16_t format_id)" }
+ArtworkValue_IsValid = { at = 0x082665a0, c = "int ArtworkValue_IsValid(const void *value)" }
+# Lists ArtworkThumb_dimensions of each thumb of format; the iAP GetTrackArtworkTimes replies
+# send these as artwork times.
+ArtworkValue_ListThumbTimes = { at = 0x082663f8, c = "int ArtworkValue_ListThumbTimes(void *value, uint32_t format, void *out_vector)" }
+# Vtable +0x20. Walks the thumbs of format and returns, as a new ArtworkImageData, the one before
+# the first whose ArtworkThumb_dimensions exceeds limit; 0 when the first already does or none
+# matches. Loaded at once when load is set. IAPArtwork_SendTrackArtworkData passes the requested
+# artwork time as limit.
+ArtworkValue_GetThumbImage = { at = 0x0826627c, c = "void *ArtworkValue_GetThumbImage(void *value, uint32_t format, int load, uint32_t limit)" }
+ArtworkImageData_Construct = { at = 0x080f36e0, c = "void *ArtworkImageData_Construct(void *data, void *thumb, int16_t format_id, uint8_t mode)" }
+# Resolves the thumb's file (ArtworkThumb_ResolveFilePath) and reads ArtworkThumb_size bytes from
+# ArtworkThumb_offset into a buffer after a 0x1c-byte header, unconverted.
+# GameMetadata_ImageDataLoad reaches it.
+ArtworkImageData_Load = { at = 0x080f33a4, c = "void ArtworkImageData_Load(void *data, void *pool)" }
 
 [sites]
 ArtworkDatabase_Import_call = { at = 0x0804d458, kind = "call", in = "Library_LoadArtworkDatabase+0xd4", to = "ArtworkDatabase_Import" }
@@ -121,6 +143,9 @@ last_image = 0x10
 thumb_count = 0x24
 image_pool = 0x2c
 thumb_pool = 0x30
+# The LegacyPath of the artwork folder (copied in by ArtworkDatabase_Create);
+# ArtworkThumb_ResolveFilePath starts from it for a file token that begins with ':'.
+base_path = 0x7c4
 
 [offsets.ArtworkImage]
 next = 0x0
@@ -136,8 +161,15 @@ database = 0x10
 next = 0x0
 image = 0x4
 format = 0x8
+# From ArtworkDB mhni +0x24; 0 on a test database. ArtworkValue_GetThumbImage compares it with
+# its limit, and the iAP artwork replies treat it as a time (meaning unverified).
 dimensions = 0xc
+# int16 at +0x10 from mhni +0x1c and int16 at +0x12 from mhni +0x1e (libgpod's vertical and
+# horizontal padding, unverified).
 padding = 0x10
+# int16, from mhni +0x20 and +0x22.
+height = 0x14
+width = 0x16
 offset = 0x18
 size = 0x1c
 file = 0x20

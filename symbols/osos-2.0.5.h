@@ -137,8 +137,14 @@ int ArtworkDatabase_ReadImageThumbs(void *reader, void *image, uint32_t count, u
 void ArtworkFormat_Describe(struct GameImageFormat *out, int16_t format_id);
 void ArtworkFormat_DescribeIndex(struct GameImageFormat *out, int index);
 int ArtworkFormat_IdForIndex(int index);
+void *ArtworkImageData_Construct(void *data, void *thumb, int16_t format_id, uint8_t mode);
+void ArtworkImageData_Load(void *data, void *pool);
 void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t dimensions);
 int ArtworkImage_IsValid(const void *image);
+void *ArtworkLibrary_Construct(void *library, uint8_t mode);
+void *ArtworkLibrary_Create(void);
+void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, int16_t format_id);
+void *ArtworkLibrary_GetTrackArtwork(void *library, uint32_t unused, uint64_t track_dbid);
 void ArtworkRenderer_Draw(void *renderer);
 int ArtworkSession_Attach(void *session, void *listener);
 int ArtworkSession_BindQuery(void *session);
@@ -157,6 +163,9 @@ void ArtworkThumb_Destroy(void *thumb);
 void *ArtworkThumb_GetNameCache(void *thumb);
 int ArtworkThumb_IsValid(const void *thumb);
 int ArtworkThumb_ResolveFilePath(void *thumb, void *out_path, uint8_t *out_missing);
+void *ArtworkValue_GetThumbImage(void *value, uint32_t format, int load, uint32_t limit);
+int ArtworkValue_IsValid(const void *value);
+int ArtworkValue_ListThumbTimes(void *value, uint32_t format, void *out_vector);
 int ArtworkWindow_Center(void *window, int absolute, int value);
 void *AudibleParser_Construct(void *parser);
 int AudibleParser_GetInfo(void *parser, uint8_t *info);
@@ -1104,16 +1113,27 @@ int I2S_Configure_thunk(uint32_t block, uint32_t direction, uint32_t high, uint3
 uint32_t I2S_GetBase(uint32_t block);
 int I2S_Start(uint32_t block, uint32_t direction);
 int I2S_Start_thunk(uint32_t block, uint32_t direction);
+void *IAPArtwork_GetLibrary(void);
+int IAPArtwork_SendFormats(void *lingo, void *packet);
+int IAPArtwork_SendTrackArtworkData(void *lingo, void *packet, uint64_t track_dbid, uint32_t format_id, uint32_t time_ms);
+int IAPArtwork_SendTrackArtworkTimes(void *lingo, void *packet, uint64_t track_dbid, uint32_t format_id, uint32_t start, uint32_t count);
 int IAPDigitalAudio_HandleCommand(void *lingo, uint32_t *packet);
 uint32_t IAPDigitalAudio_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 int IAPDigitalAudio_IsRateSupported(uint32_t rate);
 int IAPDigitalAudio_Reset(void *lingo);
 int IAPDigitalAudio_SendTrackAudioAttributes(void *lingo, int force);
+int IAPDisplayRemote_HandleCommand(void *lingo, void *packet);
+int IAPExtendedInterface_GetTrackArtworkData(void *lingo, void *packet);
+int IAPExtendedInterface_GetTrackArtworkTimes(void *lingo, void *packet);
+int IAPExtendedInterface_HandleCommand(void *lingo, void *packet);
+void *IAPIncomingThread_Create(void *manager);
+void IAPIncoming_PostPacket(void *thread, void *packet);
 void *IAPManager_Get(void);
 void IAPManager_GetModes(void *manager, uint8_t *mode, uint8_t *previous_mode);
 void *IAPPorts_GetTransport(void *ports, int port);
 void IAPPorts_ResetPort(void *ports, int port);
 void IAPPorts_SetTransport(void *ports, int port, void *transport);
+int16_t IAP_GetPayloadLimit(void *session, int lingo);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
 uint32_t ID3v2_SyncsafeToUint32(const uint8_t *bytes);
@@ -1431,6 +1451,7 @@ int MediaBrowser_CreateChild(void *owner, void **out);
 int MediaBrowser_CreateRoot(void *system, void **out_browser);
 int MediaBrowser_EvaluateEntryFilters(void *browser, struct MediaEntry *entry, struct MediaList *list_override);
 void *MediaBrowser_FindArtworkByDbid(void *browser, uint32_t unused, uint32_t dbid_low, uint32_t dbid_high);
+void *MediaBrowser_FindArtworkForTrackDbid(void *browser, uint32_t unused, uint64_t dbid);
 int MediaBrowser_FindSongRowByDbid(void *browser, uint32_t unused, uint64_t dbid);
 struct MediaList *MediaBrowser_GetCurrentList(void *browser);
 uint32_t MediaBrowser_GetEntryMatchState(struct MediaEntry *entry, void *browser);
@@ -2819,6 +2840,10 @@ extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
 extern const char *const InputEventNameWords[14];
 extern uint8_t InterruptController[];
+extern const int32_t JpegNaturalOrder[64];
+extern const uint32_t JpegStdChrominanceQuant[64];
+extern const uint32_t JpegStdLuminanceQuant[64];
+extern const int32_t JpegZigzagOrder[64];
 extern const uint32_t Kernel_boot_task_count;
 extern void *volatile Kernel_current_task;
 extern void *Kernel_free_tasks;
@@ -3132,8 +3157,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkFormat_Describe 0x080fad38
 #define ADDR_ArtworkFormat_DescribeIndex 0x080fad18
 #define ADDR_ArtworkFormat_IdForIndex 0x080fac14
+#define ADDR_ArtworkImageData_Construct 0x080f36e0
+#define ADDR_ArtworkImageData_Load 0x080f33a4
 #define ADDR_ArtworkImage_AddThumb 0x08053234
 #define ADDR_ArtworkImage_IsValid 0x0804cd30
+#define ADDR_ArtworkLibrary_Construct 0x0815e378
+#define ADDR_ArtworkLibrary_Create 0x0825099c
+#define ADDR_ArtworkLibrary_DescribeFormat 0x08134004
+#define ADDR_ArtworkLibrary_GetTrackArtwork 0x0815e318
 #define ADDR_ArtworkReflection_GenerateRGB565 0x0826a7c0
 #define ADDR_ArtworkRenderer_Draw 0x08271fa0
 #define ADDR_ArtworkSession_Attach 0x0821674c
@@ -3154,6 +3185,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkThumb_GetNameCache 0x080475cc
 #define ADDR_ArtworkThumb_IsValid 0x0804cd58
 #define ADDR_ArtworkThumb_ResolveFilePath 0x08047504
+#define ADDR_ArtworkValue_GetThumbImage 0x0826627c
+#define ADDR_ArtworkValue_IsValid 0x082665a0
+#define ADDR_ArtworkValue_ListThumbTimes 0x082663f8
 #define ADDR_ArtworkWindow_Center 0x0820b29c
 #define ADDR_AudibleParser_Construct 0x0812da18
 #define ADDR_AudibleParser_GetInfo 0x0812d680
@@ -4235,11 +4269,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_I2S_GetBase 0x22004cc4
 #define ADDR_I2S_Start 0x22008884
 #define ADDR_I2S_Start_thunk 0x0802d168
+#define ADDR_IAPArtwork_GetLibrary 0x0812f414
+#define ADDR_IAPArtwork_SendFormats 0x0812e9cc
+#define ADDR_IAPArtwork_SendTrackArtworkData 0x0812ec50
+#define ADDR_IAPArtwork_SendTrackArtworkTimes 0x0812efcc
 #define ADDR_IAPDigitalAudio_HandleCommand 0x081e7aec
 #define ADDR_IAPDigitalAudio_HandleEvent 0x081e7e7c
 #define ADDR_IAPDigitalAudio_IsRateSupported 0x081e8040
 #define ADDR_IAPDigitalAudio_Reset 0x081e80f0
 #define ADDR_IAPDigitalAudio_SendTrackAudioAttributes 0x081e8180
+#define ADDR_IAPDisplayRemote_HandleCommand 0x081f3768
+#define ADDR_IAPExtendedInterface_GetTrackArtworkData 0x081a3170
+#define ADDR_IAPExtendedInterface_GetTrackArtworkTimes 0x081a3320
+#define ADDR_IAPExtendedInterface_HandleCommand 0x0819ea00
+#define ADDR_IAPIncomingThread_Create 0x081cc820
+#define ADDR_IAPIncoming_PostPacket 0x081ccf24
 #define ADDR_IAPManager_Create 0x0815af58
 #define ADDR_IAPManager_Get 0x0815ae0c
 #define ADDR_IAPManager_GetModes 0x0815ae44
@@ -4248,6 +4292,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPPorts_GetTransport 0x081898a8
 #define ADDR_IAPPorts_ResetPort 0x081899a0
 #define ADDR_IAPPorts_SetTransport 0x08189880
+#define ADDR_IAP_GetPayloadLimit 0x08114a20
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
 #define ADDR_IAP_VerifyDeviceSignatureAlternate 0x081592fc
@@ -4306,6 +4351,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Interrupt_Init 0x0815c318
 #define ADDR_Interrupt_InstallBootHandlers 0x0804d4dc
 #define ADDR_Interrupt_SetHandler 0x0815c2a8
+#define ADDR_JpegDecoder_Decode 0x0807c094
+#define ADDR_JpegDecoder_ParseFrame 0x080df3b0
+#define ADDR_JpegDecoder_ParseHuffmanTables 0x080df094
+#define ADDR_JpegDecoder_ParseQuantTables 0x080df24c
+#define ADDR_JpegDecoder_ParseScan 0x080df4b4
+#define ADDR_JpegDecoder_Run 0x0807e878
+#define ADDR_JpegThumbs_DecodeMemory 0x081583ac
+#define ADDR_JpegThumbs_DecodeToFormats 0x0815810c
 #define ADDR_KernelLock_Wait 0x08098e58
 #define ADDR_Kernel_AckMessage 0x22003b84
 #define ADDR_Kernel_AckMessage_thunk 0x0802d1b0
@@ -4623,6 +4676,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_CreateRoot 0x0804d6e4
 #define ADDR_MediaBrowser_EvaluateEntryFilters 0x080d7a98
 #define ADDR_MediaBrowser_FindArtworkByDbid 0x08046474
+#define ADDR_MediaBrowser_FindArtworkForTrackDbid 0x08046448
 #define ADDR_MediaBrowser_FindSongRowByDbid 0x0804a050
 #define ADDR_MediaBrowser_GetCurrentList 0x08046e00
 #define ADDR_MediaBrowser_GetEntryMatchState 0x080495b0
@@ -6169,6 +6223,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
 #define ADDR_InputEventNameWords 0x089d2e48
 #define ADDR_InterruptController 0x22010200
+#define ADDR_JpegNaturalOrder 0x08a12fd0
+#define ADDR_JpegStdChrominanceQuant 0x0890d724
+#define ADDR_JpegStdLuminanceQuant 0x0890d624
+#define ADDR_JpegZigzagOrder 0x08a12ed0
 #define ADDR_Kernel_boot_task_count 0x083ea5c8
 #define ADDR_Kernel_current_task 0x2200adb4
 #define ADDR_Kernel_free_tasks 0x22008b04
@@ -6512,6 +6570,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Hibernate_MmuSetup_call 0x080d25a0
 #define SITE_HoldSwitch_GetLogicalState_entry 0x0807c010
 #define SITE_HoldSwitch_NotifyRawChange_call 0x08055b44
+#define SITE_IAPArtwork_SendFormats_DisplayRemote_call 0x081f3c90
+#define SITE_IAPArtwork_SendFormats_ExtendedInterface_call 0x0819ec48
+#define SITE_IAPArtwork_SendTrackArtworkData_DisplayRemote_call 0x081f3d20
+#define SITE_IAPArtwork_SendTrackArtworkData_ExtendedInterface_call 0x081a3230
 #define SITE_IAP_VerifyDeviceSignatureAlternate_call 0x081893fc
 #define SITE_IAP_VerifyDeviceSignatureRSA_call 0x081893a8
 #define SITE_IRQ_Dispatch_entry 0x22008150
@@ -7055,6 +7117,7 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkDatabase_thumb_count 0x24
 #define ArtworkDatabase_image_pool 0x2c
 #define ArtworkDatabase_thumb_pool 0x30
+#define ArtworkDatabase_base_path 0x7c4
 #define ArtworkImage_next 0x0
 #define ArtworkImage_id 0xc
 #define ArtworkImage_dbid 0x10
@@ -7083,6 +7146,8 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkThumb_format 0x8
 #define ArtworkThumb_dimensions 0xc
 #define ArtworkThumb_padding 0x10
+#define ArtworkThumb_height 0x14
+#define ArtworkThumb_width 0x16
 #define ArtworkThumb_offset 0x18
 #define ArtworkThumb_size 0x1c
 #define ArtworkThumb_file 0x20
@@ -8324,6 +8389,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaBrowser_kind22_rows_end 0xecc
 #define MediaBrowser_kind22_rows_capacity 0xed0
 #define MediaBrowser_track_data 0xf60
+#define MediaBrowser_artwork_database 0xf9c
 #define MediaBrowser_artists 0xe64
 #define MediaBrowser_artists_end 0xe68
 #define MediaBrowser_artists_capacity 0xe6c
