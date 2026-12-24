@@ -7,7 +7,7 @@ Firmware research, Ghidra analysis and symbol definitions for Apple's iPod Class
 | `symbols/` | One directory per firmware version plus its generated linker script and C header |
 | `docs/` | Workflow pages and one directory per firmware version, one file per subsystem |
 | `ghidra/` | Headless scripts, the program manifest and the exported analysis: names, prototypes, comments, types |
-| `tools/` | `symbols.py` (symbols), `ghidra.py` (Ghidra project) |
+| `tools/` | `symbols.py` (symbols), `ghidra.py` (Ghidra project), `names.py` (Apple values written as numbers in code) |
 
 ## Workflow
 
