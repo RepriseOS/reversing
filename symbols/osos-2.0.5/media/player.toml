@@ -365,6 +365,7 @@ rebuild_from_browser_method = 0x134
 current_index_method = 0x158
 current_item_method = 0x15c
 current_artwork_method = 0x148
+set_artwork_formats_method = 0x144
 item_at_index_method = 0x170
 stop_method = 0xec
 apply_eq_settings_id_method = 0xa0

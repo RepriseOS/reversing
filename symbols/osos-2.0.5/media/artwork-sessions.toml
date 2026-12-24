@@ -13,7 +13,7 @@ ArtworkSession_SetCacheLimit = { at = 0x08221a48, c = "void ArtworkSession_SetCa
 ArtworkSession_Delete = { at = 0x08222280, c = "void ArtworkSession_Delete(void *session)" }
 # The media lists' shared artwork session (0x89c bytes), created on first call; NULL when its setup
 # fails. MediaListSelection_SelectArtworkSource stops it with ArtworkSession_Stop, sets its source,
-# centres and starts it.
+# centres and starts it. Its setup registers format indexes 8, 10 and 9 (9 has no format id).
 ListArtworkSession_Get = { at = 0x0820068c, c = "void *ListArtworkSession_Get(void)" }
 # When the session is attached (+0x14 set, +0x24 bit 0) and has a source at +0x890, builds the
 # provider for selector through ArtworkSource_CreateProvider and binds it. Returns 1 when not
@@ -28,6 +28,13 @@ ArtworkSession_Destroy = { at = 0x08222298, c = "void *ArtworkSession_Destroy(vo
 # tail-calls (pop lr, bx) the listener's ArtworkSessionListener_cover_loaded_method as
 # (listener, item, album_index) once a cover is loaded. Returns nonzero on success.
 ArtworkSession_Attach = { at = 0x0821674c, c = "int ArtworkSession_Attach(void *session, void *listener)" }
+# Stores format and second_format at ArtworkSession_format and ArtworkSession_second_format and,
+# when either changed, asks the worker for them (0x08221550). Returns 1 when both were already set.
+# MediaPlayer_SetArtworkFormats calls it on MediaPlayer_artwork_session.
+ArtworkSession_SetFormats = { at = 0x082167f0, c = "int ArtworkSession_SetFormats(void *session, int format, int second_format)" }
+# MediaPlayer_vtable + MediaPlayer_set_artwork_formats_method: ArtworkSession_SetFormats on
+# MediaPlayer_artwork_session.
+MediaPlayer_SetArtworkFormats = { at = 0x08171a88, c = "int MediaPlayer_SetArtworkFormats(void *player, int format, int second_format)" }
 ArtworkSession_SetFormat = { at = 0x08216a24, c = "int ArtworkSession_SetFormat(void *session, int format)" }
 # Binds album source AlbumArtwork_Selector, the one MediaListSelection_SelectArtworkSource picks for albums.
 ArtworkSession_BindQuery = { at = 0x082168b0, c = "int ArtworkSession_BindQuery(void *session)" }
@@ -64,6 +71,18 @@ bytes = 0x1c
 worker = 0x14
 window = 0x38
 listener = 0x20
+# int: the format index ArtworkSession_SetFormat and ArtworkSession_SetFormats store and
+# ArtworkSession_GetImage uses for format -1. second_format is ArtworkSession_SetFormats' second
+# index. ArtworkSession_Construct and ArtworkSession_Attach set both to -1.
+format = 0x89c
+second_format = 0x8a0
+# Bit 0: ArtworkSession_GetImage takes the index from the session cursor, and 0x08216840 centres
+# the session from ArtworkSession_provider. 0x08216960 sets it when MediaPlayer_RebuildArtwork
+# binds a provider made from the current MediaItem, which it does when the item answers nonzero to
+# MediaItem_chapter_count_method and to its vtable +0xe4 (meaning unverified). The playback-view
+# bind, ArtworkSession_BindQuery and ArtworkSession_Construct clear it.
+track_mode = 0x8a4
+provider = 0x8a8
 bytes = 0x8ac
 
 # Vtable of the object given to ArtworkSession_Attach; only this slot is called.
@@ -72,6 +91,9 @@ cover_loaded_method = 0x8
 
 # What ArtworkSession_GetImage fills when *out_available is set. Bitmap_SetFromArtworkSessionImage
 # builds a Bitmap with bounds {top, left, top + height, left + width}, pixels, row_bytes and format.
+# For a cover format, format is 0x565 and pixels holds little-endian RGB565 halfwords, row_bytes
+# apart. pixels points into the session's cache entry; ArtworkSession_GetImage holds no reference
+# to it after it returns.
 [offsets.ArtworkSessionImage]
 pixels = 0x0
 height = 0x8
@@ -95,6 +117,14 @@ ArtworkCategory_Albums = 3
 # MediaListSelection_SelectArtworkSource picks PodcastArtwork_Selector for it.
 ArtworkCategory_Podcasts = 0xd
 PodcastArtwork_Selector = 0x2713
-# Artwork format index for ArtworkSession_SetFormat and ArtworkSession_GetImage: 128x128 RGB565
-# covers, artwork format id 1055.
-ArtworkFormat_Cover128 = 0xf
+# Artwork format indexes for ArtworkSession_SetFormat and ArtworkSession_GetImage
+# (ArtworkFormat_IdForIndex gives the format id). A session loads the indexes requested through
+# ArtworkSession_SetFormat or ArtworkSession_SetFormats, from among those its setup registers.
+# ArtworkSession_Attach registers Cover128 and Cover200; ListArtworkSession_Get registers Cover55
+# and Cover320. MediaPlayer_RebuildArtwork requests Cover128 on MediaPlayer_artwork_session
+# ("TPodMediaPlayer"), with Cover200 as the second format only on its track_mode branch.
+# MediaPlayer_GetCurrentArtwork returns that Cover128 image for the current track.
+ArtworkFormat_Cover128 = 0xf # id 1055, 128x128
+ArtworkFormat_Cover200 = 0x10 # id 1029, 200x200
+ArtworkFormat_Cover320 = 0xa # id 1060, 320x320
+ArtworkFormat_Cover55 = 0x8 # id 1061, 55x55

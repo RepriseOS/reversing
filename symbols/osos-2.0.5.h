@@ -134,6 +134,8 @@ int ArtworkDatabase_ReadAlbumList(void *reader);
 int ArtworkDatabase_ReadImageList(void *reader);
 int ArtworkDatabase_ReadImageThumbs(void *reader, void *image, uint32_t count, uint32_t flags);
 void ArtworkFormat_Describe(struct GameImageFormat *out, int16_t format_id);
+void ArtworkFormat_DescribeIndex(struct GameImageFormat *out, int index);
+int ArtworkFormat_IdForIndex(int index);
 void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t dimensions);
 int ArtworkImage_IsValid(const void *image);
 void ArtworkRenderer_Draw(void *renderer);
@@ -147,6 +149,7 @@ int ArtworkSession_FillImage(void *session, void *entry, void *out_image, uint8_
 int ArtworkSession_GetImage(void *session, void *out_image, int index, uint8_t *out_available, int format);
 void ArtworkSession_SetCacheLimit(void *session, uint32_t limit, uint32_t bytes);
 int ArtworkSession_SetFormat(void *session, int format);
+int ArtworkSession_SetFormats(void *session, int format, int second_format);
 int ArtworkSession_Start(void *session);
 void ArtworkSession_Stop(void *session);
 void ArtworkThumb_Destroy(void *thumb);
@@ -1687,6 +1690,7 @@ void MediaPlayer_ResetPlaybackList(void *player);
 int MediaPlayer_RestoreLists(void *player);
 void MediaPlayer_Resume(void *player);
 int MediaPlayer_Seek(void *player, uint32_t position_ms);
+int MediaPlayer_SetArtworkFormats(void *player, int format, int second_format);
 void MediaPlayer_SetAudiobookSpeedPreference(void *player, int speed);
 void MediaPlayer_SetCurrentIndex(void *player, int index, int restart);
 void MediaPlayer_SetPlaybackOrder(void *player, uint32_t order);
@@ -3084,6 +3088,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkDatabase_ReadImageList 0x08074db8
 #define ADDR_ArtworkDatabase_ReadImageThumbs 0x0808b578
 #define ADDR_ArtworkFormat_Describe 0x080fad38
+#define ADDR_ArtworkFormat_DescribeIndex 0x080fad18
+#define ADDR_ArtworkFormat_IdForIndex 0x080fac14
 #define ADDR_ArtworkImage_AddThumb 0x08053234
 #define ADDR_ArtworkImage_IsValid 0x0804cd30
 #define ADDR_ArtworkReflection_GenerateRGB565 0x0826a7c0
@@ -3098,6 +3104,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkSession_GetImage 0x082168f0
 #define ADDR_ArtworkSession_SetCacheLimit 0x08221a48
 #define ADDR_ArtworkSession_SetFormat 0x08216a24
+#define ADDR_ArtworkSession_SetFormats 0x082167f0
 #define ADDR_ArtworkSession_Start 0x08221d80
 #define ADDR_ArtworkSession_Stop 0x0820a76c
 #define ADDR_ArtworkSource_CreateProvider 0x08138b84
@@ -4843,6 +4850,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_RestoreLists 0x08171648
 #define ADDR_MediaPlayer_Resume 0x08172474
 #define ADDR_MediaPlayer_Seek 0x08172148
+#define ADDR_MediaPlayer_SetArtworkFormats 0x08171a88
 #define ADDR_MediaPlayer_SetAudiobookSpeedPreference 0x08171784
 #define ADDR_MediaPlayer_SetCurrentIndex 0x0816f058
 #define ADDR_MediaPlayer_SetPlaybackOrder 0x0816ea74
@@ -6945,6 +6953,10 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkSession_worker 0x14
 #define ArtworkSession_window 0x38
 #define ArtworkSession_listener 0x20
+#define ArtworkSession_format 0x89c
+#define ArtworkSession_second_format 0x8a0
+#define ArtworkSession_track_mode 0x8a4
+#define ArtworkSession_provider 0x8a8
 #define ArtworkSession_bytes 0x8ac
 #define ArtworkSessionImage_pixels 0x0
 #define ArtworkSessionImage_height 0x8
@@ -8434,6 +8446,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaPlayer_current_index_method 0x158
 #define MediaPlayer_current_item_method 0x15c
 #define MediaPlayer_current_artwork_method 0x148
+#define MediaPlayer_set_artwork_formats_method 0x144
 #define MediaPlayer_item_at_index_method 0x170
 #define MediaPlayer_stop_method 0xec
 #define MediaPlayer_apply_eq_settings_id_method 0xa0
@@ -9394,6 +9407,9 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkFormatId_1068 0x42c
 #define ArtworkFormatId_1069 0x42d
 #define ArtworkFormat_Cover128 0xf
+#define ArtworkFormat_Cover200 0x10
+#define ArtworkFormat_Cover320 0xa
+#define ArtworkFormat_Cover55 0x8
 #define ArtworkSource_SelectorKind 0x2
 #define AudibleCodecTag_16kHz 0xc00c
 #define AudibleCodecTag_8kHz 0xc010
