@@ -276,6 +276,9 @@ LibraryModelRef_Get = { at = 0x083ccd1c, c = "void *LibraryModelRef_Get(void *re
 # Builds the groups of the App's main browser and stores their counts in the App; App_ExitDiskMode
 # runs it after the library reload.
 App_RefreshLibraryCounts = { at = 0x081067cc, c = "void App_RefreshLibraryCounts(void *app)" }
+# TrackData_FindRecordByDbid, then the ArtworkDatabase_FindForRecord lookup on
+# MediaBrowser_artwork_database. 0 without a database.
+MediaBrowser_FindArtworkForTrackDbid = { at = 0x08046448, c = "void *MediaBrowser_FindArtworkForTrackDbid(void *browser, uint32_t unused, uint64_t dbid)" }
 
 [data]
 BrowserRegistry = { at = 0x08a1a6dc, c = "uint8_t BrowserRegistry[]" }
@@ -433,6 +436,8 @@ kind22_rows = 0xec8
 kind22_rows_end = 0xecc
 kind22_rows_capacity = 0xed0
 track_data = 0xf60
+# The ArtworkDatabase Library_LoadArtworkDatabase loads with the library; 0 until then.
+artwork_database = 0xf9c
 # artists and albums are row vectors: begin, end, capacity. The rows grow in Runtime_OperatorNew
 # storage that only the growth path frees (Runtime_OperatorDelete); a fresh browser has all three
 # words 0.

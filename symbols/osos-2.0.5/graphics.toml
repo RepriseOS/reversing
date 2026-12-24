@@ -1,6 +1,21 @@
 # Graphics contexts, text and fonts.
 
 [functions]
+# Baseline JPEG decoding on the image codec block at 0x39600000 (interrupt 0x2d). Run starts
+# from the default quant tables, parses the headers and loads the tables into the block. The
+# marker handlers accept SOF0, DHT, DQT, DNL, DRI and SOS; any other 0xcn marker (SOF1 to SOF15,
+# DAC) sets error 0xd. A search of the image found no JPEG encoder (no encoding tables, forward DCT
+# or JFIF writer).
+JpegDecoder_Run = { at = 0x0807e878 }
+JpegDecoder_Decode = { at = 0x0807c094 }
+JpegDecoder_ParseFrame = { at = 0x080df3b0 }
+JpegDecoder_ParseHuffmanTables = { at = 0x080df094 }
+JpegDecoder_ParseQuantTables = { at = 0x080df24c }
+JpegDecoder_ParseScan = { at = 0x080df4b4 }
+# Decodes a JPEG to YUV 4:2:0 with JpegDecoder_Decode, then writes each requested format (0x565,
+# 0x1888).
+JpegThumbs_DecodeToFormats = { at = 0x0815810c }
+JpegThumbs_DecodeMemory = { at = 0x081583ac }
 Bitmap_LoadResource = { at = 0x08103984, c = "void Bitmap_LoadResource(void *bitmap, const void *resource, uint32_t argument, uint32_t flags)" }
 GraphicsContext_ConstructDefault = { at = 0x0825b008, c = "void *GraphicsContext_ConstructDefault(void *context)" }
 GraphicsContext_FillRect = { at = 0x0825ae34, c = "void GraphicsContext_FillRect(void *context, const int32_t *rect)" }
@@ -748,6 +763,12 @@ font = 0x0
 bytes = 0x8
 
 [data]
+# The JPEG Annex K quant tables (uint32, natural order) are read only by JpegDecoder_Run.
+# JpegDecoder_ParseQuantTables reads JpegNaturalOrder; no code references JpegZigzagOrder.
+JpegStdLuminanceQuant = { at = 0x0890d624, c = "const uint32_t JpegStdLuminanceQuant[64]" }
+JpegStdChrominanceQuant = { at = 0x0890d724, c = "const uint32_t JpegStdChrominanceQuant[64]" }
+JpegZigzagOrder = { at = 0x08a12ed0, c = "const int32_t JpegZigzagOrder[64]" }
+JpegNaturalOrder = { at = 0x08a12fd0, c = "const int32_t JpegNaturalOrder[64]" }
 FontFile_slots = { at = 0x08adfeb8, c = "void *FontFile_slots[3]" }
 # The FT_Library, set by FontScaler_Init (FT_Init_FreeType) on the first font directory scan.
 FontScaler_Engine = { at = 0x089d87d4, c = "void *FontScaler_Engine" }
