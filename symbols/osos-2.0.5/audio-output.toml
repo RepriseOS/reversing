@@ -29,10 +29,12 @@ AudioCodec_SetRateViaOps = { at = 0x080b0640, c = "int AudioCodec_SetRateViaOps(
 # The headphone output device's vtable +0x34: AudioCodec_SetRateViaOps(rate). It takes no bit depth.
 # Returns 0, or -1 when AudioCodec_SetRateViaOps returns nonzero.
 AudioOutputDevice_SetFormat = { at = 0x081ea644, c = "int AudioOutputDevice_SetFormat(void *device, uint32_t *rate)" }
-# IRAM. The device steps run when *rate differs from mixer +0x58. The device is the one
-# AudioOutputDevice_Get returns, which can be the dock route. It stops the device and calls its
-# vtable +0x34 (AudioOutputDevice_SetFormat on the headphone device). It stores the rate at +0x58,
-# sets the output queue's ring size for the rate and restarts the device. The ring size step is
+# IRAM. The device steps run when *rate differs from AudioMixer_output_rate. The device is the
+# one AudioOutputDevice_Get returns, which can be the dock route. It stops the device
+# (AudioOutputDevice_stop_method, 0x2200771c) and calls its vtable +0x34
+# (AudioOutputDevice_SetFormat on the headphone device). It stores the rate in
+# AudioMixer_output_rate, sets the output queue's ring size for the rate and restarts the device
+# (AudioOutputDevice_start_method, 0x2200775c). The ring size step is
 # 0x220071f0: 0x8000 below 22050 Hz, 0x10000 below 32000 Hz and 0x20000 from 32000 Hz up. It
 # rebuilds the queue only when the size changes. Its extra arguments 2 and 16 are unused. Then, on
 # every call, it passes the rate to the 8 mixer voices (0x081176f4 through 0x22003920) and
@@ -114,6 +116,15 @@ AudioOutputDevice_SetCaptureCallback = { at = 0x081ea6d8, c = "int AudioOutputDe
 # Vtable +8: stores the fill callback at AudioOutputDevice_fill_callback. The IRAM code at
 # 0x220075d0 and 0x22007f38 installs Audio_FillOutputBuffer. Returns 0.
 AudioOutputDevice_SetFillCallback = { at = 0x081ea6e4, c = "int AudioOutputDevice_SetFillCallback(void *device, void *callback)" }
+# Vtable +0xc. For playback configures AudioOutputDevice_transmit_device, calls
+# AudioOutputDevice_fill_callback for 0x400 frames and starts the first 0x1000-byte transfer,
+# then releases AudioOutputDevice_lock that AudioOutputDevice_Stop took.
+AudioOutputDevice_Start = { at = 0x081ea7e4, c = "int AudioOutputDevice_Start(void *device)" }
+# Vtable +0x10. Takes AudioOutputDevice_lock and keeps it until AudioOutputDevice_Start.
+# MeCCAIOTask_Run waits on the lock meanwhile. The calls that follow (0x080ed310 on the buffers
+# at +0x4c and +0x54, 0x080ed290 with 200 and 0x080ed340 with 0) cancel the I2S DMA and stop the
+# device (unverified).
+AudioOutputDevice_Stop = { at = 0x081ea72c, c = "int AudioOutputDevice_Stop(void *device)" }
 # Gets the device from 0x081ea5ac and runs MeCCAIOTask_Run.
 MeCCAIOTask_Entry = { at = 0x0806b958 }
 # The output loop. It sets the codec to 44100 Hz and configures both I2S devices. For playback

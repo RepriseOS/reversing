@@ -8,6 +8,21 @@ USB_DispatchNoDataRequest = { at = 0x0828a780, c = "int USB_DispatchNoDataReques
 USB_HandleAppleVendorCommand = { at = 0x0828a054, c = "int USB_HandleAppleVendorCommand(void *usb, uint32_t setup0, uint32_t setup1)" }
 USB_GetControlWriteBuffer = { at = 0x0828a8f8, c = "void *USB_GetControlWriteBuffer(void *usb, uint32_t length)" }
 USB_StartControlTransfer = { at = 0x0828a3b4, c = "void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length)" }
+# Class reads on an interface or endpoint dispatch to USBInterface_control_read_method.
+USB_DispatchClassRead = { at = 0x082899e8 }
+# Resolves a zero-based interface number through the active configuration's
+# index list. A list value of 4 returns NULL, as does an unconfigured device.
+USB_FindInterface = { at = 0x0828abb4 }
+USB_HandleSetConfiguration = { at = 0x0828adac }
+USB_ApplyConfiguration = { at = 0x0828a4dc }
+# Calls USBInterface_activate_method of each interface in the active configuration with
+# USBController_IsHighSpeed(), retrying a failed activation up to 50 times with a delay of 100
+# ticks. USB_ApplyConfiguration reaches it through 0x0828a0f0, which first clears the byte at
+# USBDeviceState +0; 0x0828b53c also calls it.
+USB_ActivateInterfaces = { at = 0x0828b5d8 }
+# Consumes the next batch from the four-entry isochronous queue and
+# signals the endpoint semaphore. Returns 1, or 0 when the next entry is empty.
+USB_AdvanceIsoQueue = { at = 0x0828a304 }
 USB_RunDeviceLoop = { at = 0x0828afd8 }
 USB_ContinueControlWrite = { at = 0x0828acd4 }
 # Mode 0 exposes two configurations (USBDevice_configuration_count 2): mass storage first, then
@@ -39,6 +54,27 @@ USB_RequestStop = { at = 0x0828b330, c = "int USB_RequestStop(void *usb)" }
 # Builds the device: endpoint 0, the interfaces (USBDevice_interfaces: mass storage, audio control,
 # audio streaming, HID) and the "iPod USB Interface" string. Stores usb in USBDeviceState_device.
 USB_InitDevice = { at = 0x0828b8e0, c = "void *USB_InitDevice(void *usb, void *mass_storage, void *controller)" }
+# Type 1 reserves a single isochronous endpoint address, including direction.
+# A second different address returns -1. The transfer limit for type 1 is
+# ten packets. A last argument of 1 (unknown5 of USB_ConfigureEndpoint) sets the byte at
+# 0x08a125d7, which turns on the incomplete-iso handling in USBController_HandleInterrupt; its
+# meaning is unverified.
+USBController_ConfigureEndpoint = { at = 0x080fc3cc }
+# Returns -3 when no completion is pending. The reserved isochronous
+# endpoint reports zero residual and advances the batch counter. Other
+# non-control OUT transfers read their residual from DOEPTSIZ.
+USBController_TakeCompletion = { at = 0x080fd200 }
+# Apple's handler for USB_Interrupt, installed by USBController_Start through Interrupt_Attach.
+# It refills the reserved iso endpoint from the interrupt only when that endpoint is IN; OUT
+# endpoints, iso included, only get the completion flag. Its incomplete-iso handling toggles the
+# frame parity of the iso endpoint in either direction.
+USBController_HandleInterrupt = { at = 0x08076854, c = "void USBController_HandleInterrupt(void)" }
+# Clears the controller's +0x84 (USBController_TakeCompletion's batch counter) and +0x88 and the
+# byte at 0x08a125d8. Masks USB_Interrupt (Interrupt_Disable) and attaches
+# USBController_HandleInterrupt to it with Interrupt_Attach. The core setup that follows, through
+# a DCTL write of 0xd00 at 0x080fd438, is unverified. The caller at 0x0828b2d0 tests the result.
+USBController_Start = { at = 0x080fd3b4, c = "int USBController_Start(void *controller)" }
+USBController_IsHighSpeed = { at = 0x080fd0e4, c = "int USBController_IsHighSpeed(void)" }
 # Index 0..3 of `endpoint` (address with direction bit) in USBEndpointSlots, -1 when none matches.
 USB_FindEndpointSlot = { at = 0x08289a54, c = "int USB_FindEndpointSlot(void *usb, uint32_t endpoint)" }
 # Programs the controller for the slot of `endpoint`. type 1 marks the slot isochronous, 3 interrupt.
@@ -231,12 +267,24 @@ USBHID_SendFramedBytes_slot = { at = 0x08996b54, kind = "slot" }
 # thunk that subtracts 8 from `this` and branches to USBHID_SendFramedBytes, so a handler receives
 # USBHID_transport.
 USBHIDTransport_SendFramedBytes_slot = { at = 0x08996b64, kind = "slot" }
+USB_RunDeviceLoop_call = { at = 0x0813e634, kind = "call", in = "USBDeviceTask_Run+0x9c", to = "USB_RunDeviceLoop" }
+USB_DispatchControlRead_call = { at = 0x0828a48c, kind = "call", in = "USB_HandleSetupPacket+0x88", to = "USB_DispatchControlRead" }
 USB_HandleStandardDeviceRead_call = { at = 0x0828a828, kind = "call", in = "USB_DispatchControlRead+0x54", to = "USB_HandleStandardDeviceRead" }
 USB_SelectConfigurationOrder_call = { at = 0x0813e624, kind = "call", in = "USBDeviceTask_Run+0x8c", to = "USB_SelectConfigurationOrder" }
 USB_ContinueControlWrite_call = { at = 0x0828b1e0, kind = "call", in = "USB_RunDeviceLoop+0x208", to = "USB_ContinueControlWrite" }
 USB_HandleVendorDeviceRead_call = { at = 0x0828a820, kind = "call", in = "USB_DispatchControlRead+0x4c", to = "USB_HandleVendorDeviceRead" }
 USB_DispatchNoDataRequest_call = { at = 0x0828a458, kind = "call", in = "USB_HandleSetupPacket+0x54", to = "USB_DispatchNoDataRequest" }
 USB_GetControlWriteBuffer_call = { at = 0x0828a434, kind = "call", in = "USB_HandleSetupPacket+0x30", to = "USB_GetControlWriteBuffer" }
+
+[offsets.USBInterface]
+activate_method = 0x18
+deactivate_method = 0x1c
+control_read_method = 0x20
+# Standard interface requests without a data stage, and class interface and endpoint requests
+# without one (0x21, 0x22), dispatch here without a bRequest check.
+no_data_request_method = 0x24
+write_buffer_method = 0x28
+control_write_method = 0x2c
 
 [offsets.USBDevice]
 controller = 0x34
@@ -364,3 +412,6 @@ control_write_method = 0x2c
 [offsets.DebugOptions]
 enable_options = 0x1
 usb_swap_configs = 0x1c
+
+[constants]
+USB_Interrupt = 19

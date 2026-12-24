@@ -342,6 +342,8 @@ output_channels = 0x2a18c
 
 [offsets.AudioMixer]
 effects = 0x20
+# uint32, the rate AudioMixer_SetOutputRate set last; 44100 at first use.
+output_rate = 0x58
 
 # AudioService_SetProperty adds effects to the audio service pointer.
 [offsets.AudioService]
@@ -381,6 +383,8 @@ get_limit_enabled_method = 0x8c
 [offsets.AudioOutputDevice]
 set_capture_callback_method = 0x4
 set_fill_callback_method = 0x8
+start_method = 0xc
+stop_method = 0x10
 set_level_method = 0x14
 set_sound_check_method = 0x24
 # Nonzero selects capture in MeCCAIOTask_Run.
@@ -389,6 +393,8 @@ receive_device = 0x2c
 transmit_device = 0x30
 capture_callback = 0x34
 fill_callback = 0x38
+# The lock AudioOutputDevice_Stop takes and AudioOutputDevice_Start releases.
+lock = 0x3c
 
 [offsets.MediaTrack]
 state = 0x0

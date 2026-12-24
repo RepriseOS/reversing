@@ -137,7 +137,50 @@ SocTimer_SetHandler = { at = 0x0836474c, c = "void SocTimer_SetHandler(uint32_t 
 # Sets bit 0 of register +4.
 SocTimer_Start = { at = 0x083647c4, c = "void SocTimer_Start(uint32_t timer)" }
 
+# Interrupts. An Interrupt object (Interrupt_bytes) holds the number as a byte at Interrupt_number
+# and the handler at Interrupt_handler. Interrupt_Init stores the number and clears the handler.
+Interrupt_Init = { at = 0x0815c318, c = "void Interrupt_Init(void *interrupt, uint32_t number)" }
+# Stores the handler and installs it with InterruptController_SetHandler_thunk.
+Interrupt_SetHandler = { at = 0x0815c2a8, c = "void Interrupt_SetHandler(void *interrupt, void (*handler)(void))" }
+# Interrupt_SetHandler, then Interrupt_Enable. USBController_Start uses it for USB_Interrupt.
+Interrupt_Attach = { at = 0x0815c2c8, c = "void Interrupt_Attach(void *interrupt, void (*handler)(void))" }
+Interrupt_Enable = { at = 0x0815c300, c = "void Interrupt_Enable(void *interrupt)" }
+# Empty; the owners of stack Interrupt objects call it when they go out of scope.
+# Masks the interrupt (InterruptController_Disable_thunk).
+Interrupt_Disable = { at = 0x0815c290, c = "void Interrupt_Disable(void *interrupt)" }
+# Removes the handler (InterruptController_ClearHandler_thunk) and clears Interrupt_handler.
+# USBController_Shutdown calls it.
+Interrupt_Detach = { at = 0x0815c2e0, c = "void Interrupt_Detach(void *interrupt)" }
+Interrupt_Destroy = { at = 0x0815c328, c = "void Interrupt_Destroy(void *interrupt)" }
+# IRAM. Builds InterruptController on first use (InterruptController_Init) and returns it.
+InterruptController_Get = { at = 0x22004d9c, c = "void *InterruptController_Get(void)" }
+# IRAM. Points both VICs' vector address registers at the interrupt numbers, masks every
+# interrupt and clears InterruptController_handlers.
+InterruptController_Init = { at = 0x22004e98, c = "void InterruptController_Init(void *controller)" }
+# IRAM. Masks interrupt number (VIC INTENCLEAR); numbers from 64 do nothing.
+InterruptController_Disable = { at = 0x22004d10, c = "void InterruptController_Disable(void *controller, uint32_t number)" }
+# IRAM. InterruptController_Disable, then stores handler in InterruptController_handlers.
+# IRQ_Dispatch (through 0x22004e1c) calls the handler in SVC mode with IRQs masked, the number in
+# r5 and the handler address in r0.
+InterruptController_SetHandler = { at = 0x22004d40, c = "void InterruptController_SetHandler(void *controller, uint32_t number, void (*handler)(void))" }
+# IRAM. InterruptController_Disable, then clears the handler.
+InterruptController_ClearHandler = { at = 0x22004d6c, c = "void InterruptController_ClearHandler(void *controller, uint32_t number)" }
+# IRAM. Unmasks interrupt number (VIC INTENABLE).
+InterruptController_Enable = { at = 0x22004df4, c = "void InterruptController_Enable(void *controller, uint32_t number)" }
+InterruptController_Get_thunk = { at = 0x0802d1b8, c = "void *InterruptController_Get_thunk(void)" }
+InterruptController_Disable_thunk = { at = 0x0802d1c0, c = "void InterruptController_Disable_thunk(void *controller, uint32_t number)" }
+InterruptController_SetHandler_thunk = { at = 0x0802d1c8, c = "void InterruptController_SetHandler_thunk(void *controller, uint32_t number, void (*handler)(void))" }
+InterruptController_ClearHandler_thunk = { at = 0x0802d1d0, c = "void InterruptController_ClearHandler_thunk(void *controller, uint32_t number)" }
+InterruptController_Enable_thunk = { at = 0x0802d1d8, c = "void InterruptController_Enable_thunk(void *controller, uint32_t number)" }
+
+[sites]
+# The literal after InterruptController_SetHandler_thunk: it holds InterruptController_SetHandler's
+# address, the target of the thunk's jump.
+InterruptController_SetHandler_literal = { at = 0x0802d1cc, kind = "literal" }
+
 [data]
+# The interrupt controller InterruptController_Get returns.
+InterruptController = { at = 0x22010200, c = "uint8_t InterruptController[]" }
 # Head of the priority-sorted ready list: the running task's KernelTask in task context.
 Kernel_current_task = { at = 0x2200adb4, c = "void *volatile Kernel_current_task" }
 # Indexed by task number, Kernel_task_count + 1 entries of KernelTask_bytes.
@@ -212,6 +255,18 @@ inherit = 0x14
 locks = 0x18
 conflicts = 0x1c
 bytes = 0x20
+
+[offsets.Interrupt]
+# uint8.
+number = 0x0
+handler = 0x4
+bytes = 0x8
+
+[offsets.InterruptController]
+# Two words: the VIC0 and VIC1 INTENABLE register addresses.
+vic_enable = 0x0
+# 64 handler words, one per interrupt number; 0 for none.
+handlers = 0x8
 
 [constants]
 # The word Kernel_PaintStack writes at every 8-byte step of a new stack.
