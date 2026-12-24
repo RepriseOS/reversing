@@ -3279,6 +3279,7 @@ UI_SlideEaseExponent = 0x08a819c4;
 USBAudioState = 0x089d8bac;
 USBAudioStream_vtable = 0x089886e8;
 USBAudio_PcmCallback = 0x08a123b0;
+USBController_Registers = 0x38400000;
 USBDeviceState = 0x089d8af4;
 USBDeviceTask_vtable = 0x0898e264;
 USBEndpointSlots = 0x089d8b1c;
