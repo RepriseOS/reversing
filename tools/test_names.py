@@ -116,6 +116,30 @@ class Names(unittest.TestCase):
             [1, 3, 4, 5, 6, 9, 10, 11, 13, 15],
         )
 
+    def test_vtable_slots_exclude_array_sizes(self):
+        text = (
+            "int samples[1024 / 4];\n"
+            "x = samples[16 / 4];\n"
+            "y = obj->vtable [0x58 / 4];\n"
+            "z = view_vtable[24 / 4];\n"
+        )
+        found = self.run_check("a.c", text)
+        self.assertEqual([line.split(":")[1] for line in found], ["3", "4"])
+
+    def test_offset_line_with_comments(self):
+        text = (
+            "a = RV_FIELD(p, /* field */\n"
+            " 0x48, int); // raw: fixture\n"
+            "b = RV_METHOD(p, /* first\n"
+            " second */\n"
+            " 0x54, fn);\n"
+            "c = osos_method(p, // method\n"
+            " 0x58); // raw: fixture\n"
+        )
+        found = self.run_check("a.c", text)
+        self.assertEqual(len(found), 1)
+        self.assertIn("a.c:5: RV_METHOD offset 0x54", found[0])
+
     def test_offset_values_allowed(self):
         allow = self.root / "allow"
         allow.write_text("0x48\n")
