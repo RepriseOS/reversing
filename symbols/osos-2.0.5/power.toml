@@ -671,6 +671,11 @@ clients = 0x14
 owner = 0x20
 pending = 0x24
 
+# DiskClient_Yield posts HardwareEvent 8 (the disk mode request) while
+# request_posted is 0 and sets it; DiskClient_OnGranted clears it.
+[offsets.DiskClient]
+request_posted = 0x8
+
 [offsets.ScsiDiskClient]
 context = 0x8
 wanted = 0xc

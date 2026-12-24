@@ -185,6 +185,8 @@ int AudioOutputDevice_SetCaptureCallback(void *device, void *callback);
 int AudioOutputDevice_SetFillCallback(void *device, void *callback);
 int AudioOutputDevice_SetFormat(void *device, uint32_t *rate);
 int AudioOutputDevice_SetSoundCheckGain(void *device, uint16_t gain_db);
+int AudioOutputDevice_Start(void *device);
+int AudioOutputDevice_Stop(void *device);
 void *AudioOutputQueue_Get(void);
 int AudioOutputQueue_GetFreeBytes(void *queue, uint32_t *bytes);
 uint32_t AudioOutputQueue_GetPlayedMs(void *queue);
@@ -1125,6 +1127,24 @@ void InputWheel_ConsumeMotion(int32_t *out_delta, uint32_t *out_flags, uint32_t 
 void InputWheel_ConsumeMotionAndExtra(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 uint32_t InputWheel_ConvertPosition(uint32_t touch);
 void Input_HandleButton(uint32_t button, uint32_t pressed);
+void InterruptController_ClearHandler(void *controller, uint32_t number);
+void InterruptController_ClearHandler_thunk(void *controller, uint32_t number);
+void InterruptController_Disable(void *controller, uint32_t number);
+void InterruptController_Disable_thunk(void *controller, uint32_t number);
+void InterruptController_Enable(void *controller, uint32_t number);
+void InterruptController_Enable_thunk(void *controller, uint32_t number);
+void *InterruptController_Get(void);
+void *InterruptController_Get_thunk(void);
+void InterruptController_Init(void *controller);
+void InterruptController_SetHandler(void *controller, uint32_t number, void (*handler)(void));
+void InterruptController_SetHandler_thunk(void *controller, uint32_t number, void (*handler)(void));
+void Interrupt_Attach(void *interrupt, void (*handler)(void));
+void Interrupt_Destroy(void *interrupt);
+void Interrupt_Detach(void *interrupt);
+void Interrupt_Disable(void *interrupt);
+void Interrupt_Enable(void *interrupt);
+void Interrupt_Init(void *interrupt, uint32_t number);
+void Interrupt_SetHandler(void *interrupt, void (*handler)(void));
 int KernelLock_Wait(int *handle);
 int Kernel_AckMessage(void *message);
 int Kernel_AckMessage_thunk(void *message);
@@ -2323,8 +2343,11 @@ int USBAudioStream_HandleSetInterface(void *stream, const uint8_t *setup);
 int USBAudioStream_Start(void);
 int USBAudioStream_Stop(void);
 void USBAudioTask_Run(void);
+void USBController_HandleInterrupt(void);
+int USBController_IsHighSpeed(void);
 int USBController_IsSessionValid(void *controller);
 void USBController_Shutdown(void *controller);
+int USBController_Start(void *controller);
 void *USBDeviceTask_Create(void *task);
 int USBDeviceTask_IsPowered(void *task);
 int USBDeviceTask_RequestStop(void *task);
@@ -2755,6 +2778,7 @@ extern uint8_t IRQ_Nesting;
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
 extern const char *const InputEventNameWords[14];
+extern uint8_t InterruptController[];
 extern const uint32_t Kernel_boot_task_count;
 extern void *volatile Kernel_current_task;
 extern void *Kernel_free_tasks;
@@ -3115,6 +3139,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioOutputDevice_SetFillCallback 0x081ea6e4
 #define ADDR_AudioOutputDevice_SetFormat 0x081ea644
 #define ADDR_AudioOutputDevice_SetSoundCheckGain 0x081ea6f0
+#define ADDR_AudioOutputDevice_Start 0x081ea7e4
+#define ADDR_AudioOutputDevice_Stop 0x081ea72c
 #define ADDR_AudioOutputQueue_Get 0x22006ea8
 #define ADDR_AudioOutputQueue_GetFreeBytes 0x22006f30
 #define ADDR_AudioOutputQueue_GetPlayedMs 0x2200724c
@@ -4204,6 +4230,24 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_InputWheel_NotifyMotion 0x0807c9f4
 #define ADDR_InputWheel_PostNotification 0x08056a10
 #define ADDR_Input_HandleButton 0x08056900
+#define ADDR_InterruptController_ClearHandler 0x22004d6c
+#define ADDR_InterruptController_ClearHandler_thunk 0x0802d1d0
+#define ADDR_InterruptController_Disable 0x22004d10
+#define ADDR_InterruptController_Disable_thunk 0x0802d1c0
+#define ADDR_InterruptController_Enable 0x22004df4
+#define ADDR_InterruptController_Enable_thunk 0x0802d1d8
+#define ADDR_InterruptController_Get 0x22004d9c
+#define ADDR_InterruptController_Get_thunk 0x0802d1b8
+#define ADDR_InterruptController_Init 0x22004e98
+#define ADDR_InterruptController_SetHandler 0x22004d40
+#define ADDR_InterruptController_SetHandler_thunk 0x0802d1c8
+#define ADDR_Interrupt_Attach 0x0815c2c8
+#define ADDR_Interrupt_Destroy 0x0815c328
+#define ADDR_Interrupt_Detach 0x0815c2e0
+#define ADDR_Interrupt_Disable 0x0815c290
+#define ADDR_Interrupt_Enable 0x0815c300
+#define ADDR_Interrupt_Init 0x0815c318
+#define ADDR_Interrupt_SetHandler 0x0815c2a8
 #define ADDR_KernelLock_Wait 0x08098e58
 #define ADDR_Kernel_AckMessage 0x22003b84
 #define ADDR_Kernel_AckMessage_thunk 0x0802d1b0
@@ -5572,8 +5616,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBAudioStream_Start 0x080fa144
 #define ADDR_USBAudioStream_Stop 0x080fa100
 #define ADDR_USBAudioTask_Run 0x080fa060
+#define ADDR_USBController_ConfigureEndpoint 0x080fc3cc
+#define ADDR_USBController_HandleInterrupt 0x08076854
+#define ADDR_USBController_IsHighSpeed 0x080fd0e4
 #define ADDR_USBController_IsSessionValid 0x080fcb7c
 #define ADDR_USBController_Shutdown 0x080fd460
+#define ADDR_USBController_Start 0x080fd3b4
+#define ADDR_USBController_TakeCompletion 0x080fd200
 #define ADDR_USBDeviceTask_Create 0x0813e644
 #define ADDR_USBDeviceTask_IsPowered 0x0813e558
 #define ADDR_USBDeviceTask_RequestStop 0x0813e578
@@ -5601,16 +5650,22 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBRoleManager_Leave 0x081568ec
 #define ADDR_USBRoleManager_Register 0x08156b5c
 #define ADDR_USBRoleManager_Run 0x08060b60
+#define ADDR_USB_ActivateInterfaces 0x0828b5d8
+#define ADDR_USB_AdvanceIsoQueue 0x0828a304
+#define ADDR_USB_ApplyConfiguration 0x0828a4dc
 #define ADDR_USB_ConfigureEndpoint 0x0828a1cc
 #define ADDR_USB_ContinueControlWrite 0x0828acd4
 #define ADDR_USB_DeactivateConfiguration 0x0828b4a0
+#define ADDR_USB_DispatchClassRead 0x082899e8
 #define ADDR_USB_DispatchControlRead 0x0828a7d4
 #define ADDR_USB_DispatchNoDataRequest 0x0828a780
 #define ADDR_USB_EnableEndpoint 0x08289d28
 #define ADDR_USB_FindEndpointSlot 0x08289a54
+#define ADDR_USB_FindInterface 0x0828abb4
 #define ADDR_USB_GetControlWriteBuffer 0x0828a8f8
 #define ADDR_USB_HandleAppleVendorCommand 0x0828a054
 #define ADDR_USB_HandleGetDescriptor 0x0828abf0
+#define ADDR_USB_HandleSetConfiguration 0x0828adac
 #define ADDR_USB_HandleSetupPacket 0x0828a404
 #define ADDR_USB_HandleStandardDeviceRead 0x08289bac
 #define ADDR_USB_HandleVendorDeviceRead 0x0828a27c
@@ -6019,6 +6074,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
 #define ADDR_InputEventNameWords 0x089d2e48
+#define ADDR_InterruptController 0x22010200
 #define ADDR_Kernel_boot_task_count 0x083ea5c8
 #define ADDR_Kernel_current_task 0x2200adb4
 #define ADDR_Kernel_free_tasks 0x22008b04
@@ -6382,6 +6438,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_IdleClock_Delete_slot 0x089a27f8
 #define SITE_IdleClock_Destroy_slot 0x089a27f4
 #define SITE_InputWheel_ConsumeMotionAndExtra_entry 0x080d1a78
+#define SITE_InterruptController_SetHandler_literal 0x0802d1cc
 #define SITE_KeyboardView_DrawColor_call 0x08203f2c
 #define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
 #define SITE_LcdDevice_UpdateRect_SendRect_call 0x081e99d4
@@ -6770,10 +6827,12 @@ extern const uint8_t tt_driver_class[];
 #define SITE_USBHID_HandleControlWrite_slot 0x08996b4c
 #define SITE_USBHID_SendFramedBytes_slot 0x08996b54
 #define SITE_USB_ContinueControlWrite_call 0x0828b1e0
+#define SITE_USB_DispatchControlRead_call 0x0828a48c
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458
 #define SITE_USB_GetControlWriteBuffer_call 0x0828a434
 #define SITE_USB_HandleStandardDeviceRead_call 0x0828a828
 #define SITE_USB_HandleVendorDeviceRead_call 0x0828a820
+#define SITE_USB_RunDeviceLoop_call 0x0813e634
 #define SITE_USB_SelectConfigurationOrder_call 0x0813e624
 #define SITE_Videos_Action_slot 0x089a9da8
 #define SITE_Videos_SecondaryAction_slot 0x089a59b4
@@ -6972,8 +7031,11 @@ extern const uint8_t tt_driver_class[];
 #define AudioEffectsContext_output_bits 0x2a188
 #define AudioEffectsContext_output_channels 0x2a18c
 #define AudioMixer_effects 0x20
+#define AudioMixer_output_rate 0x58
 #define AudioOutputDevice_set_capture_callback_method 0x4
 #define AudioOutputDevice_set_fill_callback_method 0x8
+#define AudioOutputDevice_start_method 0xc
+#define AudioOutputDevice_stop_method 0x10
 #define AudioOutputDevice_set_level_method 0x14
 #define AudioOutputDevice_set_sound_check_method 0x24
 #define AudioOutputDevice_capture 0x28
@@ -6981,6 +7043,7 @@ extern const uint8_t tt_driver_class[];
 #define AudioOutputDevice_transmit_device 0x30
 #define AudioOutputDevice_capture_callback 0x34
 #define AudioOutputDevice_fill_callback 0x38
+#define AudioOutputDevice_lock 0x3c
 #define AudioOutputQueue_ring_start 0x0
 #define AudioOutputQueue_ring_end 0x4
 #define AudioOutputQueue_read 0x8
@@ -7118,6 +7181,7 @@ extern const uint8_t tt_driver_class[];
 #define DebugOptions_enable_options 0x1
 #define DebugOptions_usb_swap_configs 0x1c
 #define DirectoryIterator_bytes 0x44
+#define DiskClient_request_posted 0x8
 #define DiskDevice_media 0x4
 #define DiskDevice_lock 0x10
 #define DiskModeController_active 0xb0
@@ -7717,6 +7781,11 @@ extern const uint8_t tt_driver_class[];
 #define InputEvent_wheel_delta 0xc
 #define InputEvent_wheel_speed 0x14
 #define InputEvent_key 0x10
+#define Interrupt_number 0x0
+#define Interrupt_handler 0x4
+#define Interrupt_bytes 0x8
+#define InterruptController_vic_enable 0x0
+#define InterruptController_handlers 0x8
 #define ItemTableBinding_item_table 0x4
 #define KernelMessage_next 0x0
 #define KernelMessage_sender 0x4
@@ -9097,6 +9166,12 @@ extern const uint8_t tt_driver_class[];
 #define USBHID_resume_receive_method 0x38
 #define USBHIDTransport_send_method 0x0
 #define USBHIDTransport_resume_receive_method 0x8
+#define USBInterface_activate_method 0x18
+#define USBInterface_deactivate_method 0x1c
+#define USBInterface_control_read_method 0x20
+#define USBInterface_no_data_request_method 0x24
+#define USBInterface_write_buffer_method 0x28
+#define USBInterface_control_write_method 0x2c
 #define USBReportMap_high_speed 0x0
 #define USBReportMap_hs_in_count 0x2
 #define USBReportMap_fs_in_count 0x4
@@ -10155,6 +10230,7 @@ extern const uint8_t tt_driver_class[];
 #define UIKey_VideoRewind 0x11
 #define UIKey_VideoStop 0xc
 #define UITask_stack_bytes 0x20000
+#define USB_Interrupt 0x13
 #define ViewBinding_ItemTable 0x3f1
 #define ViewFlags_BackgroundStyle 0x38000
 #define ViewFlags_CenterInParent 0x100
