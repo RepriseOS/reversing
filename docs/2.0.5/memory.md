@@ -35,6 +35,12 @@ A file offset in the DRAM part of the OSOS image maps to `offset - OSOS_RUNTIME_
 
 `Heap_AllocateZeroed` and `Heap_Free` allocate from and free to this heap.
 
+`MainHeap` has one lock. `Heap_Allocate`, `Heap_AllocateZeroed` and `Heap_AllocateWithTag` allocate through `Heap_AllocateBlock`. `Runtime_Malloc` and `Runtime_OperatorNew` reach it too. `Heap_Free` and `Heap_FreeWithTag` free through `Heap_FreeBlock`. `Runtime_Free` and `Runtime_OperatorDelete` reach it too. Both take `Heap_Lock` before the free-list work and call `Heap_Unlock` after it. The lock is a `Lock` at `MainHeap_lock`, a recursive kernel resource. A task that finds it held waits. Whether the resource raises the holder's priority is unverified. No heap or `Lock` code masks interrupts.
+
+Every public allocator and free first sets up `MainHeap` on its first use, outside the lock. `Heap_Lock` creates the lock on its first call from a task that has a context (`Process_GetCurrentContext`) and then sets `MainHeap_lock_ready`. Calls before that run unlocked.
+
+Any task may allocate and free. The USB device task (`USBDeviceTask_Run`) allocates. The music loading task (`MusicLoadingTask_Run`) allocates in `Library_LoadDatabases`. The media player task (`AudioWorkerTask_Run`) frees. Allocation and freeing belong in tasks. An interrupt handler cannot wait for the lock, and the task it interrupted may hold it.
+
 ## Interrupts and interworking
 
 The IRQ vector enters `IRQ_Entry` in IRAM. It switches to SVC mode, pushes an `IRQFrame_bytes` frame on the interrupted task's stack (`IRQFrame_spsr`, r0 to r12, `IRQFrame_lr`, `IRQFrame_pc`), counts nesting in `IRQ_Nesting` and, on the first level, moves to `IRQ_STACK_TOP`. It then calls `IRQ_Dispatch(frame)`, which returns the stack to resume. Tasks run in SVC mode, so the frame's LR is the task's own. Site `IRQ_Dispatch_entry` hooks every interrupt with interrupts off.
