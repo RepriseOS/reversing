@@ -22,10 +22,25 @@ Heap_FreeIfSet = { at = 0x0803e69c, c = "void Heap_FreeIfSet(void *allocation)" 
 Heap_Allocate = { at = 0x08052324, c = "void *Heap_Allocate(uint32_t byte_count)" }
 Heap_AllocateWithTag = { at = 0x080e085c, c = "void *Heap_AllocateWithTag(uint32_t byte_count, uint32_t tag)" }
 # Heap_Free (tag 4), Runtime_Free (tag 1) and HeapBuffer_Destroy branch to it. It passes MainHeap,
-# allocation and tag to FUN_08192ec8, which does not read the tag and aborts on a block header that
-# is 0 or has bit 0 set. Runtime_Realloc frees a moved block through FUN_08192ec8 directly, as do
-# Bitmap_ReleaseOwnedPixels and a few others with their own heap pointer.
+# allocation and tag to Heap_FreeBlock, which does not read the tag and aborts on a block header
+# that is 0 or has bit 0 set. Runtime_Realloc frees a moved block through Heap_FreeBlock directly,
+# as do Bitmap_ReleaseOwnedPixels and a few others with their own heap pointer.
 Heap_FreeWithTag = { at = 0x080dcb50, c = "void Heap_FreeWithTag(void *allocation, uint32_t tag)" }
+# The allocator behind Heap_Allocate, Heap_AllocateZeroed and Heap_AllocateWithTag. A nonzero old
+# resizes that block: an equal size returns old as it is; a move copies its bytes when copy is
+# nonzero and always frees old with Heap_FreeBlock. zero 1 clears the whole result, including old
+# bytes of a block resized in place. The free-list work runs between Heap_Lock and Heap_Unlock.
+# Returns the block or 0. With quiet 0, a failed allocation calls 0x082b2f24 three times while the
+# byte at 0x089d35ba is set; it programs a SoC timer at 0x4b0, 0x708 and 0x960 (tones, unverified).
+Heap_AllocateBlock = { at = 0x08192a34, c = "void *Heap_AllocateBlock(void *heap, uint32_t byte_count, int zero, uint8_t tag, void *old, int copy, int quiet)" }
+# Frees allocation in heap between Heap_Lock and Heap_Unlock.
+Heap_FreeBlock = { at = 0x08192ec8, c = "void Heap_FreeBlock(void *heap, void *allocation, uint32_t tag)" }
+# Lock_Acquire on MainHeap_lock. While MainHeap_lock_ready is clear it first creates the lock with
+# Lock_Init when Process_GetCurrentContext returns a context, and returns without locking when it
+# returns NULL.
+Heap_Lock = { at = 0x081930b8, c = "void Heap_Lock(void *heap)" }
+# Lock_Release on MainHeap_lock once MainHeap_lock_ready is set.
+Heap_Unlock = { at = 0x081927d0, c = "void Heap_Unlock(void *heap)" }
 Runtime_Malloc = { at = 0x08023ed4, c = "void *Runtime_Malloc(uint32_t byte_count)" }
 Runtime_Free = { at = 0x08023ef0, c = "void Runtime_Free(void *allocation)" }
 # Runtime_Free for byte_count 0, Runtime_Malloc for a null allocation.

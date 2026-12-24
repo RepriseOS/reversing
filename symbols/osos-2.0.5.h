@@ -1060,12 +1060,16 @@ uint32_t HeapBuffer_GetLength(const void *buffer);
 int HeapBuffer_Grow(void **buffer, int32_t delta);
 int HeapBuffer_Resize(void *buffer, uint32_t bytes);
 void *Heap_Allocate(uint32_t byte_count);
+void *Heap_AllocateBlock(void *heap, uint32_t byte_count, int zero, uint8_t tag, void *old, int copy, int quiet);
 void *Heap_AllocateWithTag(uint32_t byte_count, uint32_t tag);
 void *Heap_AllocateZeroed(uint32_t byte_count);
 void Heap_Free(void *allocation);
+void Heap_FreeBlock(void *heap, void *allocation, uint32_t tag);
 void Heap_FreeIfSet(void *allocation);
 void Heap_FreeWithTag(void *allocation, uint32_t tag);
 uint32_t Heap_GetTotalBytes(void);
+void Heap_Lock(void *heap);
+void Heap_Unlock(void *heap);
 int HfsBTreeFile_GetBlock(void *file_ref, uint32_t node, uint32_t options, void *block);
 int HfsBTreeFile_ReleaseBlock(void *file_ref, void *block, uint32_t options);
 int HfsVolume_GetInfo(void *volume, struct NativeString *path, void *out_info);
@@ -4090,12 +4094,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HeapBuffer_Grow 0x08052334
 #define ADDR_HeapBuffer_Resize 0x080523c0
 #define ADDR_Heap_Allocate 0x08052324
+#define ADDR_Heap_AllocateBlock 0x08192a34
 #define ADDR_Heap_AllocateWithTag 0x080e085c
 #define ADDR_Heap_AllocateZeroed 0x0805232c
 #define ADDR_Heap_Free 0x080521c0
+#define ADDR_Heap_FreeBlock 0x08192ec8
 #define ADDR_Heap_FreeIfSet 0x0803e69c
 #define ADDR_Heap_FreeWithTag 0x080dcb50
 #define ADDR_Heap_GetTotalBytes 0x0809cc58
+#define ADDR_Heap_Lock 0x081930b8
+#define ADDR_Heap_Unlock 0x081927d0
 #define ADDR_HfsBTreeFile_Construct 0x081b5c90
 #define ADDR_HfsBTreeFile_CreateNodeCache 0x081b5b28
 #define ADDR_HfsBTreeFile_GetBlock 0x081b58a4
@@ -7902,6 +7910,8 @@ extern const uint8_t tt_driver_class[];
 #define MainHeap_free_bytes 0x0
 #define MainHeap_total_bytes 0x4
 #define MainHeap_used_bytes 0x8
+#define MainHeap_lock_ready 0xb4
+#define MainHeap_lock 0xb8
 #define MainMediaMenu_preview_kind 0xb0
 #define MainMediaMenu_library_cache_valid 0xb1
 #define MainMediaMenu_library_cache_result 0xc0
