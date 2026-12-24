@@ -63,6 +63,14 @@ ArtworkThumb_GetNameCache = { at = 0x080475cc, c = "void *ArtworkThumb_GetNameCa
 # +0xf, +0x1e and +0x1f are stale stack bytes, and ids the switch does not fill copy uninitialised
 # stack words.
 ArtworkFormat_Describe = { at = 0x080fad38, c = "void ArtworkFormat_Describe(struct GameImageFormat *out, int16_t format_id)" }
+# The artwork format id of a session format index, -1 for an unknown index: 0 and 1 give 1066, 2
+# 1021, 3 1024, 4 1064, 5 and 6 1067, 7 1065, 8 1061, 10 1060, 12 1035, 14 1052, 15 1055, 16 1029,
+# 17 1054.
+ArtworkFormat_IdForIndex = { at = 0x080fac14, c = "int ArtworkFormat_IdForIndex(int index)" }
+# ArtworkFormat_IdForIndex, then falls through into ArtworkFormat_Describe. ArtworkSession_Attach,
+# ListArtworkSession_Get's setup (0x082005dc) and the photo session setup (0x081c2ca8, indexes 0,
+# 3, 4, 5 and 6) call it for each index they register. Its other callers are unverified.
+ArtworkFormat_DescribeIndex = { at = 0x080fad18, c = "void ArtworkFormat_DescribeIndex(struct GameImageFormat *out, int index)" }
 
 [sites]
 ArtworkDatabase_Import_call = { at = 0x0804d458, kind = "call", in = "Library_LoadArtworkDatabase+0xd4", to = "ArtworkDatabase_Import" }
