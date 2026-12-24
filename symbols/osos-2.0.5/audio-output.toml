@@ -144,6 +144,24 @@ width_index = 0xe
 controller = 0xf
 channel = 0x10
 
+# Registers at DMA_Controller1 and DMA_Controller2. DMA_HandleInterrupt reads the channel bits at
+# interrupt_status and writes them back to interrupt_clear.
+[offsets.DmaControllerRegs]
+interrupt_status = 0x4
+interrupt_clear = 0x8
+
+# One channel at DMA_ChannelRegsStart + channel x DMA_ChannelRegsStride, as 0x22004a40 programs it.
+[offsets.DmaChannelRegs]
+source = 0x0
+destination = 0x4
+# Pointer to the next item, or 0.
+next = 0x8
+# Bits 0-11 the transfer count.
+control = 0xc
+# 0x22004a40 sets DmaChannelConfig_Enable and 0x8000; 0x22008170 clears Enable on release.
+config = 0x10
+bytes = 0x20
+
 [offsets.I2SDevice]
 peripheral = 0x1c
 block = 0x1d
@@ -155,5 +173,11 @@ transmit_low = 0x20
 [constants]
 DMA_Interrupt1 = 16
 DMA_Interrupt2 = 17
+DMA_Controller1 = 0x38200000
+DMA_Controller2 = 0x39900000
+DMA_ChannelRegsStart = 0x100
+DMA_ChannelRegsStride = 0x20
+DMA_ChannelCount = 8
+DmaChannelConfig_Enable = 0x1
 # 7-bit address; I2C0_Write shifts it left by 1.
 AudioCodec_I2CAddress = 0x4a

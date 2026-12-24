@@ -288,6 +288,27 @@ slot = 0xc
 directories = 0x10
 bytes = 0x38
 
+# The search record Fat_FindFirst and Fat_FindNext fill (0x082db3a4) and Fat_CloseSearch ends.
+# FatVolume keeps it at +4 of a 0x260-byte directory listing.
+[offsets.FatSearch]
+# 8 bytes, NUL at +8.
+short_name = 0x0
+# 3 bytes, NUL at +0xc.
+extension = 0x9
+# The long name (0x100 bytes), or the dotted 8.3 name when the entry has none.
+name = 0xd
+# Directory entry bytes 0xb, 0x16, 0x18 and 0x1c.
+attributes = 0x11c
+time = 0x11e
+date = 0x120
+size = 0x124
+drive = 0x128
+# FatIterator on the found entry.
+entry = 0x240
+# FatIterator on the directory.
+directory = 0x244
+bytes = 0x248
+
 [constants]
 Fat_SectorBufferCount = 256
 Fat_TaskContextCount = 8

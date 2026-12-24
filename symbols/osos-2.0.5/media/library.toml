@@ -154,6 +154,13 @@ TrackData_Create = { at = 0x0803cd24, c = "int TrackData_Create(void *database, 
 # in MediaList_genius_seed when a record matches), MediaListView_vtable +0x5c and
 # GeniusPlaylist_RestoreFromFile resolve ids with it.
 TrackData_FindRecordByDbid = { at = 0x08045e2c, c = "void *TrackData_FindRecordByDbid(void *track_data, uint32_t unused, uint64_t dbid)" }
+# The first record in TrackData_records whose word +0xc equals kind and whose SongRecord_GetFullPath
+# text equals counted_path (a count halfword, then the text), or 0. Only kinds 'FILE' and 'MFIL'
+# match. A record also needs 0x080568a8(record, 0) to answer 0, which needs record byte +0x16 to be
+# 1. It copies counted_path to sp+0x104 and builds each candidate's path at sp. 0x0804fe90 compares
+# the two: equal counts, then String_CompareCString, then again with one trailing '\' stripped from
+# each. Called from 0x0805fb08. Returns with ldmia sp!,{r4-r8,pc}.
+TrackData_FindSongByPath = { at = 0x080da1ac, c = "void *TrackData_FindSongByPath(void *track_data, uint32_t kind, const uint16_t *counted_path)" }
 # For a valid TrackData posts 0x7464636d ('tdcm') on TrackData_notifier and runs
 # MediaList_NotifyChanged on every list of the TrackData list tree (the first from FUN_080473f0, at
 # +0x34, the next ones from FUN_08048d18 in pre-order), then the empty FUN_0805c2c0.
@@ -217,7 +224,7 @@ SongRecord_GetFullPath_CreateFileRecord_call = { at = 0x080cc3e0, kind = "call",
 # words 'FILE' and 'MFIL'.
 SongRecord_GetFullPath_ItemFile_call = { at = 0x080d804c, kind = "call", to = "SongRecord_GetFullPath" }
 SongRecord_GetFullPath_ItemMfil_call = { at = 0x080d8088, kind = "call", to = "SongRecord_GetFullPath" }
-SongRecord_GetFullPath_Lookup_call = { at = 0x080da228, kind = "call", to = "SongRecord_GetFullPath" }
+SongRecord_GetFullPath_Lookup_call = { at = 0x080da228, kind = "call", in = "TrackData_FindSongByPath+0x7c", to = "SongRecord_GetFullPath" }
 MediaList_OnTheGoAdd_call = { at = 0x0820f9cc, kind = "call", in = "MediaListController_AddBrowserToOnTheGo+0xa8", to = "OnTheGo_AddBrowserSelection" }
 ITunesDB_ImportTrackDataset_call = { at = 0x08058f1c, kind = "call", in = "ITunesDB_ImportLibrary+0x420", to = "ITunesDB_ImportTrackDataset" }
 ITunesDB_AlbumArtist_word = { at = 0x0808adcc, kind = "word", in = "ITunesDB_ImportTrackDataset+0x944" }
@@ -271,6 +278,10 @@ TrackData_ArtworkId_word = { at = 0x0808a868, kind = "word", in = "ITunesDB_Impo
 [offsets.ITunesReader]
 file = 0x40000
 owner = 0x40004
+# uint8: 1 when ITunesDB_ImportLibrary read the mhbd magic byte-swapped, 0 for 'mhbd'.
+# ITunesDB_ImportString, ITunesDB_ImportLocation, ITunesDB_ImportTrackDataset and
+# ITunesDB_ImportPlaylistDataset then byte-swap the headers and UTF-16 strings they read.
+swapped = 0x400e3
 
 [offsets.MediaRecord]
 # Bit 2 (0x4) is bit 0 of iTunesDB mhit +0x78, libgpod's checked byte (1 = unchecked). It is set by
@@ -348,6 +359,10 @@ media_kind = 0xbc
 artwork_id = 0xf0
 # SongRecord_StorePath: the path under iPod_Control:Music, 35 characters and a zero byte.
 path = 0xc0
+# uint8, MediaRecord_path +0x24. SongRecord_StorePath sets it to 1 when it stores the path. Some
+# ".aa" files are the exception: their record byte +0x16 becomes 2 and this stays unset. With it
+# set, SongRecord_GetFullPath writes "iPod_Control\Music\" before the stored path.
+path_in_music = 0xe4
 # iTunesDB mhit dbid, 64 bits.
 dbid = 0x110
 # iTunesDB mhit +0x1e4, 64 bits (zero when the mhit header is shorter): the key of the
@@ -409,6 +424,29 @@ genius_playlist_min = 0x90e
 
 [constants]
 TrackData_Magic = 0x74646174
+# As uint32_t, -0xd0: the iTunesDB and ArtworkDB importers' answer for a bad header.
+# ITunesDB_ImportLibrary answers it for an mhbd or mhsd magic that does not match, for a header
+# word +0xc above 1 and for a header word +0x14 of 0. ITunesDB_ImportTrackDataset checks mhlt, mhit
+# and mhod. ITunesDB_ImportPlaylistDataset checks mhlp, mhyp, mhod and mhip.
+# ArtworkDatabase_ReadImageList checks mhli. The two dataset importers and
+# ArtworkDatabase_ReadImageList also answer it when App_CancelLoadingForDiskMode answers nonzero.
+# ITunesDB_ReadImportBytes answers it for more than 0x40000 bytes.
+ITunesDB_FormatError = 0xffffff30
+# ITunesDB_ImportCachedString encoding: the StringCache text, UTF-16 or UTF-8. The MHOD string
+# header uses the same values for the file's text.
+ITunesDBString_Utf16 = 1
+ITunesDBString_Utf8 = 2
+# Some of the ITunesDB_ImportCachedString glyph_field values ITunesDB_ImportTrackDataset passes; it
+# also passes 9, 0xb, 0xd and 0xe. Artist is used for MediaRecord_artist and MediaRecord_composer.
+# Title, Artist, Album and Genre are imported with collect 1; Grouping, Kind and Comment with
+# collect 0.
+ITunesDBGlyphField_Title = 0
+ITunesDBGlyphField_Artist = 1
+ITunesDBGlyphField_Album = 3
+ITunesDBGlyphField_Grouping = 4
+ITunesDBGlyphField_Genre = 5
+ITunesDBGlyphField_Kind = 6
+ITunesDBGlyphField_Comment = 8
 # Notifier_Post codes: AddListItem from MediaList_CopyEntryTree (a = the new entry) and the record
 # append paths, RecordChanged from SongRecord_PostChanged and the record field copy,
 # RecordBookmark from the bookmark setter and the record field copy, TrackDataChanged from

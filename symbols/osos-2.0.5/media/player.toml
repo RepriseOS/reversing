@@ -20,6 +20,10 @@ AudioWorker_Get = { at = 0x081d4c44, c = "void *AudioWorker_Get(void)" }
 # 0x32 entries) once.
 AudioWorker_StartTask = { at = 0x081d4ca4 }
 AudioWorkerTask_Run = { at = 0x081d5004 }
+# MediaPlayer_vtable +0x58. Resets playback and attaches a new MediaPlayer_CreatePlaybackList list
+# without starting a track. Unless repeat is MediaPlayerRepeat_Preference it sets the list's repeat
+# mode through 0x08171968. Then it applies shuffle (0x0817127c,
+# MediaList_SetShuffle). Returns with ldmia sp!,{...,pc}.
 MediaPlayer_InitializePlaybackList = { at = 0x08170b6c, c = "void MediaPlayer_InitializePlaybackList(void *player, uint32_t shuffle, uint32_t repeat)" }
 MediaPlayer_IsStopped = { at = 0x08172568, c = "int MediaPlayer_IsStopped(void *player)" }
 MediaPlayer_TogglePlayback = { at = 0x08170304, c = "void MediaPlayer_TogglePlayback(void *player)" }
@@ -443,6 +447,15 @@ MediaOrderMode_LastCached = 0x30
 MediaOrderMode_Playback = 0x33
 MediaRepeat_All = 1
 MediaRepeat_One = 2
+# The repeat argument of MediaPlayer_SetRepeatMode, MediaPlayer_InitializePlaybackList and
+# MediaPlayer_PlayBrowserSelection (sixth argument), in Preference_Repeat order. 0x08171968 maps One
+# to MediaRepeat_One and All to MediaRepeat_All. Preference makes MediaPlayer_SetRepeatMode apply
+# Preferences_GetRepeatMode. It makes the other two skip MediaList_SetRepeatMode, so the list keeps
+# the stored preference MediaPlayer_CreatePlaybackList copied into it.
+MediaPlayerRepeat_Off = 0
+MediaPlayerRepeat_One = 1
+MediaPlayerRepeat_All = 2
+MediaPlayerRepeat_Preference = 3
 # Posted by MediaPlayer_SetCurrentIndex when the index changes, together with 0x8000b and 0x8000d.
 # SystemUI_HandleEvent runs App_SyncCurrentItem and NowPlayingModel_HandleEvent runs
 # NowPlayingModel_RefreshCurrentItem for it and for 0x8000a, which MediaPlayer_SetPlaybackOrder

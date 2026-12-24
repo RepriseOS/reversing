@@ -688,6 +688,12 @@ named_event_method = 0x110
 action_method = 0x114
 event_method = 0x30
 activate_method = 0xec
+# (controller). Returns for a null controller. Otherwise it runs the class destructor and frees the
+# controller with Runtime_OperatorDelete. Navigator_PopControllers deletes popped controllers
+# through it. In ResourceScreenController_vtable it is 0x08216e44, whose destructor 0x08216e5c runs
+# ScreenDefinition_Destruct on ResourceScreenController_screen_definition, then the ScreenController
+# destructor 0x0812a4f0.
+destroy_method = 0x4
 deactivate_method = 0xf0
 # uint8, the flags argument of Navigator_Push.
 push_flags = 0x18
@@ -775,6 +781,13 @@ event = 0x30
 # The Alarm_Init argument; alarm code only copies it.
 init_argument = 0x34
 bytes = 0x38
+
+# The tone list at AlarmsService_tones. entries is an array object whose vtable +0x40 (object,
+# index) answers a pointer to the entry pointer; an entry holds its NativeString name at +4.
+# AlarmTones_GetName answers an empty name for an index at or above count.
+[offsets.AlarmTones]
+entries = 0x18
+count = 0x1c
 
 [offsets.ScreenLockService]
 # int32, the tumbler digit (0 to 3) that has focus on TC_LockScreen, TC_LockediPod and
@@ -1148,6 +1161,13 @@ SourceDestination_RowStatusSelectedBitmap = 0x14
 UITask_stack_bytes = 0x20000
 Transition_Instant = 0x6
 Transition_Hidden = 0x1
+# The flags every Navigator_PopTop caller that passes a constant passes,
+# Controller_ExecuteNavigatorAction included. EULimitConfirmation_ApplyChoice and
+# Settings_HandleLanguage pass them to ScreenController_pop_self_method. Navigator_PopTop holds
+# them in the word at 0x089d4f84 for the pop and restores the word's old low 12 bits after it.
+# Only 0x083960f8, which the TCMockupModeNavScreen deactivate 0x081ec294 tail-calls, tests the
+# bit. Leaving with it set, it stores its controller +0x90 there. The meaning is unverified.
+NavigatorPopFlags_Standard = 0x10
 # TemplateView_kind: Standard for the first template owner's templates, List for those of the owner
 # with TemplateOwner_list_kinds set, whose TMLT kind word is 1 to 4.
 TemplateKind_Standard = 1

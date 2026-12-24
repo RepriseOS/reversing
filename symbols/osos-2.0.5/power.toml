@@ -571,6 +571,12 @@ CpuSpeed_level = { at = 0x2200add4, c = "uint32_t CpuSpeed_level" }
 LoadProgress_Instance = { at = 0x089d2c14, c = "void *LoadProgress_Instance" }
 I2C0Controller = { at = 0x3c600000, c = "volatile uint32_t I2C0Controller[]" }
 ClockRegister_PowerGate1 = { at = 0x3c50004c, c = "volatile uint32_t ClockRegister_PowerGate1" }
+# Clock dividers that 0x2200200c (clock, source, divider) writes: clock 0 in bits 24-28, clock 2
+# in 16-20 (0x22001fa4), clock 4 in 8-12.
+ClockRegister_Control1 = { at = 0x3c500004, c = "volatile uint32_t ClockRegister_Control1" }
+# Rockbox's s5l8702.h names it WDTCON. ResetSocAndWait is the only firmware code that touches it:
+# it writes 0 before writing 0xaa5 to 0x3c500050.
+WatchdogRegister_Control = { at = 0x3c800000, c = "volatile uint32_t WatchdogRegister_Control" }
 StorageArbiter = { at = 0x08a7e8f8, c = "uint8_t StorageArbiter[]" }
 DiskClient = { at = 0x08a7e920, c = "uint8_t DiskClient[]" }
 DiskClient_vtable = { at = 0x08996b78, c = "void *const DiskClient_vtable[]" }
@@ -720,6 +726,11 @@ PMU_I2CWriteAddress = 0xe6
 PMU_BacklightEnableRegister = 0x29
 PMU_BacklightEnabled = 1
 PowerGate1_I2C0 = 0x10
+# Clock 0 in ClockRegister_Control1. With Enable set the divider is 2 x (field + 1), without it 1.
+# CpuSpeed_Apply sets dividers 1, 2, 6 and 12 for CpuSpeed_level 0 to 3 (table 0x2200add8).
+ClockControl1_CpuDividerShift = 24
+ClockControl1_CpuDividerMask = 0x1f
+ClockControl1_CpuDividerEnable = 0x40000000
 # The media engine's gate in ClockRegister_PowerGate0 (runtime.toml). Rockbox's s5l87xx.h names
 # gate 4 SM1. MeCCAIOTask_Run clears it through ClockGate_Set at start, so the engine clock stays
 # on from boot.
