@@ -458,6 +458,7 @@ void FT_Outline_Get_CBox(const void *outline, long *cbox);
 void FT_Outline_Translate(const void *outline, long dx, long dy);
 int FT_Render_Glyph(void *slot, int render_mode);
 int FT_Set_Char_Size(void *face, long width, long height, unsigned hres, unsigned vres);
+int FT_Stream_Open(void *stream, const char *path);
 int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes);
 int FairPlay_ReleaseContextAdapter(void *context);
 int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context);
@@ -567,7 +568,11 @@ uint32_t FontCache_BuildAllGlyphs(uint32_t kind);
 void FontCache_CloseAll(void);
 void FontCache_CloseOpenFonts(void);
 void *FontCache_GetOpenFonts(void);
+void *FontFileRecord_Create(uint32_t volume, struct NativeString *directory, struct NativeString *name, long face_index);
 void FontScaler_Init(void);
+void FontStream_Close(void *stream);
+int FontStream_Open(void *stream, const char *path);
+unsigned long FontStream_Read(void *stream, unsigned long offset, unsigned char *buffer, unsigned long count);
 void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t style);
 void GLAlbumArtAnimation_RenderCover(void *animation);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -2480,6 +2485,7 @@ uint32_t eglSwapInterval(void *display, int32_t interval);
 uint32_t eglTerminate(void *display);
 uint32_t eglWaitGL(void);
 uint32_t eglWaitNative(int32_t engine);
+int ft_input_stream_new(void *library, const void *args, void **astream);
 int ft_smooth_init(void *renderer);
 int ft_smooth_render(void *renderer, void *slot, int mode, const long *origin);
 int ft_smooth_render_generic(void *renderer, void *slot, int mode, const long *origin, int required_mode, int hmul, int vmul);
@@ -2710,6 +2716,7 @@ extern uint8_t Fat_task_contexts[8][0x38];
 extern void *FileVolumeTable_Instance;
 extern uint32_t FontCache_Instance[3];
 extern const uint32_t FontFallback_Table[];
+extern const uint32_t *FontFallback_TablePointer;
 extern void *FontFile_slots[3];
 extern void *FontScaler_Engine;
 extern void *const GLAlbumArtView_vtable[];
@@ -3209,6 +3216,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BrightnessController_HandleEvent 0x081ec9d4
 #define ADDR_BrightnessController_HandleWheel 0x081ec864
 #define ADDR_BufferedFile_GetPosition 0x08037f98
+#define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
 #define ADDR_CalendarDayCell_Draw 0x081bff58
 #define ADDR_CalendarView_DrawClipped 0x081363fc
@@ -3428,6 +3436,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FT_Outline_Translate 0x08043228
 #define ADDR_FT_Render_Glyph 0x08043764
 #define ADDR_FT_Set_Char_Size 0x08043d1c
+#define ADDR_FT_Stream_Open 0x08044454
 #define ADDR_FairPlay_DecryptBuffer 0x080632a4
 #define ADDR_FairPlay_ReleaseContextAdapter 0x0804bbbc
 #define ADDR_FairPlay_VerifyGameFileAndCreateContext 0x082cdef4
@@ -3555,14 +3564,20 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FontCache_GetOpenFonts 0x0826be2c
 #define ADDR_FontCache_Resolve 0x0826ba3c
 #define ADDR_FontCache_ScanDirectory 0x0826bbd0
+#define ADDR_FontCache_ScanResourceFonts 0x0826bcbc
 #define ADDR_FontFallback_Find 0x08082e08
+#define ADDR_FontFileRecord_Create 0x081236b0
 #define ADDR_FontFile_Construct 0x08193350
 #define ADDR_FontFile_Destroy 0x081933a4
 #define ADDR_FontFile_GetFace 0x081931f0
 #define ADDR_FontFile_Open 0x08193244
 #define ADDR_FontFile_Release 0x08193204
 #define ADDR_FontScaler_Init 0x081235a8
+#define ADDR_FontStream_Close 0x082ca774
+#define ADDR_FontStream_Open 0x082ca810
+#define ADDR_FontStream_Read 0x082ca7b0
 #define ADDR_Font_Construct 0x0826c0f4
+#define ADDR_Font_CreateForEntry 0x08261cf0
 #define ADDR_FrameDoneTask_Run 0x220046ac
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
 #define ADDR_GLAlbumArtView_Draw 0x08163efc
@@ -5173,9 +5188,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ScalableFont_GetGlyphIndex 0x08291190
 #define ADDR_ScalableFont_GetGlyphMetrics 0x08291520
 #define ADDR_ScalableFont_GetGlyphSet 0x0829149c
+#define ADDR_ScalableFont_Init 0x0812380c
 #define ADDR_ScalableFont_Open 0x081235d4
 #define ADDR_ScalableFont_RenderGlyph 0x082913cc
 #define ADDR_ScaledFontEntry_Close 0x0818eb0c
+#define ADDR_ScaledFontEntry_Construct 0x0818eb24
 #define ADDR_Scheduler_YieldOrDelay 0x0804ba3c
 #define ADDR_ScreenController_Construct 0x0812a40c
 #define ADDR_ScreenController_Cover 0x08103254
@@ -5729,6 +5746,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_eglTerminate 0x082c1ba8
 #define ADDR_eglWaitGL 0x082c1bb0
 #define ADDR_eglWaitNative 0x082c1bb8
+#define ADDR_ft_input_stream_new 0x0804436c
 #define ADDR_ft_smooth_init 0x0807dc40
 #define ADDR_ft_smooth_render 0x0808fbc4
 #define ADDR_ft_smooth_render_generic 0x080c9530
@@ -5958,6 +5976,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FileVolumeTable_Instance 0x089d3848
 #define ADDR_FontCache_Instance 0x089d4f2c
 #define ADDR_FontFallback_Table 0x083fa358
+#define ADDR_FontFallback_TablePointer 0x089d87d0
 #define ADDR_FontFile_slots 0x08adfeb8
 #define ADDR_FontScaler_Engine 0x089d87d4
 #define ADDR_GLAlbumArtView_vtable 0x08990618
@@ -6290,6 +6309,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_FixedPool_Free_entry 0x0803dfdc
 #define SITE_FixedPool_SlotRoundAdd_word 0x080530b4
 #define SITE_FixedPool_SlotRoundMask_word 0x080530b8
+#define SITE_FontFile_Construct_FT_New_Face_call 0x0819338c
 #define SITE_GLAlbumArtView_Draw_slot 0x0899068c
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
@@ -7035,6 +7055,10 @@ extern const uint8_t tt_driver_class[];
 #define BootDescriptor_flags 0x10
 #define BootDescriptor_sysinfo_magic 0x18
 #define BootDescriptor_sysinfo 0x1c
+#define BuiltinFontDescriptor_kind 0x1
+#define BuiltinFontDescriptor_source 0x4
+#define BuiltinFontDescriptor_font 0xc
+#define BuiltinFontDescriptor_bytes 0x10
 #define CalendarDayCell_day_color 0xf4
 #define CalendarDayCell_art 0x1b4
 #define CalendarDayCell_top_marker 0x274
@@ -7215,12 +7239,14 @@ extern const uint8_t tt_driver_class[];
 #define FT_Face_face_flags 0x8
 #define FT_Face_style_flags 0xc
 #define FT_Face_num_glyphs 0x10
+#define FT_Face_family_name 0x14
 #define FT_Face_height 0x4a
 #define FT_Face_max_advance_height 0x4e
 #define FT_Face_glyph 0x54
 #define FT_Face_size 0x58
 #define FT_Face_charmap 0x5c
 #define FT_Face_driver 0x60
+#define FT_Face_stream 0x68
 #define FT_GlyphSlot_advance_x 0x40
 #define FT_GlyphSlot_format 0x48
 #define FT_GlyphSlot_bitmap_rows 0x4c
@@ -7246,6 +7272,15 @@ extern const uint8_t tt_driver_class[];
 #define FT_Module_Class_size 0x4
 #define FT_Module_Class_name 0x8
 #define FT_Module_Class_init 0x18
+#define FT_Open_Args_flags 0x0
+#define FT_Open_Args_memory_base 0x4
+#define FT_Open_Args_memory_size 0x8
+#define FT_Open_Args_pathname 0xc
+#define FT_Open_Args_stream 0x10
+#define FT_Open_Args_driver 0x14
+#define FT_Open_Args_num_params 0x18
+#define FT_Open_Args_params 0x1c
+#define FT_Open_Args_bytes 0x20
 #define FT_Outline_n_contours 0x0
 #define FT_Outline_n_points 0x2
 #define FT_Outline_points 0x4
@@ -7271,6 +7306,17 @@ extern const uint8_t tt_driver_class[];
 #define FT_Size_ascender 0x18
 #define FT_Size_descender 0x1c
 #define FT_Size_max_advance 0x24
+#define FT_Stream_base 0x0
+#define FT_Stream_size 0x4
+#define FT_Stream_pos 0x8
+#define FT_Stream_descriptor 0xc
+#define FT_Stream_pathname 0x10
+#define FT_Stream_read 0x14
+#define FT_Stream_close 0x18
+#define FT_Stream_memory 0x1c
+#define FT_Stream_cursor 0x20
+#define FT_Stream_limit 0x24
+#define FT_Stream_bytes 0x28
 #define FatDescriptor_iterator 0x0
 #define FatDescriptor_access 0x4
 #define FatDescriptor_position 0x8
@@ -7369,6 +7415,14 @@ extern const uint8_t tt_driver_class[];
 #define Font_ascent 0x52
 #define Font_descent 0x54
 #define Font_line_gap 0x56
+#define FontFile_path 0x0
+#define FontFile_face 0x8
+#define FontFile_references 0xc
+#define FontFile_bytes 0x10
+#define FontFileRecord_path 0x0
+#define FontFileRecord_family 0x8
+#define FontFileRecord_style 0x10
+#define FontFileRecord_bytes 0x14
 #define FontHandle_font 0x0
 #define FontHandle_bytes 0x8
 #define FontResource_family 0x0
@@ -8721,7 +8775,12 @@ extern const uint8_t tt_driver_class[];
 #define ScalableFont_bytes 0x90
 #define ScaledFontEntry_family 0x2
 #define ScaledFontEntry_style 0x84
+#define ScaledFontEntry_height 0x86
 #define ScaledFontEntry_size 0x88
+#define ScaledFontEntry_hres 0x8a
+#define ScaledFontEntry_vres 0x8c
+#define ScaledFontEntry_path 0x90
+#define ScaledFontEntry_record 0x94
 #define ScaledFontEntry_font 0x98
 #define ScaledFontEntry_bytes 0x9c
 #define ScreenController_name 0x28
@@ -9348,6 +9407,11 @@ extern const uint8_t tt_driver_class[];
 #define Event_ModelChange 0x13
 #define Event_Notification 0x16
 #define Event_Timer 0xf
+#define FT_OpenFlag_Driver 0x8
+#define FT_OpenFlag_Memory 0x1
+#define FT_OpenFlag_Params 0x10
+#define FT_OpenFlag_Pathname 0x4
+#define FT_OpenFlag_Stream 0x2
 #define Fat_DriveCount 0x4
 #define Fat_SectorBufferCount 0x100
 #define Fat_TaskContextCount 0x8

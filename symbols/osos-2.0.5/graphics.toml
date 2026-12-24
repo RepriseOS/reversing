@@ -85,8 +85,43 @@ FontCache_FindBuiltin = { at = 0x0826bd04 }
 FontCache_Resolve = { at = 0x0826ba3c }
 FontCache_FindScaled = { at = 0x0826be88 }
 FontCache_CreateScaled = { at = 0x0826b94c }
+# (volume, directory): walks the directory and skips flagged entries (directories, unverified) and
+# names starting with '.'. Every other file goes to FontFileRecord_Create, and each record it
+# returns to FontCache_AddFile. Nonzero when a record was added.
 FontCache_ScanDirectory = { at = 0x0826bbd0 }
+# Appends a FontFileRecord to the file list at FontCache_Instance +4 and creates the Array on first
+# use. 0 for a null record.
 FontCache_AddFile = { at = 0x0826c02c }
+# FontCache_Resolve calls it once, before the first scaled font lookup, and then sets the byte at
+# FontCache_Instance +0. Scans "Resources/Fonts" on FileVolume_BuiltIn (the rsrc image) with
+# FontCache_ScanDirectory. The stock files there are Helvetica.ttf (family Helvetica, style 0),
+# HelveticaBold.ttf (Helvetica, FontStyle_Bold), CJK11.ttf and CJK16.ttf (All iPodFont W6-3,
+# FontStyle_Bold), and MonoHope-LCD and MonoHope-TV, each as -Plain.sbit (style 0) and
+# -Italic.sbit (FontStyle_Italic). The FontFallback_Table fonts are separate SbitFonts that name
+# CJK16.ttf and CJK11.ttf in their records.
+FontCache_ScanResourceFonts = { at = 0x0826bcbc }
+# Calls FontScaler_Init while FontScaler_Engine is unset, builds the path
+# "<volume digit>:<directory>:<name>" and opens it with FT_New_Face(FontScaler_Engine, path,
+# face_index). Returns a new FontFileRecord with that path, the face's family_name and the FontStyle
+# bits of its style_flags, then closes the face. 0 when FreeType cannot open the file.
+FontFileRecord_Create = { at = 0x081236b0, c = "void *FontFileRecord_Create(uint32_t volume, struct NativeString *directory, struct NativeString *name, long face_index)" }
+# (entry, record, size, style, kind, hres, vres, unknown): stores the record, its path and its
+# family, size as both ScaledFontEntry_size and height, and the resolutions. FontCache_CreateScaled
+# passes kind 7 and 1630 for both resolutions (163 dpi in tenths). family holds the path until
+# FontCache_CreateScaled replaces it with the font's family.
+ScaledFontEntry_Construct = { at = 0x0818eb24 }
+# Makes the font object of a ScaledFontEntry. When the name at ScaledFontEntry_family (still the
+# file path then) contains ".sbit", it makes an SbitFont (SbitFont_vtable). Otherwise it makes a
+# ScalableFont (ScalableFont_vtable, ScalableFont_bytes) and fills it with ScalableFont_Init.
+Font_CreateForEntry = { at = 0x08261cf0 }
+# Fills a new scalable font from its ScaledFontEntry. ScalableFont_path comes from
+# ScaledFontEntry_path. The FT_Set_Char_Size arguments come from size, height, hres and vres, each
+# a tenth: the sizes become 26.6 as value * 64 / 10, the resolutions dpi as value / 10. Opens the
+# file as ScalableFont_Open does, then sets ScalableFont_kerning, the Font metrics (Font_size to
+# Font_line_gap) and ScalableFont_glyph_cache. Only this function sets the metrics:
+# ScalableFont_Open on a later reopen leaves them. Returns 1 without opening or setting anything
+# when no FontFileRecord in the file list has the entry's family, style and path.
+ScalableFont_Init = { at = 0x0812380c }
 ScaledFontEntry_Close = { at = 0x0818eb0c }
 # The scalable font methods: RenderGlyph returns 0 while the file is closed (+0x64 == -1); Close
 # purges the glyph cache at +0x70.
@@ -114,8 +149,19 @@ SbitFont_GetBuiltGlyph = { at = 0x0829d848, c = "uint32_t SbitFont_GetBuiltGlyph
 # measuring pass Font_built_glyph_method, ScalableFont_BuildGlyphs Font_glyph_index_method. Among
 # entries whose minimum size is at most size and whose test answers nonzero, the closest minimum
 # wins; without one, the first entry that answers. Returns the font (0 for none), out gets the font and the
-# word at the descriptor's +8, out_glyph the test's answer.
+# word at the descriptor's +8, out_glyph the test's answer. It reads the table through
+# FontFallback_TablePointer and gets each entry's font from BuiltinFont_GetFont with the entry's
+# minimum size.
 FontFallback_Find = { at = 0x08082e08 }
+# (descriptor, size): the font of a BuiltinFontDescriptor, made on first use and kept in
+# BuiltinFontDescriptor_font. FontFallback_Find passes the entry's minimum size,
+# FontCache_FindBuiltin 0. Kinds 0 and 1 build a font from the record at
+# BuiltinFontDescriptor_source. Record kind 6 makes an SbitFont whose file is the name at record
+# +2. With kind 1 that SbitFont also loads its file (0x0829d894) and the font joins
+# FontCache_GetOpenFonts. Other record kinds make a 0x6c-byte font (vtable 0x0898a868) that takes
+# its name and metrics from the record. Kind 2 runs Font_Construct(family at source +2, size, style
+# 0x80) and clears handle bit 0; the meaning of style 0x80 is unverified.
+BuiltinFont_GetFont = { at = 0x08294840 }
 ScalableFont_Close = { at = 0x08123670 }
 ScalableFont_Open = { at = 0x081235d4 }
 # Font_glyph_set_method of the scalable font: a BitSet of capacity 0xffff made on demand at font
@@ -123,7 +169,10 @@ ScalableFont_Open = { at = 0x081235d4 }
 ScalableFont_GetGlyphSet = { at = 0x0829149c }
 # Font files share three reference-counted slots: Open returns the slot, or -1 when the file cannot
 # be opened or all three slots hold other files; Release frees a slot at zero. An open font holds
-# its slot.
+# its slot. Open matches a slot by FontFile_path, the font's ScalableFont_path. Construct opens the
+# face with FT_New_Face(FontScaler_Engine, path, 0, &face)
+# (FontFile_Construct_FT_New_Face_call); Destroy runs FT_Done_Face. GetFace returns FontFile_face
+# of a slot.
 FontFile_Open = { at = 0x08193244 }
 FontFile_Release = { at = 0x08193204 }
 FontFile_Construct = { at = 0x08193350 }
@@ -141,7 +190,30 @@ FontScaler_Init = { at = 0x081235a8, c = "void FontScaler_Init(void)" }
 FT_Init_FreeType = { at = 0x08041b30, c = "int FT_Init_FreeType(void **alibrary)" }
 FT_New_Library = { at = 0x08042620, c = "int FT_New_Library(void *memory, void **alibrary)" }
 FT_New_Face = { at = 0x08042464, c = "int FT_New_Face(void *library, const char *path, long face_index, void **aface)" }
+# FT_New_Face passes an FT_Open_Args with FT_OpenFlag_Pathname. ft_input_stream_new tests
+# FT_OpenFlag_Memory first, then FT_OpenFlag_Pathname (FT_Stream_Open), then FT_OpenFlag_Stream.
+# With neither of the first two set, FT_OpenFlag_Stream and a nonzero FT_Open_Args_stream make the
+# face use that FT_Stream record. FT_OpenFlag_Stream with a nonzero stream sets face flag 0x400
+# (external stream) whatever the other bits are. FT_Done_Face, and a failed open, then call the
+# stream's close but do not free it.
 FT_Open_Face = { at = 0x080427d4, c = "int FT_Open_Face(void *library, const void *args, long face_index, void **aface)" }
+ft_input_stream_new = { at = 0x0804436c, c = "int ft_input_stream_new(void *library, const void *args, void **astream)" }
+# Returns 1 when FontStream_Open fails, else 0.
+FT_Stream_Open = { at = 0x08044454, c = "int FT_Stream_Open(void *stream, const char *path)" }
+# The path stream behind FT_Stream_Open. path is "<volume digit>:<path on that volume>". It opens a
+# FileHandle (FileHandle_Open, read only, 0x10000-byte buffer) and sets FT_Stream_size from
+# File_GetLegacyHandleSize. descriptor becomes the handle and pathname the path after the volume.
+# pos becomes 0, read FontStream_Read and close FontStream_Close. 0, or nonzero when the file
+# does not open.
+FontStream_Open = { at = 0x082ca810, c = "int FontStream_Open(void *stream, const char *path)" }
+# FT_Stream_read of the path stream. Every call first seeks the FileHandle at FT_Stream_descriptor
+# to offset from the start (File_SeekLegacyHandle64). With a buffer and a nonzero count it then
+# reads count bytes with FileHandle_ReadDefault. Returns the bytes read, and 0 for a seek-only
+# call (count 0) or a failed read.
+FontStream_Read = { at = 0x082ca7b0, c = "unsigned long FontStream_Read(void *stream, unsigned long offset, unsigned char *buffer, unsigned long count)" }
+# FT_Stream_close of the path stream: deletes the FileHandle (its vtable +4) and clears descriptor,
+# pathname, size and base.
+FontStream_Close = { at = 0x082ca774, c = "void FontStream_Close(void *stream)" }
 FT_Done_Face = { at = 0x0804147c, c = "int FT_Done_Face(void *face)" }
 FT_New_Size = { at = 0x080426e0, c = "int FT_New_Size(void *face, void **asize)" }
 # Linked; only the type42 driver calls it.
@@ -266,6 +338,9 @@ GameGraphics_ConstructWindowSurface = { at = 0x0824d2c4 }
 GameGraphics_PresentAndSwapSurface = { at = 0x0824cf04 }
 
 [sites]
+# r0 FontScaler_Engine, r1 the path FontFile_Construct received, r2 0, r3 &FontFile_face. The
+# result decides FontFile_references (1 on success, 0 on failure).
+FontFile_Construct_FT_New_Face_call = { at = 0x0819338c, kind = "call", in = "FontFile_Construct+0x3c", to = "FT_New_Face" }
 # ScalableFont_vtable + Font_glyph_index_method, Font_glyph_metrics_method and
 # Font_render_glyph_method.
 ScalableFont_GetGlyphIndex_slot = { at = 0x0898baf4, kind = "slot" }
@@ -329,6 +404,12 @@ GlyphStrikeKind_Normal = 0
 GlyphStrikeKind_Append = 1
 GlyphStrikeKind_Transient = 2
 GlyphStrikeKind_Permanent = 3
+# FT_Open_Args_flags bits.
+FT_OpenFlag_Memory = 0x1
+FT_OpenFlag_Stream = 0x2
+FT_OpenFlag_Pathname = 0x4
+FT_OpenFlag_Driver = 0x8
+FT_OpenFlag_Params = 0x10
 # Surface_FillRect modes, from GraphicsContext_mode: Blend mixes by the colour's alpha when it is
 # below 0xff; every other mode, Copy and Text included, writes the colour.
 GraphicsDrawMode_Copy = 0x0
@@ -531,6 +612,8 @@ bytes = 0x18
 face_flags = 0x8
 style_flags = 0xc
 num_glyphs = 0x10
+# char *.
+family_name = 0x14
 # int16 font units.
 height = 0x4a
 max_advance_height = 0x4e
@@ -538,6 +621,8 @@ glyph = 0x54
 size = 0x58
 charmap = 0x5c
 driver = 0x60
+# The FT_Stream the face reads.
+stream = 0x68
 
 # metrics start at 0xc: x_ppem and y_ppem are uint16, the rest 26.6 values. The firmware reads
 # ascender, descender and max_advance; x_ppem and y_ppem follow the FreeType 2 layout.
@@ -572,9 +657,70 @@ bits = 0x8
 [offsets.ScaledFontEntry]
 family = 0x2
 style = 0x84
+# int16 tenths of a point: height gives ScalableFont_char_height, size ScalableFont_char_width.
+# hres and vres are int16 tenths of a dpi. path is the record's path (char *), record the
+# FontFileRecord.
+height = 0x86
 size = 0x88
+hres = 0x8a
+vres = 0x8c
+path = 0x90
+record = 0x94
 font = 0x98
 bytes = 0x9c
+
+# One file of the font directory (FontCache_Instance +4): path and family are NativeStrings, style
+# a byte of FontStyle bits.
+[offsets.FontFileRecord]
+path = 0x0
+family = 0x8
+style = 0x10
+bytes = 0x14
+
+# A FontFile_slots entry. path is a NativeString. references is 1 after a successful FT_New_Face,
+# 0 when it failed, and unwritten when FontScaler_Engine is unset. The first user keeps that 1;
+# FontFile_Open adds one for each further user.
+[offsets.FontFile]
+path = 0x0
+face = 0x8
+references = 0xc
+bytes = 0x10
+
+# A built-in font descriptor, as FontFallback_Table and the table FontCache_FindBuiltin walks hold
+# them. kind is a byte (0, 1 or 2, see BuiltinFont_GetFont); font is the font made on first use.
+# FontCache_FindBuiltin's table is 0x10-byte descriptors ended by a 0 byte at +0.
+[offsets.BuiltinFontDescriptor]
+kind = 0x1
+source = 0x4
+font = 0xc
+bytes = 0x10
+
+# FreeType 2.2.1 FT_Open_Args.
+[offsets.FT_Open_Args]
+flags = 0x0
+memory_base = 0x4
+memory_size = 0x8
+pathname = 0xc
+stream = 0x10
+driver = 0x14
+num_params = 0x18
+params = 0x1c
+bytes = 0x20
+
+# FreeType 2.2.1 FT_StreamRec. read is unsigned long (stream, offset, buffer, count); close is
+# void (stream).
+[offsets.FT_Stream]
+base = 0x0
+size = 0x4
+pos = 0x8
+descriptor = 0xc
+pathname = 0x10
+read = 0x14
+close = 0x18
+memory = 0x1c
+cursor = 0x20
+limit = 0x24
+bytes = 0x28
 
 # TSilverBridgeView (RTTI name), the screen glyph preloader UI_PreloadScreenGlyphs and
 # UI_BuildFontGlyphs work on (0x12c bytes, constructor 0x081af864). UI_BuildFontGlyphs walks the
@@ -615,17 +761,20 @@ ft_grays_raster = { at = 0x089154b0, c = "const uint8_t ft_grays_raster[]" }
 ScalableFont_vtable = { at = 0x0898baec, c = "void *const ScalableFont_vtable[]" }
 # The built-in bitmap (sbit) font class, header kind 6.
 SbitFont_vtable = { at = 0x089af018, c = "void *const SbitFont_vtable[]" }
-# 12-byte entries {minimum size, built-in font descriptor, 0}, ended by a 0 descriptor: CJK16 from
+# 12-byte entries {minimum size, BuiltinFontDescriptor, 0}, ended by a 0 descriptor: CJK16 from
 # size 7, then CJK11. Text drawing and measuring try them for characters the primary font has no
 # built glyph for. A character no font has built is skipped, without drawing or advancing.
 FontFallback_Table = { at = 0x083fa358, c = "const uint32_t FontFallback_Table[]" }
+# Holds FontFallback_Table's address. FontFallback_Find reads the table through it on every call;
+# no code writes it.
+FontFallback_TablePointer = { at = 0x089d87d0, c = "const uint32_t *FontFallback_TablePointer" }
 # Six coverage weights out of 256 (36, 73, 110, 147, 184, 220), indexed by the distance from the
 # right edge, for GraphicsDrawMode_FadedText. 0x080a89d0 in the blitter 0x080a7c14 is the only
 # reader.
 TextFade_Weights = { at = 0x083fa30c, c = "const uint32_t TextFade_Weights[6]" }
-# +0 byte: directory scanned; +4 the font file list; +8 the scaled font entry list. Both lists are
-# Arrays of pointers. FontCache_CreateScaled creates the scaled list on first use and appends each
-# new ScaledFontEntry to it.
+# +0 byte: directory scanned; +4 the font file list (FontFileRecord); +8 the scaled font entry
+# list. Both lists are Arrays of pointers. FontCache_CreateScaled creates the scaled list on first
+# use and appends each new ScaledFontEntry to it.
 FontCache_Instance = { at = 0x089d4f2c, c = "uint32_t FontCache_Instance[3]" }
 Bitmap_vtable = { at = 0x08989298, c = "void *const Bitmap_vtable[]" }
 # Five RGBA greys filled at start-up (white, 0xaa, 0x7f, 0x55, black, alpha 0xff). Highlighted text
