@@ -1,0 +1,232 @@
+# Dock UART, the serial iAP transport and the resistor accessory detector.
+
+[functions]
+# Clears or sets PowerGate1_UART with ClockGate_Set_thunk(0, PowerGate1_UART, clear) for ports 0
+# to 2; clear 1 turns the UART clock on.
+UART_SetClockGate = { at = 0x08364abc, c = "void UART_SetClockGate(uint32_t port, int clear)" }
+# Writes UCON 0x405, ULCON 3 (8N1), UMCON 1, UTRSTAT 0x170, UBRDIV 12 and UFCON 7 on the port at
+# UART_Base + port x UART_PortStride. Leaves +0x34 and +0x38 (UBRCONTX and UBRCONRX in Rockbox)
+# as they are.
+UART_Init = { at = 0x08364a2c, c = "void UART_Init(uint32_t port)" }
+# Writes UCON 0x15c85. Per the S5L8702 UART layout (Rockbox) that enables the RX timeout, RX,
+# error and autobaud interrupts.
+UART_EnableInterrupts = { at = 0x0836481c, c = "void UART_EnableInterrupts(uint32_t port)" }
+# Returns when UCON bit 17 is set, else writes UCON 0x35c85, which starts autobaud.
+UART_StartAutobaud = { at = 0x08364adc, c = "void UART_StartAutobaud(uint32_t port)" }
+# Clears the seven UartStatus words, then loops while UTRSTAT & 0x178 and writes the handled bits
+# back. A frame error calls UART_StartAutobaud. An autobaud count (+0x2c) in
+# UART_AutobaudMinCount..UART_AutobaudMaxCount zeroes +0x34 and +0x38 and sets UBRDIV from the
+# count: 12, 19 (with +0x34 and +0x38 0xcc330), 25, or the measured divisor from 29 up. A count
+# outside that range sets UBRDIV 12 and calls UART_StartAutobaud.
+UART_ServiceInterrupts = { at = 0x0836485c, c = "void UART_ServiceInterrupts(uint32_t port, uint32_t *status)" }
+# Takes Kernel_LockResource(SerialContext_resource) for the whole call. Writes count bytes to UTXH
+# in chunks of up to 16, each after the TX FIFO is empty, sleeping while it drains. Returns 0.
+UART_WriteBytes = { at = 0x080b0bc0, c = "int UART_WriteBytes(void *context, uint32_t count, const uint8_t *bytes)" }
+# Polls UTRSTAT bit 2 (transmitter empty), sleeping one tick per poll.
+UART_WaitTransmitterEmpty = { at = 0x080d0170, c = "void UART_WaitTransmitterEmpty(void *context)" }
+# Returns 0xb unless logical_port is 1. Otherwise UART_WriteBytes on SerialContext, then with wait
+# nonzero UART_WaitTransmitterEmpty. With wait 0 it returns while up to 16 bytes remain in the
+# FIFO. It locks and sleeps, so it runs on a task.
+Serial_WritePort1 = { at = 0x080cf798, c = "int Serial_WritePort1(int logical_port, const uint8_t *bytes, uint32_t count, int wait)" }
+# Stores *value at SerialContext +0x20 when logical_port is 1. It leaves the UART alone.
+Serial_StorePort1Byte = { at = 0x080cf7ec, c = "int Serial_StorePort1Byte(int logical_port, const uint8_t *value)" }
+# Fills SerialContext with its event ids, resource, transport id and ring.
+SerialContext_Init = { at = 0x082a5084, c = "void SerialContext_Init(void)" }
+# The interrupt 24 handler Interrupt_InstallBootHandlers attaches: loads SerialContext and
+# branches to Serial_HandleInterrupt.
+Serial_InterruptEntry = { at = 0x082a966c }
+# UART_ServiceInterrupts on SerialContext_port. An error or autobaud completion clears
+# SerialContext_parse_state. On RX or overrun it pushes each URXH byte to SerialContext_rx_ring
+# while UTRSTAT bit 0 is set. A received 0xaa goes in as aa 01, and an overrun adds aa 02. It then
+# signals SerialContext_rx_event. TX signals SerialContext_tx_event. Returns -1.
+Serial_HandleInterrupt = { at = 0x0808e1d8, c = "int Serial_HandleInterrupt(void *context)" }
+# Entry of the boot task "BotSerAccsryMgr": loads SerialContext and branches to
+# SerialAccessory_Run.
+SerialAccessoryTask_Run = { at = 0x080c3394 }
+# Sets up the two GPIO pins at SerialContext +8 and +9 unless they are 0xc8 (none). Turns the
+# UART clock on and runs UART_Init, UART_EnableInterrupts and UART_StartAutobaud on
+# SerialContext_port, with no check for an accessory. At each loop start it posts
+# SerialTransport_PostEvent(8, SerialContext_iap_port), which resets that iAP port, and signals
+# SerialContext_tx_event. Then it waits on the restart, frame and RX events. RX runs
+# SerialAccessory_ParseRing, a ready frame goes to SerialTransport_DeliverFrame, and restart begins
+# the loop again without a UART init.
+SerialAccessory_Run = { at = 0x080c0800, c = "void SerialAccessory_Run(void *context)" }
+# Pops every byte of SerialContext_rx_ring and undoes the aa 01 escape; aa followed by anything
+# else resets the parser and drops both bytes. A gap between bytes longer than the timeout at
+# +0x854 also resets the parser. Parses 0x55-framed iAP packets (length byte, or 0 and
+# a 16-bit length, payload, checksum) into the SerialFrame slots at SerialContext_frames and
+# signals the frame event (0x20). Parses only while IAPManagerState_mode is 3 or 4 and drops
+# the bytes otherwise.
+SerialAccessory_ParseRing = { at = 0x080c1464, c = "void SerialAccessory_ParseRing(void *context)" }
+# The RX ring: write index +0, read index +4, 0x400 bytes from +8. Push returns 1 when the write
+# index reaches the read index; Serial_HandleInterrupt ignores it.
+SerialRing_Push = { at = 0x0815b24c, c = "int SerialRing_Push(void *ring, uint8_t value)" }
+SerialRing_Pop = { at = 0x0815b224, c = "uint8_t SerialRing_Pop(void *ring)" }
+SerialRing_IsEmpty = { at = 0x0815b278, c = "int SerialRing_IsEmpty(void *ring)" }
+SerialRing_Init = { at = 0x0815b290, c = "void *SerialRing_Init(void *ring)" }
+# (memory, iap_port): 0x18 bytes, SerialTransport_vtable, SerialTransport_serial_port 1 for
+# iap_port 1 (else -1) and IAPManager_Get() at SerialTransport_manager. For iap_port 1 it stores
+# itself in SerialTransports[0]. IAPManager_Create makes it as iAP port 1.
+SerialTransport_Create = { at = 0x08143b68, c = "void *SerialTransport_Create(void *memory, int iap_port)" }
+# SerialTransport_vtable +0: Serial_WritePort1(SerialTransport_serial_port, data, length, flags &
+# 0xff), then frees the packet. Returns 9 for a NULL packet.
+SerialTransport_Send = { at = 0x08143a98, c = "int SerialTransport_Send(void *transport, void *packet, uint32_t flags)" }
+# SerialTransport_vtable +0x18: builds an iAP message from a decoded frame (lingo, command, data)
+# and hands it to the iAP manager.
+SerialTransport_ReceiveFrame = { at = 0x08143a70, c = "int SerialTransport_ReceiveFrame(void *transport, const uint8_t *payload, uint32_t bytes)" }
+# For transport id 2 (SerialContext_transport_id) calls SerialTransport_ReceiveFrame of
+# SerialTransports[0].
+SerialTransport_DeliverFrame = { at = 0x08143b30, c = "void SerialTransport_DeliverFrame(uint8_t transport_id, const uint8_t *payload, uint32_t bytes)" }
+# (event, value): passes both to SerialTransport_ForwardEvent with the first non-null entry of
+# SerialTransports.
+SerialTransport_PostEvent = { at = 0x08143aec, c = "void SerialTransport_PostEvent(uint32_t event, int32_t value)" }
+# Calls IAPManager_HandleEvent(event, value) through the manager; for event 8 with value below 3 it
+# then resets that iAP port (IAPPorts_ResetPort).
+SerialTransport_ForwardEvent = { at = 0x08143a28, c = "void SerialTransport_ForwardEvent(void *transport, uint32_t event, int32_t value)" }
+# The iAP manager in IAPManagerState_manager; Runtime_Abort when it is NULL.
+IAPManager_Get = { at = 0x0815ae0c, c = "void *IAPManager_Get(void)" }
+IAPManager_GetModes = { at = 0x0815ae44, c = "void IAPManager_GetModes(void *manager, uint8_t *mode, uint8_t *previous_mode)" }
+# Constructs the 0xe8-byte iAP manager in r0 (0x0815aecc allocates it) and returns it. Builds the
+# iAP ports: port 1 SerialTransport_Create when bit 1 of the model mask is set, port 2 the object
+# from 0x080fa934 (vtable 0x08988770; the USB transport, unverified) when bit 2 is set, a null
+# transport otherwise. Sets IAPManagerState_mode and previous_mode to 1 and stores
+# IAPManagerState_manager.
+IAPManager_Create = { at = 0x0815af58 }
+IAPManager_HandleEvent = { at = 0x0815aa30 }
+IAPManager_ReceivePacket = { at = 0x0815ace4 }
+# The iAP ports at manager +4: three 0x20-byte entries, the transport at IAPPort_transport.
+IAPPorts_GetTransport = { at = 0x081898a8, c = "void *IAPPorts_GetTransport(void *ports, int port)" }
+IAPPorts_SetTransport = { at = 0x08189880, c = "void IAPPorts_SetTransport(void *ports, int port, void *transport)" }
+IAPPorts_ResetPort = { at = 0x081899a0, c = "void IAPPorts_ResetPort(void *ports, int port)" }
+# Entry of the boot task "RsistrAccsryMgr". Reads ResistorAccessory_ReadId until
+# ResistorAccessory_IsValidId accepts it and stores each read in ResistorAccessoryState_last_read.
+# A changed id goes to ResistorAccessoryState_id. When the old id was neither 100 nor 1, or a UART
+# init is pending, it signals SerialContext_restart_event. It posts SerialTransport_PostEvent(0x80,
+# id) on a change, after a UART init and after a re-arm with id 1. Id 11 sets the word at
+# 0x089d2fd8 and calls 0x08093698 (purpose unverified). Kernel event 0x1a waits 40, re-arms
+# autobaud on UART port 0 and counts ResistorAccessoryState_rearm_count. Event 0x17 runs
+# UART_Init, UART_EnableInterrupts and UART_StartAutobaud on port 0.
+ResistorAccessoryTask_Run = { at = 0x080bed40 }
+# PMU_ReadAdc kind 1 after a settle time. Returns bits 4 to 11 of the raw value as a signed byte,
+# 100 (ResistorAccessory_None) for 15, and -1 when the read fails.
+ResistorAccessory_ReadId = { at = 0x080d08f0, c = "int ResistorAccessory_ReadId(void)" }
+# 1 for ids 0 to 15 and 100.
+ResistorAccessory_IsValidId = { at = 0x08076b88, c = "int ResistorAccessory_IsValidId(int id)" }
+# 1 when ResistorAccessoryState_id differs from ResistorAccessory_None.
+ResistorAccessory_IsPresent = { at = 0x080bb544, c = "int ResistorAccessory_IsPresent(void)" }
+# Signals kernel event 0x1a for ResistorAccessoryTask_Run. HardwareEvent_HandleChanges calls it
+# when change bits 0x18 are set.
+ResistorAccessory_SignalAutobaud = { at = 0x082a965c }
+# Signals kernel event 0x17 for ResistorAccessoryTask_Run. Power_EnterLightSleep calls it on the
+# way out when its mode is nonzero.
+ResistorAccessory_SignalUartInit = { at = 0x082a9664 }
+# Mode 1 turns the HCLDO off (PMU_SetHcldo(0)); modes 2 and 3 set it to 3300 mV. Other modes do
+# nothing.
+Accessory_SetPowerMode = { at = 0x080d7714, c = "int Accessory_SetPowerMode(int mode)" }
+
+[data]
+SerialContext = { at = 0x08a7dc94, c = "uint8_t SerialContext[]" }
+SerialTransport_vtable = { at = 0x0898e548, c = "void *const SerialTransport_vtable[]" }
+SerialTransports = { at = 0x089d5280, c = "void *SerialTransports[2]" }
+IAPManagerState = { at = 0x089d2f94, c = "uint8_t IAPManagerState[]" }
+ResistorAccessoryState = { at = 0x089d3570, c = "uint8_t ResistorAccessoryState[]" }
+
+[sites]
+# The handler word Interrupt_InstallBootHandlers attaches to interrupt 24.
+Serial_InterruptEntry_literal = { at = 0x0804d654, kind = "literal" }
+Serial_HandleInterrupt_branch = { at = 0x082a9670, kind = "branch", in = "Serial_InterruptEntry+0x4", to = "Serial_HandleInterrupt" }
+SerialRing_Push_call = { at = 0x0808e268, kind = "call", in = "Serial_HandleInterrupt+0x90", to = "SerialRing_Push" }
+# r0 SerialContext. Runs on the "BotSerAccsryMgr" task for each RX event.
+SerialAccessory_ParseRing_call = { at = 0x080c096c, kind = "call", in = "SerialAccessory_Run+0x16c", to = "SerialAccessory_ParseRing" }
+SerialRing_Pop_call = { at = 0x080c14a8, kind = "call", in = "SerialAccessory_ParseRing+0x44", to = "SerialRing_Pop" }
+# A conditional (cs) call for a ready frame of at least 2 bytes: r0 SerialContext_transport_id,
+# r1 the frame payload (lingo, command, data), r2 its length.
+SerialTransport_DeliverFrame_call = { at = 0x080c09b4, kind = "call", in = "SerialAccessory_Run+0x1b4", to = "SerialTransport_DeliverFrame" }
+Serial_WritePort1_call = { at = 0x08143ad0, kind = "call", in = "SerialTransport_Send+0x38", to = "Serial_WritePort1" }
+UART_WriteBytes_call = { at = 0x080cf7c8, kind = "call", in = "Serial_WritePort1+0x30", to = "UART_WriteBytes" }
+SerialTransport_Send_slot = { at = 0x0898e548, kind = "slot" }
+SerialTransport_ReceiveFrame_slot = { at = 0x0898e560, kind = "slot" }
+SerialAccessory_Run_Init_call = { at = 0x080c085c, kind = "call", in = "SerialAccessory_Run+0x5c", to = "UART_Init" }
+SerialAccessory_Run_StartAutobaud_call = { at = 0x080c086c, kind = "call", in = "SerialAccessory_Run+0x6c", to = "UART_StartAutobaud" }
+ResistorAccessoryTask_Run_PostEvent_call = { at = 0x080bee04, kind = "call", in = "ResistorAccessoryTask_Run+0xc4", to = "SerialTransport_PostEvent" }
+ResistorAccessoryTask_Run_Rearm_call = { at = 0x080bee6c, kind = "call", in = "ResistorAccessoryTask_Run+0x12c", to = "UART_StartAutobaud" }
+ResistorAccessoryTask_Run_Init_call = { at = 0x080bee90, kind = "call", in = "ResistorAccessoryTask_Run+0x150", to = "UART_Init" }
+ResistorAccessoryTask_Run_StartAutobaud_call = { at = 0x080beea0, kind = "call", in = "ResistorAccessoryTask_Run+0x160", to = "UART_StartAutobaud" }
+# Conditional (ne).
+UART_ServiceInterrupts_FrameError_call = { at = 0x083648f0, kind = "call", in = "UART_ServiceInterrupts+0x94", to = "UART_StartAutobaud" }
+UART_ServiceInterrupts_BadCount_call = { at = 0x08364a08, kind = "call", in = "UART_ServiceInterrupts+0x1ac", to = "UART_StartAutobaud" }
+# Conditional (ne), after tst of change bits 0x18.
+HardwareEvent_HandleChanges_SignalAutobaud_call = { at = 0x08055a54, kind = "call", in = "HardwareEvent_HandleChanges+0x78", to = "ResistorAccessory_SignalAutobaud" }
+Power_EnterLightSleep_SignalUartInit_call = { at = 0x0805d234, kind = "call", in = "Power_EnterLightSleep+0x174", to = "ResistorAccessory_SignalUartInit" }
+
+# Static values from SerialContext_Init: transport_id 2, port 0, resource 0xf, events tx 0x26,
+# restart 0x1b, frame 0x20 and rx 0x22, iap_port 1. port1_byte starts at 100. frames holds four
+# SerialFrame slots. UART_WriteBytes reads +0x858 for its sleep times; no writer is known.
+[offsets.SerialContext]
+transport_id = 0x0
+port = 0x1
+resource = 0x4
+tx_event = 0xc
+restart_event = 0x10
+frame_event = 0x14
+rx_event = 0x18
+iap_port = 0x1c
+port1_byte = 0x20
+frames = 0x22
+frame_read = 0x840
+frame_write = 0x844
+parse_state = 0x851
+rx_ring = 0x85c
+
+[offsets.SerialFrame]
+ready = 0x0
+# uint16.
+length = 0x2
+payload = 0x4
+bytes = 0x206
+
+# Filled by UART_ServiceInterrupts, one word each.
+[offsets.UartStatus]
+rx = 0x0
+overrun = 0x4
+tx = 0x8
+error = 0xc
+break_detect = 0x10
+frame_error = 0x14
+autobaud_done = 0x18
+bytes = 0x1c
+
+[offsets.SerialTransport]
+iap_port = 0x8
+manager = 0x10
+serial_port = 0x14
+bytes = 0x18
+
+# mode: IAPManager_Create sets 1. IAPManager_HandleEvent event 1 with value 5, 6, 7 or 8 sets 3,
+# 4, 1 or 2 and keeps the old value in previous_mode. Power_EnterLightSleep posts (1, 8) and
+# (1, 5). The meaning of the values is unverified.
+[offsets.IAPManagerState]
+mode = 0x0
+previous_mode = 0x1
+manager = 0x4
+
+[offsets.IAPPort]
+transport = 0x8
+bytes = 0x20
+
+# id is int8, 100 with no accessory. SerialAccessory_Run sets the byte at power_flag to 1 when the
+# word at +4 is nonzero; it then clears +4, calls Accessory_SetPowerMode(1) and sleeps 2000
+# (meaning unverified).
+[offsets.ResistorAccessoryState]
+power_flag = 0x0
+id = 0x1
+last_read = 0x2
+rearm_count = 0x10
+
+[constants]
+UART_Base = 0x3cc00000
+UART_PortStride = 0x4000
+UART0_Interrupt = 24
+UART_AutobaudMinCount = 185
+UART_AutobaudMaxCount = 1375
+ResistorAccessory_None = 100

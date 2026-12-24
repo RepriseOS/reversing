@@ -152,6 +152,9 @@ Interrupt_Disable = { at = 0x0815c290, c = "void Interrupt_Disable(void *interru
 # USBController_Shutdown calls it.
 Interrupt_Detach = { at = 0x0815c2e0, c = "void Interrupt_Detach(void *interrupt)" }
 Interrupt_Destroy = { at = 0x0815c328, c = "void Interrupt_Destroy(void *interrupt)" }
+# Attaches ten boot interrupt handlers, each on a stack Interrupt with Interrupt_Init and
+# Interrupt_Attach and then Interrupt_Destroy. UART0_Interrupt goes to Serial_InterruptEntry.
+Interrupt_InstallBootHandlers = { at = 0x0804d4dc }
 # IRAM. Builds InterruptController on first use (InterruptController_Init) and returns it.
 InterruptController_Get = { at = 0x22004d9c, c = "void *InterruptController_Get(void)" }
 # IRAM. Points both VICs' vector address registers at the interrupt numbers, masks every

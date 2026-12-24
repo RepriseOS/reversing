@@ -39,6 +39,7 @@ void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, 
 int ATA_Standby(int reopen);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
 int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
+int Accessory_SetPowerMode(int mode);
 uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering);
 uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
 uint32_t AlarmProperties_Activate(void *controller, uint32_t entering);
@@ -1108,6 +1109,11 @@ uint32_t IAPDigitalAudio_HandleEvent(void *lingo, uint32_t event, uint32_t value
 int IAPDigitalAudio_IsRateSupported(uint32_t rate);
 int IAPDigitalAudio_Reset(void *lingo);
 int IAPDigitalAudio_SendTrackAudioAttributes(void *lingo, int force);
+void *IAPManager_Get(void);
+void IAPManager_GetModes(void *manager, uint8_t *mode, uint8_t *previous_mode);
+void *IAPPorts_GetTransport(void *ports, int port);
+void IAPPorts_ResetPort(void *ports, int port);
+void IAPPorts_SetTransport(void *ports, int port, void *transport);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
 uint32_t ID3v2_SyncsafeToUint32(const uint8_t *bytes);
@@ -1854,6 +1860,7 @@ void PCMParser_Delete(void *parser);
 int PCMParser_GetInfo(void *parser, void *out_info);
 uint32_t PMU_DecodeInterrupts(const uint8_t *bytes);
 int PMU_Lock(void);
+int PMU_ReadAdc(uint32_t kind, uint32_t *out_raw);
 int PMU_ReadInterrupts(uint8_t *bytes);
 int PMU_ReadMemory(uint32_t offset, uint32_t count, void *buffer);
 int PMU_ReadRegisters(uint8_t reg, uint32_t count, uint8_t *bytes);
@@ -1861,8 +1868,10 @@ int PMU_ReadRtc(uint32_t bank, uint8_t *bcd);
 void PMU_SetBacklightEnabled(int enabled);
 void PMU_SetBacklightLevel(uint32_t level);
 int PMU_SetBacklightPercent(uint32_t percent);
+void PMU_SetHcldo(uint32_t millivolts);
 int PMU_Unlock(void);
 int PMU_WriteInterruptMasks(const uint8_t *bytes);
+int PMU_WriteLdo(uint32_t index, uint8_t out, uint32_t enable);
 int PMU_WriteMemory(uint32_t offset, uint32_t count, const void *buffer);
 int PMU_WriteRegisters(uint8_t reg, uint32_t count, const uint8_t *bytes);
 int PMU_WriteRtc(uint32_t bank, const uint8_t *bcd);
@@ -1989,6 +1998,9 @@ int Receiver_Init(void *receiver, void *callback, void *context);
 void Rect_Intersect(int32_t *rect, const int32_t *other);
 void Rect_Offset(int32_t *rect, int dx, int dy);
 void ResetSocAndWait(void);
+int ResistorAccessory_IsPresent(void);
+int ResistorAccessory_IsValidId(int id);
+int ResistorAccessory_ReadId(void);
 void *ResourceBank_ConstructRom(void *bank, const void *image, uint32_t bytes);
 void *ResourceBank_Destroy(void *bank);
 const void *ResourceBank_FirstResource(void *bank, uint32_t type, uint32_t *id, uint32_t *bytes);
@@ -2087,6 +2099,22 @@ void Semaphore_PostFromInterrupt(void *semaphore);
 void Semaphore_PostHandle(void **handle, int from_interrupt);
 void Semaphore_Wait(void *semaphore);
 int Semaphore_WaitTimeout(void *semaphore, uint32_t ticks);
+void SerialAccessory_ParseRing(void *context);
+void SerialAccessory_Run(void *context);
+void SerialContext_Init(void);
+void *SerialRing_Init(void *ring);
+int SerialRing_IsEmpty(void *ring);
+uint8_t SerialRing_Pop(void *ring);
+int SerialRing_Push(void *ring, uint8_t value);
+void *SerialTransport_Create(void *memory, int iap_port);
+void SerialTransport_DeliverFrame(uint8_t transport_id, const uint8_t *payload, uint32_t bytes);
+void SerialTransport_ForwardEvent(void *transport, uint32_t event, int32_t value);
+void SerialTransport_PostEvent(uint32_t event, int32_t value);
+int SerialTransport_ReceiveFrame(void *transport, const uint8_t *payload, uint32_t bytes);
+int SerialTransport_Send(void *transport, void *packet, uint32_t flags);
+int Serial_HandleInterrupt(void *context);
+int Serial_StorePort1Byte(int logical_port, const uint8_t *value);
+int Serial_WritePort1(int logical_port, const uint8_t *bytes, uint32_t count, int wait);
 char *SetWarmBootModeTag(uint32_t mode);
 int SettingsBacklight_HandleAction(void *controller, const char *action, uint32_t argument);
 int SettingsBacklight_Save(void *controller);
@@ -2287,6 +2315,13 @@ void TrackData_NotifyListsChanged(void *track_data);
 void TrackData_ReleaseStringCaches(void *track_data);
 uint32_t TrackData_SetChanged(void *track_data, uint32_t changed);
 uint32_t U32Vector_Size(const void *vector);
+void UART_EnableInterrupts(uint32_t port);
+void UART_Init(uint32_t port);
+void UART_ServiceInterrupts(uint32_t port, uint32_t *status);
+void UART_SetClockGate(uint32_t port, int clear);
+void UART_StartAutobaud(uint32_t port);
+void UART_WaitTransmitterEmpty(void *context);
+int UART_WriteBytes(void *context, uint32_t count, const uint8_t *bytes);
 void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
 void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
@@ -2778,6 +2813,7 @@ extern void *const GeniusSliderView_vtable[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
+extern uint8_t IAPManagerState[];
 extern uint8_t IRQ_Nesting;
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
@@ -2901,6 +2937,7 @@ extern void *const QuickScrollModel_vtable[];
 extern void *RadioModel_instance;
 extern void *const RadioModel_vtable[];
 extern const uint32_t RadioRegions[5][2];
+extern uint8_t ResistorAccessoryState[];
 extern uint8_t ResourceNameMap[];
 extern const uint32_t ResourceNameTable[];
 extern const uint8_t ResourceRomImage[];
@@ -2915,6 +2952,9 @@ extern void *const SelectedRowTextView_vtable[];
 extern uint8_t SelectionBar_RamGradientEnd[4];
 extern uint8_t SelectionBar_RamGradientStart[4];
 extern uint8_t SelectionGradient_Bitmap[];
+extern uint8_t SerialContext[];
+extern void *const SerialTransport_vtable[];
+extern void *SerialTransports[2];
 extern const uint32_t SettingsBacklightRows[];
 extern void *const SettingsMenuListController_vtable[];
 extern void *const SettingsMenuListScreenController_vtable[];
@@ -2987,6 +3027,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ATA_WriteSectors 0x083638ec
 #define ADDR_AVSManager_StartWorker 0x080eae14
 #define ADDR_AVSManager_WorkerMain 0x080ea710
+#define ADDR_Accessory_SetPowerMode 0x080d7714
 #define ADDR_AlarmPropertiesScreen_Activate 0x0839edd4
 #define ADDR_AlarmPropertiesScreen_Deactivate 0x0839efec
 #define ADDR_AlarmProperties_Activate 0x081eb5f4
@@ -4199,6 +4240,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPDigitalAudio_IsRateSupported 0x081e8040
 #define ADDR_IAPDigitalAudio_Reset 0x081e80f0
 #define ADDR_IAPDigitalAudio_SendTrackAudioAttributes 0x081e8180
+#define ADDR_IAPManager_Create 0x0815af58
+#define ADDR_IAPManager_Get 0x0815ae0c
+#define ADDR_IAPManager_GetModes 0x0815ae44
+#define ADDR_IAPManager_HandleEvent 0x0815aa30
+#define ADDR_IAPManager_ReceivePacket 0x0815ace4
+#define ADDR_IAPPorts_GetTransport 0x081898a8
+#define ADDR_IAPPorts_ResetPort 0x081899a0
+#define ADDR_IAPPorts_SetTransport 0x08189880
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
 #define ADDR_IAP_VerifyDeviceSignatureAlternate 0x081592fc
@@ -4255,6 +4304,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Interrupt_Disable 0x0815c290
 #define ADDR_Interrupt_Enable 0x0815c300
 #define ADDR_Interrupt_Init 0x0815c318
+#define ADDR_Interrupt_InstallBootHandlers 0x0804d4dc
 #define ADDR_Interrupt_SetHandler 0x0815c2a8
 #define ADDR_KernelLock_Wait 0x08098e58
 #define ADDR_Kernel_AckMessage 0x22003b84
@@ -5040,6 +5090,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_DecodeInterrupts 0x0836414c
 #define ADDR_PMU_HandleInterrupt 0x08051c38
 #define ADDR_PMU_Lock 0x0805f67c
+#define ADDR_PMU_ReadAdc 0x082dc208
 #define ADDR_PMU_ReadInterrupts 0x08364098
 #define ADDR_PMU_ReadMemory 0x082dc2e8
 #define ADDR_PMU_ReadRegisters 0x08363dec
@@ -5047,8 +5098,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_SetBacklightEnabled 0x08363c70
 #define ADDR_PMU_SetBacklightLevel 0x08363e78
 #define ADDR_PMU_SetBacklightPercent 0x082dc3c4
+#define ADDR_PMU_SetHcldo 0x082dbe9c
 #define ADDR_PMU_Unlock 0x08059768
 #define ADDR_PMU_WriteInterruptMasks 0x08364118
+#define ADDR_PMU_WriteLdo 0x08363ae8
 #define ADDR_PMU_WriteMemory 0x082dc5e4
 #define ADDR_PMU_WriteRegisters 0x08363f58
 #define ADDR_PMU_WriteRtc 0x082dc620
@@ -5200,6 +5253,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Rect_Intersect 0x08262b54
 #define ADDR_Rect_Offset 0x08262f00
 #define ADDR_ResetSocAndWait 0x0835e934
+#define ADDR_ResistorAccessoryTask_Run 0x080bed40
+#define ADDR_ResistorAccessory_IsPresent 0x080bb544
+#define ADDR_ResistorAccessory_IsValidId 0x08076b88
+#define ADDR_ResistorAccessory_ReadId 0x080d08f0
+#define ADDR_ResistorAccessory_SignalAutobaud 0x082a965c
+#define ADDR_ResistorAccessory_SignalUartInit 0x082a9664
 #define ADDR_ResourceBank_ConstructRom 0x08112420
 #define ADDR_ResourceBank_Destroy 0x081124a4
 #define ADDR_ResourceBank_FirstResource 0x081120f4
@@ -5320,6 +5379,24 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Semaphore_PostHandle 0x080cfefc
 #define ADDR_Semaphore_Wait 0x0804bad0
 #define ADDR_Semaphore_WaitTimeout 0x0804ba58
+#define ADDR_SerialAccessoryTask_Run 0x080c3394
+#define ADDR_SerialAccessory_ParseRing 0x080c1464
+#define ADDR_SerialAccessory_Run 0x080c0800
+#define ADDR_SerialContext_Init 0x082a5084
+#define ADDR_SerialRing_Init 0x0815b290
+#define ADDR_SerialRing_IsEmpty 0x0815b278
+#define ADDR_SerialRing_Pop 0x0815b224
+#define ADDR_SerialRing_Push 0x0815b24c
+#define ADDR_SerialTransport_Create 0x08143b68
+#define ADDR_SerialTransport_DeliverFrame 0x08143b30
+#define ADDR_SerialTransport_ForwardEvent 0x08143a28
+#define ADDR_SerialTransport_PostEvent 0x08143aec
+#define ADDR_SerialTransport_ReceiveFrame 0x08143a70
+#define ADDR_SerialTransport_Send 0x08143a98
+#define ADDR_Serial_HandleInterrupt 0x0808e1d8
+#define ADDR_Serial_InterruptEntry 0x082a966c
+#define ADDR_Serial_StorePort1Byte 0x080cf7ec
+#define ADDR_Serial_WritePort1 0x080cf798
 #define ADDR_SetWarmBootModeTag 0x082b3a44
 #define ADDR_SettingsBacklight_HandleAction 0x082086a0
 #define ADDR_SettingsBacklight_Save 0x0820896c
@@ -5551,6 +5628,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TrackLoader_SelectIndex 0x081f7450
 #define ADDR_TrackLoader_StartStream 0x081f7774
 #define ADDR_U32Vector_Size 0x083ce718
+#define ADDR_UART_EnableInterrupts 0x0836481c
+#define ADDR_UART_Init 0x08364a2c
+#define ADDR_UART_ServiceInterrupts 0x0836485c
+#define ADDR_UART_SetClockGate 0x08364abc
+#define ADDR_UART_StartAutobaud 0x08364adc
+#define ADDR_UART_WaitTransmitterEmpty 0x080d0170
+#define ADDR_UART_WriteBytes 0x080b0bc0
 #define ADDR_UIEventMap_ReadStream 0x082a191c
 #define ADDR_UITask_Create 0x081391b8
 #define ADDR_UITask_Main 0x08139118
@@ -6079,6 +6163,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
+#define ADDR_IAPManagerState 0x089d2f94
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
@@ -6202,6 +6287,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_instance 0x089d4964
 #define ADDR_RadioModel_vtable 0x08989994
 #define ADDR_RadioRegions 0x089d496c
+#define ADDR_ResistorAccessoryState 0x089d3570
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceNameTable 0x083fa38c
 #define ADDR_ResourceRomImage 0x084020dc
@@ -6216,6 +6302,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SelectionBar_RamGradientEnd 0x089d4eec
 #define ADDR_SelectionBar_RamGradientStart 0x089d4ee8
 #define ADDR_SelectionGradient_Bitmap 0x08a82324
+#define ADDR_SerialContext 0x08a7dc94
+#define ADDR_SerialTransport_vtable 0x0898e548
+#define ADDR_SerialTransports 0x089d5280
 #define ADDR_SettingsBacklightRows 0x089d4b20
 #define ADDR_SettingsMenuListController_vtable 0x089a7b28
 #define ADDR_SettingsMenuListScreenController_vtable 0x089a3ae0
@@ -6408,6 +6497,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GraniteLayerManager_Update_RequestFrame_call 0x081cebf4
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
+#define SITE_HardwareEvent_HandleChanges_SignalAutobaud_call 0x08055a54
 #define SITE_HeapBuffer_Grow_Resize_call 0x0805237c
 #define SITE_HeapBuffer_Grow_entry 0x08052334
 #define SITE_HeapBuffer_Resize_entry 0x080523c0
@@ -6651,6 +6741,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_PowerStatusView_DrawClipped_slot 0x08992994
 #define SITE_PowerStatusView_FitChildren_slot 0x089929a8
 #define SITE_PowerStatusView_Refresh_slot 0x089929f8
+#define SITE_Power_EnterLightSleep_SignalUartInit_call 0x0805d234
 #define SITE_Preferences_FlushIfDirty_call 0x0806392c
 #define SITE_Preferences_LoadFile_call 0x08058808
 #define SITE_ProgressBarStyle8_DrawMarkers_slot 0x0899acbc
@@ -6669,6 +6760,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_QuickScrollModel_AddGlyphs_Derived_slot 0x0898f2bc
 #define SITE_QuickScrollModel_AddGlyphs_slot 0x0898f210
 #define SITE_RegionalVolumeResult_word 0x0804b188
+#define SITE_ResistorAccessoryTask_Run_Init_call 0x080bee90
+#define SITE_ResistorAccessoryTask_Run_PostEvent_call 0x080bee04
+#define SITE_ResistorAccessoryTask_Run_Rearm_call 0x080bee6c
+#define SITE_ResistorAccessoryTask_Run_StartAutobaud_call 0x080beea0
 #define SITE_ResourceBank_InitOverrides_call 0x081c7ea8
 #define SITE_ResourceBank_NextTemplate_call 0x081af75c
 #define SITE_ResourceBlockList_AppendBorrowedBlock_call 0x0817a88c
@@ -6696,6 +6791,17 @@ extern const uint8_t tt_driver_class[];
 #define SITE_SelectionBar_Gradient_literal 0x08263e14
 #define SITE_SelectionBar_StyleBranch_word 0x08263704
 #define SITE_SelectionBar_TopLine_literal 0x08263e10
+#define SITE_SerialAccessory_ParseRing_call 0x080c096c
+#define SITE_SerialAccessory_Run_Init_call 0x080c085c
+#define SITE_SerialAccessory_Run_StartAutobaud_call 0x080c086c
+#define SITE_SerialRing_Pop_call 0x080c14a8
+#define SITE_SerialRing_Push_call 0x0808e268
+#define SITE_SerialTransport_DeliverFrame_call 0x080c09b4
+#define SITE_SerialTransport_ReceiveFrame_slot 0x0898e560
+#define SITE_SerialTransport_Send_slot 0x0898e548
+#define SITE_Serial_HandleInterrupt_branch 0x082a9670
+#define SITE_Serial_InterruptEntry_literal 0x0804d654
+#define SITE_Serial_WritePort1_call 0x08143ad0
 #define SITE_SettingsMainMenu_Action_slot 0x089a00f4
 #define SITE_SettingsMainMenu_SecondaryAction_slot 0x08996280
 #define SITE_SettingsMenuListScreenController_Deactivate_slot 0x089a3bd0
@@ -6817,6 +6923,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TrackData_ArtworkId_word 0x0808a868
 #define SITE_TrackData_DestroyStorage_call 0x0803e650
 #define SITE_TrackLoader_OpenUpcoming_OpenStream_call 0x081f7a28
+#define SITE_UART_ServiceInterrupts_BadCount_call 0x08364a08
+#define SITE_UART_ServiceInterrupts_FrameError_call 0x083648f0
+#define SITE_UART_WriteBytes_call 0x080cf7c8
 #define SITE_UITask_StackShift_word 0x081391dc
 #define SITE_UI_CompositeRoots_call 0x08288c18
 #define SITE_UI_ControllerEventsGet_call 0x081d634c
@@ -7780,6 +7889,11 @@ extern const uint8_t tt_driver_class[];
 #define IAPDigitalAudioState_active 0x0
 #define IAPDigitalAudioState_supported_rates 0x10
 #define IAPDigitalAudioState_sample_rate 0x14
+#define IAPManagerState_mode 0x0
+#define IAPManagerState_previous_mode 0x1
+#define IAPManagerState_manager 0x4
+#define IAPPort_transport 0x8
+#define IAPPort_bytes 0x20
 #define IRQFrame_spsr 0x0
 #define IRQFrame_r0 0x4
 #define IRQFrame_lr 0x38
@@ -8811,6 +8925,10 @@ extern const uint8_t tt_driver_class[];
 #define Rect_bottom 0x8
 #define Rect_right 0xc
 #define Rect_bytes 0x10
+#define ResistorAccessoryState_power_flag 0x0
+#define ResistorAccessoryState_id 0x1
+#define ResistorAccessoryState_last_read 0x2
+#define ResistorAccessoryState_rearm_count 0x10
 #define ResourceBank_kind 0x0
 #define ResourceBank_rom_index 0x4
 #define ResourceBank_overrides 0x18
@@ -8936,6 +9054,28 @@ extern const uint8_t tt_driver_class[];
 #define SelectionModel_focused_view 0x38
 #define SelectionModel_focused_view_method 0xe4
 #define SelectionModel_glyphs_ready 0x118
+#define SerialContext_transport_id 0x0
+#define SerialContext_port 0x1
+#define SerialContext_resource 0x4
+#define SerialContext_tx_event 0xc
+#define SerialContext_restart_event 0x10
+#define SerialContext_frame_event 0x14
+#define SerialContext_rx_event 0x18
+#define SerialContext_iap_port 0x1c
+#define SerialContext_port1_byte 0x20
+#define SerialContext_frames 0x22
+#define SerialContext_frame_read 0x840
+#define SerialContext_frame_write 0x844
+#define SerialContext_parse_state 0x851
+#define SerialContext_rx_ring 0x85c
+#define SerialFrame_ready 0x0
+#define SerialFrame_length 0x2
+#define SerialFrame_payload 0x4
+#define SerialFrame_bytes 0x206
+#define SerialTransport_iap_port 0x8
+#define SerialTransport_manager 0x10
+#define SerialTransport_serial_port 0x14
+#define SerialTransport_bytes 0x18
 #define Service_interface_method 0x14
 #define SettingsLanguage_name 0x0
 #define SettingsLanguage_code 0x4
@@ -9206,6 +9346,14 @@ extern const uint8_t tt_driver_class[];
 #define USBRoleManager_role 0x0
 #define USBRoleManager_clients 0x4
 #define USBRoleManager_lock 0x10
+#define UartStatus_rx 0x0
+#define UartStatus_overrun 0x4
+#define UartStatus_tx 0x8
+#define UartStatus_error 0xc
+#define UartStatus_break_detect 0x10
+#define UartStatus_frame_error 0x14
+#define UartStatus_autobaud_done 0x18
+#define UartStatus_bytes 0x1c
 #define View_fit_children_method 0x84
 #define View_parent 0x34
 #define View_model 0x38
@@ -9982,6 +10130,7 @@ extern const uint8_t tt_driver_class[];
 #define OptionBarView_MaxSegments 0x3
 #define PMU_BacklightEnableRegister 0x29
 #define PMU_BacklightEnabled 0x1
+#define PMU_HcldoIndex 0x6
 #define PMU_I2CWriteAddress 0xe6
 #define PlayCounts_Magic 0x7064686d
 #define PodcastArtwork_Selector 0x2713
@@ -9994,6 +10143,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerGate0_ATA 0x20
 #define PowerGate0_MediaEngine 0x10
 #define PowerGate1_I2C0 0x10
+#define PowerGate1_UART 0x200
 #define PowerState_BacklightOff 0x1
 #define PowerState_BacklightOn 0x0
 #define PowerState_IdleSleep 0xb
@@ -10066,6 +10216,7 @@ extern const uint8_t tt_driver_class[];
 #define RadioRegion_Australia 0x4
 #define RadioRegion_Europe 0x2
 #define RadioRegion_Japan 0x3
+#define ResistorAccessory_None 0x64
 #define ResourceBankKind_Heap 0x1
 #define ResourceBankKind_Rom 0x2
 #define ResourceNameTable_count 0xf94
@@ -10174,6 +10325,11 @@ extern const uint8_t tt_driver_class[];
 #define Transition_Instant 0x6
 #define Transition_ScreenPush 0x3
 #define Transition_Standard 0x0
+#define UART0_Interrupt 0x18
+#define UART_AutobaudMaxCount 0x55f
+#define UART_AutobaudMinCount 0xb9
+#define UART_Base 0x3cc00000
+#define UART_PortStride 0x4000
 #define UIKey_AudioFastForward 0x2d
 #define UIKey_AudioMute 0x26
 #define UIKey_AudioNext 0x1a

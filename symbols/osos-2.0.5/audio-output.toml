@@ -97,7 +97,8 @@ DMA_WaitChannel = { at = 0x22008734, c = "int DMA_WaitChannel(uint32_t controlle
 # IRAM. (controller). For each of the 8 channels with a bit in the controller's status word
 # (base +4) it signals the channel's DMA_ChannelEvents entry (Event_Signal) and writes the bit to
 # base +8. Controller 1 is 0x38200000 (entry 0x22002828), controller 2 is 0x39900000 (entry
-# 0x22002830). 0x0804d4dc installs the entries for DMA_Interrupt1 and DMA_Interrupt2.
+# 0x22002830). Interrupt_InstallBootHandlers installs the entries for DMA_Interrupt1 and
+# DMA_Interrupt2.
 DMA_HandleInterrupt = { at = 0x220027cc }
 
 # (device, bytes, buffer). Stores the transfer in the DmaChannel. The first transfer starts
