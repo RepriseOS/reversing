@@ -177,6 +177,9 @@ USBHID_ResumeReceive = { at = 0x081d7898, c = "void USBHID_ResumeReceive(void *h
 # 0. Returns byte_count minus what is left; on success that includes the last report's zero padding.
 # Stops at the first failed report. Holds USBHID_send_lock.
 USBHID_SendFramedBytes = { at = 0x081d7b4c, c = "uint32_t USBHID_SendFramedBytes(void *hid, const uint8_t *data, uint32_t byte_count, int transfer_mode)" }
+# USBHIDTransport_vtable + USBHIDTransport_send_method. ARM: `sub r0, r0, #8` then
+# `b USBHID_SendFramedBytes`, which returns with pop {..., pc}.
+USBHIDTransport_SendFramedBytes = { at = 0x082a16a0, c = "uint32_t USBHIDTransport_SendFramedBytes(void *transport, const uint8_t *data, uint32_t byte_count, int transfer_mode)" }
 # Frees both report buffers.
 USBHID_FreeBuffers = { at = 0x081d7704, c = "void USBHID_FreeBuffers(void *hid)" }
 # Sets USBReportMap_high_speed and points USBReportMap_in_table at the matching IN table.

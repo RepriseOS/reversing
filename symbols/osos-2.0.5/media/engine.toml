@@ -313,13 +313,16 @@ memory = 0x0
 load_pass = 0x1
 words = 0x4
 segments = 0x8
+# MeCCA_LoadCodecImage steps MeCCACodecImage_entries by this size.
+bytes = 0xc
 
 [offsets.MeCCACodecSegment]
 # Engine word address; type 0 segments all start at 0.
 address = 0x0
 next = 0x4
 words = 0x8
-# One 32-bit host word per engine word; X values are sign-extended 24-bit, Y values 16-bit.
+# Pointer to the segment's words: one 32-bit host word per engine word; X values are
+# sign-extended 24-bit, Y values 16-bit.
 data = 0xc
 
 # One 0x10-byte entry of the 18-entry table MeCCA_MemoryMapTemplate and MeCCA_SubmitFrame build

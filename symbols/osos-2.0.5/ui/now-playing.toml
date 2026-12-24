@@ -360,7 +360,12 @@ bytes = 0x18
 # Four {begin, end, capacity} vectors of uint32 album ids, one per showcase slot.
 [offsets.MediaArtworkAlbumSource]
 slots = 0x0
+# MediaArtworkAlbumSource_GetSlot answers source + slot * slot_bytes for slot 0..3, NULL above.
+slot_bytes = 0xc
 bytes = 0x30
+
+[constants]
+MediaArtworkAlbumSource_SlotCount = 4
 
 [resources]
 # 128x128 RGB565 placeholder cover.

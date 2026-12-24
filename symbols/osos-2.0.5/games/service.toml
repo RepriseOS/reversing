@@ -300,6 +300,16 @@ level = 0x0
 dimmed = 0x4
 set = 0x5
 
+# The out_fields words of GameSystem_GetDateTime, from DateTime bytes 0 to 4 and the uint16 year.
+[offsets.GameDateTime]
+second = 0x0
+minute = 0x4
+hour = 0x8
+day = 0xc
+month = 0x10
+year = 0x14
+bytes = 0x18
+
 [constants]
 # GameInputEvent_button and GameInputEvent_type, from GameRuntime_DispatchInputMessages.
 GameButton_Menu = 1
@@ -323,3 +333,8 @@ GamesPlatform_Nano3G = 2
 GamesPlatform_Classic = 3
 GameBacklight_LevelMax = 100
 GameBacklight_DimmedLevel = 20
+# GameUserList_Transfer reads a stored name into this many bytes (0x08112b34 clamps the length)
+# and adds no terminator.
+GameUser_NameBytes = 0x40
+# GameSystem_GetBatteryLevel: 0 empty to this full; it negates anything above.
+GameSystem_BatteryLevelMax = 22

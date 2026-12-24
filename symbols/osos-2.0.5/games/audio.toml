@@ -216,3 +216,8 @@ GamePlaybackOrder_Off = 0
 GamePlaybackOrder_Songs = 1
 GamePlaybackOrder_Albums = 2
 GameAudio_VolumeMax = 0xff
+# GameAudio_SetSpeed answers 0 outside SpeedMin..SpeedMax per mille. GameAudio_SetGain clamps to
+# -GainMax..GainMax.
+GameAudio_SpeedMin = 500
+GameAudio_SpeedMax = 2000
+GameAudio_GainMax = 0x7fff

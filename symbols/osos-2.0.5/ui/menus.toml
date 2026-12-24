@@ -227,6 +227,10 @@ style = 0x60
 visible = 0x64
 title = 0x68
 title_from_model = 0x94
+# Every ITEM resource is a ResourceBlockListResource whose blocks are rows; ResourceBlockList_Load
+# appends each through ResourceBlockList_AppendBorrowedBlock. All 438 blocks of the 84 ITEM
+# resources in ResourceRomImage have length bytes and kind 0.
+bytes = 0x98
 
 [offsets.ExtrasMenuScreenController]
 screen_definition = 0xb8

@@ -4,6 +4,11 @@
 ResourceBank_InitOverrides = { at = 0x08111f00, c = "void ResourceBank_InitOverrides(void *bank)" }
 ResourceBank_SetResource = { at = 0x08111e20, c = "void ResourceBank_SetResource(void *bank, uint32_t type, uint32_t id, const void *data, uint32_t bytes)" }
 ResourceBank_GetResource = { at = 0x08111d74, c = "void *ResourceBank_GetResource(void *bank, uint32_t type, uint32_t id, uint32_t *out_bytes)" }
+# A ROM bank lookup through its RomResourceIndex. It binary-searches the types, then takes the
+# entry by id - first id when ResourceRomType_dense is 1 and binary-searches the ids otherwise.
+# Returns RomResourceIndex_data + ResourceRomEntry_offset and writes ResourceRomEntry_length, or
+# returns 0 with 0 bytes.
+RomResourceIndex_Find = { at = 0x0815135c, c = "void *RomResourceIndex_Find(void *index, uint32_t resource_type, uint32_t resource_id, uint32_t *out_length)" }
 ResourceBank_FirstResource = { at = 0x081120f4, c = "const void *ResourceBank_FirstResource(void *bank, uint32_t type, uint32_t *id, uint32_t *bytes)" }
 ResourceBank_NextResource = { at = 0x08112000, c = "const void *ResourceBank_NextResource(void *bank, uint32_t *id, uint32_t *bytes)" }
 ResourceBank_RemoveHeapResource = { at = 0x08111fbc, c = "void ResourceBank_RemoveHeapResource(void *bank, uint32_t type, uint32_t id)" }
@@ -157,6 +162,10 @@ Resource_StQN = 0x5374514e
 Resource_VSlt = 0x56536c74
 ResourceBankKind_Heap = 1
 ResourceBankKind_Rom = 2
+# ResourceRomHeader_version of a ROM image. 0x08151444, the RomResourceIndex setup
+# ResourceBank_ConstructRom runs, logs "TROMResourceDB - unknown header version! (Try regenerating
+# ROM database)" for any other value.
+ResourceRomHeader_Version = 3
 ResourceRomImage_bytes = 0x431924
 LanguageBankImages_bytes = 0xcc8f0
 ResourceNameTable_count = 0xf94
@@ -172,6 +181,13 @@ data = 0x8
 [offsets.ResourceBlockList]
 type = 0x8
 id = 0xc
+
+# The resource ResourceBlockList_Load reads (SSin and the other block lists): count, then count
+# blocks from first_block, each ResourceBlock_length and ResourceBlock_kind words with the payload
+# inline at ResourceBlock_data, padded to 4 bytes.
+[offsets.ResourceBlockListResource]
+count = 0x0
+first_block = 0x4
 
 [offsets.ResourceBank]
 kind = 0x0
@@ -244,6 +260,8 @@ bytes = 0xc
 [offsets.ResourceRomType]
 type = 0x0
 count = 0x4
+# 1 when the type's ids run contiguous from its first entry's id (see RomResourceIndex_Find).
+dense = 0x8
 entries = 0xc
 bytes = 0x10
 

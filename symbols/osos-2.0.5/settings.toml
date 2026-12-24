@@ -286,6 +286,15 @@ SettingsModel_ResetAllSettings_call = { at = 0x08212844, kind = "call", in = "Se
 [constants]
 MainMenuSettings_row_count = 0x22
 MusicMenuSettings_row_count = 13
+# Settings_LanguageTable rows; SettingsModel_LanguageCount_word answers it as the Language list's
+# Property_Count.
+SettingsLanguage_row_count = 21
+# The indexed row lists of Settings > Main Menu and Music Menu. SettingsModel_GetProperty answers
+# Property_Count with MainMenuSettings_row_count and MusicMenuSettings_row_count.
+# SettingsModel_GetIndexedProperty reads the 20-byte row index of MainMenuSettingsRows or
+# MusicMenuSettingsRows for its title, bitmap and value.
+SettingsProperty_MainMenuRows = 0x8909
+SettingsProperty_MusicMenuRows = 0x890a
 SettingsProperty_ClickerValue = 0x8912
 SettingsProperty_ClickerDescription = 0x8914
 SettingsProperty_ClickerImage = 0x8925
