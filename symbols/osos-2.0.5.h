@@ -2950,6 +2950,7 @@ extern uint8_t UI_SlideEaseExponent[];
 extern uint8_t USBAudioState[];
 extern void *const USBAudioStream_vtable[];
 extern void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer);
+extern volatile uint32_t USBController_Registers[];
 extern uint8_t USBDeviceState[];
 extern void *const USBDeviceTask_vtable[];
 extern uint8_t USBEndpointSlots[];
@@ -6250,6 +6251,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBAudioState 0x089d8bac
 #define ADDR_USBAudioStream_vtable 0x089886e8
 #define ADDR_USBAudio_PcmCallback 0x08a123b0
+#define ADDR_USBController_Registers 0x38400000
 #define ADDR_USBDeviceState 0x089d8af4
 #define ADDR_USBDeviceTask_vtable 0x0898e264
 #define ADDR_USBEndpointSlots 0x089d8b1c
@@ -9117,6 +9119,13 @@ extern const uint8_t tt_driver_class[];
 #define USBAudioStream_deactivate_method 0x1c
 #define USBAudioStream_set_interface_method 0x24
 #define USBAudioStream_control_write_method 0x2c
+#define USBControllerRegisters_dsts 0x808
+#define USBControllerRegisters_daint 0x818
+#define USBControllerRegisters_doepctl0 0xb00
+#define USBControllerRegisters_doepint0 0xb08
+#define USBControllerRegisters_doeptsiz0 0xb10
+#define USBControllerRegisters_doepdma0 0xb14
+#define USBControllerRegisters_endpoint_stride 0x20
 #define USBDevice_controller 0x34
 #define USBDevice_interfaces 0x38
 #define USBDevice_hid 0x44

@@ -227,6 +227,9 @@ USBReportMap_GetLargestReport = { at = 0x0815b758, c = "uint32_t USBReportMap_Ge
 USBReportMap_FindInReport = { at = 0x0815b7b4, c = "uint16_t USBReportMap_FindInReport(void *map, uint32_t bytes, uint32_t *out_size)" }
 
 [data]
+# The USB OTG controller (Synopsys DWC2) register block. USBController_HandleInterrupt and
+# USBController_ConfigureEndpoint, among others, load its address as an immediate.
+USBController_Registers = { at = 0x38400000, c = "volatile uint32_t USBController_Registers[]" }
 # USB_InitDevice's state: stop_requested, the device and the endpoint slots.
 USBDeviceState = { at = 0x089d8af4, c = "uint8_t USBDeviceState[]" }
 # Four slots of USBEndpointSlot_size bytes, inside USBDeviceState.
@@ -275,6 +278,22 @@ USB_ContinueControlWrite_call = { at = 0x0828b1e0, kind = "call", in = "USB_RunD
 USB_HandleVendorDeviceRead_call = { at = 0x0828a820, kind = "call", in = "USB_DispatchControlRead+0x4c", to = "USB_HandleVendorDeviceRead" }
 USB_DispatchNoDataRequest_call = { at = 0x0828a458, kind = "call", in = "USB_HandleSetupPacket+0x54", to = "USB_DispatchNoDataRequest" }
 USB_GetControlWriteBuffer_call = { at = 0x0828a434, kind = "call", in = "USB_HandleSetupPacket+0x30", to = "USB_GetControlWriteBuffer" }
+
+# Register offsets from USBController_Registers, named after the DWC2 registers. The OUT endpoint
+# registers repeat every endpoint_stride bytes: endpoint n's control word is at doepctl0 + n x
+# endpoint_stride. USBController_HandleInterrupt uses the block at 0x900 for IN endpoints.
+[offsets.USBControllerRegisters]
+# USBController_IsHighSpeed returns 1 when bits 1-2 are clear. In the DWC2 layout bits 1-2 are
+# the enumerated speed (0 high speed) and the frame number of the last SOF (SOFFN) starts at bit 8.
+dsts = 0x808
+# Device all-endpoints interrupt; in the DWC2 layout IN endpoints are bits 0-15 and OUT endpoints
+# bits 16-31.
+daint = 0x818
+doepctl0 = 0xb00
+doepint0 = 0xb08
+doeptsiz0 = 0xb10
+doepdma0 = 0xb14
+endpoint_stride = 0x20
 
 [offsets.USBInterface]
 activate_method = 0x18
