@@ -158,6 +158,8 @@ The first override of a type also allocates the per-type map (0x28 bytes, a 48-b
 
 No function removes an override from a ROM-backed bank. A heap-only bank (`ResourceBankKind_Heap`) keeps the same kind of map at `ResourceBank_rom_index`, and `ResourceBank_RemoveHeapResource` removes from it: it finds the entry with `ResourceOverrides_Find`, removes the slot with `ResourceOverrides_EraseEntry` and frees the copy, but not the entry. `ResourceOverrides_EraseEntry(map, type, entry)` removes the slot whose value is `entry`, removes and frees the per-type map when it becomes empty, and returns 1 if a slot was removed. Both helpers take the map itself, so the same steps work on `ResourceBank_overrides`: find, erase, then `Heap_Free` the copy (`ResourceOverride_data`) and the entry. `Heap_Free` ends in the same free routine `ResourceBank_SetResource` uses. Afterwards `ResourceBank_GetResource` returns the ROM resource for a stock id and NULL for an override-only id. TODO: run this sequence in the emulator.
 
+A `VLyt` override can be removed at the entry of `UI_ApplyInstanceResources`. The function looks the resource up by id after its entry and deletes its lists before it returns. Its callers pass the instance, which names the `VLyt` by id. The other `VLyt` reader, `Layout_PreloadGlyphs`, also frees its lists before it returns. The map helpers take no lock, so this must run on the UI task. An instance's `VLyt` is usually applied twice, with own_views 1 and then 0, and `UI_ApplyLinkedViewResources` can apply it once more later. A pass after the removal reads the ROM `VLyt`. This comes from the code; it was not run. TODO: check that no view method called while a `VLyt` is applied calls `UI_ApplyInstanceResources` again.
+
 `ResourceBank_Destroy` on a ROM-backed bank frees the ROM index and the outer map object, but no per-type maps, entries or copies.
 
 `ResourceBank_SetResource` with 0 bytes stores a 0-length override, still a 16-byte block. `ResourceBank_GetResource` then returns a non-NULL pointer and length 0. `ResourceBlockList_Load` reads length 0, or a count of 0, as an empty list. `UI_LoadLayoutInstances` aborts on an `SLyt` with no blocks. `UI_ConstructScreenDefinition` checks only that the `SCST` pointer is non-NULL. TODO: trace how `UIEventMap_ReadStream` handles an empty event table.
@@ -442,11 +444,12 @@ The styles move compositor layers (`UI_GetCompositorLayer(layers, index)`, calle
 | 18 | `UI_MoveViewToLayer` and `UI_SlideLayerOut` (layer 1) | leaving, the instance is copied into layer 1, which slides out to the left; entering, as 0 |
 | 19 | `UI_MoveViewToLayer` and `UI_SlideLayerIn` / `UI_SlideLayerOut` (layer 2) | the instance is copied into layer 2, which slides in from the right, or out to the right (seen leaving a kind-8 screen for a kind-4 list) |
 | 24 | `UI_SlideLayerFromPane` (layer 0) | entering, the new window slides from x = 160 to 0; leaving, from 0 to 160 |
+| 25, 26 | `UI_SlideLayerFromPane` (layer 0) | as 24. Leaving, the window is also cleared after 150 ms, from x = 140 (25) or 130 (26) to its right edge, if it is 320 px wide. |
 | 27 | `UI_SlideStatusBarChildren`, `UI_SlideStatusBarChildrenOut` | entering, each visible child drops in from above by the bottom edge of all visible children together; leaving, as 5 |
 
 Layer slides take 270 ms. Status bar children take 310 ms in styles 5 and 6, 90 ms entering with style 27, and 270 ms leaving. Entering slides ease out. Leaving layer slides ease out. Styles 20 to 23 ease in when leaving. Status bar children always ease in when leaving. Style 1's timer starts with the slides and runs 270 ms. After a slide that copied the instance into a layer with `UI_MoveViewToLayer`, the copy is released. After any other slide in, the layer returns to x = 0, except layer 1.
 
-The effects of 0, 8, 15, 19 and 24 were also seen in the display trace. Style 12 was seen in the emulator: a layer-2 instance stays still while the menu slides on layer 0. The others come from the code. TODO: map styles 3, 4, 25, 26 and 28.
+The effects of 0, 8, 15, 19 and 24 were also seen in the display trace. Style 12 was seen in the emulator: a layer-2 instance stays still while the menu slides on layer 0. The others come from the code. TODO: map styles 3, 4 and 28.
 
 Stock tables, by the other layout's kind (-1 entries left out):
 
@@ -496,7 +499,7 @@ Stock lists of different widths normally change with `Transition_ForegroundPush`
 
 With `Transition_Standard`, a list whose rows change slides in. The old rows slide out in the linked view, which keeps the old width. When that slide ends, `UI_ApplyLinkedViewResources` gives the linked view the resources of `LayoutManager_layout`. If the width changes too, the right clip edge of both list windows moves from the old to the new position in 200 ms, beginning 135 ms after the slide starts. TODO: watch a `Transition_Standard` slide between two widths.
 
-A transition that starts during another one first ends the running one. The layout about to leave can be read once more at that point.
+A transition that starts during another one first ends the running one. `UI_FinishRunningAnimations` does this before the new ids are stored, so `UI_ApplyLinkedViewResources` then reads the screen and layout about to leave.
 
 ### Settings > About
 

@@ -86,10 +86,15 @@ void AlbumGroupVector_Append(void *vector, const void *row);
 void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
 void AnimationEaseOut_Update(void *ease);
+void *AnimationEndAction_Construct(void *action, uint32_t animation_id, void *view, uint8_t kind);
+void *AnimationEndAction_ConstructWithTemplate(void *action, uint32_t animation_id, void *view, uint8_t kind, uint32_t template_id);
+void *AnimationEndAction_ConstructWithWindow(void *action, uint32_t animation_id, void *view, void *window, uint8_t kind);
+void *AnimationEndAction_Run(void *action);
 void *AnimationManager_Get(void);
 void AnimationManager_Link(void *manager, void *node);
 void AnimationManager_Unlink(void *manager, void *node);
 void AnimationManager_Update(void *manager, uint32_t now_ms);
+void AnimationScheduler_Finish(void *scheduler, uint32_t animation_id);
 void *AnimationScheduler_Get(void);
 void AnimationScheduler_ReapFinished(void *scheduler);
 void App_ApplyPreferences(void *app);
@@ -2423,6 +2428,7 @@ void UI_DisplayPreparedLayout(void *manager, void *layout);
 int UI_EmitControllerEvent(void *controller, void *event_name);
 void *UI_FindServiceById(uint32_t service_id);
 void *UI_FindTemplateView(void *owner, uint32_t template_id);
+void UI_FinishRunningAnimations(void *manager);
 void UI_FinishTransition(void *manager, uint32_t serial);
 void *UI_GetCompositorLayer(void *layers, uint32_t index);
 void *UI_GetControllerRegistry(void);
@@ -2448,6 +2454,7 @@ void UI_RegisterViewFactory(uint32_t view_type, void *create);
 void UI_RemovePendingAnimation(void *manager, uint32_t animation_id);
 void *UI_ResolveTemplateView(void *manager, uint32_t template_id, uint8_t *out_from_root);
 void UI_RestoreScreenState(void *manager, uint32_t screen_id, uint32_t key);
+void UI_RunAnimationEndAction(uint32_t animation_id);
 void UI_RunMessageLoop(void);
 void UI_SaveScreenState(void *manager, uint32_t screen_id, uint32_t key);
 void UI_SetResourceBank(void *bank);
@@ -3192,10 +3199,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
 #define ADDR_AlbumsController_ShowContextMenu 0x0821bfc4
 #define ADDR_AnimationEaseOut_Update 0x0815d2e4
+#define ADDR_AnimationEndAction_Construct 0x081d4088
+#define ADDR_AnimationEndAction_ConstructWithTemplate 0x081d40d4
+#define ADDR_AnimationEndAction_ConstructWithWindow 0x081d4124
+#define ADDR_AnimationEndAction_Run 0x081d3d60
 #define ADDR_AnimationManager_Get 0x0826a398
 #define ADDR_AnimationManager_Link 0x0826a290
 #define ADDR_AnimationManager_Unlink 0x0826a2d8
 #define ADDR_AnimationManager_Update 0x0826a338
+#define ADDR_AnimationScheduler_Finish 0x0816387c
 #define ADDR_AnimationScheduler_Get 0x0816384c
 #define ADDR_AnimationScheduler_ReapFinished 0x08163944
 #define ADDR_App_ApplyPreferences 0x0810c0f4
@@ -5862,6 +5874,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_EmitControllerEvent 0x0812a150
 #define ADDR_UI_FindServiceById 0x081c7d44
 #define ADDR_UI_FindTemplateView 0x081af514
+#define ADDR_UI_FinishRunningAnimations 0x0817729c
 #define ADDR_UI_FinishTransition 0x081798ec
 #define ADDR_UI_GetCompositorLayer 0x0826dfec
 #define ADDR_UI_GetControllerRegistry 0x081d5950
@@ -5896,6 +5909,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_RemovePendingAnimation 0x081743a0
 #define ADDR_UI_ResolveTemplateView 0x0817481c
 #define ADDR_UI_RestoreScreenState 0x08174878
+#define ADDR_UI_RunAnimationEndAction 0x08179abc
 #define ADDR_UI_RunMessageLoop 0x08288a94
 #define ADDR_UI_SaveScreenState 0x0817a17c
 #define ADDR_UI_SetResourceBank 0x081957c0
@@ -6620,6 +6634,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AlbumSubtitle_slot 0x0898cbf4
 #define SITE_Albums_Action_slot 0x089a3628
 #define SITE_Albums_CancelAppend_call 0x0821c004
+#define SITE_AnimationEndAction_Run_ClearPane_call 0x081d4068
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_App_PollMusicLoading_GlyphsReady_call 0x0810a52c
 #define SITE_App_PrepareDiskMode_call 0x0810687c
@@ -7280,6 +7295,12 @@ extern const uint8_t tt_driver_class[];
 #define AlbumsScreenController_layout 0x108
 #define AnalogClockDescriptor_source 0x5c
 #define AnalogClockDescriptor_style 0x60
+#define AnimationEndAction_animation_id 0x0
+#define AnimationEndAction_kind 0x4
+#define AnimationEndAction_view 0x8
+#define AnimationEndAction_window 0xc
+#define AnimationEndAction_template_id 0x20
+#define AnimationEndAction_bytes 0x24
 #define AnimationManager_lists 0x0
 #define AnimationManager_now_ms 0x30
 #define AnimationManager_bytes 0x34
@@ -9892,6 +9913,13 @@ extern const uint8_t tt_driver_class[];
 #define AnchorMode_Right 0x4
 #define AnchorMode_Top 0x1
 #define AnchorMode_Width 0x5
+#define AnimationEndKind_ApplyLinked 0xb
+#define AnimationEndKind_ClearPane 0xe
+#define AnimationEndKind_ClearPaneWide 0xf
+#define AnimationEndKind_HideView 0x1
+#define AnimationEndKind_RemoveView 0x4
+#define AnimationEndKind_ResetWindow 0x9
+#define AnimationEndKind_ShowView 0x2
 #define AppMessage_DiskActivity 0x63800006
 #define AppMessage_DiskBusyActivity 0x63800007
 #define AppMessage_DiskGranted 0x63800004
@@ -10281,8 +10309,13 @@ extern const uint8_t tt_driver_class[];
 #define InputEvent_ButtonTripleClick 0xc
 #define InputEvent_ButtonUp 0xd
 #define InputEvent_Wheel 0x15
+#define InstanceStyle_FromPane 0x18
+#define InstanceStyle_FromPaneClear130 0x1a
+#define InstanceStyle_FromPaneClear140 0x19
 #define InstanceStyle_InPlace 0x0
 #define InstanceStyle_InPlaceAfterSlides 0x1
+#define InstanceStyle_SlideRight 0x8
+#define InstanceStyle_SlideRightLayer2 0x13
 #define InstanceStyle_StatusBarFromAbove 0x5
 #define InstanceStyle_StillLayer1 0xd
 #define InstanceStyle_StillLayer2 0xc
@@ -10916,6 +10949,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_Calendar_Flag 0x0dad0368
 #define RES_Calendar_Hilite_Cell 0x0dad036b
 #define RES_Calendar_Inactive_Cell 0x0dad036a
+#define RES_Calendar_Menu_Screen 0x0dad0390
+#define RES_Calendar_Menu_Screen_Default 0x0dad0391
 #define RES_Calendar_Small_Alarm 0x0dad0367
 #define RES_CapacityView_Detailed_AudioCenter_Image 0x0dad0af3
 #define RES_CapacityView_Detailed_AudioRight_Image 0x0dad0af4
