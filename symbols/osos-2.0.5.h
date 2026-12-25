@@ -1272,6 +1272,7 @@ void *LanguageResourceService_Construct(void *service, void *parent);
 int LanguageResourceService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 void LanguageResourceService_SelectLanguage(void *service, uint32_t code);
 void *Layout_Destruct(void *layout);
+int Layout_FindInstance(void *layout, uint32_t group, uint32_t template_id, void **out_instance);
 uint8_t Layout_GetKind(void *layout);
 void *LcdDevice_Get(void);
 void LcdPanelDcs0_Power(uint32_t state, void *image);
@@ -2395,8 +2396,11 @@ void UART_WaitTransmitterEmpty(void *context);
 int UART_WriteBytes(void *context, uint32_t count, const uint8_t *bytes);
 void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
-void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
-void UI_AnimateInstanceOut(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
+int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify);
+uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views);
+void UI_ApplyLinkedViewResources(void *manager);
 int UI_BuildFontGlyphs(void *preloader, uint32_t kind, int incremental);
 void UI_ClearLayoutEventTables(void *layout);
 void UI_CompositeRoots(void);
@@ -2445,6 +2449,7 @@ void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left, in
 void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by_height);
 void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward);
 void UI_StartPendingAnimations(void *manager);
+void UI_TransitionToLayout(void *manager, void *old_layout, void *new_layout, int entering, uint32_t transition);
 void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key);
 int USBAudioStream_Activate(void *stream, uint32_t high_speed);
 void USBAudioStream_FillPackets(void *packets);
@@ -4531,6 +4536,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LanguageResourceService_SelectLanguage 0x08122df0
 #define ADDR_LayoutManager_HandleEvent 0x0817a10c
 #define ADDR_Layout_Destruct 0x081d6b7c
+#define ADDR_Layout_FindInstance 0x08294c8c
 #define ADDR_Layout_GetKind 0x081d6ad4
 #define ADDR_Layout_PreloadGlyphs 0x081d6624
 #define ADDR_LcdDevice_Get 0x081e9918
@@ -5817,6 +5823,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
 #define ADDR_UI_AnimateSharedInstance 0x08176b28
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
+#define ADDR_UI_ApplyLinkedViewResources 0x08179004
 #define ADDR_UI_BuildFontGlyphs 0x081af248
 #define ADDR_UI_ClearLayoutEventTables 0x081d647c
 #define ADDR_UI_CompositeRoots 0x08288cb8
@@ -7170,6 +7177,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Videos_Action_slot 0x089a9da8
 #define SITE_Videos_SecondaryAction_slot 0x089a59b4
 #define SITE_View_BackgroundFill_call 0x082636b4
+#define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
@@ -11133,6 +11141,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_ExtrasPreview_Lock_Template 0x0dad01e9
 #define RES_ExtrasPreview_Notes_Image 0x0dad09d7
 #define RES_ExtrasPreview_Notes_Template 0x0dad01e6
+#define RES_FirstBoot_Screen 0x0dad082e
 #define RES_Font_Bold 0x0dad0000
 #define RES_Font_BoldSmall 0x0dad0001
 #define RES_Font_RegularSmall 0x0dad0020
@@ -11490,7 +11499,10 @@ extern const uint8_t tt_driver_class[];
 #define RES_Search_Input_Text 0x0dad0ddc
 #define RES_SettingsInfo_Template_Brightness_Layout 0x0dad0c39
 #define RES_SettingsInfo_Template_Legal_Layout 0x0dad0c40
+#define RES_SettingsList_Shadow_View 0x0dad01b5
 #define RES_SettingsList_Template 0x0dad01b2
+#define RES_SettingsList_Template_FullWidth 0x0dad01b6
+#define RES_SettingsList_Template_HalfWidth 0x0dad01b7
 #define RES_SettingsList_View 0x0dad01b3
 #define RES_SettingsMenu_About_Item 0x0dad0c6b
 #define RES_SettingsMenu_Audiobooks_Item 0x0dad0c73
@@ -11565,6 +11577,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_DateTime_Capsule_Image 0x0dad05f5
 #define RES_Settings_DateTime_NumericDay 0x0dad0607
 #define RES_Settings_DateTime_Preivew_NumericDay 0x0dad061e
+#define RES_Settings_DateTime_Screen 0x0dad0625
 #define RES_Settings_DateTime_TimeZonePin_Image 0x0dad05f4
 #define RES_Settings_EQ_Acoustic_Image 0x0dad0c14
 #define RES_Settings_EQ_BassBooster_Image 0x0dad0c15
@@ -11663,6 +11676,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarBlack_Battery_Image_Plug 0x0dad0173
 #define RES_StatusBarBlack_Lock_Image 0x0dad0141
 #define RES_StatusBarWhite_Background_Image 0x0dad012a
+#define RES_StatusBarWhite_Background_View 0x0dad01a2
 #define RES_StatusBarWhite_Battery 0x0dad01a3
 #define RES_StatusBarWhite_Battery_Image_0 0x0dad0143
 #define RES_StatusBarWhite_Battery_Image_1 0x0dad0144
@@ -11692,6 +11706,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarWhite_Lock_Image 0x0dad0142
 #define RES_StatusBarWhite_PlayStatus_Image 0x0dad012b
 #define RES_StatusBarWhite_Template 0x0dad01a1
+#define RES_StatusBarWhite_Template_FullWidth 0x0dad01a7
+#define RES_StatusBarWhite_Template_HalfWidth 0x0dad01a8
 #define RES_StatusBarWhite_Text 0x0dad01a6
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e

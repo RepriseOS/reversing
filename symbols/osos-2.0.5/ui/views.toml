@@ -290,6 +290,10 @@ PowerStatusView_FitChildren_slot = { at = 0x089929a8, kind = "slot" }
 PowerStatusView_Refresh_slot = { at = 0x089929f8, kind = "slot" }
 TextView_DrawColor_call = { at = 0x082872a8, kind = "call", in = "TextView_DrawTextWithColor+0x90", to = "GraphicsContext_SetColor" }
 View_BackgroundFill_call = { at = 0x082636b4, kind = "call", in = "View_DrawBackgroundAndBorder+0x184", to = "GraphicsContext_FillRect" }
+# Copies the selection bar from SelectionGradient_Bitmap to a highlighted view: r0 is the view's
+# context, r1 the bitmap's, r2 and r3 the same View_GetLocalContentRect rect, alpha 0xff, no
+# fade_rect. It runs on every draw; the other two CopyRect calls run when the bar is rendered.
+View_DrawBackgroundAndBorder_CopySelection_call = { at = 0x082639b4, kind = "call", in = "View_DrawBackgroundAndBorder+0x484", to = "GraphicsContext_CopyRect" }
 MarqueeTextView_DrawColor_call = { at = 0x081a8f0c, kind = "call", in = "MarqueeTextView_Draw+0x144", to = "GraphicsContext_SetColor" }
 # SelectedRowTextView_vtable + 0x118, the draw-string slot, holding MarqueeTextView_Draw.
 MarqueeTextView_Draw_slot = { at = 0x0899361c, kind = "slot" }
@@ -349,6 +353,8 @@ visible_property = 0x98
 visible_model = 0x9c
 id = 0x4c
 find_view_method = 0xe4
+# The second view that shows the old content while this one slides in, or NULL. The base method
+# returns word +0x14.
 linked_view_method = 0xfc
 # Returns 1 when the responder target at +0xc is set; UI_InitializeViewTemplates passes the owner as
 # event target of a new template only then.

@@ -339,7 +339,17 @@ Menu_PlayingSelected_Bitmap = 0x0dad072d
 Menu_Chevron_Bitmap = 0x0dad0125
 SettingsList_Template = 0x0dad01b2
 SettingsList_View = 0x0dad01b3
+# The 'imag' view of SettingsList_Template at the right edge of the list.
+SettingsList_Shadow_View = 0x0dad01b5
+# SettingsList_Template's SsinInstance_layout_events_id values (VLyt and TEVT ids). Apple's names are
+# MainMenu_Template_FullWidth and MainMenu_Template_HalfWidth. The VLyt sets the edges of
+# SettingsList_View and SettingsList_Shadow_View: the list's right edge is 0 for FullWidth and -160
+# for HalfWidth, the shadow's left edge 320 and 160.
+SettingsList_Template_FullWidth = 0x0dad01b6
+SettingsList_Template_HalfWidth = 0x0dad01b7
 Settings_DateTime_NumericDay = 0x0dad0607
+Settings_DateTime_Screen = 0x0dad0625
+FirstBoot_Screen = 0x0dad082e
 Settings_DateTime_Preivew_NumericDay = 0x0dad061e
 Settings_Legal_Template = 0x0dad0041
 # Extras > Games: the TCGamesMenu list and the TCGameScreen it pushes for a chosen game.

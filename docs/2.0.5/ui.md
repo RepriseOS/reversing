@@ -177,7 +177,7 @@ No function removes an override from a ROM-backed bank. A heap-only bank (`Resou
 
 `UI_ApplyInstanceResources` reads `VLyt`, `VSlt` and `VCvs` into temporary lists each time a layout is displayed. `UI_CreateTemplateFromResource` copies the `TMLT` block, and `View_Construct` copies the descriptor's options. TODO: check which type-specific view factories keep a descriptor pointer.
 
-The layout manager (`UI_GetLayoutManager`) keeps the ids of the last displayed screen and layout in `LayoutManager_screen` and `LayoutManager_layout`. When the next layout is displayed, `UI_DisplayPreparedLayout` and `ResourceScreen_ShowLayout` rebuild a temporary layout from `LayoutManager_layout`, rereading its `SLyt` and `SSin` by id. A second, unnamed path reapplies that layout's and screen's `VLyt`, `VSlt` and `VCvs`. A missing or empty `SLyt` makes `UI_LoadLayoutInstances` abort. A screen's `SLst`, `SLyt` and `SSin` overrides can therefore be replaced or removed only after its controllers are destroyed and another layout has been displayed.
+The layout manager (`UI_GetLayoutManager`) keeps the ids of the last displayed screen and layout in `LayoutManager_screen` and `LayoutManager_layout`. When the next layout is displayed, `UI_DisplayPreparedLayout` and `ResourceScreen_ShowLayout` rebuild a temporary layout from `LayoutManager_layout`, rereading its `SLyt` and `SSin` by id. `UI_ApplyLinkedViewResources` reapplies that layout's and screen's `VLyt`, `VSlt` and `VCvs` to the linked views when a list has slid out. A missing or empty `SLyt` makes `UI_LoadLayoutInstances` abort. A screen's `SLst`, `SLyt` and `SSin` overrides can therefore be replaced or removed only after its controllers are destroyed and another layout has been displayed.
 
 ### Lent menu rows
 
@@ -395,7 +395,7 @@ Each `SLst` block also gives the layout a kind (`ScreenLayoutEntry_kind`, kept a
 | 9 | text and detail pages: Legal, contact details, calendar month |
 | 10 | Disk Mode, Charging, Remote UI |
 
-`UI_TransitionToLayout(manager, old, new, popping, transition)` picks the animation; `popping` is 0 for a push, 1 for a pop.
+`UI_TransitionToLayout(manager, old, new, entering, transition)` picks the animation; `entering` is 1 for a push or `navigator.PushLayout`, 0 for a pop or `navigator.SwitchLayout`.
 - A transition saved in `LayoutManager_saved_transition` replaces the requested one and is cleared.
 - `Transition_Hidden` displays nothing. The layout manager keeps the old layout, and the next transition starts from it.
 - `Transition_Instant`, or either layout of kind 10, displays the new layout at once.
@@ -467,6 +467,36 @@ Stock tables, by the other layout's kind (-1 entries left out):
 | `RES_Settings_Legal_Template`, `RES_CoverFlow_Backside_Template` | | | |
 
 A kind-8 screen pushed with `Transition_Standard` from a kind-4 list animates fully. From a kind-3 or kind-5 list its content template has no entry, so it appears in place while the list slides out.
+
+### Split and full-width layouts
+
+The white status bar and the menu list have one `Resource_VLyt` per width. `RES_StatusBarWhite_Template_FullWidth` and `RES_SettingsList_Template_FullWidth` span the screen. The `HalfWidth` pair ends at x = 160. The `HalfWidth` pair is always used together, in 126 of the 338 stock layouts:
+
+| Screens | Split layouts | Kind | `RES_FullScreenImage_Template` instance |
+|---|---|---|---|
+| `RES_SettingsMenu_Main_Screen` | 19 | 4 | yes |
+| Settings lists: Main Menu, Music Menu, Backlight, Radio Regions, Volume Limit (EU), EQ, Language, Reset | 8 | 4 | yes |
+| `RES_Settings_DateTime_Screen` | 3 | 4 | no |
+| `RES_FirstBoot_Screen` | 1 | 4 | yes |
+| Main menu | 38 | 3 (4 layouts), 4 (33), 6 (1) | no |
+| Music, Videos | 20 | 3 (2 layouts), 4 (18) | no |
+| Extras | 12 | 4 | no |
+| Photos, No Photos | 2 | 3, 4 | no |
+| Alarms and their settings | 9 | 4 | no |
+| World clock region and cities | 9 | 4 | no |
+| Calendar, Stopwatch, Voice Memos | 5 | 4 | no |
+
+The kind does not identify Settings. Among split layouts, the `RES_FullScreenImage_Template` instance marks Settings and the first boot screen. The three Date & Time layouts lack it.
+
+`UI_ApplyInstanceResources` applies every `VLyt`. `Layout_PreloadGlyphs` also reads them, to preload glyphs. Pushes, pops and layout switches go through `UI_TransitionToLayout`. It hands instant changes, kind 10 and the first layout to `UI_DisplayPreparedLayout`. Cover Flow also calls `UI_DisplayPreparedLayout` directly to capture the backside. Both functions store the new ids in `LayoutManager_screen` and `LayoutManager_layout` before they apply anything.
+
+A transition applies only the new layout's `VLyt`. The status bar and list templates are shared between menus, so `UI_AnimateSharedInstance` applies the new instance to them.
+
+Stock lists of different widths normally change with `Transition_ForegroundPush`, because it is forced between kinds 3 or 4 and 5, and between 4 and 9. The old screen is then a copy in layer 3. The list and its linked view (`View_linked_view_method`) get the new width at once.
+
+With `Transition_Standard`, a list whose rows change slides in. The old rows slide out in the linked view, which keeps the old width. When that slide ends, `UI_ApplyLinkedViewResources` gives the linked view the resources of `LayoutManager_layout`. If the width changes too, the right clip edge of both list windows moves from the old to the new position in 200 ms, beginning 135 ms after the slide starts. TODO: watch a `Transition_Standard` slide between two widths.
+
+A transition that starts during another one first ends the running one. The layout about to leave can be read once more at that point.
 
 ### Settings > About
 
