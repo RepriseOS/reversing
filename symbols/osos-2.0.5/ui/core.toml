@@ -608,6 +608,10 @@ UI_SlideEaseExponent = { at = 0x08a819c4, c = "uint8_t UI_SlideEaseExponent[]" }
 
 [sites]
 App_PrepareDiskMode_call = { at = 0x0810687c, kind = "call", to = "App_PrepareDiskMode" }
+# The stop the core patches. MediaArtworkProvider_Stop returns early while MediaArtworkProvider_state
+# is 0. The state stays 0 between MediaArtworkProvider_UnloadShowcases and the next load.
+# Reactivating the disk-mode controller in that window reaches this call.
+DiskModeController_Activate_MediaArtworkProvider_Stop_call = { at = 0x0814e5a4, kind = "call", in = "DiskModeController_Activate+0x18", to = "MediaArtworkProvider_Stop" }
 SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call = { at = 0x081c6334, kind = "call", in = "SilverGlobalController_HandleMikeyCenterDoubleClick+0x20", to = "SilverGlobalController_HandleNext" }
 SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call = { at = 0x081c6364, kind = "call", in = "SilverGlobalController_HandleMikeyCenterTripleClick+0x1c", to = "SilverGlobalController_HandlePrevious" }
 

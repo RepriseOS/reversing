@@ -82,6 +82,9 @@ File_OpenLegacyPath = { at = 0x0804f784, c = "int File_OpenLegacyPath(void *path
 # Fills a 0x48-byte stat block for a legacy path; +8 is the modification time from the volume's
 # vtable +0x6c (create, modify, access), as DateTime_ToUnixSeconds.
 File_GetStat = { at = 0x0804fa34, c = "int File_GetStat(void *path, void *stat, uint16_t *out)" }
+# Maps a file-layer status to a negative native error: 7 to -43, 2 to -35, 5 to -39, 13 to -48 and
+# 14 to -37. Passes 0 and other values through. The legacy File_* calls return it.
+File_MapStatus = { at = 0x08092c04, c = "int File_MapStatus(int status)" }
 # Volume vtable +0x6c of the FAT and HFS+ drivers: creation, modification and access times of a
 # path as broken-down dates. FAT reads the directory entry's create, write and access fields
 # (DateTime_FromFat); HFS+ reads the catalog record's createDate and contentModDate, the latter
@@ -163,6 +166,11 @@ Preferences_LoadAndMigrate = { at = 0x080587f4 }
 Startup_CopyImageToRuntimeRegions = { at = 0x22004700 }
 Platform_ImportBootSysInfo = { at = 0x08360668 }
 Platform_GetImportedSysInfo = { at = 0x08360620 }
+# The imported SysInfo's 8-byte FireWire GUID (ImportedSysInfo_firewire_guid): the low word in r0
+# and the high word in r1, both 0 when there is no imported SysInfo.
+Platform_GetFireWireGuid = { at = 0x08360644, c = "uint64_t Platform_GetFireWireGuid(void)" }
+# The address of that 8-byte FireWire GUID. It assumes an imported SysInfo exists.
+Platform_GetFireWireGuidBytes = { at = 0x0804b2f8, c = "const void *Platform_GetFireWireGuidBytes(void)" }
 Platform_GetHeapRegion = { at = 0x0804b448 }
 Memory_InitPlatformHeapBounds = { at = 0x0806bf34 }
 System_CreateAndStartConfiguredTasks = { at = 0x0805d5f4 }
@@ -651,6 +659,11 @@ get_method = 0x3c
 element_method = 0x40
 
 # The drive record ATA_Open hands out and ATA_ReadSectors takes.
+# The SysInfo copy Platform_ImportBootSysInfo builds and Platform_GetImportedSysInfo returns.
+[offsets.ImportedSysInfo]
+# The device's 8-byte FireWire GUID (Platform_GetFireWireGuid, Platform_GetFireWireGuidBytes).
+firewire_guid = 0x38
+
 [offsets.ATADrive]
 # Base of the PIO task file registers, 0x38700054 in the image.
 registers = 0x3c
