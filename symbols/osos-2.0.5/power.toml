@@ -502,8 +502,8 @@ CpuSpeed_SetCoreVoltage = { at = 0x082dc41c, c = "void CpuSpeed_SetCoreVoltage(u
 CpuSpeed_SetBusDividers = { at = 0x08361724, c = "int CpuSpeed_SetBusDividers(uint32_t divider16, uint32_t divider8)" }
 # Loop: sums KernelTask_run_ticks into busy (priority below 0x7f) and idle ticks, sets
 # governor_level to CpuSpeed_level - 1 (at least 0) below 2 idle ticks and CpuSpeed_level + 1 (at
-# most 3) above 4, decays the boost by 50, applies, then waits 100 ticks. While byte 0x089d35c5 is
-# set it logs to iPodPowerProfile.txt.
+# most 3) above 4, decays the boost by 50, applies, then waits 100 ticks. While
+# DebugOptions_power_prints is set it logs to iPodPowerProfile.txt.
 CpuSpeed_RunGovernor = { at = 0x22002a58 }
 # (gate0 bits, gate1 bits, clear). With IRQ and FIQ masked, ORs the bits into
 # ClockRegister_PowerGate0 and ClockRegister_PowerGate1 when clear is 0 and clears them otherwise. A

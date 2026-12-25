@@ -386,6 +386,42 @@ GraphicsContext_DrawWrappedUtf8 = { at = 0x08259b30, c = "void GraphicsContext_D
 # start is pen + width - fit width, leading bytes are skipped one at a time while it lies left of
 # the pen, and the rest of the whole string is drawn from there. The pen ends after the drawn text.
 GraphicsContext_DrawUtf8InWidth = { at = 0x08259d7c, c = "int GraphicsContext_DrawUtf8InWidth(void *context, const char *text, int width, uint32_t align)" }
+# The copy behind GraphicsContext_CopyRect and glyph drawing (0x080697d0). source and destination
+# are Surfaces, rects are top, left, bottom, right. color, background_color and mode are the
+# GraphicsContext fields. Returns at once without destination pixels or with alpha 0. It clips both
+# rects to clip and to each Surface_bounds. It builds a BlitState on its stack. The path depends on
+# alpha and the formats:
+# - alpha below 0xff: per-pixel loops with Pixel_Unpack and Pixel_Mix, only for
+#   GraphicsDrawMode_Copy. The other modes draw nothing.
+# - alpha 0xff, source format with BMapFormat_HasAlpha: Blit_BlendAlpha.
+# - alpha 0xff, same format apart from BMapFormat_ByteSwapped: a plain copy (0x080e160c) for
+#   GraphicsDrawMode_Copy, a colour-key loop for mode 0x20 (16-bit pixels only), 0x0806de34 for the
+#   other modes. BMapFormat_Mask8 has its own loop there, which ORs the bytes for mode 1.
+# - alpha 0xff, other formats: Blit_ConvertFormat. With bit 3 of mode set a loop from 32-bit to
+#   16-bit pixels runs in its place, and other depths draw nothing.
+# A 1-bit source of 32 pixels or less on a 2-bit destination goes to 0x08092c4c first.
+Surface_CopyRect = { at = 0x080e67e0, c = "void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect)" }
+# state is a BlitState. Source and destination are 16 or 32 bits per pixel; any other depth returns
+# at once. The loop for 32-bit to 32-bit starts at 0x08073940: a pixel with alpha 0 is skipped, one
+# with alpha 0xff is stored, the others go through Pixel_BlendOver. Surface_CopyRect is the only
+# caller.
+Blit_BlendAlpha = { at = 0x08073394, c = "void Blit_BlendAlpha(void *state)" }
+# state is a BlitState, color the background_color of Surface_CopyRect packed for the source
+# format. The loop for BMapFormat_Indexed16 to 32-bit starts at 0x080a8c80. It reads a uint16 index
+# and its palette word, skips alpha 0 and stores alpha 0xff. The others go through Pixel_Unpack on
+# the destination and Pixel_Mix with alpha 0xff. Surface_CopyRect is the only caller.
+Blit_ConvertFormat = { at = 0x080a7c14, c = "void Blit_ConvertFormat(void *state, uint32_t color, const int32_t *fade_rect)" }
+# Pixels are four bytes R, G, B, A with straight alpha. Source over destination; the result keeps
+# the combined alpha. A destination with alpha 0 gives the source unchanged. Only Blit_BlendAlpha
+# calls it.
+Pixel_BlendOver = { at = 0x080dc97c, c = "void Pixel_BlendOver(uint8_t *out, const uint8_t *destination, const uint8_t *source)" }
+# Source over destination with the source alpha scaled by alpha, 0xff being full. The rounding
+# differs from Pixel_BlendOver. A destination with alpha 0 gives the source with its own alpha.
+Pixel_Mix = { at = 0x082687dc, c = "void Pixel_Mix(uint8_t *out, const uint8_t *destination, const uint8_t *source, uint32_t alpha)" }
+# Writes R, G, B, A bytes. format is a Surface_format value: 1, 2, 4 or 8 bits, 0x555, 0x1444,
+# BMapFormat_RGB565 or BMapFormat_BGRA8888. It ignores BMapFormat_ByteSwapped; the caller swaps the
+# pixel first.
+Pixel_Unpack = { at = 0x080e261c, c = "void Pixel_Unpack(uint32_t pixel, uint32_t format, uint8_t *out_rgba)" }
 Surface_FillRect = { at = 0x08069a5c, c = "void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip)" }
 RGB565_BlendFixed = { at = 0x0826a9a8, c = "uint32_t RGB565_BlendFixed(uint32_t first, uint32_t second, int weight)" }
 ArtworkReflection_GenerateRGB565 = { at = 0x0826a7c0 }
@@ -423,6 +459,10 @@ UI_PreloadScreenGlyphs_BuildPermanent_call = { at = 0x081af3d0, kind = "call", i
 UI_PreloadScreenGlyphs_BuildNormal_call = { at = 0x081af48c, kind = "call", in = "UI_PreloadScreenGlyphs+0x168", to = "UI_BuildFontGlyphs" }
 GraphicsContext_FillRect_call = { at = 0x0825ae9c, kind = "call", in = "GraphicsContext_FillRect+0x68", to = "Surface_FillRect" }
 GraphicsContext_ClearRect_call = { at = 0x0825adb4, kind = "call", in = "GraphicsContext_ClearRect+0x68", to = "Surface_FillRect" }
+# Every Surface_CopyRect of a source with BMapFormat_HasAlpha and alpha 0xff. r0 is the BlitState.
+Surface_CopyRect_BlendAlpha_call = { at = 0x080e6be8, kind = "call", in = "Surface_CopyRect+0x408", to = "Blit_BlendAlpha" }
+# r0 is the BlitState, r1 the packed colour, r2 fade_rect.
+Surface_CopyRect_ConvertFormat_call = { at = 0x080e6fb8, kind = "call", in = "Surface_CopyRect+0x7d8", to = "Blit_ConvertFormat" }
 ArtworkReflection_Blend_call = { at = 0x0826a890, kind = "call", in = "ArtworkReflection_GenerateRGB565+0xd0", to = "RGB565_BlendFixed" }
 # 0xffff (white) in ArtworkReflection_GenerateRGB565's literal pool, loaded at +0xc8 for
 # RGB565_BlendFixed.
@@ -465,7 +505,7 @@ payload_bytes = 0x18
 payload = 0x1c
 # Paletted formats (BMapFormat_Indexed8, BMapFormat_Indexed16) start the payload with the colour
 # count, then that many 4-byte palette entries, then the rows. All 308 paletted BMaps in
-# ResourceRomImage fill BMap_payload_bytes exactly this way. The blitter 0x080e67e0 reads an 8-bit
+# ResourceRomImage fill BMap_payload_bytes exactly this way. Surface_CopyRect reads an 8-bit
 # source's colour as payload word index + 1.
 colors = 0x1c
 palette = 0x20
@@ -495,7 +535,7 @@ GraphicsDrawMode_Copy = 0x0
 GraphicsDrawMode_Text = 0x21
 GraphicsDrawMode_Blend = 0x22
 # MarqueeTextView_Draw sets it before GraphicsContext_CopyRect of its cached line bitmaps. For a
-# BMapFormat_Mask8 source on a 32-bit destination the blitter 0x080a7c14 draws it as Text, except
+# BMapFormat_Mask8 source on a 32-bit destination Blit_ConvertFormat draws it as Text, except
 # that columns less than 6 from Rect_right of GraphicsContext_CopyRect's fade_rect get their
 # coverage scaled by TextFade_Weights[right - x] / 256. MarqueeTextView_Draw passes View_bounds
 # there. The 8-bit to 16-bit path at 0x080cb514 accepts it like Text, without the table.
@@ -510,6 +550,11 @@ BMapFormat_BGRA8888 = 0x1888
 # colour converter reverses the bytes of each RGB565 or BGRA8888 pixel and the blitter picks the
 # swapped inner loop). Mask it off before comparing with the values above.
 BMapFormat_ByteSwapped = 0x2000
+# Set in the formats whose pixels carry alpha (BMapFormat_BGRA8888, 0x1444). Surface_CopyRect blends
+# a source with it. Window_Present clears it on both bitmaps for its copy while byte +0xee of the
+# window is 0, then stores BMapFormat_BGRA8888 in both. With Window_alpha 0xff that copy replaces the
+# pixels.
+BMapFormat_HasAlpha = 0x1000
 # Horizontal text alignment taken by GraphicsContext_DrawUtf8InWidth,
 # GraphicsContext_DrawUtf8Truncated and GraphicsContext_DrawWrappedUtf8. Center moves the pen by
 # half the free width, Right by all of it.
@@ -873,7 +918,31 @@ bytes = 0xc
 font = 0x0
 bytes = 0x8
 
+# The state Surface_CopyRect builds on its stack (sp + 0x44) and passes to the blit loops. The rects
+# are clipped and in pixels.
+[offsets.BlitState]
+# uint8
+alpha = 0x2
+source_top = 0xc
+source_left = 0x10
+source_bottom = 0x14
+source_right = 0x18
+source_surface = 0x1c
+source_stride = 0x24
+# uint8, bit 3 cleared.
+mode = 0x44
+destination_top = 0x48
+destination_left = 0x4c
+destination_bottom = 0x50
+destination_right = 0x54
+destination_surface = 0x58
+destination_stride = 0x60
+bytes = 0x78
+
 [data]
+# The 320 x 240 Bitmap that startup (0x080e585c) passes to WindowManager_Init. It is Window_bitmap
+# of the LCD root window and the bitmap GraphicsContext_ConstructDefault attaches.
+ScreenBitmap = { at = 0x08a80294, c = "uint8_t ScreenBitmap[]" }
 # The JPEG Annex K quant tables (uint32, natural order) are read only by JpegDecoder_Run.
 # JpegDecoder_ParseQuantTables reads JpegNaturalOrder; no code references JpegZigzagOrder.
 JpegStdLuminanceQuant = { at = 0x0890d624, c = "const uint32_t JpegStdLuminanceQuant[64]" }
@@ -901,7 +970,7 @@ FontFallback_Table = { at = 0x083fa358, c = "const uint32_t FontFallback_Table[]
 # no code writes it.
 FontFallback_TablePointer = { at = 0x089d87d0, c = "const uint32_t *FontFallback_TablePointer" }
 # Six coverage weights out of 256 (36, 73, 110, 147, 184, 220), indexed by the distance from the
-# right edge, for GraphicsDrawMode_FadedText. 0x080a89d0 in the blitter 0x080a7c14 is the only
+# right edge, for GraphicsDrawMode_FadedText. 0x080a89d0 in Blit_ConvertFormat is the only
 # reader.
 TextFade_Weights = { at = 0x083fa30c, c = "const uint32_t TextFade_Weights[6]" }
 # +0 byte: directory scanned; +4 the font file list (FontFileRecord); +8 the scaled font entry

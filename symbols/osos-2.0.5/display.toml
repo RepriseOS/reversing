@@ -87,6 +87,16 @@ GraniteLayerManager_SetOrder = { at = 0x081cf068, c = "void GraniteLayerManager_
 # Hands surface to the layer for the next DisplayLayer_Commit. Uses surface only when byte +0xb is
 # 3.
 DisplayLayer_SetSurface = { at = 0x08114f68, c = "int DisplayLayer_SetSurface(void *layer, void *surface)" }
+# Under DisplayLayer_lock: sets DisplayLayer_enabled and DisplayLayer_dirty, and byte +0x43 when the
+# layer was off.
+DisplayLayer_Enable = { at = 0x08115bd8, c = "void DisplayLayer_Enable(void *layer)" }
+# Enables the layer when it is off, cleans the D-cache over the planes, stores the four pointers at
+# DisplayLayer_planes and sets DisplayLayer_dirty. The cleaned range starts at plane0 and is
+# DisplayLayer_stride x DisplayLayer_height x 2 bytes for DisplayLayer_format 2, x 4 for 3. The
+# video layer (5) with format 0 cleans plane 0 in full and planes 1 and 2 at a quarter of that. For
+# this layer it skips the clean when plane0 has bit 31 set, the uncached mapping MMU_Setup makes.
+# DisplayLayer_SetSurface and 0x08114fe0 call it.
+DisplayLayer_SetPlanes = { at = 0x081151d4, c = "void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3)" }
 DisplayLayer_Disable = { at = 0x08115c24, c = "void DisplayLayer_Disable(void *layer)" }
 DisplayLayer_SetAlpha = { at = 0x081150b4, c = "void DisplayLayer_SetAlpha(void *layer, uint8_t alpha)" }
 # Saves the layer's configuration on a 4-deep stack at +0x9c, 0x48 bytes each, only while byte
@@ -200,8 +210,8 @@ LcdPanelReg_Power = { at = 0x080d1060, c = "void LcdPanelReg_Power(uint32_t stat
 # Registers 0x210 to 0x213, 0x200 and 0x201, then command 0x202.
 LcdPanelReg_SetWindow = { at = 0x080d2ef8, c = "void LcdPanelReg_SetWindow(uint32_t mode, uint32_t x, uint32_t y, uint32_t width, uint32_t height)" }
 LcdPanelReg_SetMode = { at = 0x080d850c, c = "int LcdPanelReg_SetMode(uint32_t mode)" }
-# LcdDevice_Get vtable +0xc. Cleans the D-cache over the source rows (0x08039d70), then runs
-# LcdPanel_SendRect. Its only caller is GraphicsManager_Update.
+# LcdDevice_Get vtable +0xc. Cleans the D-cache over the source rows (DataCache_CleanRange), then
+# runs LcdPanel_SendRect. Its only caller is GraphicsManager_Update.
 LcdDevice_UpdateRect = { at = 0x081e9978 }
 # Stores LcdDevice_Get in the first word of graphics.
 GraphicsManager_Init = { at = 0x08148a50, c = "int GraphicsManager_Init(void *graphics)" }
@@ -260,6 +270,8 @@ DisplayPipe_Init_SetGammaTables_call = { at = 0x081441bc, kind = "call", in = "D
 GraniteLayerManager_Update_RequestFrame_call = { at = 0x081cebf4, kind = "call", in = "GraniteLayerManager_Update+0x1cc", to = "DisplayPipe_RequestFrame" }
 # blx r2 in interrupt context. r0 == 0 after the call means the frame started.
 DisplayPipe_HandleSyncInterrupt_StartFrame_call = { at = 0x081444ac, kind = "call", in = "DisplayPipe_HandleSyncInterrupt+0x24", to = "DisplayPipe_StartFrame" }
+# r0 plane address, r1 bytes. The clean of every RGB layer and of a video layer's plane 2.
+DisplayLayer_SetPlanes_CleanRange_call = { at = 0x08115290, kind = "call", in = "DisplayLayer_SetPlanes+0xbc", to = "DataCache_CleanRange" }
 LcdDevice_UpdateRect_SendRect_call = { at = 0x081e99d4, kind = "call", in = "LcdDevice_UpdateRect+0x5c", to = "LcdPanel_SendRect" }
 
 [constants]
@@ -385,7 +397,14 @@ condition = 0x48
 [offsets.DisplayLayer]
 # uint8, set for the layers of output 1 (TV out).
 tv_out = 0x9
-# uint8, set by 0x08115bd8 and cleared by DisplayLayer_Disable.
+# uint8, the pixel layout: 0 three planes, 1 two planes, 2 16-bit pixels, 3 32-bit pixels.
+format = 0xa
+# The shown part of the source, in pixels.
+width = 0x1c
+height = 0x20
+# Pixels per source row.
+stride = 0x30
+# uint8, set by DisplayLayer_Enable and cleared by DisplayLayer_Disable.
 enabled = 0x41
 pending_surface = 0x50
 held_surface = 0x60
@@ -394,3 +413,5 @@ lock = 0x78
 # uint8, set by DisplayLayer_SetSurface and layer configuration; DisplayLayer_Commit runs only
 # while it is set.
 dirty = 0x1bc
+# Four plane addresses. A layer with DisplayLayer_format 2 or 3 uses the first.
+planes = 0x1c8

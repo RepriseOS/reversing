@@ -57,6 +57,18 @@ WindowManager_RouteMessage = { at = 0x0813e460 }
 # EventMessage_SendEvent to UI_GetRootOwner() +0x14 without waiting. It drops other kinds, and
 # every message while the owner or its +0x14 is NULL.
 WindowManager_Run = { at = 0x0813e354 }
+# Copies text to WindowManager_debug_text and clears its expiry time. WindowManager_PrintDebugText is
+# the only caller.
+WindowManager_SetDebugText = { at = 0x0813e1b4, c = "void WindowManager_SetDebugText(const char *text)" }
+# printf into a 0x200-byte buffer, then WindowManager_SetDebugText. CpuSpeed_RunGovernor is the only
+# caller.
+WindowManager_PrintDebugText = { at = 0x0806fa24, c = "void WindowManager_PrintDebugText(const char *format, ...)" }
+# Compositor_PresentLayers calls it after its windows. With text in WindowManager_debug_text it
+# fills rows 226 to 239 of the bitmap in the first word of WindowManager (ScreenBitmap) and draws
+# the text there. This runs after Window_SwapBuffers and leaves Window_dirty_rect as it is. A
+# nonzero time at WindowManager +0x14 that has passed empties the text; the only store found writes
+# 0.
+WindowManager_DrawDebugText = { at = 0x0813e224, c = "void WindowManager_DrawDebugText(void)" }
 # Adds {kind, handler, argument} to ProcessRecord_message_handlers of the calling task's process.
 Process_AddMessageHandler = { at = 0x081217a0 }
 Process_AddMessageHandlers = { at = 0x08121854 }
@@ -98,6 +110,9 @@ GPIO_PCON14 = { at = 0x3cf001c0, c = "volatile uint32_t GPIO_PCON14" }
 # The data word of GPIO port 6 (0x3cf00000 + 6 x 0x20 + 4). LcdPanel_GetType reads LcdTypeGpio0
 # and LcdTypeGpio1 from bits 4 and 5 through Gpio_ReadPin.
 GPIO_PDAT6 = { at = 0x3cf000c4, c = "volatile uint32_t GPIO_PDAT6" }
+# Empty after WindowManager_Init.
+WindowManager_debug_text = { at = 0x08a80374, c = "char WindowManager_debug_text[]" }
+# The first word is ScreenBitmap, +0x10 the object UI_GetRootOwner returns.
 WindowManager = { at = 0x089d3944, c = "uint8_t WindowManager[]" }
 EventManager = { at = 0x089d38c0, c = "uint8_t EventManager[]" }
 WheelController = { at = 0x3c200000, c = "volatile uint32_t WheelController[]" }

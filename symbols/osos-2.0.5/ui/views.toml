@@ -304,6 +304,13 @@ MarqueeTextView_Draw_CopyVisibleRect_call = { at = 0x081a8f38, kind = "call", in
 MarqueeTextView_Draw_CopyWrappedRect_call = { at = 0x081a8f98, kind = "call", in = "MarqueeTextView_Draw+0x1d0", to = "GraphicsContext_CopyRect" }
 # The text of one line before MarqueeTextView_SetText measures it.
 MarqueeTextView_SetText_GetUtf8_call = { at = 0x081a8ac8, kind = "call", in = "MarqueeTextView_SetText+0xb4", to = "NativeString_GetUtf8" }
+Window_Redraw_entry = { at = 0x08284240, kind = "entry" }
+Window_CreateBackBitmap_entry = { at = 0x08283644, kind = "entry" }
+# The copy of the presented pixels: r0 the new Window_draw_bitmap's pixels, r1 the presented
+# bitmap's pixels, r2 the byte count (stride x height). The saved registers are restored before it.
+Window_SwapBuffers_CopyFrame_branch = { at = 0x082830f4, kind = "branch", in = "Window_SwapBuffers+0x78", to = "Runtime_Memcpy" }
+# The copy of a window with Window_layer -1 into target.
+Window_Present_CopyChild_call = { at = 0x082845f4, kind = "call", in = "Window_Present+0xec", to = "GraphicsContext_CopyRect" }
 TextView_DrawTextWithColor_call = { at = 0x08288514, kind = "call", in = "TextView_DrawString+0x11c", to = "TextView_DrawTextWithColor" }
 TextView_DrawTextLayout_call = { at = 0x082884a8, kind = "call", in = "TextView_DrawString+0xb0", to = "TextView_DrawTextLayout" }
 TextView_DrawString_entry = { at = 0x082883f8, kind = "entry" }
