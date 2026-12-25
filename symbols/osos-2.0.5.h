@@ -1141,6 +1141,9 @@ void IAPManager_GetModes(void *manager, uint8_t *mode, uint8_t *previous_mode);
 void *IAPPorts_GetTransport(void *ports, int port);
 void IAPPorts_ResetPort(void *ports, int port);
 void IAPPorts_SetTransport(void *ports, int port, void *transport);
+uint32_t IAP_GetPacketAccessoryId(void *packet);
+void *IAP_GetPacketPayload(void *packet);
+uint16_t IAP_GetPacketPayloadLength(void *packet);
 int16_t IAP_GetPayloadLimit(void *session, int lingo);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
@@ -2862,6 +2865,7 @@ extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
 extern uint8_t IAPManagerState[];
+extern uint8_t IAP_AuthRecords[];
 extern uint8_t IRQ_Nesting;
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
@@ -4328,6 +4332,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPPorts_GetTransport 0x081898a8
 #define ADDR_IAPPorts_ResetPort 0x081899a0
 #define ADDR_IAPPorts_SetTransport 0x08189880
+#define ADDR_IAP_GetPacketAccessoryId 0x080ebd1c
+#define ADDR_IAP_GetPacketPayload 0x080ebd34
+#define ADDR_IAP_GetPacketPayloadLength 0x080ec040
 #define ADDR_IAP_GetPayloadLimit 0x08114a20
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
@@ -6273,6 +6280,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
 #define ADDR_IAPManagerState 0x089d2f94
+#define ADDR_IAP_AuthRecords 0x08a2dc3c
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
@@ -8016,6 +8024,9 @@ extern const uint8_t tt_driver_class[];
 #define I2SDevice_direction 0x1e
 #define I2SDevice_transmit_high 0x1f
 #define I2SDevice_transmit_low 0x20
+#define IAPAuthRecord_auth_state 0x4
+#define IAPAuthRecord_verifier_kind 0x1c
+#define IAPAuthRecord_bytes 0x24
 #define IAPDigitalAudioState_active 0x0
 #define IAPDigitalAudioState_supported_rates 0x10
 #define IAPDigitalAudioState_sample_rate 0x14

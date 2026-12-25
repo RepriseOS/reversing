@@ -33,6 +33,13 @@ IAP_VerifyDeviceSignatureRSA = { at = 0x0812dca8, c = "int IAP_VerifyDeviceSigna
 IAP_VerifyDeviceSignatureAlternate = { at = 0x081592fc, c = "int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes)" }
 IAP_HandleDeviceAuthenticationSignature = { at = 0x081892b8 }
 IAP_SetAccessoryAuthState = { at = 0x08185e18 }
+# The accessory id the packet names, used to index IAP_AuthRecords: the object at packet +0, its
+# field +8; 0 when packet +0 is null.
+IAP_GetPacketAccessoryId = { at = 0x080ebd1c, c = "uint32_t IAP_GetPacketAccessoryId(void *packet)" }
+# The payload length: the halfword at packet +0x18, or 0 when it is 0xffff.
+IAP_GetPacketPayloadLength = { at = 0x080ec040, c = "uint16_t IAP_GetPacketPayloadLength(void *packet)" }
+# The payload pointer: the word at packet +0x14, or NULL when the length halfword at +0x18 is 0xffff.
+IAP_GetPacketPayload = { at = 0x080ebd34, c = "void *IAP_GetPacketPayload(void *packet)" }
 
 # Digital Audio lingo (0x0a) command handler. On the accessory's sample rate list (command 3) that
 # holds 32000, 44100 and 48000 and no rate outside IAPDigitalAudio_IsRateSupported's, it sets
@@ -87,6 +94,10 @@ DigitalAudio_ChooseRate_slot = { at = 0x089af758, kind = "slot" }
 
 [data]
 IAPDigitalAudioState = { at = 0x089d5084, c = "uint8_t IAPDigitalAudioState[]" }
+# The three per-accessory authentication records IAP_HandleDeviceAuthenticationSignature indexes by
+# the packet's accessory id, stride IAPAuthRecord_bytes. IAP_SetAccessoryAuthState bounds the id to
+# three. A separate 0x1c-stride table at 0x08a2dca8 backs the alternate verifier.
+IAP_AuthRecords = { at = 0x08a2dc3c, c = "uint8_t IAP_AuthRecords[]" }
 
 # active is set while the lingo runs for an accessory. The check at 0x081e8010 reads it with the
 # 32000, 44100 and 48000 bits of supported_rates.
@@ -94,6 +105,13 @@ IAPDigitalAudioState = { at = 0x089d5084, c = "uint8_t IAPDigitalAudioState[]" }
 active = 0x0
 supported_rates = 0x10
 sample_rate = 0x14
+
+[offsets.IAPAuthRecord]
+# Signed byte. IAP_SetAccessoryAuthState writes it; 6 is authenticated.
+auth_state = 0x4
+# 1 selects IAP_VerifyDeviceSignatureRSA, 2 IAP_VerifyDeviceSignatureAlternate.
+verifier_kind = 0x1c
+bytes = 0x24
 
 [constants]
 NotificationTopic_DigitalAudio = 10
