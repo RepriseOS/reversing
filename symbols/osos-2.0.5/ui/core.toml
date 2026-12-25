@@ -196,12 +196,15 @@ WheelEvent_GetSpeed = { at = 0x082894e8, c = "uint32_t WheelEvent_GetSpeed(void 
 ScreenController_PopSelf = { at = 0x081034f0, c = "int ScreenController_PopSelf(void *controller, uint32_t flags)" }
 ResourceService_GetIndexedResource = { at = 0x08138dd8, c = "void *ResourceService_GetIndexedResource(void *service, uint32_t type, uint32_t property, uint32_t index)" }
 Object_GetInterface = { at = 0x0826c594, c = "void *Object_GetInterface(void *object, uint32_t interface)" }
-UI_TransitionToLayout = { at = 0x0817518c }
+# entering is 1 for a push and 0 for a pop: ResourceScreen_Activate passes
+# ScreenController_first_enter. navigator.SwitchLayout passes 0 and navigator.PushLayout 1.
+# LayoutManager_layout is new_layout's id before the first resource is applied.
+UI_TransitionToLayout = { at = 0x0817518c, c = "void UI_TransitionToLayout(void *manager, void *old_layout, void *new_layout, int entering, uint32_t transition)" }
 Layout_GetKind = { at = 0x081d6ad4, c = "uint8_t Layout_GetKind(void *layout)" }
 # Runs a new-layout instance's enter style (UI_InstanceEnterStyle with old_kind).
-UI_AnimateInstanceIn = { at = 0x081774c8, c = "void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
+UI_AnimateInstanceIn = { at = 0x081774c8, c = "void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
 # Runs an old instance's leave style (UI_InstanceLeaveStyle with new_kind).
-UI_AnimateInstanceOut = { at = 0x08177d84, c = "void UI_AnimateInstanceOut(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
+UI_AnimateInstanceOut = { at = 0x08177d84, c = "void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
 # Shows a hidden view at once (after_slides 0), or when a 270 ms timer started with the slides ends.
 UI_ShowInstanceView = { at = 0x08174abc, c = "void UI_ShowInstanceView(void *manager, void *view, int after_slides)" }
 # Hides a visible view, at once or after the slides as UI_ShowInstanceView.
@@ -209,7 +212,14 @@ UI_HideInstanceView = { at = 0x081749d0, c = "void UI_HideInstanceView(void *man
 # Animations start at LayoutManager_start_time + 500 ms + delay. UI_RunMessageLoop calls this to set
 # start_time to the current time. Each pending timer then restarts at start_time + delay.
 UI_StartPendingAnimations = { at = 0x081788ac, c = "void UI_StartPendingAnimations(void *manager)" }
-UI_AnimateSharedInstance = { at = 0x08176b28 }
+# Applies new_instance's VLyt, VSlt and VCvs to the template view; old_instance is not read. A list
+# whose item table changed slides in from the side entering picks, and its View_linked_view_method
+# view slides out with the old rows and bounds. With Transition_ForegroundPush or
+# Transition_ScreenPush nothing slides here, and the linked views get the new resources too. With
+# notify nonzero it sends Notification_LayoutShown, preceded by notification 0x2501 (meaning
+# unverified) except in those two transitions. UI_TransitionToLayout passes 1 for
+# SettingsList_Template, 0 for the others.
+UI_AnimateSharedInstance = { at = 0x08176b28, c = "int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify)" }
 UI_InstanceEnterStyle = { at = 0x08179d04, c = "int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind)" }
 UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind)" }
 # Shows view. The layer starts 320 px right (from_left 0) or left and eases out over 270 ms. With
@@ -285,7 +295,20 @@ UI_ConstructLayout = { at = 0x081d6adc, c = "void *UI_ConstructLayout(void *layo
 UIntPointerMap_GetOrInsert = { at = 0x083d25fc, c = "void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key)" }
 UI_FindTemplateView = { at = 0x081af514, c = "void *UI_FindTemplateView(void *owner, uint32_t template_id)" }
 UI_DisplayPreparedLayout = { at = 0x08174464, c = "void UI_DisplayPreparedLayout(void *manager, void *layout)" }
-UI_ApplyInstanceResources = { at = 0x081781c0 }
+# Applies one resource type (Resource_VLyt, Resource_VSlt or Resource_VCvs) of instance to view, the
+# instance's template. screen_id is LayoutManager_screen and keys the VSlt. own_views 1 changes the
+# template's views, 0 their View_linked_view_method views. Returns bits: 1 a source was
+# bound, 2 the width changed, 4 the height changed, 8 an item table changed. 0x10, 0x20, 0x40 and
+# 0x80 mean the top, left, bottom or right edge was bound, even to the same value. With own_views 0
+# only 8 is returned.
+UI_ApplyInstanceResources = { at = 0x081781c0, c = "uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views)" }
+# Rebuilds LayoutManager_layout by id and applies its resources to the linked views (own_views 0).
+# The animation end handler 0x081d3d60 calls it when a list has slid out or
+# an edge move of shared style 11 ends.
+UI_ApplyLinkedViewResources = { at = 0x08179004, c = "void UI_ApplyLinkedViewResources(void *manager)" }
+# Finds the instance of template_id in the layout's instance group. Returns 1 with it in
+# *out_instance, or 0.
+Layout_FindInstance = { at = 0x08294c8c, c = "int Layout_FindInstance(void *layout, uint32_t group, uint32_t template_id, void **out_instance)" }
 Navigator_Get = { at = 0x08104d00, c = "void *Navigator_Get(void)" }
 # String-keyed hints read by the next screen, such as NowPlayingStartTime (ms) and
 # NowPlayingEndTime, which Now Playing reads and removes when it activates. Keys are CppStrings.
@@ -1376,9 +1399,20 @@ Notes_List_Screen_Alt = 0x0dad09fa
 Notes_List_Screen_Alt_Default = 0x0dad09fb
 StatusBarWhite_Template = 0x0dad01a1
 StatusBarWhite_Text = 0x0dad01a6
+# The 'imag' view behind the bar's text and icons. NowPlaying_StatusBarWhite_Template has a view with
+# the same id.
+StatusBarWhite_Background_View = 0x0dad01a2
+# StatusBarWhite_Template's SsinInstance_layout_events_id values (VLyt and TEVT ids), under Apple's
+# names. The VLyt sets the right edge of StatusBarWhite_Background_View: 0 for FullWidth, -160 for
+# HalfWidth.
+StatusBarWhite_Template_FullWidth = 0x0dad01a7
+StatusBarWhite_Template_HalfWidth = 0x0dad01a8
 StatusBar_Template = 0x0dad020c
 # The title text of StatusBar_Template; every layout's status bar binds it.
 StatusBar_Title_Text = 0x0dad020e
+# Apple's name is SettingsBgnd_Template. Its instance is in every HalfWidth layout of Settings except
+# those of Settings_DateTime_Screen, in FirstBoot_Screen, and in the kind 8 About, Brightness,
+# Volume Limit, Volume Limit lock and scrolling layouts.
 FullScreenImage_Template = 0x0dad06b4
 About_Top_Template = 0x0dad0b24
 # BMapFormat_Indexed16, 320 x 39. The Settings_Band view (imag, top 61) in About_Top_Template shows it.
