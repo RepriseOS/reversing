@@ -76,7 +76,8 @@ DateFormat_AddGlyphs = { at = 0x08290ee8 }
 # (GlyphStrikeKind_*). Normal and Permanent builds first purge the purgeable strikes once there are
 # 10 or more; Transient replaces the previous transient strike (cache +0x14).
 GlyphCache_Build = { at = 0x081041a4, c = "int GlyphCache_Build(void *cache, void *glyph_indices, uint32_t kind, int render)" }
-# Frees every strike except GlyphStrikeKind_Permanent ones.
+# Frees every strike in GlyphCache_strikes except GlyphStrikeKind_Permanent ones, told apart only by
+# GlyphStrike_kind.
 GlyphCache_PurgeStrikes = { at = 0x08104c6c, c = "void GlyphCache_PurgeStrikes(void *cache)" }
 GlyphCache_FreeStrike = { at = 0x08104bfc, c = "int GlyphCache_FreeStrike(void *cache, void *strike)" }
 GlyphCache_Contains = { at = 0x0828e890 }
@@ -134,12 +135,20 @@ Font_CreateForEntry = { at = 0x08261cf0 }
 # a tenth: the sizes become 26.6 as value * 64 / 10, the resolutions dpi as value / 10. Opens the
 # file as ScalableFont_Open does, then sets ScalableFont_kerning, the Font metrics (Font_size to
 # Font_line_gap) and ScalableFont_glyph_cache. Only this function sets the metrics:
-# ScalableFont_Open on a later reopen leaves them. Returns 1 without opening or setting anything
-# when no FontFileRecord in the file list has the entry's family, style and path.
+# ScalableFont_Open on a later reopen leaves them. Returns 1 without opening the file or setting the
+# metrics when no FontFileRecord in the file list has the entry's family, style and path; the font's
+# family, style and path are copied by then.
+# It can run again on the font of a live entry after ScalableFont_Close: it reads the family copy at
+# ScaledFontEntry_file_family, reuses the glyph cache GlyphCache_GetForFont finds for the font, and
+# leaves the wanted set, the strikes and the permanent map alone. It ignores ScalableFont_open, so a
+# call on an open font overwrites ScalableFont_file_slot and the earlier slot reference is never
+# released.
 ScalableFont_Init = { at = 0x0812380c }
 ScaledFontEntry_Close = { at = 0x0818eb0c }
 # The scalable font methods: RenderGlyph returns 0 while the file is closed (+0x64 == -1); Close
 # purges the glyph cache at +0x70.
+# A Permanent build of a font with a wanted set allocates a new permanent map (tag 0x2d) and does
+# not free the previous one.
 ScalableFont_BuildGlyphs = { at = 0x08291240 }
 # Font_render_glyph_method of the scalable font. Loads glyph index (FreeType load flag 2) unless it
 # is the one at ScalableFont_loaded_glyph, renders it, and copies FT_GlyphSlot_bitmap_rows rows of
@@ -175,9 +184,21 @@ FontFallback_Find = { at = 0x08082e08 }
 # +2. With kind 1 that SbitFont also loads its file (0x0829d894) and the font joins
 # FontCache_GetOpenFonts. Other record kinds make a 0x6c-byte font (vtable 0x0898a868) that takes
 # its name and metrics from the record. Kind 2 runs Font_Construct(family at source +2, size, style
-# 0x80) and clears handle bit 0; the meaning of style 0x80 is unverified.
+# 0x80) and clears handle bit 0. Style 0x80 matches any style in FontCache_FindScaled. From
+# FontFallback_Find the font of kind 2 is a scaled font at the entry's minimum size. It takes a
+# FontFile slot when it is a ScalableFont.
 BuiltinFont_GetFont = { at = 0x08294840 }
+# Releases the FontFile slot, purges the strikes (GlyphCache_PurgeStrikes, without taking
+# GlyphCache_lock), sets ScalableFont_loaded_glyph to 0xffff and ScalableFont_open to 0. The FT_Size
+# goes with the face. It leaves the metrics, the permanent and transient strikes, the permanent map
+# and the wanted set. The face closes once every font on that path is closed, and the next open on
+# the path runs FT_New_Face again. The glyph indices in the strikes and the map left behind belong
+# to the closed face: with another file behind the path GlyphCache_Contains matches them by number
+# alone.
 ScalableFont_Close = { at = 0x08123670 }
+# Returns 0 while FontScaler_Engine is unset, and 1 at once while ScalableFont_open is set.
+# Otherwise takes the slot, makes a new FT_Size and sets the stored character size: 1, or 0 when the
+# file does not open or FT_Set_Char_Size fails. The metrics stay as ScalableFont_Init left them.
 ScalableFont_Open = { at = 0x081235d4 }
 # Font_glyph_set_method of the scalable font: a BitSet of capacity 0xffff made on demand at font
 # +0x8c; Font_build_glyphs_method deletes it, so get it again before each add.
@@ -287,7 +308,8 @@ BitSet_Clear = { at = 0x0826b1b0, c = "void BitSet_Clear(void *set)" }
 BitSet_Set = { at = 0x0826b0ec, c = "void BitSet_Set(void *set, uint32_t bit, int value)" }
 BitSet_AddUtf8 = { at = 0x0826b294, c = "void *BitSet_AddUtf8(void *set, const char *text)" }
 # ITunesDB_ImportString adds imported strings per glyph field (15 BitSets); the library models
-# read their field through GetField; UI_PreloadScreenGlyphs releases them after stage 6.
+# read their field through GetField; UI_PreloadScreenGlyphs releases them after stage 6. Get then
+# makes empty ones, so a preload pass without a new import adds no library characters.
 ImportGlyphFields_Get = { at = 0x081c34dc }
 ImportGlyphFields_AddUtf16 = { at = 0x081c346c, c = "void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *text, uint32_t count)" }
 ImportGlyphFields_GetField = { at = 0x081c3510 }
@@ -671,6 +693,9 @@ bits = 0x8
 # entry's font (Font_open_method) and runs Font_build_glyphs_method.
 [offsets.ScaledFontEntry]
 family = 0x2
+# char[0x40], the family of the record. ScalableFont_Init copies it to the font at +0x6 and looks
+# the FontFileRecord up by it.
+file_family = 0x44
 style = 0x84
 # int16 tenths of a point: height gives ScalableFont_char_height, size ScalableFont_char_width.
 # hres and vres are int16 tenths of a dpi. path is the record's path (char *), record the
@@ -742,7 +767,14 @@ bytes = 0x28
 # scaled font entries from font_index, one entry per call when incremental. build_count is the
 # counter it passes to Font_build_glyphs_method, plus the FontCache_BuildAllGlyphs result. The
 # constructor zeroes both. UI_PreloadScreenGlyphs zeroes both again when it starts the screen walk.
+# state is uint8: 0 before the permanent DiskMode_Screen build, 1 during the screen walk, 2 during
+# the normal build, 3 finished. A call in state 3 starts the screen walk again, without the
+# permanent build; 0x081af5a0 sets state 3 and clears the walk position at +0x10c. State 0 leaves
+# font_index as it is: when it is set again after a finished pass, the permanent build skips the
+# scaled entries below font_index unless that is zeroed too. A call that enters in state 0 ignores
+# incremental and runs the whole pass.
 [offsets.SilverBridgeView]
+state = 0x109
 font_index = 0x11c
 build_count = 0x120
 

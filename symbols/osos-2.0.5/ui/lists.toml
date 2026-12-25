@@ -110,6 +110,13 @@ ScreenState_Init = { at = 0x0827dc70, c = "void *ScreenState_Init(void *state)" 
 SelectionGradient_GetBitmap = { at = 0x0809353c, c = "void *SelectionGradient_GetBitmap(void)" }
 
 [data]
+# Text heights of list rows in pixels. Each word is ascent + descent of one row font, except words 4
+# and 15: text offsets from the row height, both font heights and the first font's ascent. Nine row
+# builders each own some words: 0x0822b55c 0 and 1, 0x0825762c 2 to 4, 0x08257b1c 5 and 6,
+# 0x08254204 7, 0x08254598 8 and 9, 0x0822b140 10, 0x0822e5d4 11 and 12, 0x08261168 13 to 15,
+# 0x08261680 16 and 17. A builder fills its words when its first one is 0. Nothing clears them. The
+# lists that use these rows are unverified.
+ListRow_TextHeights = { at = 0x08a12568, c = "int32_t ListRow_TextHeights[18]" }
 # QuickScrollModel and its TMenuView subclass carry no type info. MenuViewQuickScrollModel is the
 # quick-scroll model of TMenuView lists: the TMenuView vtable +0x1d4 method allocates 0x38 bytes,
 # runs QuickScrollModel_Construct, sets MenuViewQuickScrollModel_vtable and stores TMenuView +0x1e0
