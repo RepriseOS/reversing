@@ -739,6 +739,10 @@ PowerState_RequestedSleep = 0xc
 PMU_I2CWriteAddress = 0xe6
 PMU_BacklightEnableRegister = 0x29
 PMU_BacklightEnabled = 1
+# HoldSwitch_ReadHardwareBit reads this register and returns the HoldUnlocked bit, which is set
+# while the hold switch is off. Rockbox's pmu-target.h names the register GPIOSTAT.
+PMU_GpioStatusRegister = 0x87
+PMU_GpioStatus_HoldUnlocked = 0x02
 PowerGate1_I2C0 = 0x10
 # The UART clock gate UART_SetClockGate switches.
 PowerGate1_UART = 0x200
@@ -757,6 +761,8 @@ I2C_ControlAck = 0x80
 I2C_ControlInterrupts = 0x3f00
 I2C_ControlContinue = 0x10
 I2C_StatusMasterTransmit = 0xc0
+# I2C0_Read writes it with I2C_StatusStart (0xb0).
+I2C_StatusMasterReceive = 0x80
 I2C_StatusStart = 0x30
 I2C_StatusBusy = 0x20
 I2C_StatusNack = 1

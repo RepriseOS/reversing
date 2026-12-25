@@ -138,6 +138,11 @@ WheelController_Acknowledge = 7
 # WheelController_control bit. The setup 0x0806dc3c sets it last. 0x083644dc clears it, waits
 # through 0x22001f38(1) and sets it again before each transmit. Meaning unverified.
 WheelController_Enable = 0x200000
+# The configuration of pins 2 (0x72) and 4 (0x74) in GPIO_PCON14, 4 bits per pin. The setup
+# 0x0806dc3c sets both to function 2, and so does HardwareEvent_HandleChanges when hold goes off.
+# With hold on it makes both low outputs, pin 4 first.
+WheelPins_Mask = 0x000f0f00
+WheelPins_Active = 0x00020200
 WheelPacket_Mask = 0xbc0000ff
 WheelPacket_Value = 0x8000001a
 WheelPacket_ButtonsMask = 0x8000ffff
