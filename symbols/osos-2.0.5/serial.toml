@@ -196,15 +196,40 @@ frame_error = 0x14
 autobaud_done = 0x18
 bytes = 0x1c
 
+# One port's registers from UART_Base + port x UART_PortStride, named after the S5L8702 UART in
+# Rockbox (uc87xx.h). Apple's code uses all but uabrstat.
+[offsets.UARTRegisters]
+# Bits 0-1 the data bits less 5, bit 2 two stop bits, bits 3-5 parity, 4 odd and 5 even
+# (Rockbox). Apple's code writes 3 (8N1).
+ulcon = 0x0
+ucon = 0x4
+ufcon = 0x8
+umcon = 0xc
+utrstat = 0x10
+uerstat = 0x14
+ufstat = 0x18
+utxh = 0x20
+urxh = 0x24
+# A bit lasts 16 x (ubrdiv + 1) ticks of UART_ClockHz.
+ubrdiv = 0x28
+# The count of the last autobaud, UART_AutobaudMinCount to UART_AutobaudMaxCount when usable.
+uabrcnt = 0x2c
+# Bits 0-1: the autobaud state (Rockbox; Apple's code has no access to it).
+uabrstat = 0x30
+# Two bits per bit of a frame, for sending and receiving: 1 makes the bit one sixteenth longer, 3
+# one sixteenth shorter (Rockbox).
+ubrcontx = 0x34
+ubrconrx = 0x38
+
 [offsets.SerialTransport]
 iap_port = 0x8
 manager = 0x10
 serial_port = 0x14
 bytes = 0x18
 
-# mode: IAPManager_Create sets 1. IAPManager_HandleEvent event 1 with value 5, 6, 7 or 8 sets 3,
-# 4, 1 or 2 and keeps the old value in previous_mode. Power_EnterLightSleep posts (1, 8) and
-# (1, 5). The meaning of the values is unverified.
+# mode: an IAPManagerMode value. IAPManager_Create sets 1. IAPManager_HandleEvent event 1 with
+# value 5, 6, 7 or 8 sets 3, 4, 1 or 2. previous_mode holds the old value while the lingo handlers
+# run, then the new one. Power_EnterLightSleep posts (1, 8) and (1, 5).
 [offsets.IAPManagerState]
 mode = 0x0
 previous_mode = 0x1
@@ -229,4 +254,39 @@ UART_PortStride = 0x4000
 UART0_Interrupt = 24
 UART_AutobaudMinCount = 185
 UART_AutobaudMaxCount = 1375
+# The clock the baud rate divides, selected by UCON bit 10 (ECLK in Rockbox, which gives the
+# rate). UBRDIV 12 gives 57692 baud with it.
+UART_ClockHz = 12000000
+# The most bytes UART_WriteBytes writes to UTXH at once.
+UART_FifoBytes = 16
+# The whole UCON value UART_EnableInterrupts writes, with the mode and clock bits.
+# UART_StartAutobaud writes it with UARTControl_AutobaudStart set.
+UARTControl_Interrupts = 0x15c85
+UARTControl_AutobaudStart = 0x20000
+# UABRSTAT bits 0-1 while the UART measures a low pulse (Rockbox).
+UARTAutobaudState_Counting = 2
+# The logical port Serial_WritePort1 and Serial_StorePort1Byte accept.
+Serial_LogicalPort = 1
+# SerialContext_rx_ring's escape byte and the byte after it: a received 0xaa, or an overrun.
+SerialRing_Escape = 0xaa
+SerialRing_EscapedByte = 1
+SerialRing_EscapedOverrun = 2
+# SerialAccessory_ParseRing resets the parser when this much time passed since the last parsed byte.
+SerialAccessory_FrameGapMicroseconds = 250000
+# The limit SerialAccessory_ParseRing puts on a 16-bit payload length. SerialFrame_length keeps the
+# received value. A length of 1, or a 16-bit length of 0, takes the count of bytes left past 0, and
+# the parser then stores bytes without a limit until it is reset.
+SerialAccessory_MaxPayload = 512
+# Accessory_SetPowerMode values: the 3.3 V accessory supply off and on. 3 does the same as 2.
+AccessoryPowerMode_Off = 1
+AccessoryPowerMode_On = 2
+# IAPManagerState_mode values in which SerialAccessory_ParseRing parses frames. On a change from one
+# of them the function at 0x08184080 sends the new mode as General lingo command 0x23
+# (NotifyiPodStateChange in Rockbox) to ports whose word at +0x14 is 0x13. It leaves out Sleep for a
+# port whose halfword at +0x1c is 0x46. Power_EnterLightSleep(0), the idle sleep, sets Sleep. The
+# lingo 0x0c handler at 0x0818ade0 runs commands only in PowerOn; that name is unverified.
+# Power_EnterLightSleep sets 2 for a requested sleep. 0x081899d4 turns the accessory supply off when
+# IAPManagerState_previous_mode is 1 or 2.
+IAPManagerMode_Sleep = 3
+IAPManagerMode_PowerOn = 4
 ResistorAccessory_None = 100

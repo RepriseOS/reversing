@@ -9311,6 +9311,20 @@ extern const uint8_t tt_driver_class[];
 #define TrackLoader_first_index 0x20
 #define TrackLoader_entries 0x28
 #define TrackLoader_entry_count 0x2c
+#define UARTRegisters_ulcon 0x0
+#define UARTRegisters_ucon 0x4
+#define UARTRegisters_ufcon 0x8
+#define UARTRegisters_umcon 0xc
+#define UARTRegisters_utrstat 0x10
+#define UARTRegisters_uerstat 0x14
+#define UARTRegisters_ufstat 0x18
+#define UARTRegisters_utxh 0x20
+#define UARTRegisters_urxh 0x24
+#define UARTRegisters_ubrdiv 0x28
+#define UARTRegisters_uabrcnt 0x2c
+#define UARTRegisters_uabrstat 0x30
+#define UARTRegisters_ubrcontx 0x34
+#define UARTRegisters_ubrconrx 0x38
 #define UIKeyName_code 0x0
 #define UIKeyName_name 0x4
 #define UIKeyName_bytes 0x8
@@ -9559,6 +9573,8 @@ extern const uint8_t tt_driver_class[];
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
 
+#define AccessoryPowerMode_Off 0x1
+#define AccessoryPowerMode_On 0x2
 #define ActionSupportQuery 0xdeadbeef
 #define AlarmsProperty_Day 0x620a
 #define AlarmsProperty_Frequencies 0x6214
@@ -9953,6 +9969,8 @@ extern const uint8_t tt_driver_class[];
 #define I2C_StatusNack 0x1
 #define I2C_StatusStart 0x30
 #define I2C_TransferDone 0x2100
+#define IAPManagerMode_PowerOn 0x4
+#define IAPManagerMode_Sleep 0x3
 #define IRAM0_END 0x22020000
 #define IRAM_BASE 0x22000000
 #define IRAM_END 0x22040000
@@ -10319,6 +10337,12 @@ extern const uint8_t tt_driver_class[];
 #define SelectionBarColor_GradientEnd 0x63d3
 #define SelectionBarColor_GradientStart 0x9a4e1
 #define SelectionBarColor_TopLine 0x96c5da
+#define SerialAccessory_FrameGapMicroseconds 0x3d090
+#define SerialAccessory_MaxPayload 0x200
+#define SerialRing_Escape 0xaa
+#define SerialRing_EscapedByte 0x1
+#define SerialRing_EscapedOverrun 0x2
+#define Serial_LogicalPort 0x1
 #define Service_Alarms 0x6200
 #define Service_ContextMenu 0x8180
 #define Service_CoverFlow 0x7a00
@@ -10392,9 +10416,14 @@ extern const uint8_t tt_driver_class[];
 #define Transition_ScreenPush 0x3
 #define Transition_Standard 0x0
 #define UART0_Interrupt 0x18
+#define UARTAutobaudState_Counting 0x2
+#define UARTControl_AutobaudStart 0x20000
+#define UARTControl_Interrupts 0x15c85
 #define UART_AutobaudMaxCount 0x55f
 #define UART_AutobaudMinCount 0xb9
 #define UART_Base 0x3cc00000
+#define UART_ClockHz 0xb71b00
+#define UART_FifoBytes 0x10
 #define UART_PortStride 0x4000
 #define UIKey_AudioFastForward 0x2d
 #define UIKey_AudioMute 0x26
