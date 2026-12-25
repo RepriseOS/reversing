@@ -29,6 +29,8 @@ python tools/ghidra.py export                                      # writes ghid
 
 Run `refresh` before `push` so edits made in Ghidra are kept. Close the project in Ghidra before running either.
 
+The PE and TE headers of the NOR modules name machine 0x14c (x86). The code is ARM and Thumb. `import` sets the language itself; choose `ARM:LE:32:v5t` when you open a module by hand.
+
 ## Exported analysis
 
 Per program, `ghidra/analysis/2.0.5/<program>/` holds:

@@ -10059,6 +10059,7 @@ extern const uint8_t tt_driver_class[];
 #define I2C_ControlContinue 0x10
 #define I2C_ControlInterrupts 0x3f00
 #define I2C_StatusBusy 0x20
+#define I2C_StatusMasterReceive 0x80
 #define I2C_StatusMasterTransmit 0xc0
 #define I2C_StatusNack 0x1
 #define I2C_StatusStart 0x30
@@ -10308,6 +10309,8 @@ extern const uint8_t tt_driver_class[];
 #define OptionBarView_MaxSegments 0x3
 #define PMU_BacklightEnableRegister 0x29
 #define PMU_BacklightEnabled 0x1
+#define PMU_GpioStatusRegister 0x87
+#define PMU_GpioStatus_HoldUnlocked 0x2
 #define PMU_HcldoIndex 0x6
 #define PMU_I2CWriteAddress 0xe6
 #define PlayCounts_Magic 0x7064686d
@@ -10648,6 +10651,8 @@ extern const uint8_t tt_driver_class[];
 #define WheelPacket_ButtonsValue 0x8000023a
 #define WheelPacket_Mask 0xbc0000ff
 #define WheelPacket_Value 0x8000001a
+#define WheelPins_Active 0x20200
+#define WheelPins_Mask 0xf0f00
 #define WheelPositions 0x60
 #define WheelTouch_Down 0x40000000
 #define WheelTouch_PositionMask 0xff
