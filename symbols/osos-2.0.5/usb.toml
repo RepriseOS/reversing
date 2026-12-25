@@ -34,6 +34,10 @@ USB_SelectConfigurationOrder = { at = 0x0828b668, c = "int USB_SelectConfigurati
 # exists. The name is stored with each byte shifted left by one. Runs while
 # DebugOptions_enable_options is set.
 DebugOptions_ReadUsbSwapConfigs = { at = 0x081c9a0c, c = "void DebugOptions_ReadUsbSwapConfigs(void)" }
+# Stores in DebugOptions_power_prints whether the file iPod_Control\Device\_powerprints exists.
+# Name coding as for DebugOptions_ReadUsbSwapConfigs. It runs with DebugOptions_enable_options clear
+# too.
+DebugOptions_ReadPowerPrints = { at = 0x081c9048, c = "void DebugOptions_ReadPowerPrints(void)" }
 USBDeviceTask_Run = { at = 0x0813e598 }
 USB_IsAccessoryMode = { at = 0x0813e560, c = "int USB_IsAccessoryMode(void)" }
 SCSI_AcquireMedium = { at = 0x080ed98c, c = "void SCSI_AcquireMedium(void *out_result, void *context, int set_sense)" }
@@ -443,6 +447,9 @@ control_write_method = 0x2c
 [offsets.DebugOptions]
 enable_options = 0x1
 usb_swap_configs = 0x1c
+# While it is set CpuSpeed_RunGovernor shows clock and battery figures with
+# WindowManager_PrintDebugText every 60,000 ms and appends them to iPodPowerProfile.txt.
+power_prints = 0x35
 
 [constants]
 USB_Interrupt = 19

@@ -40,6 +40,11 @@ Memory_ZeroAligned_thunk = { at = 0x0802cee0, c = "void *Memory_ZeroAligned_thun
 # Writes first-level section entries for virtual_first..virtual_last (1 MiB steps) into
 # MMU_TRANSLATION_TABLE, mapping to physical upwards, with flags as the low bits.
 MMU_MapSections = { at = 0x0805c24c, c = "void MMU_MapSections(uint32_t virtual_first, uint32_t virtual_last, uint32_t physical, uint32_t flags)" }
+# Writes back the D-cache line at address (mcr p15, 0, r0, c7, c10, 1). The line stays valid.
+DataCache_CleanLine = { at = 0x0802cdf0, c = "void DataCache_CleanLine(void *address)" }
+# DataCache_CleanLine every 32 bytes from address for bytes, without a write buffer drain. An
+# address inside a line can leave the last line of the range uncleaned.
+DataCache_CleanRange = { at = 0x08039d70, c = "void DataCache_CleanRange(const void *address, uint32_t bytes)" }
 MMU_InvalidateTlb = { at = 0x0802cddc, c = "int MMU_InvalidateTlb(void)" }
 # Clears MMU_TRANSLATION_TABLE and maps: 0 and 0x22000000 to IRAM, the DRAM from the boot sysinfo
 # at its own address with flags 0xc1e and at | 0x80000000 with 0xc12, and 0x38000000..0x3fffffff

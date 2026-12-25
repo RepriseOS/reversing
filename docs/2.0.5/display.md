@@ -24,6 +24,16 @@ A window with a back bitmap (`Window_CreateBackBitmap`) has two surfaces. `Windo
 
 The LCD root window and the windows of TV-out views get a back bitmap. A window for a view on its own LCD layer does not, so it draws into the surface on display. TODO: measure the panel's refresh rate and transfer time.
 
+`Window_Redraw` draws the views into `Window_draw_bitmap`. `Window_Present` copies child windows into it. Other code writes a window's bitmap directly:
+
+- `WindowManager_DrawDebugText` draws a line of text into `ScreenBitmap`, the LCD root window's `Window_bitmap`. The line appears when `iPod_Control/Device` holds the file `_powerprints`.
+- The closed caption view fills its caption rects with transparent black when an erase code arrives. It then invalidates its bounds.
+- `UI_TransitionToLayout` copies compositor layer 0 into the transition window.
+- The end of some `UI_SlideLayerFromPane` slides clears the right part of the LCD root window.
+- `Window_CreateBitmap`, `UI_MoveViewToLayer`, Cover Flow and one other view (0x081d1838) fill the bitmap of a window while they create it.
+
+The OpenGL ES window surface draws into its own two buffers on display layer 1.
+
 ## Video window
 
 The video window shows a planar YUV picture through a scaler, programmed by `DisplayPipe_ConfigureWindow` (window 5) and `DisplayPipe_SetWindowSource`:

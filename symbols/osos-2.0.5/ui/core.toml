@@ -263,9 +263,8 @@ Compositor_BeginFrame = { at = 0x0826df0c }
 # damage in *out_rect, or 0 when no window has damage.
 Compositor_TakeDirtyWindow = { at = 0x0826df20, c = "int Compositor_TakeDirtyWindow(void *compositor, void **out_window, int32_t *out_rect)" }
 # With present nonzero, runs Window_Present on each layer window with its Window_draw_bitmap. It
-# then calls FUN_0813e224, which draws a text strip over rows 226 to 240 while the string at
-# DAT_0813e31c is not empty (purpose unverified). Then it decrements the nesting count. At 0 it
-# calls each listed entry's +0xc callback with 0.
+# then calls WindowManager_DrawDebugText and decrements the nesting count. At 0 it calls each listed
+# entry's +0xc callback with 0.
 Compositor_PresentLayers = { at = 0x0826e0c0, c = "void Compositor_PresentLayers(void *compositor, int present)" }
 UI_EmitControllerEvent = { at = 0x0812a150, c = "int UI_EmitControllerEvent(void *controller, void *event_name)" }
 ResourceScreen_ShowLayout = { at = 0x08398a94 }
