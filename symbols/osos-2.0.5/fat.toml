@@ -121,6 +121,14 @@ Fat_Lseek = { at = 0x082dccc0 }
 # The FatDescriptor of descriptor (0 to 64), or 0 for a free slot or when flags shares no bit with
 # FatDescriptor_access; flags 0 accepts any open slot.
 Fat_GetDescriptor = { at = 0x082d7850, c = "void *Fat_GetDescriptor(int descriptor, uint32_t flags)" }
+# Allocates clusters to grow an open file by bytes and returns the number of bytes grown as a
+# 64-bit value, or -1. Walks the chain from the descriptor's current cluster with Fat_GetFatEntry
+# and appends free clusters. The walk runs past FatDrive_cluster_count. Mode 4 links the cluster in
+# r2. Fat_SetFileSize reaches it with mode 1, and the FatVolume set-size method with mode 4.
+Fat_GrowFile = { at = 0x082dc88c, c = "int64_t Fat_GrowFile(void *descriptor, uint32_t bytes, uint32_t cluster, uint32_t mode)" }
+# Sets an open file's size: Fat_Lseek to the target, then Fat_GrowFile when it is past the end.
+# The FatVolume write and truncate methods call it.
+Fat_SetFileSize = { at = 0x082dc654 }
 # Sets up the static pools once: Fat_SectorBufferCount sector buffers, 0x88 iterators, 0x88 nodes
 # and 64 descriptors, and zeroes Fat_sector_clock. FatVolume_Construct and the directory close
 # path (Fat_CloseSearch) call it.
@@ -246,6 +254,8 @@ Fat_task_contexts = { at = 0x08ae3ce4, c = "uint8_t Fat_task_contexts[8][0x38]" 
 Fat_LongNameContinue_call = { at = 0x082daf94, kind = "call", in = "Fat_ReadLongName+0xac", to = "Fat_LongNameContinue" }
 # The write the core patches to keep the FAT32 free-space counts in sync.
 Fat_WriteFsInfo_WriteSectors_call = { at = 0x082d7fd8, kind = "call", in = "Fat_WriteFsInfo+0xb4", to = "Fat_WriteSectors" }
+# The read the core patches to stop the grow loop at FatDrive_cluster_count.
+Fat_GrowFile_GetFatEntry_call = { at = 0x082dc9ec, kind = "call", in = "Fat_GrowFile+0x160", to = "Fat_GetFatEntry" }
 Fat_ResolveDirectory_LookupChild_call = { at = 0x082d80dc, kind = "call", in = "Fat_ResolveDirectory+0xd0", to = "Fat_LookupChild" }
 Fat_UnmountDrive_InvalidateDriveBuffers_call = { at = 0x082d71c0, kind = "call", in = "Fat_UnmountDrive+0x50", to = "Fat_InvalidateDriveBuffers" }
 Fat_ResolveDirectory_entry = { at = 0x082d800c, kind = "entry" }
@@ -354,7 +364,8 @@ bytes = 0x248
 bytes_per_cluster = 0x64
 # 8 for FAT32 (Fat_WriteFsInfo, Fat_GetFreeBytes).
 fat_type = 0x6c
-# Two more than the data cluster count (Fat_GetSpace).
+# The highest valid cluster number, one more than the data cluster count. The mount stores
+# (sector count - data start) / sectors per cluster + 1.
 cluster_count = 0x7c
 sectors_per_cluster = 0x1cc
 # Where the next cluster search resumes, written to the FAT32 FS Information sector (Fat_WriteFsInfo).
