@@ -2069,6 +2069,7 @@ uint32_t SbitFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
 int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
+int ScalableFont_Init(void *font, void *entry);
 int ScalableFont_RenderGlyph(void *font, uint32_t unused, uint32_t index, uint8_t *dest, uint32_t stride);
 void Scheduler_YieldOrDelay(uint32_t delay);
 void *ScreenController_Construct(void *controller, const char *name);
@@ -7530,6 +7531,9 @@ extern const uint8_t tt_driver_class[];
 #define FT_Face_style_flags 0xc
 #define FT_Face_num_glyphs 0x10
 #define FT_Face_family_name 0x14
+#define FT_Face_units_per_EM 0x44
+#define FT_Face_ascender 0x46
+#define FT_Face_descender 0x48
 #define FT_Face_height 0x4a
 #define FT_Face_max_advance_height 0x4e
 #define FT_Face_glyph 0x54
@@ -9995,6 +9999,7 @@ extern const uint8_t tt_driver_class[];
 #define HardwareSource_DiskModeRequest 0x8
 #define HardwareSource_HoldChanged 0x6
 #define HeapBuffer_Magic 0x4d656d48
+#define HeapTag_GlyphCache 0x2d
 #define Hfs_PlusSignature 0x482b
 #define HibernateHeader_Magic 0x68696265
 #define I2C_ByteDone 0x100
