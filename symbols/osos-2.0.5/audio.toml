@@ -351,6 +351,8 @@ effects = 0x8
 
 # Volume_Get's object. Levels run from 0 to Volume_ceiling_method.
 [offsets.Volume]
+# A ListenerList inside Volume.
+listeners = 0x14
 # uint8, set by mute_method; cleared by unmute_method and by every Volume_Apply.
 muted = 0x51
 apply_method = 0x54

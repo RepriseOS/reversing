@@ -184,6 +184,9 @@ UI_FinishTransition = { at = 0x081798ec, c = "void UI_FinishTransition(void *man
 # Takes a finished animation id off the pending list. When the list empties, it posts
 # Notification_LayoutChanged with LayoutManager_transition_serial to the layout manager.
 UI_RemovePendingAnimation = { at = 0x081743a0, c = "void UI_RemovePendingAnimation(void *manager, uint32_t animation_id)" }
+# The scheduler AnimationScheduler_ReapFinished walks, created on first use. It holds the running
+# view and layer animations.
+AnimationScheduler_Get = { at = 0x0816384c, c = "void *AnimationScheduler_Get(void)" }
 # Runs from UI_RunMessageLoop. Each finished animation ends through its vtable +0x10, then
 # UI_RemovePendingAnimation.
 AnimationScheduler_ReapFinished = { at = 0x08163944, c = "void AnimationScheduler_ReapFinished(void *scheduler)" }
@@ -345,6 +348,38 @@ UI_ResolveTemplateView = { at = 0x0817481c, c = "void *UI_ResolveTemplateView(vo
 UI_ProcessMessage = { at = 0x081215d8, c = "int UI_ProcessMessage(int wait, uint8_t *out_quit)" }
 # The UI task's loop after start-up, entered from UITask_Main.
 UI_RunMessageLoop = { at = 0x08288a94, c = "void UI_RunMessageLoop(void)" }
+# Stores now_ms in AnimationManager_now_ms, then calls AnimationNode_update_method(node, now_ms) on
+# every node, from list 0 to list 11. UI_RunMessageLoop calls it once per tick while Lcd_powered_off
+# is 0.
+AnimationManager_Update = { at = 0x0826a338, c = "void AnimationManager_Update(void *manager, uint32_t now_ms)" }
+# AnimationManager_Instance, created on first use.
+AnimationManager_Get = { at = 0x0826a398, c = "void *AnimationManager_Get(void)" }
+# Puts node at the head of list AnimationNode_depth - 1. Does nothing for a linked node
+# or depth 0.
+AnimationManager_Link = { at = 0x0826a290, c = "void AnimationManager_Link(void *manager, void *node)" }
+AnimationManager_Unlink = { at = 0x0826a2d8, c = "void AnimationManager_Unlink(void *manager, void *node)" }
+# Counts observer's subscriptions to subject and adds it to the delivery list on the first one.
+Observer_AddSubscription = { at = 0x08119e10, c = "void Observer_AddSubscription(void *subject, void *observer)" }
+# Takes one subscription away. Delivery ends at zero or with remove_all nonzero.
+Observer_RemoveSubscription = { at = 0x0811a0d8, c = "void Observer_RemoveSubscription(void *subject, void *observer, int remove_all)" }
+# Runs event through each observer of subject that belongs to the calling context (vtable +0x30).
+# With other_contexts nonzero it also sends one message to each other context that has an observer.
+# no_wait 0 blocks until each receiver has run the handler. With no_wait nonzero the receiver
+# deletes event, and Observer_Notify deletes it when subject has no observers. wait_for_node is as
+# in EventRecipient_PostEvent.
+Observer_Notify = { at = 0x0811a310, c = "int Observer_Notify(void *subject, void *event, int other_contexts, int no_wait, uint32_t wait_for_node)" }
+# Observer_Notify for all contexts with no_wait 0, then deletes event.
+Observer_NotifyAndDelete = { at = 0x08119f7c, c = "int Observer_NotifyAndDelete(void *subject, void *event, uint32_t wait_for_node)" }
+# The ListenerList methods, reached through a list's own vtable. A listener is an object pointer.
+# Every method holds ListenerList_lock for its whole run. The notify methods call the listeners on
+# the caller's task with the lock held. Add always returns 1.
+ListenerList_Add = { at = 0x0824e6b8, c = "int ListenerList_Add(void *list, void *listener)" }
+# 1 when listener was in the list.
+ListenerList_Remove = { at = 0x0824e708, c = "int ListenerList_Remove(void *list, void *listener)" }
+# Calls each listener's vtable +0x0. The argument meanings are unverified.
+ListenerList_NotifySlot0 = { at = 0x0824e788 }
+# Calls each listener's vtable +0x4. Volume_Apply calls it when notify is nonzero.
+ListenerList_NotifySlot4 = { at = 0x0824e810 }
 # Calls the composite method (vtable +0x78) of the LCD root at 0x089d83ac +4 (RootView_Composite)
 # and of the TV-out root at UI_GetSelectionModel() +0x2c. UI_RunMessageLoop calls it once per
 # 33 ms tick (UI_CompositeRoots_call). The call is skipped, with the animation clock and both
@@ -564,6 +599,8 @@ ScreenLockService_LoadLockFile = { at = 0x082764d8, c = "void ScreenLockService_
 VolumeLimitLockScreen_HandleSelect = { at = 0x082049d8 }
 
 [data]
+# AnimationManager_Get and 0x08252724 create it.
+AnimationManager_Instance = { at = 0x089d4e38, c = "void *AnimationManager_Instance" }
 # {kind, handler, argument} triples ending in kind 0: key kinds, EventMessage_Timer to
 # UI_HandleTimerMessage, EventMessage_SendEvent to UI_HandleSendEventMessage, EventMessage_Wheel
 # to 0x08105ad4.
@@ -640,6 +677,10 @@ UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_Trans
 # controller dispatching the event.
 NavigatorAction_PopToScreen_call = { at = 0x08129bc4, kind = "call", in = "Controller_ExecuteNavigatorAction+0x22c", to = "Navigator_PopToScreen" }
 UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0x24" }
+# r0 is the loop's own EventTimer on its stack, r1 the tick period: 33 ms.
+UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_RunMessageLoop+0x38", to = "Timer_SetPeriod" }
+# Arms the next tick, before the frame work of the current one. r0 is the timer.
+UI_RunMessageLoop_StartTimer_call = { at = 0x08288bd4, kind = "call", in = "UI_RunMessageLoop+0x140", to = "Timer_Start" }
 UI_ProcessMessage_call = { at = 0x08288b98, kind = "call", in = "UI_RunMessageLoop+0x104", to = "UI_ProcessMessage" }
 # RootView_vtable + 0x78.
 RootView_Composite_slot = { at = 0x0898aa14, kind = "slot" }
@@ -812,6 +853,30 @@ relock = 0xb8
 label = 0x0
 minutes = 0x4
 bytes = 0x8
+
+[offsets.ListenerList]
+add_method = 0x0
+remove_method = 0x4
+notify_slot0_method = 0x10
+notify_slot4_method = 0x14
+lock = 0x20
+
+[offsets.AnimationManager]
+# Twelve list heads, one per AnimationNode_depth.
+lists = 0x0
+now_ms = 0x30
+bytes = 0x34
+
+[offsets.AnimationNode]
+update_method = 0x8
+value = 0x4
+# 1 to 12. A node that reads other nodes is deeper than all of them, so it updates
+# after them. AnimationTimer_Start (0x0815609c) sets 1.
+depth = 0x8
+previous = 0xc
+next = 0x10
+# Bit 0: linked.
+flags = 0x14
 
 [offsets.EventTimer]
 next = 0x0
