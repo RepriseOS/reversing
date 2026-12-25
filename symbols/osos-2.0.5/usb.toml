@@ -38,7 +38,8 @@ USBDeviceTask_Run = { at = 0x0813e598 }
 USB_IsAccessoryMode = { at = 0x0813e560, c = "int USB_IsAccessoryMode(void)" }
 SCSI_AcquireMedium = { at = 0x080ed98c, c = "void SCSI_AcquireMedium(void *out_result, void *context, int set_sense)" }
 # Asks the storage arbiter for the data volume (ScsiDiskClient_Request) and returns without waiting.
-# USBMSC_Run calls it once when a host selects the disk configuration, before the first SCSI command.
+# USBMSC_Run calls it when a host selects the disk configuration, before the first SCSI command. A
+# selection within a second of the last one ending keeps the earlier request and skips this call.
 SCSI_RequestMedium = { at = 0x080f30e8, c = "void SCSI_RequestMedium(void *context)" }
 # The body of the mass storage task. Waits for the interface's activation, requests the volume, then
 # reads command wrappers until the interface has been inactive for a second, and releases the volume.
