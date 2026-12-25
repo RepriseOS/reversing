@@ -465,6 +465,7 @@ int FT_Done_Face(void *face);
 int FT_Done_Size(void *size);
 unsigned FT_Get_Char_Index(void *face, unsigned long charcode);
 void *FT_Get_Module(void *library, const char *name);
+unsigned long FT_Get_Next_Char(void *face, unsigned long charcode, unsigned *agindex);
 int FT_Init_FreeType(void **alibrary);
 int FT_Load_Glyph(void *face, unsigned glyph_index, int load_flags);
 long FT_MulDiv(long a, long b, long c);
@@ -477,7 +478,9 @@ void FT_Outline_Get_CBox(const void *outline, long *cbox);
 void FT_Outline_Translate(const void *outline, long dx, long dy);
 int FT_Render_Glyph(void *slot, int render_mode);
 int FT_Set_Char_Size(void *face, long width, long height, unsigned hres, unsigned vres);
+int FT_Stream_ExtractFrame(void *stream, unsigned long count, unsigned char **pbytes);
 int FT_Stream_Open(void *stream, const char *path);
+void FT_Stream_ReleaseFrame(void *stream, unsigned char **pbytes);
 int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes);
 int FairPlay_ReleaseContextAdapter(void *context);
 int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context);
@@ -2288,6 +2291,7 @@ void System_PrepareDiskMode(void *system);
 void System_QueueTone(uint32_t tone_value, uint32_t duration);
 void System_ReleaseVolumesForDiskMode(void);
 void System_SaveAll(void *browser);
+int TT_Load_Glyph(void *size, void *glyph, unsigned glyph_index, int load_flags);
 int TVEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
 void TaskMessage_PostBegin(uint32_t client, uint32_t flag);
 void TaskMessage_PostBeginFlagged(uint32_t client);
@@ -2585,6 +2589,8 @@ uint32_t eglTerminate(void *display);
 uint32_t eglWaitGL(void);
 uint32_t eglWaitNative(int32_t engine);
 int ft_input_stream_new(void *library, const void *args, void **astream);
+void ft_mem_free(void *memory, const void *block);
+void *ft_mem_qalloc(void *memory, long size, int *p_error);
 int ft_smooth_init(void *renderer);
 int ft_smooth_render(void *renderer, void *slot, int mode, const long *origin);
 int ft_smooth_render_generic(void *renderer, void *slot, int mode, const long *origin, int required_mode, int hmul, int vmul);
@@ -2733,6 +2739,15 @@ void glViewport(int32_t x, int32_t y, int32_t width, int32_t height);
 int gray_raster_new(void *memory, void **araster);
 int gray_raster_render(void *raster, const void *params);
 void gray_raster_reset(void *raster, char *pool, long size);
+void tt_face_done(void *face);
+int tt_face_init(void *stream, void *face, int face_index, int num_params, void *params);
+int tt_face_load_cmap(void *face, void *stream);
+int tt_face_load_hdmx(void *face, void *stream);
+int tt_face_load_hmtx(void *face, void *stream, int vertical);
+int tt_face_load_kern(void *face, void *stream);
+int tt_face_load_loca(void *face, void *stream);
+void *tt_face_lookup_table(void *face, unsigned long tag);
+int tt_size_init(void *size);
 
 extern void *const AIFFParser_vtable[];
 extern void *const ATA_DriverTable[13];
@@ -3554,6 +3569,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FT_Done_Size 0x08041548
 #define ADDR_FT_Get_Char_Index 0x080415ec
 #define ADDR_FT_Get_Module 0x0804161c
+#define ADDR_FT_Get_Next_Char 0x08041694
 #define ADDR_FT_Init_FreeType 0x08041b30
 #define ADDR_FT_Load_Glyph 0x08041cc8
 #define ADDR_FT_MulDiv 0x080422c4
@@ -3566,7 +3582,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FT_Outline_Translate 0x08043228
 #define ADDR_FT_Render_Glyph 0x08043764
 #define ADDR_FT_Set_Char_Size 0x08043d1c
+#define ADDR_FT_Stream_ExtractFrame 0x08044118
 #define ADDR_FT_Stream_Open 0x08044454
+#define ADDR_FT_Stream_ReleaseFrame 0x08044dd4
 #define ADDR_FairPlay_DecryptBuffer 0x080632a4
 #define ADDR_FairPlay_ReleaseContextAdapter 0x0804bbbc
 #define ADDR_FairPlay_VerifyGameFileAndCreateContext 0x082cdef4
@@ -5632,6 +5650,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_System_QueueTone 0x0807c718
 #define ADDR_System_ReleaseVolumesForDiskMode 0x08059658
 #define ADDR_System_SaveAll 0x080638d8
+#define ADDR_TT_Load_Glyph 0x08076658
 #define ADDR_TVEpisodes_DispatchAction 0x0822ad5c
 #define ADDR_TaskMessage_PostBegin 0x0803d124
 #define ADDR_TaskMessage_PostBeginFlagged 0x0803d188
@@ -5982,6 +6001,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_eglWaitGL 0x082c1bb0
 #define ADDR_eglWaitNative 0x082c1bb8
 #define ADDR_ft_input_stream_new 0x0804436c
+#define ADDR_ft_mem_free 0x082c651c
+#define ADDR_ft_mem_qalloc 0x082c652c
 #define ADDR_ft_smooth_init 0x0807dc40
 #define ADDR_ft_smooth_render 0x0808fbc4
 #define ADDR_ft_smooth_render_generic 0x080c9530
@@ -6130,6 +6151,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_gray_raster_new 0x08085cf8
 #define ADDR_gray_raster_render 0x0809de88
 #define ADDR_gray_raster_reset 0x08097528
+#define ADDR_tt_face_done 0x08072bcc
+#define ADDR_tt_face_init 0x08072c7c
+#define ADDR_tt_face_load_cmap 0x080997b8
+#define ADDR_tt_face_load_hdmx 0x08099b4c
+#define ADDR_tt_face_load_hmtx 0x08099df0
+#define ADDR_tt_face_load_kern 0x08099e70
+#define ADDR_tt_face_load_loca 0x0809a074
+#define ADDR_tt_face_lookup_table 0x080b09a8
+#define ADDR_tt_size_init 0x08072df0
 #define ADDR_AIFFParser_vtable 0x08987cb8
 #define ADDR_ATA_DriverTable 0x089d313c
 #define ADDR_ATA_Identify 0x08ae087c
@@ -7540,6 +7570,7 @@ extern const uint8_t tt_driver_class[];
 #define FT_Face_size 0x58
 #define FT_Face_charmap 0x5c
 #define FT_Face_driver 0x60
+#define FT_Face_memory 0x64
 #define FT_Face_stream 0x68
 #define FT_GlyphSlot_advance_x 0x40
 #define FT_GlyphSlot_format 0x48
@@ -9255,6 +9286,27 @@ extern const uint8_t tt_driver_class[];
 #define SysInfo_writer 0xc
 #define SysInfo_xml_length 0x18
 #define SysInfo_codecs_enabled 0x3e0
+#define TT_Face_num_tables 0x98
+#define TT_Face_dir_tables 0x9c
+#define TT_Face_cmap_table 0x1f0
+#define TT_Face_cmap_size 0x1f4
+#define TT_Face_horz_metrics 0x2a4
+#define TT_Face_horz_metrics_size 0x2a8
+#define TT_Face_vert_metrics 0x2ac
+#define TT_Face_vert_metrics_size 0x2b0
+#define TT_Face_num_locations 0x2b4
+#define TT_Face_glyph_locations 0x2b8
+#define TT_Face_hdmx_table 0x2bc
+#define TT_Face_hdmx_table_size 0x2c0
+#define TT_Face_hdmx_record_count 0x2c4
+#define TT_Face_hdmx_record_size 0x2c8
+#define TT_Face_hdmx_record_sizes 0x2cc
+#define TT_Face_kern_table 0x2dc
+#define TT_Face_kern_table_size 0x2e0
+#define TT_Face_num_kern_tables 0x2e4
+#define TT_Face_kern_avail_bits 0x2e8
+#define TT_Face_kern_order_bits 0x2ec
+#define TT_Face_bytes 0x308
 #define TVEpisodesScreenController_screen_definition 0xd0
 #define TVEpisodesScreenController_layout 0x100
 #define TemplateOwner_context 0x38
