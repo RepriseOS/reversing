@@ -42,6 +42,25 @@ AudioOutputDevice_SetFormat = { at = 0x081ea644, c = "int AudioOutputDevice_SetF
 # AudioMixer_SetOutputRate_thunk.
 AudioMixer_SetOutputRate = { at = 0x220076f8, c = "void AudioMixer_SetOutputRate(void *mixer, uint32_t *rate)" }
 AudioMixer_SetOutputRate_thunk = { at = 0x0802d210, c = "void AudioMixer_SetOutputRate_thunk(void *mixer, uint32_t *rate)" }
+# 3 when the byte at 0x089d8381 is nonzero, else 0. 0x0818cfe0 sets the byte to 1 for route 3 and
+# to 0 for any other route. AudioOutputDevice_Get returns the digital audio device while it is
+# nonzero and the headphone device otherwise.
+Audio_GetOutputRoute = { at = 0x0818cfc8, c = "uint32_t Audio_GetOutputRoute(void)" }
+# IRAM. Returns at once when Audio_GetOutputRoute equals route. Otherwise it stops the device
+# AudioOutputDevice_Get returns (AudioOutputDevice_stop_method). It clears that device's capture
+# and fill callbacks. It does not start that device again. It stores the route through 0x0818cfe0.
+# On the new device it sets the capture callback 0x22007800 and the fill callback
+# Audio_FillOutputBuffer. It calls the device's vtable +0x34 with a copy of
+# AudioEffectsContext_source_rate, source_bits and source_channels of the effects context
+# 0x22007b90 returns for the mixer. When the rate that call leaves differs from
+# AudioMixer_output_rate, it stores the rate and restarts the output queue at its played time
+# (0x220073d0). It then starts the device (AudioOutputDevice_start_method). After a rate change it
+# passes the three format words at AudioMixer_output_rate to the 8 mixer voices and the effects.
+# It then stops the device, sets the rate and the ring size and starts it as
+# AudioMixer_SetOutputRate does. Its only caller is 0x081a6528 through
+# AudioMixer_SetOutputRoute_thunk. 0x081f7b78 calls 0x081a6528 with route 0 or 3.
+AudioMixer_SetOutputRoute = { at = 0x22007554, c = "void AudioMixer_SetOutputRoute(void *mixer, uint32_t route)" }
+AudioMixer_SetOutputRoute_thunk = { at = 0x0802d240, c = "void AudioMixer_SetOutputRoute_thunk(void *mixer, uint32_t route)" }
 
 # IRAM. The register base of I2S block: 1 0x3cd00000, 2 0x3d400000, any other 0x3ca00000.
 I2S_GetBase = { at = 0x22004cc4, c = "uint32_t I2S_GetBase(uint32_t block)" }
@@ -134,6 +153,12 @@ MeCCAIOTask_Entry = { at = 0x0806b958 }
 # channel, so the loop runs once per 0x400 frames played (23.2 ms at 44100 Hz). In capture mode it
 # alternates the capture buffers on the receive device and calls the capture callback.
 MeCCAIOTask_Run = { at = 0x081ea8a4 }
+
+[sites]
+# The address AudioMixer_SetOutputRate_thunk jumps to.
+AudioMixer_SetOutputRate_literal = { at = 0x0802d214, kind = "literal" }
+# The address AudioMixer_SetOutputRoute_thunk jumps to.
+AudioMixer_SetOutputRoute_literal = { at = 0x0802d244, kind = "literal" }
 
 [data]
 # Event per DMA channel: 8 words for controller 1, then 8 for controller 2.

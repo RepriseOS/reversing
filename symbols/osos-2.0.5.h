@@ -190,6 +190,8 @@ void AudioMixer_ScaleStereoQ15(void *mixer, int16_t *pcm, uint32_t left_q15, uin
 void AudioMixer_SetOutputLevel(void *mixer, uint32_t level, uint32_t channel);
 void AudioMixer_SetOutputRate(void *mixer, uint32_t *rate);
 void AudioMixer_SetOutputRate_thunk(void *mixer, uint32_t *rate);
+void AudioMixer_SetOutputRoute(void *mixer, uint32_t route);
+void AudioMixer_SetOutputRoute_thunk(void *mixer, uint32_t route);
 void AudioMixer_SetSoundCheckGain(void *mixer, int16_t gain_db);
 int AudioMixer_SetVoiceFormat(void *voice, uint32_t sample_rate, uint32_t bits_per_sample, uint32_t channels);
 void *AudioOutputDevice_Construct(void *device);
@@ -216,6 +218,7 @@ int Audio_AcquirePCMWriteBuffer(void *manager, uint32_t queue, int16_t **out_pcm
 int Audio_AssignDecodedStream(uint32_t unused, const uint8_t *format, struct AudioEffectsContext **out_context);
 void Audio_CommitPCMWriteBuffer(void *manager, uint32_t queue, uint32_t unused, int16_t *pcm, uint32_t frames, uint32_t unused2, uint32_t start_ms, uint32_t flags, uint32_t stream_id);
 void Audio_GetOutputFrames(struct AudioEffectsContext *context, uint32_t *frames);
+uint32_t Audio_GetOutputRoute(void);
 void *Audio_GetPCMBufferManager(void);
 void Audio_OutputDecodedBlock(void *effects_slot);
 void Audio_ReleasePCMReadBuffer(void *manager, uint32_t queue, int notify);
@@ -360,6 +363,7 @@ void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
 void DebugOptions_ReadUsbSwapConfigs(void);
+uint32_t DigitalAudio_ChooseRate(void *digital_audio, uint32_t rate);
 void DirectoryIterator_Destroy(struct DirectoryIterator *iterator);
 struct DirectoryIterator *DirectoryIterator_Init(struct DirectoryIterator *iterator, const char *path, uint8_t recursive, uint32_t volume);
 int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath *path, uint8_t *is_directory);
@@ -1117,6 +1121,7 @@ void *IAPArtwork_GetLibrary(void);
 int IAPArtwork_SendFormats(void *lingo, void *packet);
 int IAPArtwork_SendTrackArtworkData(void *lingo, void *packet, uint64_t track_dbid, uint32_t format_id, uint32_t time_ms);
 int IAPArtwork_SendTrackArtworkTimes(void *lingo, void *packet, uint64_t track_dbid, uint32_t format_id, uint32_t start, uint32_t count);
+uint32_t IAPDigitalAudio_ChooseRate(uint32_t rate);
 int IAPDigitalAudio_HandleCommand(void *lingo, uint32_t *packet);
 uint32_t IAPDigitalAudio_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 int IAPDigitalAudio_IsRateSupported(uint32_t rate);
@@ -3221,6 +3226,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioMixer_SetOutputLevel 0x220077cc
 #define ADDR_AudioMixer_SetOutputRate 0x220076f8
 #define ADDR_AudioMixer_SetOutputRate_thunk 0x0802d210
+#define ADDR_AudioMixer_SetOutputRoute 0x22007554
+#define ADDR_AudioMixer_SetOutputRoute_thunk 0x0802d240
 #define ADDR_AudioMixer_SetSoundCheckGain 0x22007c78
 #define ADDR_AudioMixer_SetVoiceFormat 0x08118720
 #define ADDR_AudioOutputDevice_Construct 0x081eaaa4
@@ -3252,6 +3259,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Audio_CommitPCMWriteBuffer 0x08202564
 #define ADDR_Audio_FillOutputBuffer 0x22007840
 #define ADDR_Audio_GetOutputFrames 0x0818cb68
+#define ADDR_Audio_GetOutputRoute 0x0818cfc8
 #define ADDR_Audio_GetPCMBufferManager 0x08202454
 #define ADDR_Audio_InitEffectsChain 0x0818ced8
 #define ADDR_Audio_OutputDecodedBlock 0x0815d064
@@ -3417,6 +3425,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
 #define ADDR_DebugOptions_ReadUsbSwapConfigs 0x081c9a0c
 #define ADDR_DemoMode_PlayDemoSong 0x080f3d48
+#define ADDR_DigitalAudio_ChooseRate 0x0824fd18
 #define ADDR_DirectoryIterator_Destroy 0x081e5928
 #define ADDR_DirectoryIterator_Init 0x081e57dc
 #define ADDR_DirectoryIterator_Next 0x081e54e8
@@ -4280,6 +4289,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPArtwork_SendFormats 0x0812e9cc
 #define ADDR_IAPArtwork_SendTrackArtworkData 0x0812ec50
 #define ADDR_IAPArtwork_SendTrackArtworkTimes 0x0812efcc
+#define ADDR_IAPDigitalAudio_ChooseRate 0x081e82c8
 #define ADDR_IAPDigitalAudio_HandleCommand 0x081e7aec
 #define ADDR_IAPDigitalAudio_HandleEvent 0x081e7e7c
 #define ADDR_IAPDigitalAudio_IsRateSupported 0x081e8040
@@ -6472,6 +6482,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ArtworkReflection_PixelCountDown_word 0x0826a898
 #define SITE_ArtworkReflection_WhiteRGB565_word 0x0826a9a4
 #define SITE_AudioDecoder_SelectForCodec_entry 0x22005d80
+#define SITE_AudioMixer_SetOutputRate_literal 0x0802d214
+#define SITE_AudioMixer_SetOutputRoute_literal 0x0802d244
 #define SITE_AudioOutputQueue_Get_call 0x0818cd7c
 #define SITE_AudioOutputQueue_SilenceFill_call 0x22006e80
 #define SITE_Audiobooks_Action_slot 0x089a5ae8
@@ -6495,6 +6507,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
 #define SITE_CoverFlow_ClearColor_call 0x08138304
+#define SITE_DigitalAudio_ChooseRate_slot 0x089af758
 #define SITE_DiskClient_Yield_slot 0x08996ba0
 #define SITE_DiskModeController_HandleTimer_slot 0x0898ee7c
 #define SITE_DiskModeController_ShowDisconnected_call 0x08108c04
