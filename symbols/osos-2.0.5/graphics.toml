@@ -251,6 +251,17 @@ FontStream_Read = { at = 0x082ca7b0, c = "unsigned long FontStream_Read(void *st
 # FT_Stream_close of the path stream: deletes the FileHandle (its vtable +4) and clears descriptor,
 # pathname, size and base.
 FontStream_Close = { at = 0x082ca774, c = "void FontStream_Close(void *stream)" }
+# Reads count bytes at the stream position into a new block and stores it in *pbytes. For a stream
+# without FT_Stream_read, *pbytes points into its memory instead. 0 or an FT error.
+FT_Stream_ExtractFrame = { at = 0x08044118, c = "int FT_Stream_ExtractFrame(void *stream, unsigned long count, unsigned char **pbytes)" }
+# Frees a block from FT_Stream_ExtractFrame with FT_Stream_memory and sets *pbytes to 0. It frees
+# nothing for a stream without FT_Stream_read. *pbytes may be 0.
+FT_Stream_ReleaseFrame = { at = 0x08044dd4, c = "void FT_Stream_ReleaseFrame(void *stream, unsigned char **pbytes)" }
+# The allocator for new FreeType blocks: size bytes from the FT_Memory, not cleared. Returns 0 with
+# *p_error 0 for size 0. Heap_AllocateWithTag is entered with the return address 0x082c654c.
+ft_mem_qalloc = { at = 0x082c652c, c = "void *ft_mem_qalloc(void *memory, long size, int *p_error)" }
+# Frees block with the FT_Memory. Does nothing for a null block.
+ft_mem_free = { at = 0x082c651c, c = "void ft_mem_free(void *memory, const void *block)" }
 FT_Done_Face = { at = 0x0804147c, c = "int FT_Done_Face(void *face)" }
 FT_New_Size = { at = 0x080426e0, c = "int FT_New_Size(void *face, void **asize)" }
 # Linked; only the type42 driver calls it.
@@ -258,7 +269,30 @@ FT_Done_Size = { at = 0x08041548, c = "int FT_Done_Size(void *size)" }
 FT_Activate_Size = { at = 0x08040f88, c = "int FT_Activate_Size(void *size)" }
 FT_Set_Char_Size = { at = 0x08043d1c, c = "int FT_Set_Char_Size(void *face, long width, long height, unsigned hres, unsigned vres)" }
 FT_Get_Char_Index = { at = 0x080415ec, c = "unsigned FT_Get_Char_Index(void *face, unsigned long charcode)" }
+# The first character code after charcode that the face's active charmap maps, with its glyph index in
+# *agindex. At the end of the charmap, and for a null face or a face without an active charmap, it
+# returns 0 and sets *agindex to 0. agindex may be null.
+FT_Get_Next_Char = { at = 0x08041694, c = "unsigned long FT_Get_Next_Char(void *face, unsigned long charcode, unsigned *agindex)" }
 FT_Load_Glyph = { at = 0x08041cc8, c = "int FT_Load_Glyph(void *face, unsigned glyph_index, int load_flags)" }
+# The truetype driver (tt_driver_class). It is built without the bytecode interpreter: tt_face_init
+# loads no cvt, fpgm or prep table, and a size has no hinting state. Each tt_face_load function
+# keeps its whole table in the face (offsets.TT_Face) until the face is destroyed. The cmap, hmtx
+# and kern functions belong to the sfnt module and also serve cff faces.
+tt_face_init = { at = 0x08072c7c, c = "int tt_face_init(void *stream, void *face, int face_index, int num_params, void *params)" }
+tt_face_done = { at = 0x08072bcc, c = "void tt_face_done(void *face)" }
+tt_size_init = { at = 0x08072df0, c = "int tt_size_init(void *size)" }
+# Returns 0 without a hdmx table or with one under 8 bytes. The widths are read only by the metrics
+# code at 0x080b5228 (in 0x080b5080), which skips them for a fixed pitch font and for load flag 2.
+tt_face_load_hdmx = { at = 0x08099b4c, c = "int tt_face_load_hdmx(void *face, void *stream)" }
+tt_face_load_loca = { at = 0x0809a074, c = "int tt_face_load_loca(void *face, void *stream)" }
+tt_face_load_cmap = { at = 0x080997b8, c = "int tt_face_load_cmap(void *face, void *stream)" }
+# vertical selects the vmtx table.
+tt_face_load_hmtx = { at = 0x08099df0, c = "int tt_face_load_hmtx(void *face, void *stream, int vertical)" }
+tt_face_load_kern = { at = 0x08099e70, c = "int tt_face_load_kern(void *face, void *stream)" }
+# The 16-byte table directory entry (tag, checksum, offset, length) for a tag, or 0. An entry with
+# length 0 counts as missing.
+tt_face_lookup_table = { at = 0x080b09a8, c = "void *tt_face_lookup_table(void *face, unsigned long tag)" }
+TT_Load_Glyph = { at = 0x08076658, c = "int TT_Load_Glyph(void *size, void *glyph, unsigned glyph_index, int load_flags)" }
 # Renders with the current renderer, then the others for the glyph format. raster1 renders only
 # mono, so the first 8-bit render moves to smooth and makes it current.
 FT_Render_Glyph = { at = 0x08043764, c = "int FT_Render_Glyph(void *slot, int render_mode)" }
@@ -670,8 +704,39 @@ glyph = 0x54
 size = 0x58
 charmap = 0x5c
 driver = 0x60
+# The FT_Memory of the face.
+memory = 0x64
 # The FT_Stream the face reads.
 stream = 0x68
+
+# FreeType 2.2.1 TT_FaceRec, the face of the truetype and cff drivers, after its FT_Face. Faces of
+# the other drivers have another layout. Only the truetype driver fills glyph_locations and the
+# hdmx fields. num_tables is uint16 and dir_tables holds the entries
+# tt_face_lookup_table returns. Each *_table, horz_metrics, vert_metrics and glyph_locations is a
+# block from FT_Stream_ExtractFrame. hdmx_record_sizes is a separate block with one ppem byte per
+# record. bytes is the size of the object.
+[offsets.TT_Face]
+num_tables = 0x98
+dir_tables = 0x9c
+cmap_table = 0x1f0
+cmap_size = 0x1f4
+horz_metrics = 0x2a4
+horz_metrics_size = 0x2a8
+vert_metrics = 0x2ac
+vert_metrics_size = 0x2b0
+num_locations = 0x2b4
+glyph_locations = 0x2b8
+hdmx_table = 0x2bc
+hdmx_table_size = 0x2c0
+hdmx_record_count = 0x2c4
+hdmx_record_size = 0x2c8
+hdmx_record_sizes = 0x2cc
+kern_table = 0x2dc
+kern_table_size = 0x2e0
+num_kern_tables = 0x2e4
+kern_avail_bits = 0x2e8
+kern_order_bits = 0x2ec
+bytes = 0x308
 
 # metrics start at 0xc: x_ppem and y_ppem are uint16, the rest 26.6 values. The firmware reads
 # ascender, descender and max_advance; x_ppem and y_ppem follow the FreeType 2 layout.
