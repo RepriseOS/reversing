@@ -18,6 +18,12 @@ Three blend registers, listed in `DisplayBlendRegisters`, hold a global alpha in
 
 During a transition with a shared background the window buffer was seen transparent where the shared background belongs, and at alpha 230 over the incoming status bar under `Transition_ScreenPush`. TODO: determine what the hardware shows behind a transparent pixel.
 
+## Window buffers
+
+A window with a back bitmap (`Window_CreateBackBitmap`) has two surfaces. `Window_Present` hands the drawn one to the display layer on the LCD, `Window_Redraw` on TV-out. `Window_SwapBuffers` then switches to the other one and copies the shown picture into it. On the LCD it first waits until the display releases that surface (`DisplaySurface_WaitReleased`).
+
+The LCD root window and the windows of TV-out views get a back bitmap. A window for a view on its own LCD layer does not, so it draws into the surface on display. TODO: measure the panel's refresh rate and transfer time.
+
 ## Video window
 
 The video window shows a planar YUV picture through a scaler, programmed by `DisplayPipe_ConfigureWindow` (window 5) and `DisplayPipe_SetWindowSource`:

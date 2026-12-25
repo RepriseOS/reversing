@@ -500,6 +500,21 @@ Layer positions come from the emulator's display trace (`DISPTRACE=1`); emulator
 
 `UI_InitializeEventTimer` binds a timer (`EventTimer_bytes`) to a recipient and an event queue; NULL selects the calling task's queue. `Timer_SetPeriod` sets milliseconds and `Timer_Start` arms it once. The recipient's vtable slot `EventRecipient_event_method` receives events of kind `Event_Timer`; the timer pointer is `TimerEventPayload_timer` in the payload the event's `Event_payload_method` returns for `EventPayload_Timer`. Any object with that slot can receive timer events.
 
+## UI loop timing
+
+`UI_RunMessageLoop` runs one pass per tick of its own timer. The period is 33 ms and is set once, at `UI_RunMessageLoop_SetPeriod_call`. Each pass does the following:
+
+1. Runs all queued messages (`UI_ProcessMessage`).
+2. Waits for the timer.
+3. Arms the timer again (`UI_RunMessageLoop_StartTimer_call`).
+4. Updates animations, composites and commits the displays.
+
+The timer is armed before the frame work, so the period runs from start to start. Queued input waits for the next tick. Animations read a millisecond clock, so the tick does not set their speed.
+
+The loop does not look at the backlight. While `Lcd_powered_off` is nonzero it skips the animation clock, compositing and the display commits, and keeps ticking.
+
+`AnimationManager_Update` updates every linked `AnimationNode`. Views and layers that slide are in the scheduler `AnimationScheduler_Get` returns.
+
 ## Media-list status icons
 
 `MediaListSelection_GetIndexedProperty` handles the per-item status properties for Podcasts and iTunes U. `MediaListSelection_all_row` marks a leading All row; subtract it before calling the source model's `SongModel_get_item_method`, which returns a MediaItem through an output pointer before `this`.

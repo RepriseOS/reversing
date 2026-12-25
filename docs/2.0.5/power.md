@@ -13,6 +13,12 @@ After an idle-sleep wake, `PowerController_HandleIdleSleep` posts `PowerEvent_Sl
 
 Light sleep was seen only on battery or USB power. On the power adapter the iPod stays awake, so sleep hooks (site `Sleep_Idle_call` or `Sleep_Request_call`) never run there. TODO: confirm on hardware.
 
+## CPU speed
+
+`CpuSpeed_level` runs from 0 (fastest) to 3. `CpuSpeed_Apply` picks it from the request bits, the boost and the governor's level. `CpuSpeed_dividers` holds the clock dividers of each level. The core voltage is 1200 mV at level 0 and 1100 mV at the others.
+
+A boost holds level 0. It is a counter: `CpuSpeed_RunGovernor` subtracts 50 per pass and waits 100 ticks between passes. TODO: measure the clock of each level on hardware.
+
 ## Saving state
 
 `System_SaveAll` flushes the media database state, the event log and `Preferences_FlushIfDirty`, which writes `iPod_Control/Device/Preferences` only when its dirty flag is set. It has three callers, USB disk mode among them, so site `Preferences_FlushIfDirty_call` fires on every full save.

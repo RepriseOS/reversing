@@ -16,6 +16,10 @@ GameMemory_Free = { at = 0x082bdcb8, c = "void GameMemory_Free(void *block)" } #
 GameRuntime_RequestLaunch = { at = 0x0828c3e4, c = "int GameRuntime_RequestLaunch(void *runtime, struct NativeString *identifier, uint8_t storage, uint32_t notification)" }
 GameRuntime_LoadManifestAndLaunch = { at = 0x0828d2a0, c = "int GameRuntime_LoadManifestAndLaunch(void *runtime)" }
 GameRuntime_InvokeFrameCallback = { at = 0x0828c72c, c = "void GameRuntime_InvokeFrameCallback(void *runtime)" }
+# The milliseconds until the next frame callback, 33 to 102. 33 when the last callback took under
+# 31 ms. Longer callbacks raise it to the longest one + 2 ms once their times add up to 250000
+# counts of GameRuntime_frame_time. Shorter ones lower it. A result above 102 becomes 33.
+GameRuntime_ChooseFrameInterval = { at = 0x0828cf3c, c = "uint32_t GameRuntime_ChooseFrameInterval(void *runtime)" }
 GameRuntime_ShouldContinueFrames = { at = 0x0828d610, c = "int GameRuntime_ShouldContinueFrames(void *runtime)" }
 GameRuntime_AppendInputEvent = { at = 0x0828c644, c = "void GameRuntime_AppendInputEvent(void *runtime, uint8_t button, uint8_t type, uint32_t timestamp)" }
 # OpenGLES: Apple's software OpenGL ES-CM 1.1 (GL_RENDERER "Software", vendor Hans-Martin Will, the
@@ -306,6 +310,11 @@ height = 0x98
 [offsets.GameRuntime]
 frame_input = 0x0
 frame_output = 0x100
+# The duration of the last frame callback; GameRuntime_ChooseFrameInterval divides it by 1000 to
+# compare it in milliseconds.
+frame_time = 0x220
+# The last GameRuntime_ChooseFrameInterval answer.
+frame_interval = 0x228
 # 1 from GamesService_StopGame through GameRuntime_RequestStop; 2 from GameRuntime_RunActiveState
 # when GameFrameOutput_state is GameFrameState_ShutDown or Done and none is set yet.
 # GameRuntime_RequestStop also accepts 3, which nothing in the firmware passes, and

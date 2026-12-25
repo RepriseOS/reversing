@@ -458,11 +458,13 @@ Backlight_SetLevel = { at = 0x08148b40, c = "int Backlight_SetLevel(void *backli
 # FUN_08148a50, which has no traced caller, stores the LcdDevice_Get device in word 0 of its
 # argument.
 Backlight_Get = { at = 0x08148a74, c = "void *Backlight_Get(void)" }
-# State 1 stores 1 in the byte at 0x089d4f48 and calls the vtable +0x20 method of the
+# State 1 stores 1 in Backlight_state and calls the vtable +0x20 method of the
 # LcdDevice_Get device with 0 (backlight off through PMU_SetBacklightEnabled); state 4 stores 4
 # and calls it with 1; other states do nothing. PowerController_ApplyBacklight and the code at
 # 0x0815c69c and 0x08251314 jump to it.
 Backlight_SetState = { at = 0x0814ed14, c = "void Backlight_SetState(uint32_t state)" }
+# Answers Backlight_state.
+Backlight_GetState = { at = 0x0814ed04, c = "uint8_t Backlight_GetState(void)" }
 
 # Sets (set nonzero) or clears bits in CpuSpeedState_requests with IRQ and FIQ masked; CpuSpeed_Apply or
 # the next CpuSpeed_RunGovernor pass acts on them. Writers by bit: 0x01 Audio_FillOutputBuffer
@@ -483,6 +485,21 @@ CpuSpeed_Apply_thunk = { at = 0x0802d218, c = "uint32_t CpuSpeed_Apply_thunk(voi
 # one-word thunk at 0x08083218 serves eight more, such as UI_TransitionToLayout.
 CpuSpeed_Boost = { at = 0x2200443c, c = "uint32_t CpuSpeed_Boost(uint32_t amount)" }
 CpuSpeed_Boost_thunk = { at = 0x0802d060, c = "uint32_t CpuSpeed_Boost_thunk(uint32_t amount)" }
+# Switches to level under IRQ and FIQ masking: stores CpuSpeed_level and programs the clock dividers
+# of its CpuSpeed_dividers row. It sets 1200 mV (CpuSpeed_SetCoreVoltage) before the clocks change
+# when level is 0, and 1100 mV after they change when it leaves level 0. The two step functions
+# tail-branch to it.
+CpuSpeed_SetLevel = { at = 0x2200284c, c = "void CpuSpeed_SetLevel(uint32_t level)" }
+# One level slower, up to 3.
+CpuSpeed_StepSlower = { at = 0x22004454, c = "void CpuSpeed_StepSlower(void)" }
+# One level faster, down to 0.
+CpuSpeed_StepFaster = { at = 0x22004538, c = "void CpuSpeed_StepFaster(void)" }
+# The argument is in millivolts: CpuSpeed_SetLevel passes 1200 and 1100. The step is
+# (millivolts - 601) / 25, which 0x0836405c writes to PMU register 0x1e.
+CpuSpeed_SetCoreVoltage = { at = 0x082dc41c, c = "void CpuSpeed_SetCoreVoltage(uint32_t millivolts)" }
+# Writes the second and third CpuSpeed_dividers columns to the divider fields at bits 16 and 8 of
+# ClockRegister_Control1 and waits until the fields read back.
+CpuSpeed_SetBusDividers = { at = 0x08361724, c = "int CpuSpeed_SetBusDividers(uint32_t divider16, uint32_t divider8)" }
 # Loop: sums KernelTask_run_ticks into busy (priority below 0x7f) and idle ticks, sets
 # governor_level to CpuSpeed_level - 1 (at least 0) below 2 idle ticks and CpuSpeed_level + 1 (at
 # most 3) above 4, decays the boost by 50, applies, then waits 100 ticks. While byte 0x089d35c5 is
@@ -573,10 +590,15 @@ DiskDevice_shared_lock = { at = 0x089d8a08, c = "void *DiskDevice_shared_lock" }
 Disk_Driver = { at = 0x089d3134, c = "void *const *Disk_Driver" }
 # The handle Disk_InitAndOpen opens into.
 Disk_Handle = { at = 0x089d3138, c = "void *Disk_Handle" }
+# 1 off, 4 on. Only Backlight_SetState writes it. The image holds 1.
+Backlight_state = { at = 0x089d4f48, c = "uint8_t Backlight_state" }
 # Indexed by CpuSpeedState offset / 4.
 CpuSpeed_state = { at = 0x2200af7c, c = "uint32_t CpuSpeed_state[6]" }
 # 0 fastest to 3.
 CpuSpeed_level = { at = 0x2200add4, c = "uint32_t CpuSpeed_level" }
+# One row per CpuSpeed_level: the CPU clock divider, the two CpuSpeed_SetBusDividers arguments and
+# the divider of clock 8. Rows: 1,2,4,2; 2,4,8,1; 6,12,24,1; 12,24,24,1.
+CpuSpeed_dividers = { at = 0x2200add8, c = "uint32_t CpuSpeed_dividers[4][4]" }
 LoadProgress_Instance = { at = 0x089d2c14, c = "void *LoadProgress_Instance" }
 I2C0Controller = { at = 0x3c600000, c = "volatile uint32_t I2C0Controller[]" }
 ClockRegister_PowerGate1 = { at = 0x3c50004c, c = "volatile uint32_t ClockRegister_PowerGate1" }
@@ -749,7 +771,7 @@ PowerGate1_UART = 0x200
 # The PMU_WriteLdo index of the HCLDO (registers 0x39 and 0x3a), the dock accessory supply.
 PMU_HcldoIndex = 6
 # Clock 0 in ClockRegister_Control1. With Enable set the divider is 2 x (field + 1), without it 1.
-# CpuSpeed_Apply sets dividers 1, 2, 6 and 12 for CpuSpeed_level 0 to 3 (table 0x2200add8).
+# CpuSpeed_SetLevel sets dividers 1, 2, 6 and 12 for CpuSpeed_level 0 to 3 (CpuSpeed_dividers).
 ClockControl1_CpuDividerShift = 24
 ClockControl1_CpuDividerMask = 0x1f
 ClockControl1_CpuDividerEnable = 0x40000000

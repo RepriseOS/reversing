@@ -1,13 +1,14 @@
 # Media lists, entries and items: list views, selection, kinds and fields.
 
 [functions]
-# SystemUI_HandleEvent runs it for events 0x80009 and 0x8000a; FUN_08106600,
-# OnTheGo_AddBrowserSelection and FUN_081989bc call it directly. It takes no event. When
-# App_current_index differs from the player's current index it stores the index; for -1 it empties
-# App_current_item and calls MediaPlayer_stop_method unless GamesService_game_active is set, for any
-# other index it copies the player's item into App_current_item, then posts the App's property
-# updates. Either way it ends with the 0x80008 refresh, which reads App_current_item. The only other
-# writer of App_current_item is App_PrepareDiskMode.
+# SystemUI_HandleEvent runs it for MediaPlayerEvent_ItemChanged and
+# MediaPlayerEvent_OrderIndexChanged; FUN_08106600, OnTheGo_AddBrowserSelection and FUN_081989bc
+# call it directly. It takes no event. When App_current_index differs from the player's current
+# index it stores the index; for -1 it empties App_current_item and calls MediaPlayer_stop_method
+# unless GamesService_game_active is set, for any other index it copies the player's item into
+# App_current_item, then posts the App's property updates. Either way it ends with the
+# MediaPlayerEvent_PositionChanged refresh, which reads App_current_item. The only other writer of
+# App_current_item is App_PrepareDiskMode.
 App_SyncCurrentItem = { at = 0x08108d38, c = "void App_SyncCurrentItem(void *app)" }
 # Plays a model row from a media list. mode 0 starts the list (3), else enqueues (1); shuffle
 # 0xffffffff keeps the controller's own setting. Emits GotoNowPlaying.

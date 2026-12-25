@@ -104,6 +104,9 @@ DisplayLayer_HoldSurface = { at = 0x08115a60, c = "void DisplayLayer_HoldSurface
 # Clears byte +0x1bd and releases DisplayLayer_held_surface. Without one it signals the condition
 # at +0x80 as Condition_Signal(..., 0) does (purpose unverified).
 DisplayLayer_ReleaseHeldSurface = { at = 0x08115a1c, c = "void DisplayLayer_ReleaseHeldSurface(void *layer)" }
+# Blocks until DisplaySurface_released is nonzero. Window_SwapBuffers (LCD windows only)
+# and GameGraphics_PresentAndSwapSurface call it on the surface they are about to draw into.
+DisplaySurface_WaitReleased = { at = 0x080fb8c8, c = "void DisplaySurface_WaitReleased(void *surface)" }
 # Spins while bit 4 of LcdRegs_status is set.
 LCD_WaitWriteReady = { at = 0x080c3294, c = "void LCD_WaitWriteReady(void)" }
 # LCD_WaitWriteReady, then writes command to LcdRegs_command. 0x080cf374 is an identical copy.
@@ -369,6 +372,14 @@ output = 0x90
 display = 0x94
 # uint8, set by GraniteLayerManager_Suspend and cleared by GraniteLayerManager_Resume.
 suspended = 0xa5
+
+# The 0x54-byte surface Window_CreateBitmapSurface makes.
+[offsets.DisplaySurface]
+# uint8, 0 while a display layer holds the surface (DisplayLayer_HoldSurface), else 1.
+released = 0x3d
+lock = 0x40
+# Waited on by DisplaySurface_WaitReleased.
+condition = 0x48
 
 # The 0x1d8-byte layer GraniteLayerManager_GetLayer creates.
 [offsets.DisplayLayer]

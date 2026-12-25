@@ -88,6 +88,10 @@ The host owns the context. `GameRuntime_CreateGraphicsContext` runs when the run
 
 `GameGraphics_ConstructWindowSurface` builds two 320 × 240 display buffers (`GameSurface_pixels` points at the second). `eglSwapBuffers` goes to `GameGraphics_PresentAndSwapSurface`, which submits the back buffer to the display layer, swaps the two descriptors and repoints the pixel pointer: a flip, not a copy. `GameFrameInput_pixels` is refreshed from `GameGraphics_GetCurrentPixelBuffer` before each frame callback and is the buffer the next `eglSwapBuffers` presents. Cover Flow and the Now Playing art use the same GL (`glClear`, `glClearColorx`).
 
+`GameRuntime_ChooseFrameInterval` answers the time to the next frame callback, 33 to 102 ms. `GameRuntime_InvokeFrameCallback` calls `CpuSpeed_Boost` with three times that interval on every frame.
+
+The UI loop keeps running during a game. It skips its display commits while `GamesService_IsGameActive` answers nonzero.
+
 ## Music
 
 `GameAudio_*` controls the media player:
