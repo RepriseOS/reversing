@@ -187,9 +187,29 @@ UI_RemovePendingAnimation = { at = 0x081743a0, c = "void UI_RemovePendingAnimati
 # The scheduler AnimationScheduler_ReapFinished walks, created on first use. It holds the running
 # view and layer animations.
 AnimationScheduler_Get = { at = 0x0816384c, c = "void *AnimationScheduler_Get(void)" }
+# Ends a running animation at once: its vtable +0x10, then UI_RemovePendingAnimation. Does nothing for
+# id 0 or an unknown id.
+AnimationScheduler_Finish = { at = 0x0816387c, c = "void AnimationScheduler_Finish(void *scheduler, uint32_t animation_id)" }
 # Runs from UI_RunMessageLoop. Each finished animation ends through its vtable +0x10, then
 # UI_RemovePendingAnimation.
 AnimationScheduler_ReapFinished = { at = 0x08163944, c = "void AnimationScheduler_ReapFinished(void *scheduler)" }
+# What a transition does when one of its animations ends. The three constructors store the action in
+# the scheduler's map at +0x20 under animation_id; memory is AnimationEndAction_bytes.
+AnimationEndAction_Construct = { at = 0x081d4088, c = "void *AnimationEndAction_Construct(void *action, uint32_t animation_id, void *view, uint8_t kind)" }
+AnimationEndAction_ConstructWithWindow = { at = 0x081d4124, c = "void *AnimationEndAction_ConstructWithWindow(void *action, uint32_t animation_id, void *view, void *window, uint8_t kind)" }
+# Built with AnimationEndKind_RemoveView for the linked view of a list that slides out. template_id
+# is the list instance's.
+AnimationEndAction_ConstructWithTemplate = { at = 0x081d40d4, c = "void *AnimationEndAction_ConstructWithTemplate(void *action, uint32_t animation_id, void *view, uint8_t kind, uint32_t template_id)" }
+# Performs the action by AnimationEndAction_kind. It ends with a second lookup of the id, which
+# UI_RunAnimationEndAction has already taken out of the map, and returns NULL.
+AnimationEndAction_Run = { at = 0x081d3d60, c = "void *AnimationEndAction_Run(void *action)" }
+# The end callback of the transition animations. Takes the AnimationEndAction of animation_id out of
+# the scheduler's map, runs it and deletes it.
+UI_RunAnimationEndAction = { at = 0x08179abc, c = "void UI_RunAnimationEndAction(uint32_t animation_id)" }
+# Ends every animation of the running transition through AnimationScheduler_Finish, then does the work
+# of UI_FinishTransition with LayoutManager_transition_serial. UI_TransitionToLayout and UI_DisplayPreparedLayout call it
+# before they store the new LayoutManager_screen and LayoutManager_layout.
+UI_FinishRunningAnimations = { at = 0x0817729c, c = "void UI_FinishRunningAnimations(void *manager)" }
 ScreenController_DispatchNamedEvent = { at = 0x0812a070, c = "int ScreenController_DispatchNamedEvent(void *controller, void *event)" }
 WheelInput_QuantizeMotion = { at = 0x08289794, c = "int WheelInput_QuantizeMotion(uint32_t motion, int threshold)" }
 WheelEvent_GetSpeed = { at = 0x082894e8, c = "uint32_t WheelEvent_GetSpeed(void *event)" }
@@ -299,11 +319,16 @@ UI_DisplayPreparedLayout = { at = 0x08174464, c = "void UI_DisplayPreparedLayout
 # template's views, 0 their View_linked_view_method views. Returns bits: 1 a source was
 # bound, 2 the width changed, 4 the height changed, 8 an item table changed. 0x10, 0x20, 0x40 and
 # 0x80 mean the top, left, bottom or right edge was bound, even to the same value. With own_views 0
-# only 8 is returned.
+# only 8 is returned. All 21 calls pass LayoutManager_screen. It is the incoming screen in the 18
+# calls from UI_DisplayPreparedLayout, UI_AnimateSharedInstance and UI_AnimateInstanceIn. The
+# resource is looked up by id in here (ResourceBlockList_Construct) and its lists are deleted before
+# it returns. Of the instance, Resource_VLyt reads only SsinInstance_layout_events_id,
+# Resource_VSlt nothing, and Resource_VCvs SsinInstance_view_bindings and the byte at +0x12.
 UI_ApplyInstanceResources = { at = 0x081781c0, c = "uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views)" }
 # Rebuilds LayoutManager_layout by id and applies its resources to the linked views (own_views 0).
-# The animation end handler 0x081d3d60 calls it when a list has slid out or
-# an edge move of shared style 11 ends.
+# AnimationEndAction_Run calls it when a list has slid out or an edge move of shared style 11 ends.
+# When UI_FinishRunningAnimations ends that animation, LayoutManager_screen and LayoutManager_layout
+# are both still those of the layout about to leave.
 UI_ApplyLinkedViewResources = { at = 0x08179004, c = "void UI_ApplyLinkedViewResources(void *manager)" }
 # Finds the instance of template_id in the layout's instance group. Returns 1 with it in
 # *out_instance, or 0.
@@ -703,6 +728,10 @@ UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0
 UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_RunMessageLoop+0x38", to = "Timer_SetPeriod" }
 # Arms the next tick, before the frame work of the current one. r0 is the timer.
 UI_RunMessageLoop_StartTimer_call = { at = 0x08288bd4, kind = "call", in = "UI_RunMessageLoop+0x140", to = "Timer_Start" }
+# AnimationEndKind_ClearPane and ClearPaneWide: fills the window's right part with colour 0. r0 is a
+# context on the stack for the bitmap of AnimationEndAction_window, r1 the rect: Window_bounds with
+# the left edge moved right by 140 or 130.
+AnimationEndAction_Run_ClearPane_call = { at = 0x081d4068, kind = "call", in = "AnimationEndAction_Run+0x308", to = "GraphicsContext_FillRect" }
 UI_ProcessMessage_call = { at = 0x08288b98, kind = "call", in = "UI_RunMessageLoop+0x104", to = "UI_ProcessMessage" }
 # RootView_vtable + 0x78.
 RootView_Composite_slot = { at = 0x0898aa14, kind = "slot" }
@@ -1003,6 +1032,19 @@ destination = 0x8
 [offsets.ListInterface]
 select_method = 0x174
 
+[offsets.AnimationEndAction]
+animation_id = 0x0
+# uint8, an AnimationEndKind.
+kind = 0x4
+# NULL for the ClearPane kinds.
+view = 0x8
+# The window the slide moved, or NULL.
+window = 0xc
+# 0 except from AnimationEndAction_ConstructWithTemplate. When nonzero, AnimationEndKind_RemoveView
+# also runs UI_ApplyLinkedViewResources.
+template_id = 0x20
+bytes = 0x24
+
 [offsets.Notification]
 code = 0x4
 
@@ -1194,6 +1236,18 @@ EventTimer_Running = 0x72756e20
 EventTimer_Expired = 0x65787069
 EventTimer_Stopped = 0x73746f70
 EventPayload_Timer = 0xd00
+AnimationEndKind_HideView = 0x1
+AnimationEndKind_ShowView = 0x2
+# Hides the view and removes its window.
+AnimationEndKind_RemoveView = 0x4
+# Sets the window's origin to 0,0.
+AnimationEndKind_ResetWindow = 0x9
+# Only UI_ApplyLinkedViewResources.
+AnimationEndKind_ApplyLinked = 0xb
+# UI_SlideLayerFromPane with leave style 25 or 26. A window 320 wide is cleared from x 140 or 130 to
+# its right edge, 150 ms after the slide starts.
+AnimationEndKind_ClearPane = 0xe
+AnimationEndKind_ClearPaneWide = 0xf
 Transition_Standard = 0x0
 Transition_ForegroundPush = 0x2
 Transition_ScreenPush = 0x3

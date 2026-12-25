@@ -305,12 +305,24 @@ InstanceStyle_InPlace = 0
 InstanceStyle_InPlaceAfterSlides = 1
 # Each visible status bar child enters from 240 px above in 310 ms. It leaves 240 px up in 270 ms.
 InstanceStyle_StatusBarFromAbove = 5
+# Layer 0 slides in from x 320, or out to the right.
+InstanceStyle_SlideRight = 8
 # UI_MoveViewToLayer moves the view into compositor layer 2 without a slide. Sets the
 # LayoutManager byte +0x9f. After 270 ms the view leaves the layer. A leaving view also hides.
 InstanceStyle_StillLayer2 = 12
 # UI_MoveViewToLayer moves the view into compositor layer 1 without a slide. After 270 ms the view
 # leaves the layer. A leaving view also hides.
 InstanceStyle_StillLayer1 = 13
+# UI_MoveViewToLayer moves the view into compositor layer 2, which slides in from the right or out to
+# the right. When entering, the view hides at the end of the slide. The stock tables use it only for
+# leaving.
+InstanceStyle_SlideRightLayer2 = 19
+# UI_SlideLayerFromPane: layer 0 slides from x 160 to 0 when entering and from 0 to 160 when leaving.
+InstanceStyle_FromPane = 24
+# As InstanceStyle_FromPane. When leaving, AnimationEndKind_ClearPane also clears the window from
+# x 140 after 150 ms, or AnimationEndKind_ClearPaneWide from x 130.
+InstanceStyle_FromPaneClear140 = 25
+InstanceStyle_FromPaneClear130 = 26
 # ResourceScreenController_show_reason values.
 ShowReason_Push = 0
 ShowReason_Return = 1
@@ -352,6 +364,10 @@ Settings_DateTime_Screen = 0x0dad0625
 FirstBoot_Screen = 0x0dad082e
 Settings_DateTime_Preivew_NumericDay = 0x0dad061e
 Settings_Legal_Template = 0x0dad0041
+# The list of calendars (TSilverCalendarCntlr_CalendarMenu). Its only layout has
+# kind 4 with the HalfWidth status bar and list, and the date pane.
+Calendar_Menu_Screen = 0x0dad0390
+Calendar_Menu_Screen_Default = 0x0dad0391
 # Extras > Games: the TCGamesMenu list and the TCGameScreen it pushes for a chosen game.
 Games_Menu_Screen = 0x0dad065c
 Games_Menu_Layout = 0x0dad065d
