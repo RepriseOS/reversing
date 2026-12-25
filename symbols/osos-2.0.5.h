@@ -2058,6 +2058,7 @@ void *Runtime_Realloc(void *allocation, uint32_t byte_count);
 void Runtime_ReportUncaughtException(int kind, const char *what);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
 void SCSI_AcquireMedium(void *out_result, void *context, int set_sense);
+void SCSI_RequestMedium(void *context);
 uint32_t SbitFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
@@ -2423,6 +2424,7 @@ void *USBHID_Init(void *hid);
 int USBHID_ReceiveReport(void *hid, const uint8_t *report, uint32_t length);
 void USBHID_ResumeReceive(void *hid, int resume);
 uint32_t USBHID_SendFramedBytes(void *hid, const uint8_t *data, uint32_t byte_count, int transfer_mode);
+int USBMSC_ProcessCommandBlockWrapper(void *msc, uint8_t *cbw);
 uint16_t USBReportMap_FindInReport(void *map, uint32_t bytes, uint32_t *out_size);
 uint32_t USBReportMap_GetLargestReport(void *map, int in);
 void USBReportMap_SetSpeed(void *map, uint32_t high_speed);
@@ -5355,6 +5357,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Runtime_ReportUncaughtException 0x0825de34
 #define ADDR_Runtime_UDiv64 0x08024024
 #define ADDR_SCSI_AcquireMedium 0x080ed98c
+#define ADDR_SCSI_RequestMedium 0x080f30e8
 #define ADDR_SbitFont_GetBuiltGlyph 0x0829d848
 #define ADDR_ScalableFont_BuildGlyphs 0x08291240
 #define ADDR_ScalableFont_Close 0x08123670
@@ -5786,6 +5789,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBHID_ReceiveReport 0x081d7660
 #define ADDR_USBHID_ResumeReceive 0x081d7898
 #define ADDR_USBHID_SendFramedBytes 0x081d7b4c
+#define ADDR_USBMSC_ProcessCommandBlockWrapper 0x08156174
+#define ADDR_USBMSC_Run 0x081565f4
 #define ADDR_USBReportMap_FindInReport 0x0815b7b4
 #define ADDR_USBReportMap_GetLargestReport 0x0815b758
 #define ADDR_USBReportMap_SetSpeed 0x0815b82c
@@ -6834,6 +6839,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_RuntimeHeapBase_literal 0x0807c048
 #define SITE_Runtime_ReportUncaughtException_entry 0x0825de34
 #define SITE_Runtime_ReportUncaughtException_slot 0x08a18260
+#define SITE_SCSI_RequestMedium_call 0x08156610
 #define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
 #define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
 #define SITE_ScalableFont_RenderGlyph_slot 0x0898bb28
@@ -7007,6 +7013,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_USBHID_Deactivate_slot 0x08996b3c
 #define SITE_USBHID_HandleControlWrite_slot 0x08996b4c
 #define SITE_USBHID_SendFramedBytes_slot 0x08996b54
+#define SITE_USBMSC_ProcessCommandBlockWrapper_call 0x08156640
 #define SITE_USB_ContinueControlWrite_call 0x0828b1e0
 #define SITE_USB_DispatchControlRead_call 0x0828a48c
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458

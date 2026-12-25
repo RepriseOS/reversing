@@ -37,6 +37,15 @@ DebugOptions_ReadUsbSwapConfigs = { at = 0x081c9a0c, c = "void DebugOptions_Read
 USBDeviceTask_Run = { at = 0x0813e598 }
 USB_IsAccessoryMode = { at = 0x0813e560, c = "int USB_IsAccessoryMode(void)" }
 SCSI_AcquireMedium = { at = 0x080ed98c, c = "void SCSI_AcquireMedium(void *out_result, void *context, int set_sense)" }
+# Asks the storage arbiter for the data volume (ScsiDiskClient_Request) and returns without waiting.
+# USBMSC_Run calls it once when a host selects the disk configuration, before the first SCSI command.
+SCSI_RequestMedium = { at = 0x080f30e8, c = "void SCSI_RequestMedium(void *context)" }
+# The body of the mass storage task. Waits for the interface's activation, requests the volume, then
+# reads command wrappers until the interface has been inactive for a second, and releases the volume.
+USBMSC_Run = { at = 0x081565f4 }
+# Checks a USBC command wrapper, runs its SCSI command and sends the status wrapper. Returns 1 for an
+# accepted wrapper, 0 otherwise.
+USBMSC_ProcessCommandBlockWrapper = { at = 0x08156174, c = "int USBMSC_ProcessCommandBlockWrapper(void *msc, uint8_t *cbw)" }
 # USB_DispatchControlRead's handler for standard device requests: GET_STATUS (0), GET_DESCRIPTOR (6)
 # and GET_CONFIGURATION (8). Other requests return NULL with *inout_length untouched.
 USB_HandleStandardDeviceRead = { at = 0x08289bac, c = "void *USB_HandleStandardDeviceRead(void *usb, uint32_t *inout_length)" }
@@ -277,6 +286,8 @@ USB_SelectConfigurationOrder_call = { at = 0x0813e624, kind = "call", in = "USBD
 USB_ContinueControlWrite_call = { at = 0x0828b1e0, kind = "call", in = "USB_RunDeviceLoop+0x208", to = "USB_ContinueControlWrite" }
 USB_HandleVendorDeviceRead_call = { at = 0x0828a820, kind = "call", in = "USB_DispatchControlRead+0x4c", to = "USB_HandleVendorDeviceRead" }
 USB_DispatchNoDataRequest_call = { at = 0x0828a458, kind = "call", in = "USB_HandleSetupPacket+0x54", to = "USB_DispatchNoDataRequest" }
+SCSI_RequestMedium_call = { at = 0x08156610, kind = "call", in = "USBMSC_Run+0x1c", to = "SCSI_RequestMedium" }
+USBMSC_ProcessCommandBlockWrapper_call = { at = 0x08156640, kind = "call", in = "USBMSC_Run+0x4c", to = "USBMSC_ProcessCommandBlockWrapper" }
 USB_GetControlWriteBuffer_call = { at = 0x0828a434, kind = "call", in = "USB_HandleSetupPacket+0x30", to = "USB_GetControlWriteBuffer" }
 
 # Register offsets from USBController_Registers, named after the DWC2 registers. The OUT endpoint
