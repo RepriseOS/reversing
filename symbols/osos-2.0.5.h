@@ -6595,6 +6595,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ArtworkDatabase_ReadImageThumbs_call 0x08074f34
 #define SITE_ArtworkReflection_Blend_call 0x0826a890
 #define SITE_ArtworkReflection_PixelCountDown_word 0x0826a898
+#define SITE_ArtworkReflection_PixelCountShiftLeft_word 0x0826a89c
+#define SITE_ArtworkReflection_PixelCountShiftRight_word 0x0826a8a0
 #define SITE_ArtworkReflection_WhiteRGB565_word 0x0826a9a4
 #define SITE_AudioDecoder_SelectForCodec_entry 0x22005d80
 #define SITE_AudioMixer_SetOutputRate_literal 0x0802d214

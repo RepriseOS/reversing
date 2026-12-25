@@ -427,9 +427,11 @@ ArtworkReflection_Blend_call = { at = 0x0826a890, kind = "call", in = "ArtworkRe
 # 0xffff (white) in ArtworkReflection_GenerateRGB565's literal pool, loaded at +0xc8 for
 # RGB565_BlendFixed.
 ArtworkReflection_WhiteRGB565_word = { at = 0x0826a9a4, kind = "word" }
-# sub r0,r7,#1 and two shifts to 16 bits: the per-pixel count-down of the row loop (r7 starts at
-# the halfword at r6 +4).
+# The per-pixel count-down of the row loop (r7 starts at the halfword at r6 +4): sub r0,r7,#1, then
+# mov r7,r0,lsl #16 and mov r7,r7,lsr #16, which keep the low 16 bits. cmp r7,#0 follows.
 ArtworkReflection_PixelCountDown_word = { at = 0x0826a898, kind = "word", in = "ArtworkReflection_GenerateRGB565+0xd8" }
+ArtworkReflection_PixelCountShiftLeft_word = { at = 0x0826a89c, kind = "word", in = "ArtworkReflection_GenerateRGB565+0xdc" }
+ArtworkReflection_PixelCountShiftRight_word = { at = 0x0826a8a0, kind = "word", in = "ArtworkReflection_GenerateRGB565+0xe0" }
 
 [offsets.BitmapCache]
 service = 0x0
