@@ -513,6 +513,7 @@ uint32_t Fat_GetNextCluster(void *volume, uint32_t cluster);
 void *Fat_GetSectorBuffer(void *volume, uint32_t sector);
 int Fat_GetSpace(uint32_t drive, uint32_t *out_total_sectors, uint32_t *out_free_sectors);
 void *Fat_GetTaskContext(void);
+int64_t Fat_GrowFile(void *descriptor, uint32_t bytes, uint32_t cluster, uint32_t mode);
 int Fat_InitPools(void);
 void Fat_InvalidateDriveBuffers(void *drive);
 int Fat_IsDotDotName(const char *name, void *unused);
@@ -3638,6 +3639,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_GetSectorBuffer 0x082da9cc
 #define ADDR_Fat_GetSpace 0x082d8160
 #define ADDR_Fat_GetTaskContext 0x082c751c
+#define ADDR_Fat_GrowFile 0x082dc88c
 #define ADDR_Fat_InitPools 0x082a7f84
 #define ADDR_Fat_InvalidateDriveBuffers 0x082d81e4
 #define ADDR_Fat_IsDotDotName 0x082d9504
@@ -3673,6 +3675,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_SectorToCluster 0x082dad8c
 #define ADDR_Fat_Seek 0x082a81ac
 #define ADDR_Fat_SetError 0x082daaa0
+#define ADDR_Fat_SetFileSize 0x082dc654
 #define ADDR_Fat_SplitPath 0x082da208
 #define ADDR_Fat_Unlock 0x082ce378
 #define ADDR_Fat_UnlockDrive 0x082ce388
@@ -6611,6 +6614,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Extras_Action_slot 0x0899cc44
 #define SITE_FatVolume_Mount_slot 0x08994828
 #define SITE_FatVolume_Unmount_slot 0x0899482c
+#define SITE_Fat_GrowFile_GetFatEntry_call 0x082dc9ec
 #define SITE_Fat_LongNameContinue_call 0x082daf94
 #define SITE_Fat_ResolveDirectory_LookupChild_call 0x082d80dc
 #define SITE_Fat_ResolveDirectory_OpenRootDirectory_call 0x082d8064
