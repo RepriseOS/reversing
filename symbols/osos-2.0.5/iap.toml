@@ -53,6 +53,19 @@ IAPDigitalAudio_Reset = { at = 0x081e80f0, c = "int IAPDigitalAudio_Reset(void *
 # 1 when `rate` has its bit in IAPDigitalAudioState_supported_rates: 8000 bit 0, 11025 bit 1,
 # 12000 bit 2, 16000 bit 3, 22050 bit 4, 24000 bit 5, 32000 bit 6, 44100 bit 7, 48000 bit 8.
 IAPDigitalAudio_IsRateSupported = { at = 0x081e8040, c = "int IAPDigitalAudio_IsRateSupported(uint32_t rate)" }
+# The rate digital audio plays a track of `rate` at. 0 unless the check at 0x081e8010 passes
+# (IAPDigitalAudioState_active set with the 32000, 44100 and 48000 bits of
+# IAPDigitalAudioState_supported_rates). 32000, 44100 and 48000 return themselves. 8000, 11025,
+# 12000, 16000, 22050 and 24000 return themselves when their bit is set; otherwise 8000 and 16000
+# give 32000, 11025 and 22050 give 44100, 12000 and 24000 give 48000. 11127 counts as 12000 and
+# 22255 as 24000. Any other rate gives the lowest of the nine rates that is not below it and is
+# supported, or 48000 above 44100.
+IAPDigitalAudio_ChooseRate = { at = 0x081e82c8, c = "uint32_t IAPDigitalAudio_ChooseRate(uint32_t rate)" }
+# Vtable +0x2c of the digital audio singleton (pointer at 0x08a125c4, vtable 0x089af72c):
+# tail-calls IAPDigitalAudio_ChooseRate(rate). The digital audio output device's vtable +0x34
+# (0x081dc6f0) calls it with the rate asked for. For a nonzero answer it stores the answer as the
+# rate and passes it to the singleton's method +0x20. For 0 it returns -1.
+DigitalAudio_ChooseRate = { at = 0x0824fd18, c = "uint32_t DigitalAudio_ChooseRate(void *digital_audio, uint32_t rate)" }
 # Sends TrackNewAudioAttributes (lingo 0x0a, command 4) with the rate, Sound Check value and volume
 # adjustment when they differ from the last sent values and the rate is supported.
 IAPDigitalAudio_SendTrackAudioAttributes = { at = 0x081e8180, c = "int IAPDigitalAudio_SendTrackAudioAttributes(void *lingo, int force)" }
@@ -69,6 +82,8 @@ IAPArtwork_SendFormats_ExtendedInterface_call = { at = 0x0819ec48, kind = "call"
 IAPArtwork_SendFormats_DisplayRemote_call = { at = 0x081f3c90, kind = "call", in = "IAPDisplayRemote_HandleCommand+0x528", to = "IAPArtwork_SendFormats" }
 IAP_VerifyDeviceSignatureRSA_call = { at = 0x081893a8, kind = "call", in = "IAP_HandleDeviceAuthenticationSignature+0xf0", to = "IAP_VerifyDeviceSignatureRSA" }
 IAP_VerifyDeviceSignatureAlternate_call = { at = 0x081893fc, kind = "call", in = "IAP_HandleDeviceAuthenticationSignature+0x144", to = "IAP_VerifyDeviceSignatureAlternate" }
+# Vtable +0x2c of the digital audio singleton.
+DigitalAudio_ChooseRate_slot = { at = 0x089af758, kind = "slot" }
 
 [data]
 IAPDigitalAudioState = { at = 0x089d5084, c = "uint8_t IAPDigitalAudioState[]" }
