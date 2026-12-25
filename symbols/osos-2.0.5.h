@@ -1359,6 +1359,7 @@ int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uin
 void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
 int MainMenu_Activate(void *controller, int entering);
 void MarqueeTextView_SetText(void *view, const char *text);
+int MarqueeTextView_UpdateText(void *view, const char *text);
 void MeCCADecoder_Close(void *decoder);
 int MeCCADecoder_CommitEmptyBlock(void *decoder, uint32_t flags);
 int MeCCADecoder_Configure(void *decoder, const uint8_t *format);
@@ -2296,6 +2297,9 @@ void *TextMenuRow_Initialize(void *row, int submenu);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor);
 void TextView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void TextView_DrawString(void *view, const char *text, void *argument);
+void TextView_LoadText(void *view);
+void TextView_Refresh(void *view);
+void TextView_SizeToText(void *view);
 void ThreadRecord_Destroy(void *record);
 void *Thread_Create(void (*entry)(void *argument), uint32_t priority_class, uint32_t stack_bytes, void *argument, const char *name);
 void *Thread_GetCurrentPthread(void);
@@ -2870,6 +2874,7 @@ extern uint32_t LcdPanel_state[4];
 extern uint32_t LcdPanel_type;
 extern uint32_t Lcd_powered_off;
 extern void *const LibraryBrowser_vtable[];
+extern int32_t ListRow_TextHeights[18];
 extern void *LoadProgress_Instance;
 extern const uint32_t MP3Parser_BitrateTableMPEG1[45];
 extern const uint32_t MP3Parser_BitrateTableMPEG2[45];
@@ -4572,6 +4577,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MainMenu_Activate 0x08226fb0
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
 #define ADDR_MarqueeTextView_SetText 0x081a8a14
+#define ADDR_MarqueeTextView_UpdateText 0x081a8d4c
 #define ADDR_MeCCADecodeTask_Run 0x22002f9c
 #define ADDR_MeCCADecoder_Close 0x220065c8
 #define ADDR_MeCCADecoder_CommitEmptyBlock 0x2200604c
@@ -5631,8 +5637,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_DrawString 0x082883f8
 #define ADDR_TextView_DrawTextLayout 0x082872f8
 #define ADDR_TextView_DrawTextWithColor 0x08287218
+#define ADDR_TextView_LoadText 0x082881f8
 #define ADDR_TextView_PreloadDateFormatGlyphs 0x0819cf64
 #define ADDR_TextView_PreloadGlyphs 0x0817b3c0
+#define ADDR_TextView_Refresh 0x08288054
+#define ADDR_TextView_SizeToText 0x08287a64
 #define ADDR_ThreadRecord_Destroy 0x080a9e20
 #define ADDR_Thread_Create 0x0804b4f4
 #define ADDR_Thread_GetCurrentPthread 0x08099044
@@ -6253,6 +6262,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_type 0x089d31b0
 #define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
+#define ADDR_ListRow_TextHeights 0x08a12568
 #define ADDR_LoadProgress_Instance 0x089d2c14
 #define ADDR_MP3Parser_BitrateTableMPEG1 0x0897f5dc
 #define ADDR_MP3Parser_BitrateTableMPEG2 0x0897f690
@@ -8241,6 +8251,8 @@ extern const uint8_t tt_driver_class[];
 #define MarqueeLine_scroll 0x68
 #define MarqueeLine_bytes 0x6c
 #define MarqueeTextView_text 0x220
+#define MarqueeTextView_measured_for 0x228
+#define MarqueeTextView_update_text_method 0x130
 #define MarqueeTextView_gap 0x238
 #define MarqueeTextView_padding 0x23c
 #define MarqueeTextView_text_width 0x240
@@ -9052,6 +9064,7 @@ extern const uint8_t tt_driver_class[];
 #define ScalableFont_glyph_set 0x8c
 #define ScalableFont_bytes 0x90
 #define ScaledFontEntry_family 0x2
+#define ScaledFontEntry_file_family 0x44
 #define ScaledFontEntry_style 0x84
 #define ScaledFontEntry_height 0x86
 #define ScaledFontEntry_size 0x88
@@ -9152,6 +9165,7 @@ extern const uint8_t tt_driver_class[];
 #define SettingsMenuListScreenController_bytes 0xfc
 #define SettingsModel_main_radio_row 0x18
 #define SettingsModel_music_radio_row 0x20
+#define SilverBridgeView_state 0x109
 #define SilverBridgeView_font_index 0x11c
 #define SilverBridgeView_build_count 0x120
 #define SleepService_second_timer 0x60
@@ -9242,6 +9256,9 @@ extern const uint8_t tt_driver_class[];
 #define TextView_text_flags 0xf0
 #define TextView_color 0xf4
 #define TextView_text 0xf8
+#define TextView_wrapped_lines 0x1e0
+#define TextView_text_changed 0x1f0
+#define TextView_size_to_text_method 0x11c
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
 #define TextViewDescriptor_color 0x70

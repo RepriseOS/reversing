@@ -132,7 +132,28 @@ TextView_DrawTextWithColor = { at = 0x08287218 }
 # MarqueeTextView_gap as the cycle width, and its MarqueeLine_cache_bounds are cleared. Then vtable
 # +0x12c resets every line's scroll.
 MarqueeTextView_SetText = { at = 0x081a8a14, c = "void MarqueeTextView_SetText(void *view, const char *text)" }
+# The +0x130 method of SelectedRowTextView_vtable: (view, text). When text differs from
+# MarqueeTextView_text or the content width from MarqueeTextView_measured_for, it runs
+# MarqueeTextView_SetText, stores the width and renders the lines into their caches again. Returns 1
+# then, else 0. Without a View_property it takes an empty string for text. MarqueeTextView_Draw, the
+# scroll tick (0x081a881c) and the +0xa8 method (0x081a901c) call it. A font change alone leaves the
+# text the same.
+MarqueeTextView_UpdateText = { at = 0x081a8d4c, c = "int MarqueeTextView_UpdateText(void *view, const char *text)" }
 MarqueeTextView_Draw = { at = 0x081a8dc8 }
+# TextView_size_to_text_method of TextView_vtable, SelectedRowTextView_vtable and the vtable at
+# 0x0898d8b0. When View_HeightFollowsContent or View_WidthFollowsContent answers 1 it runs
+# TextView_LoadText. Height: wrapped text gets its wrapped height. Single-line text gets the saved
+# height at +0xec, or else the font's line height, only while the view's height is 0. Width: the
+# measured text.
+TextView_SizeToText = { at = 0x08287a64, c = "void TextView_SizeToText(void *view)" }
+# View_refresh_method of TextView_vtable and the vtable at 0x0898d8b0; SelectedRowTextView_vtable
+# reaches it through the branch at 0x081a8d48. Runs TextView_size_to_text_method and invalidates the
+# view. TextView_text_changed is set here only when TextView_LoadText runs and finds another text
+# pointer. The marquee's text_width and measured_for stay.
+TextView_Refresh = { at = 0x08288054, c = "void TextView_Refresh(void *view)" }
+# While the byte at +0xe8 is 0 and bit 0x10 of TextView_text_flags is clear, reads the text and its
+# style from the source again. Sets TextView_text_changed when the text pointer differs.
+TextView_LoadText = { at = 0x082881f8, c = "void TextView_LoadText(void *view)" }
 BitmapView_LoadBitmap = { at = 0x08100020, c = "void BitmapView_LoadBitmap(void *view)" }
 # BitmapView_size_to_bitmap_method of BitmapView_vtable: View_SetHeight and View_SetWidth to the
 # bounds of the bitmap at BitmapView_context plus twice an inset of 0 to 2 that View_flags bits 18 to
@@ -199,9 +220,9 @@ TemplateView_ScrollParent = { at = 0x08123db4, c = "int TemplateView_ScrollParen
 TextView_DrawString = { at = 0x082883f8, c = "void TextView_DrawString(void *view, const char *text, void *argument)" }
 TextView_DrawTextLayout = { at = 0x082872f8 }
 # View_draw_method of TextView_vtable, SelectedRowTextView_vtable and the vtable whose slot is at
-# 0x0898d924. Calls FUN_082881f8, which reloads TextView_text when the byte at +0xe8 is 0 and bit
-# 0x10 of TextView_text_flags is clear and sets the byte at +0x1f0 when the text changed, then calls
-# vtable +0x11c when that byte is set. Returns without drawing when View_flags has 0x10000000 and
+# 0x0898d924. Calls TextView_LoadText, which reloads TextView_text when the byte at +0xe8 is 0 and
+# bit 0x10 of TextView_text_flags is clear, then calls TextView_size_to_text_method when
+# TextView_text_changed is set. Returns without drawing when View_flags has 0x10000000 and
 # TextView_text is NULL or empty. Otherwise calls View_Draw, then FUN_08287db4, then, when
 # TextView_text is set, vtable +0x118 (TextView_DrawString in TextView_vtable) with (view,
 # TextView_text, clip).
@@ -539,11 +560,22 @@ text_flags = 0xf0
 # the COLR at TextViewDescriptor_color here with alpha 0xff.
 color = 0xf4
 text = 0xf8
+# Array of line records of wrapped text without truncation. While text_changed is 0,
+# TextView_DrawTextLayout uses the positions of the last layout and starts at the first line that
+# reaches the clip.
+wrapped_lines = 0x1e0
+# uint8. TextView_Draw runs size_to_text_method when it is set, and TextView_DrawString lays the
+# text out from the start and clears it.
+text_changed = 0x1f0
+size_to_text_method = 0x11c
 
 # The marquee text view (SelectedRowTextView_vtable). text is the full text, text_width its measured
 # width plus padding. lines holds line_count MarqueeLine records.
 [offsets.MarqueeTextView]
 text = 0x220
+# The content width of the last MarqueeTextView_UpdateText that set the text.
+measured_for = 0x228
+update_text_method = 0x130
 gap = 0x238
 padding = 0x23c
 text_width = 0x240
