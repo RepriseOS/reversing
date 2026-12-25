@@ -142,13 +142,14 @@ Font_CreateForEntry = { at = 0x08261cf0 }
 # ScaledFontEntry_file_family, reuses the glyph cache GlyphCache_GetForFont finds for the font, and
 # leaves the wanted set, the strikes and the permanent map alone. It ignores ScalableFont_open, so a
 # call on an open font overwrites ScalableFont_file_slot and the earlier slot reference is never
-# released.
-ScalableFont_Init = { at = 0x0812380c }
+# released. A full run returns 1 as well. It returns 0 when the file does not open or
+# FT_Set_Char_Size fails.
+ScalableFont_Init = { at = 0x0812380c, c = "int ScalableFont_Init(void *font, void *entry)" }
 ScaledFontEntry_Close = { at = 0x0818eb0c }
 # The scalable font methods: RenderGlyph returns 0 while the file is closed (+0x64 == -1); Close
 # purges the glyph cache at +0x70.
-# A Permanent build of a font with a wanted set allocates a new permanent map (tag 0x2d) and does
-# not free the previous one.
+# A Permanent build of a font with a wanted set allocates a new permanent map (HeapTag_GlyphCache)
+# and does not free the previous one.
 ScalableFont_BuildGlyphs = { at = 0x08291240 }
 # Font_render_glyph_method of the scalable font. Loads glyph index (FreeType load flag 2) unless it
 # is the one at ScalableFont_loaded_glyph, renders it, and copies FT_GlyphSlot_bitmap_rows rows of
@@ -437,6 +438,11 @@ palette = 0x20
 # Font_style bits. The scalable font sets Bold for FreeType style flag 0x2 and Italic for 0x1.
 FontStyle_Bold = 0x1
 FontStyle_Italic = 0x2
+# The MainHeap tag of a glyph strike, its map and records and the 0x5000-byte build buffer
+# (GlyphCache_Build, 0x081040b4, GlyphCache_FreeStrike) and of ScalableFont_permanent_map
+# (ScalableFont_BuildGlyphs). 0x081040b4 also passes it when it frees the strike's bitmap on
+# failure. Runtime_OperatorNew allocated that bitmap with tag 2.
+HeapTag_GlyphCache = 0x2d
 GlyphStrikeKind_Normal = 0
 GlyphStrikeKind_Append = 1
 GlyphStrikeKind_Transient = 2
@@ -651,7 +657,13 @@ style_flags = 0xc
 num_glyphs = 0x10
 # char *.
 family_name = 0x14
-# int16 font units.
+# uint16, the font units in one em.
+units_per_EM = 0x44
+# int16 font units. FT_Set_Char_Size scales ascender, descender and height into the FT_Size
+# metrics (0x080d0a14, the tail of 0x0804386c). ScalableFont_Init reads those. For a TrueType face
+# 0x0807b644 scales the three again into the size's own copy at +0x2c.
+ascender = 0x46
+descender = 0x48
 height = 0x4a
 max_advance_height = 0x4e
 glyph = 0x54
