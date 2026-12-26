@@ -13,6 +13,8 @@ UI_ShowContextMenuItems = { at = 0x08129d78, c = "void UI_ShowContextMenuItems(v
 UI_SetScreenState = { at = 0x08176af8, c = "void UI_SetScreenState(void *manager, uint32_t screen_id, uint32_t state0, uint32_t state1, uint32_t state2, uint32_t state3)" }
 UI_LoadLayoutInstances = { at = 0x081d64cc, c = "void UI_LoadLayoutInstances(void *layout)" }
 ScreenController_SwitchLayoutDefault = { at = 0x08129994, c = "void ScreenController_SwitchLayoutDefault(void *controller)" }
+# The first call creates the manager (LayoutManager_Instance). Its constructor 0x0817a1e4 calls a
+# method of UI_GetSelectionModel(), so the first call has to wait until the UI objects exist.
 UI_GetLayoutManager = { at = 0x081747ec, c = "void *UI_GetLayoutManager(void)" }
 ControllerRegistry_InvokeControllerFactory = { at = 0x081d58dc, c = "void *ControllerRegistry_InvokeControllerFactory(void *registry, const char *class_name, const char *controller_name)" }
 ControllerRegistry_InvokeScreenFactory = { at = 0x081d5a40, c = "void *ControllerRegistry_InvokeScreenFactory(void *registry, const char *class_name, const char *controller_name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
@@ -314,6 +316,13 @@ AnimationEaseOut_Update = { at = 0x0815d2e4, c = "void AnimationEaseOut_Update(v
 UI_SlideLayerOut = { at = 0x08178924, c = "void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left, int own_layer, int ease_in)" }
 UI_MoveViewToLayer = { at = 0x08179684 }
 UI_HoldViewInBackgroundLayer = { at = 0x08179dbc }
+# Layout styles 3 and 4 when entering. Shows view and gives each visible child a window of its own
+# (View_CreateWindow). Each window moves from 320 px left (from_left) or right to its place in 270 ms
+# and is deleted at the end (AnimationEndKind_DeleteWindow).
+UI_SlideChildrenIn = { at = 0x08178c80, c = "void UI_SlideChildrenIn(void *manager, void *view, int from_left)" }
+# Styles 3 and 4 when leaving. Moves the windows of the visible children 320 px left (to_left) or
+# right in 270 ms, with AnimationEndKind_DeleteWindowAndHide.
+UI_SlideChildrenOut = { at = 0x08179380, c = "void UI_SlideChildrenOut(void *manager, void *view, int to_left)" }
 # Shows view and slides each visible child's own window to its place. Without by_height: from 240 px
 # above (from_above) or below, in 310 ms. With by_height: from above by the bottom edge of all
 # visible children together in 90 ms, or from 240 px below in 270 ms.
@@ -458,6 +467,18 @@ UI_ResolveTemplateView = { at = 0x0817481c, c = "void *UI_ResolveTemplateView(vo
 # Runs one queued UI message. With wait zero it returns 0 on an empty queue, otherwise it blocks.
 # The quit message returns 0 and sets *out_quit when given.
 UI_ProcessMessage = { at = 0x081215d8, c = "int UI_ProcessMessage(int wait, uint8_t *out_quit)" }
+# Adds client to UI_FrameClients unless it is there already.
+UI_AddFrameClient = { at = 0x08289190, c = "void UI_AddFrameClient(void *client)" }
+# Removes client from UI_FrameClients. A removal while UI_CallFrameClients runs takes effect after
+# its last call.
+UI_RemoveFrameClient = { at = 0x082892e0, c = "void UI_RemoveFrameClient(void *client)" }
+# Calls FrameClient_before_method (after 0) or FrameClient_after_method (after 1) of every client.
+# UI_RunMessageLoop calls it around UI_CompositeRoots. Holds the mutex at 0x08adb2a4 during the
+# calls.
+UI_CallFrameClients = { at = 0x08289048, c = "void UI_CallFrameClients(int after)" }
+# Fills UI_GL once: the window surface and the context the album art view and Cover Flow share. The
+# constructor of the root view (0x081133a0) calls it.
+UI_InitGL = { at = 0x08252724, c = "void UI_InitGL(void *arg)" }
 # The UI task's loop after start-up, entered from UITask_Main.
 UI_RunMessageLoop = { at = 0x08288a94, c = "void UI_RunMessageLoop(void)" }
 # Stores now_ms in AnimationManager_now_ms, then calls AnimationNode_update_method(node, now_ms) on
@@ -711,8 +732,13 @@ ScreenLockService_LoadLockFile = { at = 0x082764d8, c = "void ScreenLockService_
 VolumeLimitLockScreen_HandleSelect = { at = 0x082049d8 }
 
 [data]
-# AnimationManager_Get and 0x08252724 create it.
+# AnimationManager_Get and UI_InitGL create it.
 AnimationManager_Instance = { at = 0x089d4e38, c = "void *AnimationManager_Instance" }
+LayoutManager_Instance = { at = 0x089d4ca0, c = "void *LayoutManager_Instance" }
+# The list object of the frame clients; UI_AddFrameClient searches and appends to it.
+UI_FrameClients = { at = 0x08adb2c0, c = "uint8_t UI_FrameClients[]" }
+# Offsets in UIGL.
+UI_GL = { at = 0x089d8790, c = "uint8_t UI_GL[]" }
 # {kind, handler, argument} triples ending in kind 0: key kinds, EventMessage_Timer to
 # UI_HandleTimerMessage, EventMessage_SendEvent to UI_HandleSendEventMessage, EventMessage_Wheel
 # to 0x08105ad4.
@@ -829,6 +855,10 @@ AnimationEndAction_Run_ClearPane_call = { at = 0x081d4068, kind = "call", in = "
 UI_ProcessMessage_call = { at = 0x08288b98, kind = "call", in = "UI_RunMessageLoop+0x104", to = "UI_ProcessMessage" }
 # RootView_vtable + 0x78.
 RootView_Composite_slot = { at = 0x0898aa14, kind = "slot" }
+# UI_CallFrameClients(0) and (1), around UI_CompositeRoots_call. The animations of the tick have moved
+# their windows before the first.
+UI_RunMessageLoop_BeforeComposite_call = { at = 0x08288c14, kind = "call", in = "UI_RunMessageLoop+0x180", to = "UI_CallFrameClients" }
+UI_RunMessageLoop_AfterComposite_call = { at = 0x08288c20, kind = "call", in = "UI_RunMessageLoop+0x18c", to = "UI_CallFrameClients" }
 UI_CompositeRoots_call = { at = 0x08288c18, kind = "call", in = "UI_RunMessageLoop+0x184", to = "UI_CompositeRoots" }
 # A nonzero answer skips both display commits below.
 UI_RunMessageLoop_IsGameActive_call = { at = 0x08288c28, kind = "call", in = "UI_RunMessageLoop+0x194", to = "GamesService_IsGameActive" }
@@ -1041,6 +1071,20 @@ start = 0x18
 end = 0x1c
 progress = 0x20
 bytes = 0x24
+
+# An object of UI_FrameClients. Word 0 points at its method table, and each method gets the object in
+# r0.
+[offsets.FrameClient]
+before_method = 0x0
+after_method = 0x4
+
+[offsets.UIGL]
+# uint8, set at the end of UI_InitGL.
+ready = 0x0
+display = 0x4
+# A GameSurface.
+surface = 0x8
+context = 0xc
 
 [offsets.EventTimer]
 next = 0x0
@@ -1410,6 +1454,8 @@ AnimationEndKind_RemoveView = 0x4
 # View_DeleteWindow. Without a view, or for a view without View_window, it deletes
 # AnimationEndAction_window if set.
 AnimationEndKind_DeleteWindow = 0x6
+# Deletes the window as AnimationEndKind_DeleteWindow does and hides the view's parent.
+AnimationEndKind_DeleteWindowAndHide = 0x7
 # Sets the window's origin to 0,0.
 AnimationEndKind_ResetWindow = 0x9
 # Only UI_ApplyLinkedViewResources.
