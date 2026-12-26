@@ -1371,6 +1371,7 @@ int Kernel_UnlockResource_thunk(uint32_t resource);
 void KeyboardView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void KeyboardView_DrawKey(void *view, void *context, int key, const int32_t *rect, int selected);
 void KeyboardView_DrawKeyRow(void *view, void *context, const int32_t *rect);
+void KeyboardView_DrawWell(void *view, void *context, const int32_t *rect);
 void KeyedArray_Add(void *array, uint32_t key, uint32_t value);
 void *KeyedArray_Construct(void *array);
 int KeyedArray_Find(void *array, uint32_t key, uint32_t *out);
@@ -2206,6 +2207,9 @@ int ProgressBar_FillWidthForValue(void *view, int value, const int32_t *bar);
 void ProgressBar_InitOptionsFromDescriptor(const void *descriptor, void *options);
 void ProgressBar_LoadBitmapCaches(void *view);
 void ProgressBar_RefreshFromModel(void *view);
+int QuickScrollList_IsActive(void *list);
+void QuickScrollList_SetState(void *list, uint32_t state);
+int QuickScrollList_ShouldStart(void *list, int steps, uint32_t speed, int start_row);
 int QuickScrollList_StepGroup(void *list, int direction);
 int QuickScrollModel_AddGlyphs(void *model, uint32_t property, void *glyph_set);
 void QuickScrollModel_SetText(void *model, int visible, const struct NativeString *text);
@@ -3011,6 +3015,8 @@ extern void *const AlbumsController_vtable[];
 extern void *const AlbumsScreenController_vtable[];
 extern void *AnimationManager_Instance;
 extern void *App;
+extern void *const AppleKeyboardLayoutView_vtable[];
+extern void *const AppleKeyboardView_vtable[];
 extern void *const ArtistsController_vtable[];
 extern void *const ArtistsScreenController_vtable[];
 extern uint8_t ArtworkReflection_FadeToWhite;
@@ -4888,6 +4894,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_KeyboardView_Draw 0x08204170
 #define ADDR_KeyboardView_DrawKey 0x08203e8c
 #define ADDR_KeyboardView_DrawKeyRow 0x08203f6c
+#define ADDR_KeyboardView_DrawWell 0x08204320
 #define ADDR_KeyedArray_Add 0x0810377c
 #define ADDR_KeyedArray_Construct 0x0810391c
 #define ADDR_KeyedArray_Find 0x081036dc
@@ -5823,6 +5830,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ProgressBar_InitOptionsFromDescriptor 0x08267404
 #define ADDR_ProgressBar_LoadBitmapCaches 0x08205224
 #define ADDR_ProgressBar_RefreshFromModel 0x082053a4
+#define ADDR_QuickScrollList_IsActive 0x0827d578
+#define ADDR_QuickScrollList_SetState 0x0827d3cc
+#define ADDR_QuickScrollList_ShouldStart 0x0827d958
 #define ADDR_QuickScrollList_StepGroup 0x0827cc00
 #define ADDR_QuickScrollList_Update 0x0827e428
 #define ADDR_QuickScrollModel_AddGlyphs 0x08292910
@@ -6726,6 +6736,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumsScreenController_vtable 0x089a3514
 #define ADDR_AnimationManager_Instance 0x089d4e38
 #define ADDR_App 0x089d2cb4
+#define ADDR_AppleKeyboardLayoutView_vtable 0x0899a034
+#define ADDR_AppleKeyboardView_vtable 0x08994b14
 #define ADDR_ArtistsController_vtable 0x089a8130
 #define ADDR_ArtistsScreenController_vtable 0x089a40e4
 #define ADDR_ArtworkReflection_FadeToWhite 0x089d8730
@@ -7321,6 +7333,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Input_HandleButton_Filter_call 0x0805698c
 #define SITE_InterruptController_SetHandler_literal 0x0802d1cc
 #define SITE_KeyboardView_DrawColor_call 0x08203f2c
+#define SITE_KeyboardView_Draw_Well_call 0x082041a8
 #define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
 #define SITE_LcdDevice_UpdateRect_SendRect_call 0x081e99d4
 #define SITE_LibraryBrowser_BuildAlbums_slot 0x0898cb94
@@ -9027,6 +9040,10 @@ extern const uint8_t tt_driver_class[];
 #define KernelTask_thread 0x2c
 #define KernelTask_run_ticks 0x30
 #define KernelTask_bytes 0x34
+#define KeyboardView_context 0xc4
+#define KeyboardView_well_left_cache 0x1f4
+#define KeyboardView_well_center_cache 0x1f8
+#define KeyboardView_well_right_cache 0x1fc
 #define KeyboardView_letter_color 0x1cd
 #define KeyboardView_selected_letter_color 0x1d1
 #define LanguageBanks_banks 0x10
@@ -10054,6 +10071,7 @@ extern const uint8_t tt_driver_class[];
 #define ProgressDescriptor_source 0x64
 #define ProgressDescriptor_style 0x6c
 #define QuickScrollList_model 0xe8
+#define QuickScrollList_state 0x198
 #define QuickScrollList_label_id 0x1a0
 #define QuickScrollModel_row 0x18
 #define QuickScrollModel_source 0x1c
@@ -10734,6 +10752,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_alpha 0x3f
 #define Window_surface 0x50
 #define Window_draw_bitmap 0x5c
+#define Window_draw_clip 0xb4
 #define Window_clip 0xc4
 #define Window_dirty_lock 0xd4
 #define Window_force_present 0xec
@@ -12583,7 +12602,17 @@ extern const uint8_t tt_driver_class[];
 #define RES_RemoteUI_Icon_Apple 0x0dad0acb
 #define RES_RentalInfo_Screen 0x0dad09be
 #define RES_RentalInfo_White_Background_View 0x0dad09ae
+#define RES_Search_InputArea_Left_View 0x0dad0dda
+#define RES_Search_InputArea_Right_View 0x0dad0ddb
 #define RES_Search_Input_Text 0x0dad0ddc
+#define RES_Search_Keyboard 0x0dad0ddd
+#define RES_Search_Keyboard_Template 0x0dad0dd7
+#define RES_Search_Main_Screen 0x0dad0ddf
+#define RES_Search_Main_Screen_NoKeyboard 0x0dad0de1
+#define RES_Search_Main_Screen_WithKeyboard 0x0dad0de2
+#define RES_Search_Main_Screen_WithKeyboardNow 0x0dad0de3
+#define RES_Search_Overlay_Left_View 0x0dad0dd8
+#define RES_Search_Overlay_Right_View 0x0dad0dd9
 #define RES_SettingsInfo_Template_Brightness_Layout 0x0dad0c39
 #define RES_SettingsInfo_Template_Legal_Layout 0x0dad0c40
 #define RES_SettingsList_Shadow_View 0x0dad01b5
