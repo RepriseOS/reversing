@@ -296,6 +296,35 @@ GeniusSliderView_Draw = { at = 0x08196d2c, c = "void GeniusSliderView_Draw(void 
 # (GeniusSliderView_DrawColor_call). The text wraps with TextAlign_Center right of the knob's rest
 # position, and its first line is vertically centred.
 GeniusSliderView_DrawLabel = { at = 0x08196dd4, c = "void GeniusSliderView_DrawLabel(void *view, void *context, const int32_t *rect)" }
+# The other parts of GeniusSliderView_Draw, in its order: well, label, fill, icon, knob. rect is the
+# view's bounds moved to the origin, top, left, bottom, right. DrawWell draws the caps at the ends
+# and tiles the centre. DrawFill draws from the left edge to 6 px right of knob_offset, 3 px above
+# rect. DrawIcon centres the icon in the knob's rest position. DrawKnob draws the knob at
+# knob_offset, 2 px above rect.
+GeniusSliderView_DrawWell = { at = 0x08196edc, c = "void GeniusSliderView_DrawWell(void *view, void *context, const int32_t *rect)" }
+GeniusSliderView_DrawFill = { at = 0x08196b34, c = "void GeniusSliderView_DrawFill(void *view, void *context, const int32_t *rect)" }
+GeniusSliderView_DrawIcon = { at = 0x08196c74, c = "void GeniusSliderView_DrawIcon(void *view, void *context, const int32_t *rect)" }
+GeniusSliderView_DrawKnob = { at = 0x0819661c, c = "void GeniusSliderView_DrawKnob(void *view, void *context, const int32_t *rect)" }
+# Creates the seven BitmapCaches that are NULL.
+GeniusSliderView_LoadBitmapCaches = { at = 0x081966b8, c = "void GeniusSliderView_LoadBitmapCaches(void *view)" }
+# Moves the knob by twice the wheel motion within the well. With event word +0x10 bit 0x40000000
+# clear, a knob at the right end sets knob_at_end and clicks; anywhere else it slides back to rest
+# in 50 ms. Returns 1.
+GeniusSliderView_HandleWheel = { at = 0x08196844, c = "int GeniusSliderView_HandleWheel(void *view, void *event)" }
+# Clears knob_at_end and puts the knob at rest (-4).
+GeniusSliderView_ResetKnob = { at = 0x08196830, c = "void GeniusSliderView_ResetKnob(void *view)" }
+# The star rating ('star', 0xc0 bytes): a row of filled pictures up to StarView_value and empty
+# ones up to StarView_maximum.
+StarView_CreateFromDescriptor = { at = 0x081f12fc }
+# Picks the pictures from the descriptor's style. 0 is NowPlaying_Small_White_Star_Image and 2 is
+# NowPlaying_Small_Grey_Star_Image, both without an empty picture. 1 is
+# NowPlaying_Large_Blue_Star_Image with NowPlaying_Dot_Image.
+StarView_InitOptionsFromDescriptor = { at = 0x082677ec, c = "void StarView_InitOptionsFromDescriptor(const void *descriptor, void *options)" }
+StarView_Construct = { at = 0x0817bac4 }
+# View_draw_method of StarView_vtable, in a GraphicsContext of its own. The row is centred across
+# the content rect. Each picture stands on the bottom edge of the content rect
+# (BitmapCache_DrawOnBaseline). The step is the filled picture's width plus StarView_spacing.
+StarView_Draw = { at = 0x0817b96c, c = "void StarView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 # The scroll bar beside lists and text pages. The View_draw_method 0x08151f44 picks
 # a method by ScrollBarView_style. This one is for ScrollBarStyle_Images. It draws nothing without a
 # scrolled view, while the bar is hidden or disabled, or when the content fits. Else it stores the
@@ -326,6 +355,7 @@ TemplateView_vtable = { at = 0x08997824, c = "void *const TemplateView_vtable[]"
 TextView_vtable = { at = 0x089af07c, c = "void *const TextView_vtable[]" }
 SelectedRowTextView_vtable = { at = 0x08993504, c = "void *const SelectedRowTextView_vtable[]" }
 GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_vtable[]" }
+StarView_vtable = { at = 0x08991190, c = "void *const StarView_vtable[]" }
 # Installed by OptionBarView_Construct; + View_draw_method holds OptionBarView_Draw. Construct
 # stores the vtable + 0x128 at view + 0xa4.
 OptionBarView_vtable = { at = 0x089979c4, c = "void *const OptionBarView_vtable[]" }
@@ -390,6 +420,15 @@ CalendarDayCell_BottomMarkerBlit_call = { at = 0x081c010c, kind = "call", in = "
 CalendarDayCell_DrawColor_call = { at = 0x081c0170, kind = "call", in = "CalendarDayCell_Draw+0x218", to = "GraphicsContext_SetColor" }
 CalendarView_DrawColor_call = { at = 0x081365e4, kind = "call", in = "CalendarView_DrawClipped+0x1e8", to = "GraphicsContext_SetColor" }
 GeniusSliderView_DrawColor_call = { at = 0x08196e24, kind = "call", in = "GeniusSliderView_DrawLabel+0x50", to = "GraphicsContext_SetColor" }
+GeniusSliderView_Draw_Well_call = { at = 0x08196d70, kind = "call", in = "GeniusSliderView_Draw+0x44", to = "GeniusSliderView_DrawWell" }
+GeniusSliderView_Draw_Fill_call = { at = 0x08196d90, kind = "call", in = "GeniusSliderView_Draw+0x64", to = "GeniusSliderView_DrawFill" }
+GeniusSliderView_Draw_Icon_call = { at = 0x08196da0, kind = "call", in = "GeniusSliderView_Draw+0x74", to = "GeniusSliderView_DrawIcon" }
+GeniusSliderView_Draw_Knob_call = { at = 0x08196db0, kind = "call", in = "GeniusSliderView_Draw+0x84", to = "GeniusSliderView_DrawKnob" }
+# StarView_vtable + View_draw_method.
+StarView_Draw_slot = { at = 0x08991204, kind = "slot" }
+# One call per picture; the view is in r4.
+StarView_Draw_Filled_call = { at = 0x0817ba2c, kind = "call", in = "StarView_Draw+0xc0", to = "BitmapCache_DrawOnBaseline" }
+StarView_Draw_Empty_call = { at = 0x0817ba80, kind = "call", in = "StarView_Draw+0x114", to = "BitmapCache_DrawOnBaseline" }
 # In MPScrollBarView_vtable.
 MPScrollBarView_DrawImages_slot = { at = 0x08994110, kind = "slot" }
 MPScrollBarView_DrawImages_Top_call = { at = 0x081ae4e0, kind = "call", in = "MPScrollBarView_DrawImages+0x1a0", to = "BitmapCache_Draw" }
@@ -546,6 +585,33 @@ color = 0x160
 [offsets.KeyboardView]
 letter_color = 0x1cd
 selected_letter_color = 0x1d1
+
+[offsets.GeniusSliderView]
+# BitmapCaches: the three OptionBar_NowPlaying_Well images, then Genius_Slider_Image,
+# Genius_Slider_Fill_Image, Genius_Slider_Endcap_Image and Genius_Slider_Icon_Image.
+well_left_cache = 0xa8
+well_center_cache = 0xac
+well_right_cache = 0xb0
+knob_cache = 0xb4
+fill_cache = 0xb8
+fill_endcap_cache = 0xbc
+icon_cache = 0xc0
+# int32, pixels from the left edge of the view; -4 at rest.
+knob_offset = 0x14c
+# uint8, set by GeniusSliderView_HandleWheel with the knob at the right end.
+# NowPlaying_HandleWheelGenius then starts Genius.
+knob_at_end = 0x150
+
+# The view's refresh method takes value, minimum and maximum from the ControlRange of View_property.
+[offsets.StarView]
+value = 0xa8
+minimum = 0xac
+maximum = 0xb0
+# BitmapCaches; empty_cache is NULL when the style has no empty picture.
+filled_cache = 0xb4
+empty_cache = 0xb8
+# Pixels between two pictures, from the descriptor.
+spacing = 0xbc
 
 [offsets.OptionBarView]
 segment_count = 0xa8
@@ -825,6 +891,7 @@ ViewType_Keyboard = 0x6b627264
 ViewType_OptionBar = 0x6f706272
 ViewType_Calendar = 0x63616c76
 ViewType_GeniusSlider = 0x736c7377
+ViewType_Star = 0x73746172
 
 [resources]
 Capacity_View = 0x0dad0b4f

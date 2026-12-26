@@ -370,6 +370,16 @@ The controls at the bottom of Now Playing are one template per mode, and the lay
 
 A template is shown and hidden through `TemplateView_SetShown_slot`. The slot serves each `TemplateView` of every screen, so a hook compares `View_id` first. In an option bar, `OptionBarView_Draw_Well_call` draws the well and `OptionBarView_Draw_Thumb_call` the thumb of the selected segment.
 
+Select steps through the modes: playing, scrubbing, Genius, rating (seen), then shuffle. `NowPlaying_HandleSelectScrub` shows Genius for a song with a nonzero `MediaRecord_genius_id` while `Genius_enabled` is set. The other songs go straight to rating. Both can be set in RAM on a library without Genius data: `Genius_enabled` in `Genius_Instance`, and the id in the record of `NowPlayingModel_current_item` (seen).
+
+`GeniusSliderView_Draw` draws the slider in five calls: `GeniusSliderView_Draw_Well_call`, the label, `GeniusSliderView_Draw_Fill_call`, `GeniusSliderView_Draw_Icon_call` and `GeniusSliderView_Draw_Knob_call`.
+
+The rating view is a `StarView`. Its bounds are 130 × 26 pixels at 95,200. Both pictures are 22 × 26, so the row of five fills the height and leaves 10 pixels on each side. A star covers all 26 rows. A dot covers rows 9 to 14 of its picture. `StarView_Draw` stands the pictures on the bottom edge, so in taller bounds the row sits at the bottom.
+
+The templates are built at UI start and keep their addresses while Now Playing opens and closes (seen). `UI_FindTemplateView(owner, RES_NowPlaying_White_Progress_Template)` finds one at any time, with `owner` from `LayoutManager_template_owner`. `View_FindViewById` finds a view in it. The navigator's `Navigator_has_screen_method` with `RES_NowPlaying_Screen` answers whether Now Playing is on the stack. `LayoutManager_screen` is the screen that is shown.
+
+Each view in these templates exists twice with the same id: the view and a hidden one that shows the old content during a slide. Each is the `View_linked_view_method` view of the other (seen in memory). Code that moves a view moves its linked view too.
+
 The GL album art view draws through `GLAlbumArtView_Draw_slot`. With an animation it calls `GLAlbumArtAnimation_RenderCover`, which is `ArtworkRenderer_Draw` (`AlbumArt_RendererDraw_call`) followed by `CoverFlowEdges_SmoothCenter` (`AlbumArt_EdgeLines_call`) over the pixel buffer from `GameGraphics_GetCurrentPixelBuffer`. The Now Playing model serves the status bar's play-state icon as `Resource_Draw` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`; `Model_Notify` redraws them.
 
 Cover Flow draws a frame in `CoverFlowView_RenderFrame` while `CoverFlowView_redraw` is set. It clears the picture and the depth buffer, calls `CoverFlowList_Draw` (`CoverFlowView_DrawList_call`) and presents with `eglSwapBuffers`. A replacement of that call can draw before the covers. Whether the covers use the depth test is unverified. Covers at rest get no new frames. The list draws the middle cover first, then the left side and the right side, each from the middle outwards. `CoverFlowCover_place` is 0 for the middle cover and negative on the left, and `CoverFlowCover_next` leads to the right.

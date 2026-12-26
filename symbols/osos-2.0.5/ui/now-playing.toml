@@ -110,6 +110,32 @@ NowPlaying_HandleSelectShuffleSlider = { at = 0x082154cc, c = "int NowPlaying_Ha
 # mode through item interface +0x44 and +0x54. Callers: NowPlaying_HandleSelectShuffleSlider and
 # the vtable +0x134 handler 0x08215028.
 NowPlaying_CommitShuffleSlider = { at = 0x0821484c, c = "int NowPlaying_CommitShuffleSlider(void *controller)" }
+# HandleSelectProgress: Select while the progress bar shows. Emits GotoScrubLayout, or
+# GotoScrubVideoLayout for a video on the LCD. Returns 1, as do the handlers below.
+NowPlaying_HandleSelectProgress = { at = 0x08214a00, c = "int NowPlaying_HandleSelectProgress(void *controller)" }
+# HandleSelectScrub: Select while the scrub bar shows. After a scrub (controller byte +0xbd or
+# +0xc1) it returns to the default layout. For a video on the LCD it emits
+# GotoBrightnessVideoLayout. With byte +0x1c set in the object 0x08155688 returns (a member of
+# service 0x8700, meaning unverified) music gets the default layout. Else music gets
+# GotoGeniusLayout with the knob at rest, or GotoRatingLayout. Genius needs all of this:
+# Genius_CanStartForItem answers 1 for the current item; MediaItem_HasRecordFlag8F01,
+# MediaItem_HasKind200000, MediaItem_HasKind8 and MediaItem_HasKind8062 answer 0; 0x082810f8 (the
+# NotesOnly preference) answers 0.
+NowPlaying_HandleSelectScrub = { at = 0x08213c58, c = "int NowPlaying_HandleSelectScrub(void *controller)" }
+# HandleSelectGenius: Select while the Genius slider shows. Emits GotoRatingLayout.
+NowPlaying_HandleSelectGenius = { at = 0x082140cc, c = "int NowPlaying_HandleSelectGenius(void *controller)" }
+# HandleSelectRating: Select while the stars show. After a rating change (controller byte +0xbc) it
+# returns to the default layout. For music it emits GotoShuffleLayout. An item with
+# MediaItem_HasRecordFlag8F01, MediaItem_HasKind200000 or MediaItem_HasKind8, NotesOnly and a
+# playing Genius Mix lead to the chapter art, the extra info or the default layout.
+NowPlaying_HandleSelectRating = { at = 0x08214104, c = "int NowPlaying_HandleSelectRating(void *controller)" }
+# HandleWheelGenius. With GeniusSliderView_knob_at_end set it checks the item again, emits
+# HandleStartGenius, GotoGeniusError_NoGenius or GotoGeniusError_NoGeniusInfoForTrack, and resets
+# the knob.
+NowPlaying_HandleWheelGenius = { at = 0x08214e68, c = "int NowPlaying_HandleWheelGenius(void *controller, void *event)" }
+# HandleStartGenius: Genius_StartForItem on the current item. It leads to the Genius list, the
+# loading screen or an error screen.
+NowPlaying_HandleStartGenius = { at = 0x08213e34, c = "int NowPlaying_HandleStartGenius(void *controller)" }
 # MusicNowPlayingScreenController_show_default_layout_method. Emits GotoDefaultLayout, or
 # GotoDefaultSubtitlesLayout, GotoDefaultVideoLayout or GotoStatusBarVideoLayout depending on
 # controller bytes +0xe5 and +0xe4 and the current item.
@@ -497,10 +523,15 @@ NowPlaying_Classic_Repeat_Once_Image = 0x0dad086a
 # ResourceNameTable. Each _View of Progress and Scrub is a ProgressBar, as is Volume_ProgressView.
 # The elapsed time is on the left and the remaining time on the right.
 NowPlaying_White_Progress_Template = 0x0dad0904
+# Hidden texts that size the ends of the bar: the bar's left and right edges are tied to them.
+NowPlaying_White_Progress_LeftPlaceholder_View = 0x0dad0905
+NowPlaying_White_Progress_RightPlaceholder_View = 0x0dad0906
 NowPlaying_White_Progress_View = 0x0dad0907
 NowPlaying_White_Progress_TimeRemaining_View = 0x0dad0908
 NowPlaying_White_Progress_TimeElapsed_View = 0x0dad0909
 NowPlaying_White_Scrub_Template = 0x0dad090b
+NowPlaying_White_Scrub_LeftPlaceholder_View = 0x0dad090c
+NowPlaying_White_Scrub_RightPlaceholder_View = 0x0dad090d
 NowPlaying_White_Scrub_View = 0x0dad090e
 NowPlaying_White_Scrub_TimeElapsed_View = 0x0dad090f
 NowPlaying_White_Scrub_TimeRemaining_View = 0x0dad0910
@@ -508,7 +539,7 @@ NowPlaying_White_Volume_Template = 0x0dad0912
 NowPlaying_White_Volume_ProgressView = 0x0dad0914
 NowPlaying_White_VolumeLeft_ImageView = 0x0dad0915
 NowPlaying_White_VolumeRight_ImageView = 0x0dad0916
-# The star view (vtable 0x08991190, View_draw_method 0x0817b96c).
+# A StarView of style 1 that shows the rating of the current song.
 NowPlaying_Rating_Template = 0x0dad08f9
 NowPlaying_Rating_Star_View = 0x0dad08fa
 # A text and a GeniusSliderView.
@@ -577,6 +608,19 @@ CoverFlow_Backside_Template_Default = 0x0dad05eb
 NowPlaying_StatusBarWhite_Template = 0x0dad05ee
 NowPlaying_StatusBarWhite_Template_Default = 0x0dad05ef
 NowPlaying_Screen = 0x0dad096c
+# The layouts of NowPlaying_Screen for music. Select goes from Progress to Scrub, Genius (when the
+# song has it), Rating and Shuffle.
+NowPlaying_Screen_Initial = 0x0dad096d
+NowPlaying_Screen_Progress = 0x0dad096e
+NowPlaying_Screen_Volume = 0x0dad096f
+NowPlaying_Screen_Rating = 0x0dad0970
+NowPlaying_Screen_Scrub = 0x0dad0971
+NowPlaying_Screen_Genius = 0x0dad0972
+NowPlaying_Screen_Shuffle = 0x0dad0973
+NowPlaying_Screen_ExtraInfo = 0x0dad0974
+NowPlaying_Screen_ExtraInfoLoading = 0x0dad0975
+NowPlaying_Screen_ExtraInfoLoadFailed = 0x0dad0976
+NowPlaying_Screen_ChapterArt = 0x0dad0977
 # The layouts of NowPlaying_Screen for a video on the LCD, all LayoutKind_FullScreen.
 NowPlaying_Screen_Video_Default = 0x0dad0978
 NowPlaying_Screen_Video_StatusBar = 0x0dad0979

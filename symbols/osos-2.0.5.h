@@ -301,6 +301,7 @@ int BitSet_Contains(const void *set, uint32_t word, uint32_t bit);
 void *BitSet_Init(void *set, uint32_t capacity, uint32_t tag);
 void BitSet_Set(void *set, uint32_t bit, int value);
 void BitmapCache_Draw(void *cache, void *context, const int32_t *source_rect, const int32_t *rect, uint32_t alpha);
+void BitmapCache_DrawOnBaseline(void *cache, void *context, const int32_t *point);
 void BitmapCache_GetRect(int32_t *rect, void *cache);
 void *BitmapCache_Init(void *cache, void *service, uint32_t resource_id);
 void BitmapCache_Load(void *cache);
@@ -1143,8 +1144,16 @@ int GeniusMix_IsPlaying(void *mix);
 void *GeniusQueries_Create(void *queries);
 void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes, uint32_t *out_version);
 void GeniusSliderView_Draw(void *view, void *draw_argument, const int32_t *clip);
+void GeniusSliderView_DrawFill(void *view, void *context, const int32_t *rect);
+void GeniusSliderView_DrawIcon(void *view, void *context, const int32_t *rect);
+void GeniusSliderView_DrawKnob(void *view, void *context, const int32_t *rect);
 void GeniusSliderView_DrawLabel(void *view, void *context, const int32_t *rect);
+void GeniusSliderView_DrawWell(void *view, void *context, const int32_t *rect);
+int GeniusSliderView_HandleWheel(void *view, void *event);
+void GeniusSliderView_LoadBitmapCaches(void *view);
+void GeniusSliderView_ResetKnob(void *view);
 int Genius_AddRowToOnTheGo(void *controller, int row);
+int Genius_CanStartForItem(void *genius, struct MediaItem *item);
 int Genius_DispatchAction(void *controller, const char *action, uint32_t argument);
 void *Genius_GetInstance(void);
 void Genius_GetItem(void *genius, uint32_t row, void *item);
@@ -2018,7 +2027,13 @@ void NowPlayingModel_RestartIdleTimer(void *model);
 int NowPlaying_CommitShuffleSlider(void *controller);
 int NowPlaying_HandleNextTrack(void *controller);
 int NowPlaying_HandlePreviousTrack(void *controller);
+int NowPlaying_HandleSelectGenius(void *controller);
+int NowPlaying_HandleSelectProgress(void *controller);
+int NowPlaying_HandleSelectRating(void *controller);
+int NowPlaying_HandleSelectScrub(void *controller);
 int NowPlaying_HandleSelectShuffleSlider(void *controller);
+int NowPlaying_HandleStartGenius(void *controller);
+int NowPlaying_HandleWheelGenius(void *controller, void *event);
 int NowPlaying_HandleWheelShuffleSlider(void *controller);
 void NowPlaying_RestartTimer(void *controller);
 void *Object_GetInterface(void *object, uint32_t interface);
@@ -2420,6 +2435,8 @@ int SongText_CompareUtf16WithOptions(void *collation, const uint16_t *left, uint
 int SongText_CompareWeights(const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, const void *weights, uint32_t levels, uint32_t level);
 uint32_t SongText_GetWeight(const void *weights, int character, uint32_t level);
 void *Source_LoadDescriptors(uint32_t resource_id);
+void StarView_Draw(void *view, void *draw_argument, const int32_t *clip);
+void StarView_InitOptionsFromDescriptor(const void *descriptor, void *options);
 void StorageArbiter_Activate(void *arbiter, void *owner);
 void *StorageArbiter_Get(void);
 void StorageArbiter_Release(void *arbiter, void *client);
@@ -3078,6 +3095,7 @@ extern const uint8_t GameSettings_TimeFormatTable[];
 extern void *const GamesMenuController_vtable[];
 extern void *const GamesMenuScreenController_vtable[];
 extern void *const GeniusSliderView_vtable[];
+extern void *Genius_Instance;
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
@@ -3258,6 +3276,7 @@ extern uint32_t SongText_CompareOptions;
 extern const uint32_t SongText_WeightEntries[256];
 extern uint32_t SongText_Weights[3];
 extern void *const SportTimerChosenDispatcher_vtable[];
+extern void *const StarView_vtable[];
 extern uint8_t StorageArbiter[];
 extern void *StreamCache_wake_semaphore;
 extern void *const StreamController_vtable[];
@@ -3617,6 +3636,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BitSet_Init 0x0826b22c
 #define ADDR_BitSet_Set 0x0826b0ec
 #define ADDR_BitmapCache_Draw 0x0828fbb0
+#define ADDR_BitmapCache_DrawOnBaseline 0x0828ffac
 #define ADDR_BitmapCache_GetRect 0x0828fd74
 #define ADDR_BitmapCache_Init 0x08119d54
 #define ADDR_BitmapCache_Load 0x0828fdc0
@@ -4555,9 +4575,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GeniusSession_ParseConfig 0x0825f3d0
 #define ADDR_GeniusSliderView_CreateFromDescriptor 0x0819658c
 #define ADDR_GeniusSliderView_Draw 0x08196d2c
+#define ADDR_GeniusSliderView_DrawFill 0x08196b34
+#define ADDR_GeniusSliderView_DrawIcon 0x08196c74
+#define ADDR_GeniusSliderView_DrawKnob 0x0819661c
 #define ADDR_GeniusSliderView_DrawLabel 0x08196dd4
+#define ADDR_GeniusSliderView_DrawWell 0x08196edc
+#define ADDR_GeniusSliderView_HandleWheel 0x08196844
+#define ADDR_GeniusSliderView_LoadBitmapCaches 0x081966b8
+#define ADDR_GeniusSliderView_ResetKnob 0x08196830
 #define ADDR_Genius_AddRowToOnTheGo 0x0821cdd0
 #define ADDR_Genius_BuildAndShowContextualMenu 0x0821d0cc
+#define ADDR_Genius_CanStartForItem 0x08122028
 #define ADDR_Genius_DispatchAction 0x0821c0e4
 #define ADDR_Genius_GetInstance 0x08121a4c
 #define ADDR_Genius_GetItem 0x08121a7c
@@ -5561,7 +5589,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NowPlaying_CommitShuffleSlider 0x0821484c
 #define ADDR_NowPlaying_HandleNextTrack 0x0820dae8
 #define ADDR_NowPlaying_HandlePreviousTrack 0x0820db7c
+#define ADDR_NowPlaying_HandleSelectGenius 0x082140cc
+#define ADDR_NowPlaying_HandleSelectProgress 0x08214a00
+#define ADDR_NowPlaying_HandleSelectRating 0x08214104
+#define ADDR_NowPlaying_HandleSelectScrub 0x08213c58
 #define ADDR_NowPlaying_HandleSelectShuffleSlider 0x082154cc
+#define ADDR_NowPlaying_HandleStartGenius 0x08213e34
+#define ADDR_NowPlaying_HandleWheelGenius 0x08214e68
 #define ADDR_NowPlaying_HandleWheelShuffleSlider 0x08215404
 #define ADDR_NowPlaying_RestartTimer 0x0820d7f0
 #define ADDR_NowPlaying_ViewAlbum 0x082138d8
@@ -6028,6 +6062,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongText_GetWeight 0x08294540
 #define ADDR_Source_LoadDescriptors 0x0817a50c
 #define ADDR_SportTimerChosenDispatcher_Activate 0x0821abc4
+#define ADDR_StarView_Construct 0x0817bac4
+#define ADDR_StarView_CreateFromDescriptor 0x081f12fc
+#define ADDR_StarView_Draw 0x0817b96c
+#define ADDR_StarView_InitOptionsFromDescriptor 0x082677ec
 #define ADDR_Startup_CopyImageToRuntimeRegions 0x22004700
 #define ADDR_StorageArbiter_Activate 0x0815dde4
 #define ADDR_StorageArbiter_Get 0x0807bf3c
@@ -6743,6 +6781,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GamesMenuController_vtable 0x08988dbc
 #define ADDR_GamesMenuScreenController_vtable 0x0899c798
 #define ADDR_GeniusSliderView_vtable 0x08992d20
+#define ADDR_Genius_Instance 0x089d47c4
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
@@ -6923,6 +6962,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongText_WeightEntries 0x089070c4
 #define ADDR_SongText_Weights 0x08aed440
 #define ADDR_SportTimerChosenDispatcher_vtable 0x089a72dc
+#define ADDR_StarView_vtable 0x08991190
 #define ADDR_StorageArbiter 0x08a7e8f8
 #define ADDR_StreamCache_wake_semaphore 0x08a123d0
 #define ADDR_StreamController_vtable 0x0899bbcc
@@ -7154,6 +7194,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GamesService_ScanBuiltInRoot_call 0x080f5474
 #define SITE_GamesService_ScanDiskRoot_call 0x080f5488
 #define SITE_GeniusSliderView_DrawColor_call 0x08196e24
+#define SITE_GeniusSliderView_Draw_Fill_call 0x08196d90
+#define SITE_GeniusSliderView_Draw_Icon_call 0x08196da0
+#define SITE_GeniusSliderView_Draw_Knob_call 0x08196db0
+#define SITE_GeniusSliderView_Draw_Well_call 0x08196d70
 #define SITE_Genius_CancelAppend_call 0x0821d26c
 #define SITE_Genius_DispatchAction_entry 0x0821c0e4
 #define SITE_GlobalController_Action_slot 0x0899ffc4
@@ -7538,6 +7582,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_SongRecord_GetFullPath_VoiceMemo_call 0x080482a8
 #define SITE_SongRecord_StorePath_call 0x080da144
 #define SITE_SongText_CompareByWeight_CompareWeights_call 0x08060b34
+#define SITE_StarView_Draw_Empty_call 0x0817ba80
+#define SITE_StarView_Draw_Filled_call 0x0817ba2c
+#define SITE_StarView_Draw_slot 0x08991204
 #define SITE_StreamController_GetIramThunk_literal 0x2200379c
 #define SITE_Surface_CopyRect_BlendAlpha_call 0x080e6be8
 #define SITE_Surface_CopyRect_ConvertFormat_call 0x080e6fb8
@@ -8755,6 +8802,15 @@ extern const uint8_t tt_driver_class[];
 #define GeniusController_context_row 0xd4
 #define GeniusScreenController_screen_definition 0xd8
 #define GeniusScreenController_layout 0x108
+#define GeniusSliderView_well_left_cache 0xa8
+#define GeniusSliderView_well_center_cache 0xac
+#define GeniusSliderView_well_right_cache 0xb0
+#define GeniusSliderView_knob_cache 0xb4
+#define GeniusSliderView_fill_cache 0xb8
+#define GeniusSliderView_fill_endcap_cache 0xbc
+#define GeniusSliderView_icon_cache 0xc0
+#define GeniusSliderView_knob_offset 0x14c
+#define GeniusSliderView_knob_at_end 0x150
 #define GlyphCache_font 0x0
 #define GlyphCache_strikes 0x4
 #define GlyphCache_transient 0x14
@@ -10140,6 +10196,12 @@ extern const uint8_t tt_driver_class[];
 #define SsinInstance_enter_style 0xc
 #define SsinInstance_leave_style 0xe
 #define SsinInstance_shared_style 0x10
+#define StarView_value 0xa8
+#define StarView_minimum 0xac
+#define StarView_maximum 0xb0
+#define StarView_filled_cache 0xb4
+#define StarView_empty_cache 0xb8
+#define StarView_spacing 0xbc
 #define StorageArbiter_active 0x10
 #define StorageArbiter_clients 0x14
 #define StorageArbiter_owner 0x20
@@ -11624,6 +11686,7 @@ extern const uint8_t tt_driver_class[];
 #define ViewType_Keyboard 0x6b627264
 #define ViewType_OptionBar 0x6f706272
 #define ViewType_Progress 0x70676f67
+#define ViewType_Star 0x73746172
 #define ViewType_Text 0x74657874
 #define WAVParser_FileBufferBytes 0x400
 #define WAVParser_ReadGroupBytes 0x10000
@@ -12297,6 +12360,16 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_Repeat_Image 0x0dad0866
 #define RES_NowPlaying_Repeat_Once_Image 0x0dad0867
 #define RES_NowPlaying_Screen 0x0dad096c
+#define RES_NowPlaying_Screen_ChapterArt 0x0dad0977
+#define RES_NowPlaying_Screen_ExtraInfo 0x0dad0974
+#define RES_NowPlaying_Screen_ExtraInfoLoadFailed 0x0dad0976
+#define RES_NowPlaying_Screen_ExtraInfoLoading 0x0dad0975
+#define RES_NowPlaying_Screen_Genius 0x0dad0972
+#define RES_NowPlaying_Screen_Initial 0x0dad096d
+#define RES_NowPlaying_Screen_Progress 0x0dad096e
+#define RES_NowPlaying_Screen_Rating 0x0dad0970
+#define RES_NowPlaying_Screen_Scrub 0x0dad0971
+#define RES_NowPlaying_Screen_Shuffle 0x0dad0973
 #define RES_NowPlaying_Screen_TVOutAsk 0x0dad0967
 #define RES_NowPlaying_Screen_TVOut_ConnectCable 0x0dad096a
 #define RES_NowPlaying_Screen_Video_Brightness 0x0dad097e
@@ -12308,6 +12381,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_Screen_Video_StatusBar 0x0dad0979
 #define RES_NowPlaying_Screen_Video_TVOut 0x0dad0980
 #define RES_NowPlaying_Screen_Video_Volume 0x0dad097d
+#define RES_NowPlaying_Screen_Volume 0x0dad096f
 #define RES_NowPlaying_Scrub_Image 0x0dad087a
 #define RES_NowPlaying_ShuffleAlbums_String 0x0dad0854
 #define RES_NowPlaying_ShuffleOff_String 0x0dad0852
@@ -12325,12 +12399,16 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_White_FF_Image 0x0dad0872
 #define RES_NowPlaying_White_Pause_Image 0x0dad086e
 #define RES_NowPlaying_White_Play_Image 0x0dad086f
+#define RES_NowPlaying_White_Progress_LeftPlaceholder_View 0x0dad0905
+#define RES_NowPlaying_White_Progress_RightPlaceholder_View 0x0dad0906
 #define RES_NowPlaying_White_Progress_Template 0x0dad0904
 #define RES_NowPlaying_White_Progress_TimeElapsed_View 0x0dad0909
 #define RES_NowPlaying_White_Progress_TimeRemaining_View 0x0dad0908
 #define RES_NowPlaying_White_Progress_View 0x0dad0907
 #define RES_NowPlaying_White_Repeat_ImageView 0x0dad08c8
 #define RES_NowPlaying_White_Rew_Image 0x0dad0873
+#define RES_NowPlaying_White_Scrub_LeftPlaceholder_View 0x0dad090c
+#define RES_NowPlaying_White_Scrub_RightPlaceholder_View 0x0dad090d
 #define RES_NowPlaying_White_Scrub_Template 0x0dad090b
 #define RES_NowPlaying_White_Scrub_TimeElapsed_View 0x0dad090f
 #define RES_NowPlaying_White_Scrub_TimeRemaining_View 0x0dad0910
