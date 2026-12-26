@@ -233,6 +233,7 @@ AudioVoice_SelectFormatMixMethod = 0x08117848;
 AudioVoice_SetSpeed = 0x081175bc;
 AudioWorkerTask_Run = 0x081d5004;
 AudioWorker_Get = 0x081d4c44;
+AudioWorker_IsQueueEmpty = 0x08395074;
 AudioWorker_QueueLoad = 0x081d4c08;
 AudioWorker_QueuePause = 0x081d50cc;
 AudioWorker_QueuePlay = 0x081d513c;

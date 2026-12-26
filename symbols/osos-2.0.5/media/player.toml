@@ -29,6 +29,11 @@ AudioWorkerTask_Run = { at = 0x081d5004 }
 # have no path to a function that takes MediaPlayer_mutex (read from code). A call on the worker
 # task itself hangs.
 AudioWorker_WaitUntilIdle = { at = 0x081d4c74, c = "void AudioWorker_WaitUntilIdle(void *worker)" }
+# 1 when the command queue at worker +4 is empty, else 0. Takes the queue's lock at +0xc for the
+# test; 0x08395014 is the same test for a caller that holds the lock. The worker clears
+# AudioWorker_idle, empties the queue and then applies the commands. All commands are handled when
+# this returns 1 and AudioWorker_idle, read after it, is 1.
+AudioWorker_IsQueueEmpty = { at = 0x08395074, c = "int AudioWorker_IsQueueEmpty(void *worker)" }
 # The AudioWorker_Queue functions allocate a 12-byte command, queue it, start the task if needed and
 # post AudioWorker_wake_semaphore. index is the MediaOrderMode_Playback index (MediaTrack_list_index).
 # Command 0: MeCCAPlayer_PlayIndex(index, 1, 1).
