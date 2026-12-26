@@ -3075,6 +3075,9 @@ extern int32_t ListRow_TextHeights[18];
 extern void *const ListViewEx_vtable[];
 extern void *const ListView_vtable[];
 extern void *LoadProgress_Instance;
+extern void *const LockConfirmationScreenController_vtable[];
+extern void *const LockScreenController_vtable[];
+extern void *const LockediPodScreenController_vtable[];
 extern const uint32_t MP3Parser_BitrateTableMPEG1[45];
 extern const uint32_t MP3Parser_BitrateTableMPEG2[45];
 extern void *const MP3Parser_vtable[];
@@ -3142,6 +3145,7 @@ extern void *const MoviesController_vtable[];
 extern void *const MoviesScreenController_vtable[];
 extern void *const MusicLoadingTask_vtable[];
 extern uint32_t MusicMenuSettingsRows[];
+extern void *const MusicNowPlayingScreenController_vtable[];
 extern void *const NativeString_vtable[];
 extern uint8_t Navigator[];
 extern uint8_t NavigatorProperties[];
@@ -3253,6 +3257,7 @@ extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
 extern void *const VariableListView_vtable[];
 extern void *const View_vtable[];
+extern void *const VolumeLimitLockScreenController_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
 extern volatile uint32_t WatchdogRegister_Control;
@@ -6688,6 +6693,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ListViewEx_vtable 0x089893b0
 #define ADDR_ListView_vtable 0x089ae744
 #define ADDR_LoadProgress_Instance 0x089d2c14
+#define ADDR_LockConfirmationScreenController_vtable 0x0899d78c
+#define ADDR_LockScreenController_vtable 0x0899d8bc
+#define ADDR_LockediPodScreenController_vtable 0x0899d9ec
 #define ADDR_MP3Parser_BitrateTableMPEG1 0x0897f5dc
 #define ADDR_MP3Parser_BitrateTableMPEG2 0x0897f690
 #define ADDR_MP3Parser_vtable 0x089ae388
@@ -6755,6 +6763,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MoviesScreenController_vtable 0x089a3980
 #define ADDR_MusicLoadingTask_vtable 0x08994174
 #define ADDR_MusicMenuSettingsRows 0x08a81898
+#define ADDR_MusicNowPlayingScreenController_vtable 0x089a2cec
 #define ADDR_NativeString_vtable 0x089adf48
 #define ADDR_Navigator 0x08a822cc
 #define ADDR_NavigatorProperties 0x08a82268
@@ -6866,6 +6875,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
 #define ADDR_VariableListView_vtable 0x089944d4
 #define ADDR_View_vtable 0x089ad8ec
+#define ADDR_VolumeLimitLockScreenController_vtable 0x089a1d40
 #define ADDR_VolumeLockRecord 0x08a7f76c
 #define ADDR_WAVParser_vtable 0x089af230
 #define ADDR_WatchdogRegister_Control 0x3c800000
@@ -9844,6 +9854,7 @@ extern const uint8_t tt_driver_class[];
 #define ScreenController_timer 0x50
 #define ScreenController_timer_period 0x54
 #define ScreenController_timer_method 0xe0
+#define ScreenController_screen_id_method 0x68
 #define ScreenController_push_method 0xd0
 #define ScreenController_below 0x14
 #define ScreenController_selection_model 0x44
@@ -11818,9 +11829,13 @@ extern const uint8_t tt_driver_class[];
 #define RES_Font_BoldSmall 0x0dad0001
 #define RES_Font_RegularSmall 0x0dad0020
 #define RES_FullScreenImage_Template 0x0dad06b4
+#define RES_Game_Memory_Error_Layout 0x0dad0662
 #define RES_Game_Running_Layout 0x0dad0664
 #define RES_Game_Screen 0x0dad065e
 #define RES_Game_Screen_Layout 0x0dad065f
+#define RES_Game_Signing_Error_Layout 0x0dad0661
+#define RES_Game_Unknown_Error_Layout 0x0dad0663
+#define RES_Game_Version_Error_Layout 0x0dad0660
 #define RES_GamesMenu_GameCount_String 0x0dad0640
 #define RES_GamesMenu_NeverPlayed_String 0x0dad0641
 #define RES_GamesMenu_NoGames_String 0x0dad063e
@@ -11836,6 +11851,10 @@ extern const uint8_t tt_driver_class[];
 #define RES_Genius_Slider_Fill_Image 0x0dad08c2
 #define RES_Genius_Slider_Icon_Image 0x0dad08c3
 #define RES_Genius_Slider_Image 0x0dad08c0
+#define RES_LockConfirmation_Default_Layout 0x0dad06a9
+#define RES_LockConfirmation_Lock_Layout 0x0dad06aa
+#define RES_LockConfirmation_Passkey_Layout 0x0dad06ab
+#define RES_LockConfirmation_Screen 0x0dad06a8
 #define RES_LockScreen_Padlock_Image 0x0dad0671
 #define RES_LockScreen_TumblerBgnd_Image 0x0dad0672
 #define RES_LockScreen_TumblerDigit0_View 0x0dad0688
@@ -11843,6 +11862,16 @@ extern const uint8_t tt_driver_class[];
 #define RES_LockScreen_TumblerDigit2_View 0x0dad068a
 #define RES_LockScreen_TumblerDigit3_View 0x0dad068b
 #define RES_LockScreen_TumblerFocus_Image 0x0dad0673
+#define RES_Lock_Screen 0x0dad06ac
+#define RES_Lock_Screen_Confirm_Layout 0x0dad06b0
+#define RES_Lock_Screen_Default_Layout 0x0dad06ad
+#define RES_Lock_Screen_Enter_Layout 0x0dad06ae
+#define RES_Lock_Screen_New_Layout 0x0dad06af
+#define RES_LockediPod_Default_Layout 0x0dad06a4
+#define RES_LockediPod_Incorrect_Layout 0x0dad06a7
+#define RES_LockediPod_Locked_Layout 0x0dad06a5
+#define RES_LockediPod_Screen 0x0dad06a3
+#define RES_LockediPod_Unlock_Layout 0x0dad06a6
 #define RES_Lozenge_Left_White_Image 0x0dad0178
 #define RES_Lozenge_Middle_White_Image 0x0dad0179
 #define RES_Lozenge_Right_White_Image 0x0dad017a
@@ -12073,6 +12102,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_Repeat_Image 0x0dad0866
 #define RES_NowPlaying_Repeat_Once_Image 0x0dad0867
 #define RES_NowPlaying_Screen 0x0dad096c
+#define RES_NowPlaying_Screen_TVOutAsk 0x0dad0967
+#define RES_NowPlaying_Screen_TVOut_ConnectCable 0x0dad096a
 #define RES_NowPlaying_Screen_Video_Brightness 0x0dad097e
 #define RES_NowPlaying_Screen_Video_Caption 0x0dad097a
 #define RES_NowPlaying_Screen_Video_Default 0x0dad0978
@@ -12543,6 +12574,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_VolumeLimitLockScreen_TumblerDigit1_View 0x0dad0699
 #define RES_VolumeLimitLockScreen_TumblerDigit2_View 0x0dad069a
 #define RES_VolumeLimitLockScreen_TumblerDigit3_View 0x0dad069b
+#define RES_VolumeLimitLock_Screen 0x0dad06b2
 #define RES_VolumeLimit_EU_Dialog_Caption_String 0x0dad0ba7
 #define RES_VolumeLimit_EU_Dialog_Main_String 0x0dad0ba6
 #define RES_WorldClock_Graybar_Image 0x0dad0489

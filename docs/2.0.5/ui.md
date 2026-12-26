@@ -396,7 +396,7 @@ The disk usage bar is a `ViewType_Capacity` view (`RES_Capacity_View`), in `RES_
 
 A screen controller receives events in `ScreenController_event_method` as `handle(controller, event)`; nonzero means handled. The base handlers (`ScreenController_HandleEvent`, and `ResourceScreen_HandleEvent` for resource screens) pass every event except `Notification_ControllerEvent` to `ScreenController_named_event_method` (`ScreenController_DispatchNamedEvent`), which names it (such as `button.menu.up`) and runs the matching `SEVT` and `CEVT` bindings. A timer event for the controller's own timer then goes to the timer slot. A subclass handles its own kinds first and falls back to the base code, which is how `BrightnessController_HandleEvent` takes wheel events on a screen without a list. A hook on the event slot that calls the original for unhandled keys keeps all layout and controller bindings. On a list screen the list view consumes the wheel, and the controller sees only the list's notifications: kind 0x1f, carrying `LstS` and then `LstD` (the `selected` and `delayedselected` events, seen on Settings > EQ). On a screen whose views take no input, as on Brightness, the wheel reaches the controller's event slot.
 
-`UI_EmitControllerEvent` posts `controller.<name>` to a controller's queue. `ScreenController_HandleEvent` hands it to `ScreenController_controller_event_method` (`Controller_DispatchNamedEvent`). That handler drops the event when the controller is not `Navigator_top_controller` at delivery. Its bindings then do not run (seen with Photos under another screen). `Controller_DispatchNamedEvent_TopController_word` is the call that fetches the top controller. r4 holds the controller there. A hook that returns r4 lets it handle the event. Events the context menu forwards as `contextualMenu.<name>` take the same path.
+`UI_EmitControllerEvent` posts `controller.<name>` to a controller's queue. `ScreenController_HandleEvent` hands it to `ScreenController_controller_event_method` (`Controller_DispatchNamedEvent`). That handler drops the event when the controller is not `Navigator_top_controller` at delivery. Its bindings then do not run (seen with Photos under another screen). `Controller_DispatchNamedEvent_TopController_word` is the call that fetches the top controller. r4 holds the controller there. A hook that returns r4 lets it handle the event. The navigator actions of the binding then run too, and they act on the screen that is on top: a pop removes it, a push lands above it, and `navigator.SwitchLayout` shows a layout of the covered controller. Events the context menu forwards as `contextualMenu.<name>` take the same path.
 
 `WheelAccumulator_Init(state, threshold, accelerate, interval)` needs `WheelAccumulator_bytes` of storage that stays valid until unregistered. `WheelAccumulator_ConsumeMotion(state, motion, speed)` returns signed steps. `motion` is `InputEvent_wheel_delta` and `speed` is `WheelEvent_GetSpeed(event)` (`InputEvent_wheel_speed`), smaller for faster turns.
 
@@ -407,6 +407,27 @@ The stock menu screens are `TListView` (`ListView_vtable`, the class of `ListVie
 At boot the main menu is the first layout shown: with no previous layout, `UI_TransitionToLayout` displays `MainMenus_Main_Layout` directly through `UI_DisplayPreparedLayout` (site `UI_DisplayPreparedLayout_call`). On a first boot the Language screen is pushed afterwards. That site also runs for every later transition without animation, so a first-show hook checks `LayoutManager_layout` and runs once (seen).
 
 `Navigator_Get` returns the navigator. Its stack is a list: `Navigator_top_controller` is the top, and each controller's `ScreenController_below` is the one under it. `Navigator_Push` links a controller on top and activates it. `ScreenController_push_method` on any controller reaches the same navigator through the shared `ScreenController_selection_model`, so the new controller always lands on top (seen); the pushing controller only lends its result slot.
+
+### Which screen is on top
+
+`ScreenController_screen_id_method` of `Navigator_top_controller` answers the screen id. `LayoutManager_screen` holds the same id once the layout shows.
+
+| On top | Screen id | Also check |
+|---|---|---|
+| Video on the display | `RES_NowPlaying_Screen` | `MusicNowPlayingScreenController_item_is_video`, or `LayoutManager_layout` is a `RES_NowPlaying_Screen_Video_*` layout |
+| Video on TV out | `RES_NowPlaying_Screen_Video_TVOut` | |
+| TV questions before a video | `RES_NowPlaying_Screen_TVOutAsk`, `RES_NowPlaying_Screen_TVOut_ConnectCable` | |
+| Game or app | `RES_Game_Screen` | `GamesService_IsGameActive`; it is 0 while the game loads and on the error layouts |
+| Setting a lock combination | `RES_Lock_Screen` | |
+| Lock or Reset | `RES_LockConfirmation_Screen` | |
+| Locked, and entering the combination | `RES_LockediPod_Screen` | |
+| Combination for Volume Limit | `RES_VolumeLimitLock_Screen` | |
+
+The Screen Lock and game rows were seen in the emulator. TODO: check the video and Volume Limit rows there.
+
+`GameScreenController_vtable` stays on top from the choice in the list to the end of the game or app (seen). `Navigator_Push` over it covers it, and `GameScreen_Deactivate` then stops the game.
+
+`App_ShowDiskModeScreen` opens the disk mode screen. With a disk mode screen open it only switches its layout. Otherwise `Navigator_PopToMainScreenOnly` pops every controller above the main menu, one at a time from the top. Each one gets `ScreenController_Leave` and is deleted. Each controller below becomes the top for a moment and gets `ScreenController_Enter` before its own `ScreenController_Leave`. The main menu stays, and `RES_DiskMode_Screen` is pushed above it. A running game is stopped by the first pop (seen with the function called by hand). `App_ExitDiskMode` calls `Navigator_PopToMainScreen`, which removes the disk mode screen.
 
 `ControllerRegistry_InvokeControllerFactory(registry, class_name, controller_name)` looks up the ordinary factory and calls it with `controller_name`, returning null when the class is absent. The stock `navigator.PushController` action passes the same name for both, then invokes the owner's `ScreenController_push_method`. `TMediaNowPlayingCntlr` selects the stock Now Playing controller, distinct from the music-specific class on `RES_NowPlaying_Screen`.
 
