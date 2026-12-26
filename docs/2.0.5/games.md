@@ -74,9 +74,21 @@ A `GameSound` is a PCM buffer with these fields:
 | `play_count` | 0 loops until stopped |
 | `next`, `tail_ms` | optional sound played after `tail_ms` of silence |
 
-`GameSound_Create` returns the index in a table of ten slots that doubles when full, and -1 only when allocation fails. Setters store the raw value and answer 1. `SetData` refuses a null pointer and keeps only the pointer, so the game owns the samples for the sound's lifetime. `SetNext` needs two valid handles and cannot clear a chain. The format is checked when a voice is set up (`FUN_08118720`); a rejected format leaves the voice's previous one.
+`GameSound_Create` returns the index in a table of ten slots that doubles when full, and -1 only when allocation fails. Setters store the raw value and answer 1. `SetData` refuses a null pointer and keeps only the pointer, so the game owns the samples for the sound's lifetime. `SetNext` needs two valid handles and cannot clear a chain. The format is checked when a voice is set up (`AudioMixer_SetVoiceFormat`); a rejected format can leave the voice's rate or bits changed and keeps its mix function.
 
 `Play` takes one of `AudioMixer_VoiceCount` voices, stealing the oldest when none is free, and answers 1 for any valid handle. `lead_in_ms` plus `duck_ms` are silence before the sound, while the music drops to `duck_level`. Voice setup holds the audio clock only when `flags` is 0. `GameSoundFlags_QueueTone` makes `Play` queue a tone. Nothing reads `flag_c` in `Play`, voice setup or rendering.
+
+`AudioVoice_Render` mixes a voice into the output buffer through `AudioVoice_mix_method`, one of eight functions in `AudioVoice_MixMethods`: 8 or 16 bits, mono or stereo, with or without resampling. A sound resamples when its rate times its speed differs from the output rate. The resampling functions interpolate linearly. A replacement for one of them can go in its `AudioVoice_Mix*Resampled_slot`. It has to work with `out` and `mix_in` pointing to the same buffer. It has to write the frames done to `*frames` and advance `AudioVoice_source_frame` and `AudioVoice_fraction`. `AudioVoice_Render` advances `AudioVoice_samples` itself from `*frames` and `AudioVoice_step`.
+
+The resampling functions compute each output frame like this, with arithmetic shifts:
+
+- `pos` starts at `AudioVoice_fraction` and grows by `AudioVoice_step` per output frame.
+- `s0` is source frame `pos >> 16`, and `s1` is the frame after it. An 8-bit sample is shifted left by 8 first.
+- `w` is `(pos & 0xffff) >> 1`, and `s` is `s0 + (((s1 - s0) * w) >> 15)`.
+- The output is `mix_in + ((s * gain) >> 15)`, limited to 16 bits. Without scaling it is `mix_in + s`.
+- When `source_frame + 1 >= source_frame_count` after the frame and `AudioVoice_plays_left` is not 1, the function sets `AudioVoice_source_ended` and stops. Otherwise it has to finish all of `*frames`. While plays are left, `AudioVoice_Render` starts the next one after any shorter result.
+
+`*frames` can be 0 on a repeated call. It can be far larger than the buffer for a resampled sound with fewer than 10 source frames left on its last play.
 
 `state` is `GameSoundState_*`. `Play`, `Pause`, `Resume` and `Stop` write it along the `next` ring, so `SetState(Playing)` before `Play` changes nothing. A voice renders only while its sound is Playing. A sound that ends by itself clears `attached` and `voice` but leaves `state` at Playing, so test completion with `IsPlaying` (attached and Playing), not `GetState`. `GetVoicePosition` is the voice's frame cursor in the current pass. Nothing is required per frame. `Destroy` detaches the voices and deletes only the object. At game end the teardown resets every voice and destroys remaining sounds before the game heap goes.
 
