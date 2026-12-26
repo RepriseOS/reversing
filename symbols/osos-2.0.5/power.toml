@@ -82,6 +82,10 @@ Power_EnterLightSleep = { at = 0x0805d0c0, c = "uint32_t Power_EnterLightSleep(i
 # (read through PMU_ReadRegisters), or when FUN_082dc598 is nonzero and FUN_080c1b1c answers more than
 # 4 (signed). Several PowerController state handlers, FUN_081245d4 and FUN_0804d9a8 call it too.
 Power_IsExternalPowerConnected = { at = 0x080498f8, c = "uint8_t Power_IsExternalPowerConnected(void)" }
+# State PowerState_EnteringSleep. Pauses the player. On external power it then posts event 0x13.
+# Otherwise it switches the display off and posts PowerEvent_Sleep, or starts
+# PowerController_idle_timer with 1000 ms while a client holds the disk.
+PowerController_HandleEnteringSleep = { at = 0x0819b880, c = "void PowerController_HandleEnteringSleep(void *controller)" }
 PowerController_HandleIdleSleep = { at = 0x0819b28c }
 PowerController_HandleRequestedSleep = { at = 0x0819bb18 }
 # State PowerState_BacklightOn. Stops both timers, restarts PowerController_backlight_timer with
@@ -549,6 +553,8 @@ DiskMode_ClientsAllowRequest_call = { at = 0x0810b740, kind = "call", in = "App_
 DiskMode_ClientsAllowEntry_call = { at = 0x08108a00, kind = "call", in = "App_PollDiskModeEntry+0x14", to = "DiskMode_ClientsAllowEntry" }
 System_PrepareDiskMode_TrackDataDestroy_call = { at = 0x0805e0e0, kind = "call", in = "System_PrepareDiskMode+0x1ac", to = "TrackData_Destroy" }
 System_PrepareDiskMode_TrackDataCreate_call = { at = 0x0805e0f8, kind = "call", in = "System_PrepareDiskMode+0x1c4", to = "TrackData_Create" }
+# The first call of PowerController_HandleEnteringSleep. MediaPlayer_Pause follows it.
+PowerController_HandleEnteringSleep_GetInstance_call = { at = 0x0819b898, kind = "call", to = "MediaPlayer_GetInstance" }
 Sleep_Idle_call = { at = 0x0819b32c, kind = "call", in = "PowerController_HandleIdleSleep+0xa0", to = "Power_EnterLightSleep" }
 Sleep_Request_call = { at = 0x0819bba8, kind = "call", in = "PowerController_HandleRequestedSleep+0x90", to = "Power_EnterLightSleep" }
 Preferences_FlushIfDirty_call = { at = 0x0806392c, kind = "call", in = "System_SaveAll+0x54", to = "Preferences_FlushIfDirty" }
@@ -747,13 +753,16 @@ PowerEvent_IdleTimer = 0xe
 PowerEvent_BacklightTimerChanged = 0x15
 PowerState_BacklightOn = 0x0
 PowerState_BacklightOff = 0x1
-# Enters state 0xa from states 0, 2 to 7, 9, 0x21 and 0x22, and PowerState_IdleSleep from 0xa,
-# PowerState_IdleSleep and PowerState_RequestedSleep. HandleIdleSleep posts it after a wake with
-# flag 0x200 while the hold switch is on, or with flag 0x800 when FUN_080b2b30 returns 0.
+# Enters PowerState_EnteringSleep from states 0, 2 to 7, 9, 0x21 and 0x22, and PowerState_IdleSleep
+# from PowerState_EnteringSleep, PowerState_IdleSleep and PowerState_RequestedSleep. HandleIdleSleep
+# posts it after a wake with flag 0x200 while the hold switch is on, or with flag 0x800 when
+# FUN_080b2b30 returns 0.
 PowerEvent_Sleep = 0xf
 # The only way into PowerState_RequestedSleep, from PowerState_IdleSleep.
 PowerEvent_SleepAgain = 0x12
-# States; their handlers are PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep.
+# States; their handlers are PowerController_HandleEnteringSleep, PowerController_HandleIdleSleep and
+# PowerController_HandleRequestedSleep.
+PowerState_EnteringSleep = 0xa
 PowerState_IdleSleep = 0xb
 PowerState_RequestedSleep = 0xc
 # PMU_SetBacklightEnabled and I2C0 write/IRQ paths; controller bit meanings
