@@ -1,7 +1,14 @@
 # Now Playing and artwork views: progress bars, Cover Flow, album art and showcases.
 
 [functions]
+# Style 6 builds another view (0x081940ac), a spinner with twelve positions. Every other style
+# fills an options block with ProgressBar_InitOptionsFromDescriptor, then runs
+# ProgressBarStyle8_Construct for styles 8 and 9 and ProgressBar_Construct for the rest.
 ProgressBar_CreateFromResource = { at = 0x081d5fac }
+# Writes the source, range, style and bitmap ids of a ProgressDescriptor to the options block that
+# ProgressBar_Construct reads. The ids come from the style; docs/2.0.5/ui.md lists them. A style
+# above 10 leaves the ids unset. Its only caller is ProgressBar_CreateFromResource.
+ProgressBar_InitOptionsFromDescriptor = { at = 0x08267404, c = "void ProgressBar_InitOptionsFromDescriptor(const void *descriptor, void *options)" }
 ProgressBar_RefreshFromModel = { at = 0x082053a4, c = "void ProgressBar_RefreshFromModel(void *view)" }
 # Draws one marker bitmap per Ui32 value 1 .. ProgressBar_marker_count - 1 of the bar's
 # View_property, each placed by ProgressBar_FillWidthForValue and clipped to bar.
@@ -255,6 +262,14 @@ ProgressBarStyle8_Draw_slot = { at = 0x0899abf8, kind = "slot" }
 # methods call it last with (view, context, bar).
 ProgressBar_DrawMarkers_slot = { at = 0x0899a514, kind = "slot" }
 ProgressBarStyle8_DrawMarkers_slot = { at = 0x0899acbc, kind = "slot" }
+# The thumb in both draw methods, reached when ProgressBar_thumb_resource is set: (thumb_cache,
+# context, source rectangle, target rectangle, alpha 255 on the stack), rectangles as top, left,
+# bottom, right. The context is the draw method's own. The target is centred at the end of the
+# fill. ProgressBar_draw_markers_method runs after it. ProgressBar_Draw skips it for style 5 at
+# the minimum and the maximum and passes the whole bitmap. ProgressBarStyle8_Draw first intersects
+# both rectangles with the clip.
+ProgressBar_Draw_Thumb_call = { at = 0x08205cf0, kind = "call", in = "ProgressBar_Draw+0x7c0", to = "BitmapCache_Draw" }
+ProgressBarStyle8_Draw_Thumb_call = { at = 0x08209920, kind = "call", in = "ProgressBarStyle8_Draw+0x594", to = "BitmapCache_Draw" }
 ProgressBar_MarkerBlit_call = { at = 0x08205180, kind = "call", in = "ProgressBar_DrawMarkers+0x134", to = "BitmapCache_Draw" }
 NowPlaying_Action_slot = { at = 0x0899be50, kind = "slot" }
 NowPlaying_SecondaryAction_slot = { at = 0x089a2e00, kind = "slot" }
@@ -278,8 +293,8 @@ MediaArtworkProvider_GetSlotArtwork_entry = { at = 0x081ac834, kind = "entry" }
 MediaArtworkProvider_LoadShowcases_entry = { at = 0x081ad33c, kind = "entry" }
 MediaArtworkProvider_LoadShowcases_ExitDiskMode_call = { at = 0x0810b5ec, kind = "call", in = "App_ExitDiskMode+0xc", to = "MediaArtworkProvider_LoadShowcases" }
 
-# The bitmap resource ids come from the style (FUN_08267404 picks them when
-# ProgressBar_CreateFromResource decodes the descriptor); each *_resource has its BitmapCache,
+# The bitmap resource ids come from the style (ProgressBar_InitOptionsFromDescriptor picks them);
+# each *_resource has its BitmapCache,
 # created by ProgressBar_LoadBitmapCaches or ProgressBar_DrawMarkers, in the next word. The
 # alternate_* bitmaps replace the empty track's left cap, right cap and middle while bit 0 of flags
 # is set (the orange track of style 3); the fill path compares against 0x7fff before switching.
