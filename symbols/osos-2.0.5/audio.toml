@@ -279,6 +279,9 @@ AudioOutputQueue = { at = 0x22010398, c = "uint8_t AudioOutputQueue[]" }
 # Audio_RepositionDecoder before it resumes the decoder. While set, Audio_OutputDecodedBlock skips
 # its wait and writes 0 frames.
 Audio_DiscardOutput = { at = 0x22008d54, c = "uint8_t Audio_DiscardOutput" }
+# The TrackLoader that started the current stream. Audio_StartStream stores it; it is null until the
+# first stream after boot. MeCCA_HandleEndOfStream and MeCCA_HandlePlayedOut use it unchecked.
+Audio_StreamLoader = { at = 0x22008d58, c = "void *Audio_StreamLoader" }
 # The two DMA buffers Audio_FillOutputBuffer alternates: 0x400 S16 stereo frames each.
 Audio_OutputBuffer0 = { at = 0x22008dac, c = "int16_t Audio_OutputBuffer0[0x800]" }
 Audio_OutputBuffer1 = { at = 0x22009dac, c = "int16_t Audio_OutputBuffer1[0x800]" }
@@ -536,7 +539,11 @@ lock = 0x3c
 state = 0x0
 item = 0x4
 record = 0xc
-# The player's settings block; MediaPlayer_eq_settings_id is 5 bytes past it.
+# uint32, the MediaOrderMode_Playback index the track was made with. 0x08170124 updates it after it
+# removes entries at the front of the list.
+list_index = 0x1c
+# The player's settings block; its first word is the MediaPlaybackSource.
+# MediaPlayer_eq_settings_id is 5 bytes past it.
 playback_settings = 0x20
 
 [constants]
