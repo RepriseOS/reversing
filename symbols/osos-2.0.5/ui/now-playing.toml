@@ -400,7 +400,18 @@ MediaArtworkAlbumSource_SlotCount = 4
 [resources]
 # 128x128 RGB565 placeholder cover.
 CoverFlow_Proxy_Image = 0x0dad0128
+# The color of the two album texts in CoverFlow_Template.
+CoverFlow_AlbumInfo_Text_Color = 0x0dad05d4
+# 0x333333. Found in no template.
+CoverFlow_Classic_Text_Color = 0x0dad05d5
+# The text color of the track rows.
+CoverFlow_Backside_Text_Color = 0x0dad05d6
+# White. The color of the two album texts on the back.
+CoverFlow_Backside_Info_Text_Color = 0x0dad05d7
+# 0x7e8183. Fills CoverFlow_Backside_Background.
 CoverFlow_Backside_Border_Color = 0x0dad05d8
+# White. Fills CoverFlow_Backside_List_Background.
+CoverFlow_Backside_Background_Color = 0x0dad05d9
 NowPlaying_White_Background_View = 0x0dad08c5
 # The background template of the seven music layouts of RES_NowPlaying_Screen (Initial to
 # Shuffle), and its instance's VLyt and TEVT. Shuffle and repeat sit at the top right as a chain:
@@ -461,7 +472,15 @@ CoverFlow_Template_Classic = 0x0dad05e1
 CoverFlow_Template_NoText = 0x0dad05e2
 # Background, album texts and CoverFlow_Backside_Tracks_List. Its TMLT has no styles.
 CoverFlow_Backside_Template = 0x0dad05e3
+# An image view behind the whole page. Its color shows as the border.
+CoverFlow_Backside_Background = 0x0dad05e4
+# The image view behind the two album texts, 44 px high. It draws CoverFlow_Backside_Top_Image.
+CoverFlow_Backside_AlbumInfo_Background = 0x0dad05e5
+# The image view behind the track list. It starts below CoverFlow_Backside_AlbumInfo_Background.
+CoverFlow_Backside_List_Background = 0x0dad05e8
 CoverFlow_Backside_Tracks_List = 0x0dad05e9
+# The row view in the list's SIEM.
+CoverFlow_Backside_Tracks_ListItem = 0x0dad05ea
 CoverFlow_Backside_Template_Default = 0x0dad05eb
 # The Cover Flow status bar, with the child view ids of StatusBarWhite_Template. TMLT entry 0
 # enters and leaves with style 27.
