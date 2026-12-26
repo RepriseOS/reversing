@@ -187,6 +187,7 @@ void *AudibleParser_Construct(void *parser);
 int AudibleParser_GetInfo(void *parser, uint8_t *info);
 int AudibleParser_Open(void *parser);
 int AudioCodec_Init(uint32_t mode);
+int AudioCodec_InitViaOps(uint32_t mode);
 void AudioCodec_ReadRegister(uint8_t reg, uint16_t *out);
 uint32_t AudioCodec_RoundRate(uint32_t rate);
 int AudioCodec_SetRate(uint32_t *rate);
@@ -3404,6 +3405,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudibleParser_Open 0x0812d89c
 #define ADDR_Audible_CodecTagParams 0x0804c0f4
 #define ADDR_AudioCodec_Init 0x0809f274
+#define ADDR_AudioCodec_InitViaOps 0x080a6bfc
 #define ADDR_AudioCodec_ReadRegister 0x0809f234
 #define ADDR_AudioCodec_RoundRate 0x080d9370
 #define ADDR_AudioCodec_SetRate 0x080a78e4

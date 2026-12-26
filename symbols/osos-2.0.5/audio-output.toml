@@ -21,8 +21,15 @@ AudioCodec_ReadRegister = { at = 0x0809f234, c = "void AudioCodec_ReadRegister(u
 # Reads reg, replaces the bits in mask with value and writes it back.
 AudioCodec_UpdateBits = { at = 0x080ca33c, c = "void AudioCodec_UpdateBits(uint8_t reg, uint32_t mask, uint32_t value)" }
 # Codec operation +4. Mode 1 powers the codec up: clock 6, then a register sequence starting with
-# register 0 = 0x99. Modes 2, 3 and 4 have their own sequences; other modes return 0x13.
+# register 0 = 0x99. Modes 2 and 3 mute the headphone and line outputs (bit 7 of registers 0x1a to
+# 0x1d), wait 150 ms and power the codec down (bit 0 of register 2). Mode 4 powers it up again and
+# unmutes. Other modes return 0x13.
 AudioCodec_Init = { at = 0x0809f274, c = "int AudioCodec_Init(uint32_t mode)" }
+# Calls the codec operations table's +4 (AudioCodec_Init) with mode. Returns 0, or 0x11 when no table
+# is installed. 0x0806dbd0 installs the table of codec id 0x4253 or 0x8970. MeCCAIOTask_Run passes 1.
+# The power handler 0x083604a0 passes 3 in its states 1, 2 and 7, and 4 in its states 4 and 5, after
+# 1 in state 5.
+AudioCodec_InitViaOps = { at = 0x080a6bfc, c = "int AudioCodec_InitViaOps(uint32_t mode)" }
 # Tail-calls the codec operations table's +8 (AudioCodec_SetRate) with rate and returns its result.
 # Returns 0x11 when no table is installed.
 AudioCodec_SetRateViaOps = { at = 0x080b0640, c = "int AudioCodec_SetRateViaOps(uint32_t *rate)" }
