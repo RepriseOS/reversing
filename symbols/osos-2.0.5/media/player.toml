@@ -30,7 +30,7 @@ AudioWorkerTask_Run = { at = 0x081d5004 }
 # task itself hangs.
 AudioWorker_WaitUntilIdle = { at = 0x081d4c74, c = "void AudioWorker_WaitUntilIdle(void *worker)" }
 # The AudioWorker_Queue functions allocate a 12-byte command, queue it, start the task if needed and
-# post AudioWorker_wake_semaphore. index is the MediaOrderMode_Playback index (MediaTrack +0x1c).
+# post AudioWorker_wake_semaphore. index is the MediaOrderMode_Playback index (MediaTrack_list_index).
 # Command 0: MeCCAPlayer_PlayIndex(index, 1, 1).
 AudioWorker_QueuePlay = { at = 0x081d513c, c = "void AudioWorker_QueuePlay(void *worker, uint32_t index)" }
 # Command 1: MeCCAPlayer_PlayIndex(index, 1, 0). Loads the track and leaves the music output as it is.
@@ -259,16 +259,18 @@ MediaPlayer_HandlePlayedOut = { at = 0x080d4550, c = "void MediaPlayer_HandlePla
 MediaPlayer_FollowPlayedOutTrack = { at = 0x08171458, c = "void MediaPlayer_FollowPlayedOutTrack(void *player)" }
 # Stores MediaTrackState_Started first. From state 0, MediaTrackState_Counted or
 # MediaTrackState_Stopped it then queues an audio worker command 0 with the track's list index
-# (MediaTrack +0x1c), which reaches MeCCATrackLoader_PlayIndex; state 0 also runs
+# (MediaTrack_list_index), which reaches MeCCATrackLoader_PlayIndex; state 0 also runs
 # MediaTrack_ApplyPlaybackSettings. From any other state it returns as Started with no command
 # queued, so a prepared track (state 1 or 2) gets no worker command. MediaPlayer_AdvanceTrack
 # runs it while MediaPlayer_IsPlaying.
-MediaTrack_Start = { at = 0x081739e0, c = "void MediaTrack_Start(struct MediaTrack *track, int option_a, int option_b)" }
+MediaTrack_Start = { at = 0x081739e0, c = "void MediaTrack_Start(struct MediaTrack *track, int start_ms, int stop_ms)" }
 # The same state change with AudioWorker_QueueLoad, then AudioWorker_QueueSeek to the track's
 # MediaPlaybackSource_GetStartMs. The track loads and the music output stays as it is. From
 # MediaTrackState_Started it returns with no command queued. MediaPlayer_AdvanceTrack runs it while
-# the player is paused or stopped.
-MediaTrack_StartPaused = { at = 0x08173680, c = "void MediaTrack_StartPaused(struct MediaTrack *track, int option_a, int option_b)" }
+# the player is paused or stopped. Before the first stream after boot it crashes: the load is only
+# stored, the seek fails with end code 5 and MeCCA_HandleEndOfStream reads the null
+# Audio_StreamLoader (seen in the emulator).
+MediaTrack_StartPaused = { at = 0x08173680, c = "void MediaTrack_StartPaused(struct MediaTrack *track, int start_ms, int stop_ms)" }
 # States 0 and MediaTrackState_Counted run MediaTrack_Start(track, 0, 0). State 1 becomes
 # MediaTrackState_Started and 2 becomes MediaTrackState_StartedLoaded, then
 # MediaTrack_ApplyPlaybackSettings runs, with no worker command. Other states return at once. MediaPlayer_FollowPlayedOutTrack runs it for

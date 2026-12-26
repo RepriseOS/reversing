@@ -1822,6 +1822,8 @@ int MediaPlaybackSource_GetNextIndex(void *source, uint32_t index, int *out_inde
 const char *MediaPlaybackSource_GetPath(void *source, struct MediaItem *item);
 uint32_t MediaPlaybackSource_GetStartMs(void *source, struct MediaItem *item);
 uint32_t MediaPlaybackSource_GetStopMs(void *source, struct MediaItem *item);
+void MediaPlaybackSource_SetPendingStart(void *source, uint32_t index, uint32_t start_ms);
+void MediaPlaybackSource_SetPendingStop(void *source, uint32_t index, uint32_t stop_ms);
 int MediaPlayer_AdvanceTrack(void *player, uint32_t mode);
 int MediaPlayer_AppendPlaybackSelection(void *player, int row, void *source_list, uint32_t order_mode, uint32_t reverse, void *browser);
 int MediaPlayer_ApplyAudiobookSpeed(void *player, int8_t speed);
@@ -1913,9 +1915,9 @@ void MediaTrack_ApplyVolumeAdjustment(struct MediaTrack *track);
 int MediaTrack_IsReady(struct MediaTrack *track);
 void MediaTrack_RecordCompletedPlay(struct MediaTrack *track);
 void MediaTrack_RecordStop(struct MediaTrack *track, uint32_t position_ms);
-void MediaTrack_Start(struct MediaTrack *track, int option_a, int option_b);
+void MediaTrack_Start(struct MediaTrack *track, int start_ms, int stop_ms);
 void MediaTrack_StartIfNew(struct MediaTrack *track);
-void MediaTrack_StartPaused(struct MediaTrack *track, int option_a, int option_b);
+void MediaTrack_StartPaused(struct MediaTrack *track, int start_ms, int stop_ms);
 void MemoryWindow_Map(void *window);
 void MemoryWindow_Reserve(uint32_t heap_base, uint32_t *heap_bytes);
 void MemoryWindow_Restore(void);
@@ -2967,6 +2969,7 @@ extern int16_t Audio_OutputBuffer0[0x800];
 extern int16_t Audio_OutputBuffer1[0x800];
 extern int16_t Audio_PCMBuffer0[0x2000];
 extern int16_t Audio_PCMBuffer1[0x2000];
+extern void *Audio_StreamLoader;
 extern void *const AudiobooksController_vtable[];
 extern void *const AudiobooksScreenController_vtable[];
 extern uint8_t Backlight_state;
@@ -5319,6 +5322,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlaybackSource_GetPath 0x08227ef0
 #define ADDR_MediaPlaybackSource_GetStartMs 0x08227fd8
 #define ADDR_MediaPlaybackSource_GetStopMs 0x08227f70
+#define ADDR_MediaPlaybackSource_SetPendingStart 0x08228130
+#define ADDR_MediaPlaybackSource_SetPendingStop 0x082280d0
 #define ADDR_MediaPlayer_AdvanceTrack 0x081729e4
 #define ADDR_MediaPlayer_AppendPlaybackSelection 0x0816f750
 #define ADDR_MediaPlayer_ApplyAudiobookSpeed 0x0816fae0
@@ -6610,6 +6615,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Audio_OutputBuffer1 0x22009dac
 #define ADDR_Audio_PCMBuffer0 0x08ae4e00
 #define ADDR_Audio_PCMBuffer1 0x08ae8e00
+#define ADDR_Audio_StreamLoader 0x22008d58
 #define ADDR_AudiobooksController_vtable 0x089a9dc4
 #define ADDR_AudiobooksScreenController_vtable 0x089a59d4
 #define ADDR_Backlight_state 0x089d4f48
@@ -9605,6 +9611,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaTrack_state 0x0
 #define MediaTrack_item 0x4
 #define MediaTrack_record 0xc
+#define MediaTrack_list_index 0x1c
 #define MediaTrack_playback_settings 0x20
 #define MediaTrackInfo_kind 0x0
 #define MediaTrackInfo_codec 0x1

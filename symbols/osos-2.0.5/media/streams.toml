@@ -252,6 +252,11 @@ MediaPlaybackSource_GetStartMs = { at = 0x08227fd8, c = "uint32_t MediaPlaybackS
 # MediaPlaybackSource_pending_stop_id, clearing the id. Otherwise it returns the item's
 # stop_time_method answer.
 MediaPlaybackSource_GetStopMs = { at = 0x08227f70, c = "uint32_t MediaPlaybackSource_GetStopMs(void *source, struct MediaItem *item)" }
+# Store the id of the item at list index with a start or stop position. The next
+# MediaPlaybackSource_GetStartMs or MediaPlaybackSource_GetStopMs for that item returns the position
+# once. MediaTrack_Start and MediaTrack_StartPaused call them for a nonzero start_ms or stop_ms.
+MediaPlaybackSource_SetPendingStart = { at = 0x08228130, c = "void MediaPlaybackSource_SetPendingStart(void *source, uint32_t index, uint32_t start_ms)" }
+MediaPlaybackSource_SetPendingStop = { at = 0x082280d0, c = "void MediaPlaybackSource_SetPendingStop(void *source, uint32_t index, uint32_t stop_ms)" }
 # Vtable +0x10. Stores MediaPlayer_GetNextPlayableIndex(index) in *out_index. Returns 0 when that
 # is negative (-1 for no next entry), else 1.
 MediaPlaybackSource_GetNextIndex = { at = 0x08228088, c = "int MediaPlaybackSource_GetNextIndex(void *source, uint32_t index, int *out_index)" }
