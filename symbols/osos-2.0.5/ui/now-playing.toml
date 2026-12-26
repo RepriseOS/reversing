@@ -480,3 +480,5 @@ NowPlaying_Screen_Video_RentalWarning = 0x0dad097f
 # A screen of its own, not a layout of NowPlaying_Screen: a video on TV out. Its layouts start at
 # 0x0dad0981.
 NowPlaying_Screen_Video_TVOut = 0x0dad0980
+# TCRentalInfo, the details of a rented film. All six layouts have a GLAlbumArtView.
+RentalInfo_Screen = 0x0dad09be

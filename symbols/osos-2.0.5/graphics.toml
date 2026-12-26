@@ -478,9 +478,26 @@ BitmapCache_Draw = { at = 0x0828fbb0, c = "void BitmapCache_Draw(void *cache, vo
 Rect_Offset = { at = 0x08262f00, c = "void Rect_Offset(int32_t *rect, int dx, int dy)" }
 # In place; an empty result or operand clears rect to zero.
 Rect_Intersect = { at = 0x08262b54, c = "void Rect_Intersect(int32_t *rect, const int32_t *other)" }
-# Renders the artwork into the current GL target.
+# Renders the artwork into the current GL target: GLQuadMesh_Draw of cover_mesh, then of
+# reflection_mesh when reflection_texture is set. cover_mesh gets the back texture when the cover
+# shows its back. The only callers are the Cover Flow cover (0x08147f3c) and
+# GLAlbumArtAnimation_RenderCover.
 ArtworkRenderer_Draw = { at = 0x08271fa0, c = "void ArtworkRenderer_Draw(void *renderer)" }
-# Smooths the centre edge lines of a PixelBuffer in place.
+# Draws mesh with glDrawArrays(GL_Quads, 0, count of points). It sets the vertex array and those of
+# the texture coordinates and colours the mesh has, with type GL_Fixed and stride 0, each after
+# glBindBuffer(GL_ArrayBuffer, its buffer). It disables the array of a missing list. The firmware
+# keeps a record of the bound buffer, the bound texture and the enabled states, and skips calls that
+# would not change them. A direct GL call that changes one makes the record wrong. Its only callers
+# are the two calls in ArtworkRenderer_Draw.
+GLQuadMesh_Draw = { at = 0x08273d78, c = "void GLQuadMesh_Draw(void *mesh)" }
+# Stores data, count and components in array, a GLVertexArray, and calls glVertexPointer. It keeps
+# the pointer and copies nothing. When a buffer object is bound, it unbinds it and deletes the
+# array's own one.
+GLVertexArray_SetPoints = { at = 0x083ca558, c = "void GLVertexArray_SetPoints(void *array, const int32_t *data, uint32_t count, uint32_t components)" }
+# Copies the values into the array's GL buffer object, which it creates when there is none, and sets
+# data to 0. Its only call fills ArtworkRenderer_TextureCoordinates.
+GLVertexArray_UploadTextureCoordinates = { at = 0x083ca638, c = "void GLVertexArray_UploadTextureCoordinates(void *array, const int32_t *values, uint32_t count, uint32_t components)" }
+# Smooths the centre edge lines of a PixelBuffer in place. It runs after the cover is drawn.
 CoverFlowEdges_SmoothCenter = { at = 0x0826a44c, c = "void CoverFlowEdges_SmoothCenter(const void *buffer)" }
 GameGraphics_GetCurrentPixelBuffer = { at = 0x082c7f14, c = "void GameGraphics_GetCurrentPixelBuffer(void **out_pixels)" }
 # The surface constructor of eglCreateWindowSurface, eglCreatePbufferSurface and
@@ -489,6 +506,12 @@ GameGraphics_ConstructWindowSurface = { at = 0x0824d2c4 }
 GameGraphics_PresentAndSwapSurface = { at = 0x0824cf04 }
 
 [sites]
+# The cover. r0 is ArtworkRenderer + ArtworkRenderer_cover_mesh. Its points are 4 entries of 3
+# components on the stack of ArtworkRenderer_Draw.
+ArtworkRenderer_Draw_Cover_call = { at = 0x0827224c, kind = "call", in = "ArtworkRenderer_Draw+0x2ac", to = "GLQuadMesh_Draw" }
+# The reflection, only reached with a reflection texture. r0 is ArtworkRenderer +
+# ArtworkRenderer_reflection_mesh, with points as above.
+ArtworkRenderer_Draw_Reflection_call = { at = 0x082723b4, kind = "call", in = "ArtworkRenderer_Draw+0x414", to = "GLQuadMesh_Draw" }
 # r0 FontScaler_Engine, r1 the path FontFile_Construct received, r2 0, r3 &FontFile_face. The
 # result decides FontFile_references (1 on success, 0 on failure).
 FontFile_Construct_FT_New_Face_call = { at = 0x0819338c, kind = "call", in = "FontFile_Construct+0x3c", to = "FT_New_Face" }
@@ -572,6 +595,11 @@ colors = 0x1c
 palette = 0x20
 
 [constants]
+# The draw mode of GLQuadMesh_Draw. Each group of four points is a quad of its own. The points are in
+# Z order: 0 and 1 are one edge, 2 and 3 the opposite one, with 2 next to 0.
+GL_Quads = 7
+GL_Fixed = 0x140c
+GL_ArrayBuffer = 0x8892
 # Font_style bits. The scalable font sets Bold for FreeType style flag 0x2 and Italic for 0x1.
 FontStyle_Bold = 0x1
 FontStyle_Italic = 0x2
@@ -1033,6 +1061,10 @@ destination_stride = 0x60
 bytes = 0x78
 
 [data]
+# The GLVertexArray both meshes of every ArtworkRenderer share: (1, 0), (0, 0), (1, 1), (0, 1) for
+# points 0 to 3. The constructor of the Cover Flow view fills it. The values are in a GL buffer
+# object, so data is 0. Whether it is always filled before Now Playing first draws is unverified.
+ArtworkRenderer_TextureCoordinates = { at = 0x08a81ddc, c = "uint8_t ArtworkRenderer_TextureCoordinates[]" }
 # The 320 x 240 Bitmap that startup (0x080e585c) passes to WindowManager_Init. It is Window_bitmap
 # of the LCD root window and the bitmap GraphicsContext_ConstructDefault attaches.
 ScreenBitmap = { at = 0x08a80294, c = "uint8_t ScreenBitmap[]" }
@@ -1090,6 +1122,50 @@ format = 0x14
 bounds = 0x98
 owns_pixels = 0xb4
 bytes = 0xb8
+
+# A square cover and its reflection. The points arrays are GLVertexArray records. Each texture field
+# points to an object whose first word is the GL texture name.
+[offsets.ArtworkRenderer]
+front_texture = 0x54
+cover_mesh = 0x58
+cover_points = 0x80
+reflection_texture = 0x94
+reflection_mesh = 0x98
+reflection_points = 0xc0
+back_texture = 0xd4
+back_reflection_texture = 0xd8
+bytes = 0xdc
+
+# What GLQuadMesh_Draw takes. points, colors and texture_coordinates point to GLVertexArray records.
+# colors, texture, texture_coordinates and before_draw can be null.
+[offsets.GLQuadMesh]
+points = 0x0
+colors = 0x4
+texture = 0x8
+texture_coordinates = 0xc
+# An object whose first virtual method runs right before glDrawArrays.
+before_draw = 0x10
+# One 16.16 colour for the whole mesh, used without colors. 0x10000 is full. Blending is then on when
+# alpha is not 0x10000. With all four at 0x10000 the texture replaces the colour.
+red = 0x14
+green = 0x18
+blue = 0x1c
+alpha = 0x20
+# uint8, turns GL blending on for a mesh with colors. Not read without colors.
+blend = 0x24
+bytes = 0x28
+
+# count entries of components 16.16 values each.
+[offsets.GLVertexArray]
+# The GL buffer object, or 0. With a buffer object, data is an offset into it.
+buffer = 0x0
+data = 0x4
+count = 0x8
+components = 0xc
+# Null, or one object pointer per value. GLQuadMesh_Draw then copies word +0x4 of each object to data
+# before it draws.
+animated_values = 0x10
+bytes = 0x14
 
 # What CoverFlowEdges_SmoothCenter takes: the pixels and their size as two uint16.
 [offsets.PixelBuffer]
