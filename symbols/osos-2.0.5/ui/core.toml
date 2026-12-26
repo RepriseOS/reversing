@@ -305,11 +305,24 @@ UI_AnimateListClips = { at = 0x08179af0, c = "void UI_AnimateListClips(void *man
 # an input strictly between 0 and 1, else copies the input. The node is laid out as in
 # AnimationEaseOut_Update.
 AnimationEaseIn_Update = { at = 0x0818d14c, c = "void AnimationEaseIn_Update(void *ease)" }
-# Vtable +8 of the ease-out node (vtable 0x0898fce0; UI_SlideLayerIn uses it). Sets the value to
-# 1 - (1 - input)^exponent in 16.16 fixed point (0x0824dd38) for an input strictly between 0 and 1,
-# else copies the input. The exponent node is at +0x18, the input at +0x1c. In the nodes
-# UI_CreateTransitionAnimation builds they are UI_SlideEaseExponent and the animation's timer.
+# AnimationNode_update_method of the ease-out node (vtable 0x0898fce0). Only the vtable reaches it.
+# Sets the value to 1 - (1 - input)^exponent in 16.16 fixed point (Fixed16_Power) for an input
+# strictly between 0 and 1, else copies the input. ease is an AnimationEase.
+# Four parts of the UI build such nodes:
+# - Cover Flow, through AnimationEaseOut_Bind, with CoverFlow_EaseExponent or
+#   CoverFlow_CenterEaseExponent.
+# - UI_CreateTransitionAnimation, with UI_SlideEaseExponent and the animation's timer.
+# - The photo slideshows on the LCD (0x0814bac4) and on TV out (0x0818f1a8), with exponents of their
+#   own. One on the LCD is 5.0.
+# - The photo browse transition (0x0821af54), with exponent 1.0.
 AnimationEaseOut_Update = { at = 0x0815d2e4, c = "void AnimationEaseOut_Update(void *ease)" }
+# Sets AnimationEase_input and AnimationEase_exponent and links the node one deeper than the deeper of
+# them. All six calls are in the Cover Flow covers. Other users build their nodes with 0x0815d358 or
+# inline.
+AnimationEaseOut_Bind = { at = 0x0815d26c, c = "void AnimationEaseOut_Bind(void *ease, void *input, void *exponent)" }
+# base^exponent, all 16.16, through a base 2 logarithm. The two ease nodes and
+# ArtworkReflection_GenerateRGB565 call it.
+Fixed16_Power = { at = 0x0824dd38, c = "int32_t Fixed16_Power(int32_t base, int32_t exponent)" }
 # The layer moves 320 px right (to_left 0) or left in 270 ms. The view hides at the end. ease_in
 # selects the ease-in curve (styles 20 to 23). A layer that already moved hides the view after the
 # slides.
@@ -878,6 +891,12 @@ Navigator_PopControllers_Enter_call = { at = 0x08104fd0, kind = "call", in = "Na
 ScreenController_Enter_Activate_call = { at = 0x0810321c, kind = "call", in = "ScreenController_Enter+0x58", to = "ResourceScreen_Activate" }
 # blx through ScreenController_deactivate_method, r1 = 1.
 ScreenController_Leave_Deactivate_call = { at = 0x0810314c, kind = "call", in = "ScreenController_Leave+0x24", to = "ResourceScreen_Deactivate" }
+# r0 is 1 - input, r1 the exponent's value and r4 the AnimationEase. The result is the part of the way
+# that is left. Every user of AnimationEaseOut_Update passes here, screen slides too.
+# AnimationEase_exponent tells them apart.
+AnimationEaseOut_Update_Power_call = { at = 0x0815d344, kind = "call", in = "AnimationEaseOut_Update+0x60", to = "Fixed16_Power" }
+# In the vtable of the ease-out node, + AnimationNode_update_method.
+AnimationEaseOut_Update_slot = { at = 0x0898fce8, kind = "slot" }
 # mov r1,#0x20000 before the 0x08147a40 call that builds UI_SlideEaseExponent. Ghidra has no
 # function here.
 UI_SlideEaseExponent_word = { at = 0x082a5e98, kind = "word" }
@@ -1071,6 +1090,12 @@ start = 0x18
 end = 0x1c
 progress = 0x20
 bytes = 0x24
+
+# The node of AnimationEaseIn_Update and AnimationEaseOut_Update. Both fields point to AnimationNodes.
+[offsets.AnimationEase]
+exponent = 0x18
+input = 0x1c
+bytes = 0x20
 
 # An object of UI_FrameClients. Word 0 points at its method table, and each method gets the object in
 # r0.

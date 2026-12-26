@@ -86,6 +86,7 @@ void AlbumGroupVector_Append(void *vector, const void *row);
 void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
 void AnimationEaseIn_Update(void *ease);
+void AnimationEaseOut_Bind(void *ease, void *input, void *exponent);
 void AnimationEaseOut_Update(void *ease);
 void *AnimationEndAction_Construct(void *action, uint32_t animation_id, void *view, uint8_t kind);
 void *AnimationEndAction_ConstructWithTemplate(void *action, uint32_t animation_id, void *view, uint8_t kind, uint32_t template_id);
@@ -385,6 +386,13 @@ int Controller_InvokeActionHandler(void *controller, const char *action, uint32_
 uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
 int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
 void CoverFlowCover_Draw(void *cover);
+void CoverFlowCover_InitializeAnimation(void *cover, uint32_t start_ms, int place, uint32_t row);
+void CoverFlowCover_MoveBackToNowPlaying(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size);
+void CoverFlowCover_MoveOut(void *cover, uint32_t start_ms);
+void CoverFlowCover_MoveToNowPlaying(void *cover, uint32_t start_ms);
+void CoverFlowCover_Retarget(void *cover, uint32_t start_ms, int delta);
+void CoverFlowCover_TurnToBack(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size);
+void CoverFlowCover_TurnToFront(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size);
 void CoverFlowEdges_SmoothCenter(const void *buffer);
 void CoverFlowEdges_SmoothSide(const void *buffer, int place);
 void CoverFlowList_Draw(void *list);
@@ -666,6 +674,7 @@ int File_SeekLegacyHandle(void *handle, uint64_t offset);
 int File_SeekLegacyHandle64(void *handle, int64_t offset, int whence);
 void File_StoreLegacyHandleSize(void *handle, uint32_t *out_bytes);
 int File_WriteLegacyHandle(void *handle, const void *buffer, uint32_t bytes, uint32_t flags, uint32_t *out_written);
+int32_t Fixed16_Power(int32_t base, int32_t exponent);
 void *FixedPool_Allocate(void *pool);
 int FixedPool_Create(uint32_t slot_bytes, uint32_t slots, void **out_pool);
 void FixedPool_Destroy(void *pool);
@@ -3029,6 +3038,8 @@ extern uint32_t ClickerRoute;
 extern volatile uint32_t ClockRegister_Control1;
 extern volatile uint32_t ClockRegister_PowerGate1;
 extern const uint32_t CompositorLayer_DisplayLayers[];
+extern uint8_t CoverFlow_CenterEaseExponent[];
+extern uint8_t CoverFlow_EaseExponent[];
 extern uint32_t CpuSpeed_dividers[4][4];
 extern uint32_t CpuSpeed_level;
 extern uint32_t CpuSpeed_state[6];
@@ -3413,6 +3424,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
 #define ADDR_AlbumsController_ShowContextMenu 0x0821bfc4
 #define ADDR_AnimationEaseIn_Update 0x0818d14c
+#define ADDR_AnimationEaseOut_Bind 0x0815d26c
 #define ADDR_AnimationEaseOut_Update 0x0815d2e4
 #define ADDR_AnimationEndAction_Construct 0x081d4088
 #define ADDR_AnimationEndAction_ConstructWithTemplate 0x081d40d4
@@ -3737,6 +3749,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CoverFlowController_Deactivate 0x08163084
 #define ADDR_CoverFlowController_TransitionEnded 0x081632b4
 #define ADDR_CoverFlowCover_Draw 0x08147f3c
+#define ADDR_CoverFlowCover_InitializeAnimation 0x08147c44
+#define ADDR_CoverFlowCover_MoveBackToNowPlaying 0x081484bc
+#define ADDR_CoverFlowCover_MoveOut 0x08147db0
+#define ADDR_CoverFlowCover_MoveToNowPlaying 0x081486d0
+#define ADDR_CoverFlowCover_Retarget 0x08148060
+#define ADDR_CoverFlowCover_TurnToBack 0x08148198
+#define ADDR_CoverFlowCover_TurnToFront 0x08148344
 #define ADDR_CoverFlowEdges_SmoothCenter 0x0826a44c
 #define ADDR_CoverFlowEdges_SmoothSide 0x0826a4d0
 #define ADDR_CoverFlowList_Draw 0x080ec764
@@ -4065,6 +4084,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_File_SeekLegacyHandle64 0x0826f1b0
 #define ADDR_File_StoreLegacyHandleSize 0x0806d198
 #define ADDR_File_WriteLegacyHandle 0x0804ff68
+#define ADDR_Fixed16_Power 0x0824dd38
 #define ADDR_FixedPool_Allocate 0x08052f6c
 #define ADDR_FixedPool_Create 0x08053074
 #define ADDR_FixedPool_Destroy 0x0803e06c
@@ -6726,6 +6746,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ClockRegister_Control1 0x3c500004
 #define ADDR_ClockRegister_PowerGate1 0x3c50004c
 #define ADDR_CompositorLayer_DisplayLayers 0x083ee818
+#define ADDR_CoverFlow_CenterEaseExponent 0x08a81e38
+#define ADDR_CoverFlow_EaseExponent 0x08a81e20
 #define ADDR_CpuSpeed_dividers 0x2200add8
 #define ADDR_CpuSpeed_level 0x2200add4
 #define ADDR_CpuSpeed_state 0x2200af7c
@@ -7066,6 +7088,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AlbumSubtitle_slot 0x0898cbf4
 #define SITE_Albums_Action_slot 0x089a3628
 #define SITE_Albums_CancelAppend_call 0x0821c004
+#define SITE_AnimationEaseOut_Update_Power_call 0x0815d344
+#define SITE_AnimationEaseOut_Update_slot 0x0898fce8
 #define SITE_AnimationEndAction_Run_ClearPane_call 0x081d4068
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_App_PollMusicLoading_GlyphsReady_call 0x0810a52c
@@ -7822,6 +7846,9 @@ extern const uint8_t tt_driver_class[];
 #define AnimationBlend_end 0x1c
 #define AnimationBlend_progress 0x20
 #define AnimationBlend_bytes 0x24
+#define AnimationEase_exponent 0x18
+#define AnimationEase_input 0x1c
+#define AnimationEase_bytes 0x20
 #define AnimationEndAction_animation_id 0x0
 #define AnimationEndAction_kind 0x4
 #define AnimationEndAction_view 0x8

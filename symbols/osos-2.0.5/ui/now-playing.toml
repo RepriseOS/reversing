@@ -49,6 +49,26 @@ CoverFlowView_RenderFrame = { at = 0x081380a0, c = "void CoverFlowView_RenderFra
 CoverFlowList_Draw = { at = 0x080ec764, c = "void CoverFlowList_Draw(void *list)" }
 # ArtworkRenderer_Draw of CoverFlowCover_renderer, then the edge smoothing for its state.
 CoverFlowCover_Draw = { at = 0x08147f3c, c = "void CoverFlowCover_Draw(void *cover)" }
+# Builds a cover's animation: 1000 ms with CoverFlow_EaseExponent, later by 100 ms per place from the
+# middle.
+CoverFlowCover_InitializeAnimation = { at = 0x08147c44, c = "void CoverFlowCover_InitializeAnimation(void *cover, uint32_t start_ms, int place, uint32_t row)" }
+# Adds delta to CoverFlowCover_place and moves the cover there from where it is, in 1000 ms with
+# CoverFlow_EaseExponent. A scroll step calls it for every cover.
+CoverFlowCover_Retarget = { at = 0x08148060, c = "void CoverFlowCover_Retarget(void *cover, uint32_t start_ms, int delta)" }
+# Turns the middle cover to its back in 500 ms with CoverFlow_EaseExponent. pixels and size go to
+# ArtworkRenderer_SetBackTexture.
+CoverFlowCover_TurnToBack = { at = 0x08148198, c = "void CoverFlowCover_TurnToBack(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size)" }
+# Turns the middle cover from its back to its front in 1000 ms (CoverFlowCover_Retarget with 0).
+CoverFlowCover_TurnToFront = { at = 0x08148344, c = "void CoverFlowCover_TurnToFront(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size)" }
+# Moves a cover away with an ease-in of 500 ms. The outer covers start first, 100 ms apart. It runs for
+# the side covers when a track on the back is chosen.
+CoverFlowCover_MoveOut = { at = 0x08147db0, c = "void CoverFlowCover_MoveOut(void *cover, uint32_t start_ms)" }
+# Runs for the middle cover when a track on its back is chosen. Moves it from its turned place to the
+# place of the album art view in 500 ms with CoverFlow_CenterEaseExponent.
+CoverFlowCover_MoveBackToNowPlaying = { at = 0x081484bc, c = "void CoverFlowCover_MoveBackToNowPlaying(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size)" }
+# CoverFlowCover_MoveOut for a side cover. The middle cover moves to the place of the album art view in
+# 500 ms with CoverFlow_CenterEaseExponent. When it runs is unverified.
+CoverFlowCover_MoveToNowPlaying = { at = 0x081486d0, c = "void CoverFlowCover_MoveToNowPlaying(void *cover, uint32_t start_ms)" }
 # The Cover Flow model (Service_CoverFlow): Construct registers the service, keeps a LibraryBrowser
 # with ownership Main over App_browser at +0x158 and runs CoverFlowModel_SelectAlbum(-1).
 # SelectAlbum with -1 runs that LibraryBrowser's reset_method and
@@ -261,6 +281,11 @@ MediaArtworkAlbumSourceRef_Release = { at = 0x0839387c, c = "void MediaArtworkAl
 # TSilverCntlrTransitionAddon<TMediaNowPlayingCntlr_Music>, the controller of NowPlaying_Screen and
 # NowPlaying_Screen_Video_TVOut. It plays videos too: no screen uses TMediaNowPlayingCntlr_Video.
 MusicNowPlayingScreenController_vtable = { at = 0x089a2cec, c = "void *const MusicNowPlayingScreenController_vtable[]" }
+# Constant AnimationNodes, built at start-up. AnimationNode_value is 5.0 and 2.0 in 16.16. Only the
+# Cover Flow covers use them. The second is for the middle cover on its way to Now Playing.
+# CoverFlowCover_MoveBackToNowPlaying and CoverFlowCover_MoveToNowPlaying write 2.0 to it each time.
+CoverFlow_EaseExponent = { at = 0x08a81e20, c = "uint8_t CoverFlow_EaseExponent[]" }
+CoverFlow_CenterEaseExponent = { at = 0x08a81e38, c = "uint8_t CoverFlow_CenterEaseExponent[]" }
 ProgressBar_vtable = { at = 0x0899a3dc, c = "void *const ProgressBar_vtable[]" }
 # Same methods as ProgressBar_vtable except View_draw_method.
 ProgressBarStyle8_vtable = { at = 0x0899ab84, c = "void *const ProgressBarStyle8_vtable[]" }
