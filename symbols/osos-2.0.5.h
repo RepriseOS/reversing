@@ -85,6 +85,7 @@ void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector);
 void AlbumGroupVector_Append(void *vector, const void *row);
 void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
+void AnimationEaseIn_Update(void *ease);
 void AnimationEaseOut_Update(void *ease);
 void *AnimationEndAction_Construct(void *action, uint32_t animation_id, void *view, uint8_t kind);
 void *AnimationEndAction_ConstructWithTemplate(void *action, uint32_t animation_id, void *view, uint8_t kind, uint32_t template_id);
@@ -2415,6 +2416,7 @@ void UITask_Main(void);
 void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify);
+int UI_AnimateViewEdge(void *manager, void *view, int from, int to, uint32_t edge, int delayed);
 uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views);
 void UI_ApplyLinkedViewResources(void *manager);
 int UI_BuildFontGlyphs(void *preloader, uint32_t kind, int incremental);
@@ -2424,6 +2426,7 @@ void *UI_ConstructLayout(void *layout, uint32_t layout_id, uint8_t kind, const v
 void *UI_ConstructScreenDefinition(void *definition, uint32_t screen_id, int load_layouts);
 void *UI_CreateScreenController(void *registry, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
 void *UI_CreateTemplateFromResource(void *context, void *owner, void *event_target, const void *options, uint32_t view_id, uint32_t argument);
+void *UI_CreateTransitionAnimation(void *manager, void *view, void *window, uint32_t duration_ms, uint32_t delay_ms, int ease_out);
 void UI_DisplayPreparedLayout(void *manager, void *layout);
 int UI_EmitControllerEvent(void *controller, void *event_name);
 void *UI_FindServiceById(uint32_t service_id);
@@ -3198,6 +3201,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumGroupVector_InsertRange 0x083d8954
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
 #define ADDR_AlbumsController_ShowContextMenu 0x0821bfc4
+#define ADDR_AnimationEaseIn_Update 0x0818d14c
 #define ADDR_AnimationEaseOut_Update 0x0815d2e4
 #define ADDR_AnimationEndAction_Construct 0x081d4088
 #define ADDR_AnimationEndAction_ConstructWithTemplate 0x081d40d4
@@ -5861,6 +5865,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_AnimateInstanceIn 0x081774c8
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
 #define ADDR_UI_AnimateSharedInstance 0x08176b28
+#define ADDR_UI_AnimateViewEdge 0x0817736c
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
 #define ADDR_UI_ApplyLinkedViewResources 0x08179004
 #define ADDR_UI_BuildFontGlyphs 0x081af248
@@ -5870,6 +5875,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_ConstructScreenDefinition 0x0813ca44
 #define ADDR_UI_CreateScreenController 0x081d59e0
 #define ADDR_UI_CreateTemplateFromResource 0x081df580
+#define ADDR_UI_CreateTransitionAnimation 0x081769b8
 #define ADDR_UI_DisplayPreparedLayout 0x08174464
 #define ADDR_UI_EmitControllerEvent 0x0812a150
 #define ADDR_UI_FindServiceById 0x081c7d44
@@ -7195,6 +7201,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UART_ServiceInterrupts_FrameError_call 0x083648f0
 #define SITE_UART_WriteBytes_call 0x080cf7c8
 #define SITE_UITask_StackShift_word 0x081391dc
+#define SITE_UI_AnimateViewEdge_CreateAnimation_call 0x081773b4
 #define SITE_UI_CompositeRoots_call 0x08288c18
 #define SITE_UI_ControllerEventsGet_call 0x081d634c
 #define SITE_UI_DisplayPreparedLayout_call 0x08175208
@@ -9913,6 +9920,10 @@ extern const uint8_t tt_driver_class[];
 #define AnchorMode_Right 0x4
 #define AnchorMode_Top 0x1
 #define AnchorMode_Width 0x5
+#define AnimatedProperty_BottomEdge 0x7
+#define AnimatedProperty_LeftEdge 0x6
+#define AnimatedProperty_RightEdge 0x8
+#define AnimatedProperty_TopEdge 0x5
 #define AnimationEndKind_ApplyLinked 0xb
 #define AnimationEndKind_ClearPane 0xe
 #define AnimationEndKind_ClearPaneWide 0xf
