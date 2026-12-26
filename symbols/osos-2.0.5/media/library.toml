@@ -327,6 +327,8 @@ stop_ms = 0x64
 # iTunesDB mhit +0x6c.
 bookmark_ms = 0x68
 date_modified = 0x6c
+# uint32, bytes (MediaItem_GetFileSizeBytes): iTunesDB mhit +0x12c, or mhit +0x24 when that is 0.
+file_size = 0x70
 # IEEE single, Hz (iTunesDB mhit +0x88).
 sample_rate = 0x74
 # uint16, iTunesDB mhit +0x34 (MediaItem_GetYear).

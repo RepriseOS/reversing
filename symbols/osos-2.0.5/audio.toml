@@ -38,6 +38,9 @@ Audio_SetPostEffectsGainQ15 = { at = 0x0818cec0, c = "void Audio_SetPostEffectsG
 # argument, which AudioService_SetProperty sets to service + AudioService_effects, is not read.
 Audio_SetProperty = { at = 0x0815cff4, c = "int Audio_SetProperty(void *effects_slot, struct AudioEffectsContext *context, uint32_t property, const void *value)" }
 AudioService_SetProperty = { at = 0x220050ac, c = "int AudioService_SetProperty(void *service, struct AudioEffectsContext *context, uint32_t property, const void *value)" }
+# AudioService_SetProperty of the MeCCA state with AudioProperty_Speed; mode and value are those of
+# Audio_SetSpeed. Runs on the caller's task and leaves MediaPlayer_speed alone.
+AudioService_SetSpeed = { at = 0x081a6a94, c = "void AudioService_SetSpeed(uint8_t mode, int16_t value)" }
 # IRAM. Passes service + AudioService_effects to Audio_OutputDecodedBlock. MeCCADecodeTask_Run
 # calls it after every successful decode.
 AudioService_OutputDecodedBlock = { at = 0x220050b4, c = "void AudioService_OutputDecodedBlock(void *service)" }
@@ -157,6 +160,24 @@ Platform_UsesVolumeWarningPolicy = { at = 0x08047450 }
 Volume_GetRegionalCeiling = { at = 0x081558c0, c = "uint32_t Volume_GetRegionalCeiling(void *volume)" }
 Volume_GetDefaultLimit = { at = 0x08155ad0 }
 VolumePolicy_IsWarningAcknowledged = { at = 0x08155a88 }
+# Sets Volume_warning_acknowledged and Volume_warning_changed. Called when the user goes on raising
+# the volume at VolumePolicy_GetWarningThreshold: the wheel handlers (0x08101dc4, 0x0820d484) in a
+# new turn, 0x081c54a8 (0x081c55ac) on another step within 2 s.
+VolumePolicy_AcknowledgeWarning = { at = 0x08155aa4, c = "void VolumePolicy_AcknowledgeWarning(void *volume)" }
+# Clears Volume_warning_acknowledged and sets Volume_warning_changed.
+VolumePolicy_ClearWarningAcknowledgment = { at = 0x08155ab4, c = "void VolumePolicy_ClearWarningAcknowledgment(void *volume)" }
+# VolumePolicy_ClearWarningAcknowledgment, then Volume_apply_method with one step less than
+# VolumePolicy_GetWarningThreshold.
+MediaPlayer_ResetHighVolumeWarning = { at = 0x08171d68 }
+# 168, the highest level Volume_Apply allows without the acknowledgement.
+VolumePolicy_GetWarningThreshold = { at = 0x08155ac8, c = "uint32_t VolumePolicy_GetWarningThreshold(void)" }
+# Nothing unless Volume_warning_changed is set. With the warning acknowledged it creates the file
+# "iPod_Control/Device/allow high volume", else it deletes that file.
+VolumePolicy_SaveWarning = { at = 0x08155ba4, c = "void VolumePolicy_SaveWarning(void *volume)" }
+# Only under Platform_UsesVolumeWarningPolicy: VolumePolicy_SaveWarning, then writes the word of
+# Audio_GetVolumeExposureSeconds to "iPod_Control/Device/high volume time". System_SaveAll calls it.
+VolumePolicy_Save = { at = 0x0815594c, c = "void VolumePolicy_Save(void *volume)" }
+Audio_GetVolumeExposureSeconds = { at = 0x081a6880, c = "uint32_t Audio_GetVolumeExposureSeconds(void)" }
 MediaPlayer_FinishCurrentTrack = { at = 0x081731d8 }
 # Moves MediaTrack_state 1 to 2 and Started to StartedLoaded; MediaPlayer_PrepareNextTrack runs it
 # for the current track on player event 0 before it prepares the next one.
@@ -204,9 +225,11 @@ MediaPlayer_PostVolumeExposureLimitEvent = { at = 0x080cfe74 }
 # AudioMixer_Get and, once the mixer returns a channel, also calls System_QueueTone(500, 2) when
 # ClickerRoute_Speaker is set too; with only ClickerRoute_Speaker it queues the same tone message
 # itself. Plays nothing while PowerController_clicks_enabled is 0. MenuListView_HandleInput,
-# App_ClickForWheelMotion and 25 other call sites reach it through the one-word b thunk at
-# 0x081b0d48; FUN_08196844 and FUN_081e047c call it directly.
+# App_ClickForWheelMotion and 25 other call sites reach it through
+# Clicker_PlayClick_thunk; FUN_08196844 and FUN_081e047c call it directly.
 Clicker_PlayClick = { at = 0x0806364c, c = "void Clicker_PlayClick(void)" }
+# A one-word b to Clicker_PlayClick.
+Clicker_PlayClick_thunk = { at = 0x081b0d48, c = "void Clicker_PlayClick_thunk(void)" }
 
 [data]
 ThreeBandEQ_vtable = { at = 0x089ae0c4, c = "void *const ThreeBandEQ_vtable[]" }
@@ -259,6 +282,9 @@ MediaPlayer_PostVolumeExposureLimitEvent_word = { at = 0x080cfe74, kind = "word"
 MediaTrack_RecordCompletedPlay_entry = { at = 0x08173924, kind = "entry" }
 # Start of Clicker_PlayClick, the one place every click passes through.
 Clicker_PlayClick_entry = { at = 0x0806364c, kind = "entry" }
+# Start of Volume_Apply. Volume_Construct calls it directly (0x08155efc); every other caller goes
+# through Volume_apply_method.
+Volume_Apply_entry = { at = 0x08155d00, kind = "entry" }
 
 # The ring holds 0x8000, 0x10000 or 0x20000 bytes by rate (AudioMixer_SetOutputRate). At 44100 Hz
 # 0x20000 bytes are 32768 frames, about 743 ms.
@@ -390,6 +416,11 @@ current = 0x58
 limit = 0x5c
 # IEEE single from MediaRecord_volume, 1.0 when the track has none.
 track_adjustment = 0x60
+# uint8. VolumePolicy_IsWarningAcknowledged answers it under the warning policy.
+warning_acknowledged = 0x54
+# uint8, set by VolumePolicy_AcknowledgeWarning and VolumePolicy_ClearWarningAcknowledgment.
+# VolumePolicy_SaveWarning tests it and does not clear it.
+warning_changed = 0x55
 # uint8, set to 1 by Volume_Construct and never cleared. Volume_Apply and
 # Volume_effective_ceiling_method clamp to Volume_limit only while it is set.
 limit_enabled = 0x52

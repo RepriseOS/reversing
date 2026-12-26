@@ -585,3 +585,11 @@ The loop does not look at the backlight. While `Lcd_powered_off` is nonzero it s
 The bookmark, start, stop and duration getters use compatible playback-position units; a zero stop means the duration. `MediaPlayer_GetPosition` takes the recursive player mutex. Matching a live item needs both record address and database generation. Completion predicates can change playback history, so never call them while drawing.
 
 `Bitmap_LoadResource` borrows the BMap payload in `Bitmap_pixels`. The model's normal and selected status bitmaps live until replaced or destroyed. Its non-deleting destructor is reached through `MediaListSelection_Destroy_slot` or the deleting destructor's `MediaListSelection_Destroy_call`; hook both when tracking borrowed pixels. Restore native resources on surviving models before freeing replacement storage, and drop destroyed models from tracking before native teardown.
+
+## Transitions and what is on screen
+
+A pop deletes the old controller before the slide starts. `UI_FinishTransition` ends every slide, one message pass after its last frame, and broadcasts `Notification_LayoutChanged` (`UI_FinishTransition_NotifyLayoutChanged_call`). A slide that another transition interrupts ends there too, while `LayoutManager_layout` is still its own layout. A layout shown without a slide, such as a pop to the main menu, broadcasts from `UI_DisplayPreparedLayout_NotifyLayoutChanged_call`. `LayoutManager_transition_serial` stays set then, so the next transition can broadcast a second time for that layout.
+
+An accepted disk mode request deletes every controller above the main menu. `App_ShowDiskModeScreen` pops to the main menu and pushes `DiskMode_Screen`, unless a disk mode screen is already open. `App_HandleDiskModeRequest` sets `DiskModeState_Waiting` first, except while `App_library_load_started` is clear. A refused request leaves the stack as it is. `App_ExitDiskMode` returns to the main menu.
+
+`LayoutManager_screen` tells what is on screen. `LayoutManager_kind` does not: videos and the slideshow share `LayoutKind_FullScreen`. A video on the LCD is `NowPlaying_Screen` with a `NowPlaying_Screen_Video_*` layout. A game or eApp is running while `GamesService_IsGameActive` answers nonzero.

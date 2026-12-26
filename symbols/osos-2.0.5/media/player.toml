@@ -160,9 +160,9 @@ MediaPlayer_GetRemainingPosition = { at = 0x0816fd58, c = "uint32_t MediaPlayer_
 # MediaPlayer_vtable +0x1a8: MediaListFlags_Shuffled of the playback list, 0 without a valid list.
 MediaPlayer_IsShuffleEnabled = { at = 0x081730d0, c = "int MediaPlayer_IsShuffleEnabled(void *player)" }
 # MediaPlayer_vtable +0x68. mode 0 off, 1 MediaRepeat_One, 2 MediaRepeat_All, 3 the value 0..2
-# Preferences_GetRepeatMode returns for MediaPlayer_browser. Ignored without a valid list, with byte +0x940 set or
-# while FUN_081ab910 answers nonzero. Stores it with MediaList_SetRepeatMode and posts
-# MediaPlayerEvent_RepeatModeChanged.
+# Preferences_GetRepeatMode returns for MediaPlayer_browser. Ignored without a valid list,
+# with MediaPlayer_repeat_locked set or while GeniusMix_IsPlaying answers nonzero. Stores it with
+# MediaList_SetRepeatMode and posts MediaPlayerEvent_RepeatModeChanged.
 MediaPlayer_SetRepeatMode = { at = 0x08173008, c = "void MediaPlayer_SetRepeatMode(void *player, uint32_t mode)" }
 # MediaPlayer_vtable +0x6c: the playback list's repeat mode (FUN_080496b0) as 0 off, 1 one, 2 all;
 # MediaRepeat_One and MediaRepeat_All are swapped back.
@@ -250,22 +250,28 @@ MediaTrack_StartPaused = { at = 0x08173680, c = "void MediaTrack_StartPaused(str
 # the new current track.
 MediaTrack_StartIfNew = { at = 0x08173640, c = "void MediaTrack_StartIfNew(struct MediaTrack *track)" }
 MediaPlayer_PostPlaybackEvent = { at = 0x0809bd20, c = "void MediaPlayer_PostPlaybackEvent(uint32_t event)" }
+# Queues event for MediaPlayer_event_recipient with EventRecipient_PostEvent, no_wait 1, so
+# SystemUI_HandleEvent runs later on the UI task. The UI task calls it, and so does the
+# CIapIncomingProcessThread task when an accessory controls the player. Many callers hold
+# MediaPlayer_mutex. A hook here that waits for the UI task can deadlock with it.
 MediaPlayer_PostEvent = { at = 0x08172420, c = "int MediaPlayer_PostEvent(void *player, uint32_t event)" }
+# Stores MediaPlayer_event_recipient. The App passes itself once at start (0x08109c34).
+MediaPlayer_SetEventRecipient = { at = 0x081705dc, c = "void MediaPlayer_SetEventRecipient(void *player, void *recipient)" }
 # Walks the playback list with FUN_08048d68 from the entry with MediaEntry_id entry_id in
 # MediaOrderMode_Playback order, passing the MediaPlayer_vtable +0x1b4 answer and mode bit 7, and
 # returns the first entry MediaListView_IsEntryPlayable accepts with MediaPlayer_browser, or null.
-# Also null when the start entry exists and MediaBrowser_IsEntryRejected answers nonzero for it. With mode bit 7 and
-# MediaPlayer_IsRepeatOne it returns the start entry when accepted and null otherwise. Mode 4 skips
-# entries for which FUN_0804ecb0 answers nonzero against the start entry's FUN_0804a814 text (both
-# non-empty), then continues as mode 3. *out_order_changed (optional) is cleared, then set when the
-# playback list's word +0x188 (MediaPlayer_vtable +0x1d0) changes during the walk and the view holds
-# more than one entry. The walk returns null when FUN_08048d68 returns null or when it comes back to
-# the first entry it visited; the first order change restarts that check. At each step where
-# FUN_081ab910 answers nonzero it calls FUN_08171aa0 when MediaPlayer_vtable +0x16c is 1 to 5 above
-# MediaPlayer_current_index_method.
+# Also null when the start entry exists and MediaBrowser_IsEntryRejected answers nonzero for it.
+# With mode bit 7 and MediaPlayer_IsRepeatOne it returns the start entry when accepted and null
+# otherwise. Mode 4 skips entries for which FUN_0804ecb0 answers nonzero against the start entry's
+# FUN_0804a814 text (both non-empty), then continues as mode 3. *out_order_changed (optional) is
+# cleared, then set when the playback list's MediaList_shuffle_generation (MediaPlayer_vtable
+# +0x1d0) changes during the walk and the view holds more than one entry. The walk returns null when
+# FUN_08048d68 returns null or when it comes back to the first entry it visited; the first order
+# change restarts that check. At each step where GeniusMix_IsPlaying answers nonzero it calls
+# FUN_08171aa0 when MediaPlayer_vtable +0x16c is 1 to 5 above MediaPlayer_current_index_method.
 MediaPlayer_FindNextPlayableEntry = { at = 0x08170904, c = "struct MediaEntry *MediaPlayer_FindNextPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed)" }
 # Steps backwards with FUN_08049908 through the same checks as MediaPlayer_FindNextPlayableEntry,
-# without the FUN_081aaeec/FUN_081ab910 calls and the count test on out_order_changed. Mode 4 stops
+# without the GeniusMix_IsPlaying calls and the count test on out_order_changed. Mode 4 stops
 # at the first entry of the previous FUN_0804a814 text group. At the list start or after a full
 # loop it returns that entry (then mode 3), else null. MediaPlayer_SkipBackward reaches it through
 # FUN_08172c6c with mode bit 7.
@@ -288,12 +294,16 @@ MediaPlayer_Resume = { at = 0x08172474, c = "void MediaPlayer_Resume(void *playe
 # MediaPlayer_vtable +0x78. order 0 turns shuffle off, 1 turns it on, 2 turns it on with
 # MediaListFlags_ShuffleAlbums (MediaList_SetShuffle, flags from FUN_0817127c), 3 takes the order
 # Preferences_GetShuffleMode returns for MediaPlayer_browser. Ignored without a valid
-# MediaPlayer_playback_view, with byte +0x941 set or while FUN_081ab910 answers nonzero. It keeps
-# the current entry: MediaPlayer_current_index becomes its MediaOrderMode_Playback position (-1
-# without one; MediaPlayerEvent_OrderIndexChanged when the index MediaPlayer_current_index_method
-# returns moved), then it posts MediaPlayerEvent_PlaybackOrderChanged and calls
-# Audio_SetPlaybackSource with MediaPlayer_playback_source.
+# MediaPlayer_playback_view, with MediaPlayer_shuffle_locked set or while GeniusMix_IsPlaying
+# answers nonzero. It keeps the current entry: MediaPlayer_current_index becomes its
+# MediaOrderMode_Playback position (-1 without one; MediaPlayerEvent_OrderIndexChanged when the
+# index MediaPlayer_current_index_method returns moved), then it posts
+# MediaPlayerEvent_PlaybackOrderChanged and calls Audio_SetPlaybackSource with
+# MediaPlayer_playback_source.
 MediaPlayer_SetPlaybackOrder = { at = 0x0816ea74, c = "void MediaPlayer_SetPlaybackOrder(void *player, uint32_t order)" }
+# MediaPlayer_vtable + MediaPlayer_append_selection_method: MediaList_AppendSelection to
+# MediaPlayer_playback_view, with MediaPlayer_browser for a null browser.
+MediaPlayer_AppendPlaybackSelection = { at = 0x0816f750, c = "int MediaPlayer_AppendPlaybackSelection(void *player, int row, void *source_list, uint32_t order_mode, uint32_t reverse, void *browser)" }
 # MediaPlayer_vtable +0x7c: 0 when the playback list (MediaPlayer +0x64) is not shuffled, 1 when it
 # is, 2 when MediaListFlags_ShuffleAlbums is also set. FUN_0804970c reads MediaListFlags_Shuffled
 # and MediaListFlags_ShuffleAlbums from MediaList_flags and answers 0 for both without a list or
@@ -303,6 +313,8 @@ MediaPlayer_GetPlaybackOrder = { at = 0x0816e9d4, c = "uint32_t MediaPlayer_GetP
 [data]
 NowPlayingModel_Instance = { at = 0x089d48e0, c = "void *NowPlayingModel_Instance" }
 MediaPlayer_vtable = { at = 0x08990da4, c = "void *const MediaPlayer_vtable[]" }
+# NULL until the first MediaPlayer_GetInstance, which creates the player without a lock.
+MediaPlayer_Instance = { at = 0x089d2e10, c = "void *MediaPlayer_Instance" }
 # The vtable of MediaPlayer_listeners, at MediaPlayer_vtable + 0x1e0.
 MediaPlayer_ListenerList_vtable = { at = 0x08990f84, c = "void *const MediaPlayer_ListenerList_vtable[]" }
 
@@ -357,6 +369,23 @@ play_state = 0x93d
 # sets 2 and +0xfc clears it, each posting MediaPlayerEvent_PlayStateChanged; +0x198 answers
 # whether it is 1, and FUN_08172660 steps the position forward or back by that answer.
 scan_direction = 0x93e
+# uint8. MediaPlayer_SetRepeatMode and MediaPlayer_SetPlaybackOrder do nothing while theirs is
+# nonzero. Only writes of 0 were found.
+repeat_locked = 0x940
+shuffle_locked = 0x941
+# uint8, set when a scan started with argument 0 reaches the start or end of the track. The next
+# MediaPlayer_SkipForward or MediaPlayer_SkipBackward clears it, returns 1 and does nothing else.
+ignore_next_skip = 0x942
+# The recipient of MediaPlayer_PostEvent: the App.
+event_recipient = 0x9ac
+# Start a scan and end it; see MediaPlayer_scan_direction.
+scan_forward_method = 0xf4
+scan_backward_method = 0xf8
+end_scan_method = 0xfc
+# (player, MediaItem *): appends the item's record to the playback list.
+append_item_method = 0x120
+# MediaPlayer_AppendPlaybackSelection.
+append_selection_method = 0x128
 current_track = 0x54
 prepared_track = 0x58
 # App_browser, stored by FUN_08173338. MediaPlayer_FindNextPlayableEntry reads its entry match
@@ -486,9 +515,9 @@ MediaPlayerEvent_ArtworkChanged = 0x8000d
 MediaPlayerEvent_ItemChanged = 0x80009
 # MediaPlayer_PlayIndex, MediaPlayer_Stop, MediaPlayer_Pause and MediaPlayer_Resume post it after
 # they write MediaPlayer_play_state; MediaPlayer_vtable +0xf4 and +0xf8 post it after setting byte
-# +0x93e to 1 and 2, +0xfc after clearing it. SystemUI_HandleEvent runs FUN_08108150 for it;
-# NowPlayingModel_HandleEvent runs FUN_081ef0f0, which restarts NowPlayingModel_idle_timer while
-# MediaPlayer_play_state is 1 and NowPlayingModel byte +0xbd is clear.
+# +0x93e to 1 and 2, +0xfc after clearing it. SystemUI_HandleEvent runs App_HandlePlayStateChanged
+# for it; NowPlayingModel_HandleEvent runs FUN_081ef0f0, which restarts NowPlayingModel_idle_timer
+# while MediaPlayer_play_state is 1 and NowPlayingModel byte +0xbd is clear.
 MediaPlayerEvent_PlayStateChanged = 0x8000c
 # Posted by MediaPlayer_SetPlaybackOrder. NowPlayingModel_HandleEvent notifies 0x7f14,
 # Property_ShuffleImage and Property_RepeatImage for it and for MediaPlayerEvent_RepeatModeChanged.

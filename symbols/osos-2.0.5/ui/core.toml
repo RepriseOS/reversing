@@ -194,6 +194,9 @@ LayoutManager_HandleEvent = { at = 0x0817a10c }
 # Clears LayoutManager_transition_serial, shows the views held back until the slides end and
 # broadcasts Notification_LayoutChanged to the layout manager's observers.
 UI_FinishTransition = { at = 0x081798ec, c = "void UI_FinishTransition(void *manager, uint32_t serial)" }
+# ScreenController_action_method with action and argument. Returns whether the method answered
+# nonzero, and 1 for a null or empty action.
+Controller_InvokeActionHandler = { at = 0x08129960, c = "int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument)" }
 # Takes a finished animation id off the pending list. When the list empties, it posts
 # Notification_LayoutChanged with LayoutManager_transition_serial to the layout manager.
 UI_RemovePendingAnimation = { at = 0x081743a0, c = "void UI_RemovePendingAnimation(void *manager, uint32_t animation_id)" }
@@ -696,6 +699,11 @@ VolumeLockRecord = { at = 0x08a7f76c, c = "uint8_t VolumeLockRecord[0x20]" }
 # Installed by the AlarmsService constructor 0x080ffd1c, which registers the service as
 # Service_Alarms.
 AlarmsService_vtable = { at = 0x08988804, c = "void *const AlarmsService_vtable[]" }
+# UI_transition_counter is the serial of the newest transition: UI_TransitionToLayout and
+# UI_DisplayPreparedLayout raise it. UI_finishing_animations is 1 while UI_FinishRunningAnimations
+# ends the animations; UI_RemovePendingAnimation does nothing then.
+UI_finishing_animations = { at = 0x089d4c98, c = "uint8_t UI_finishing_animations" }
+UI_transition_counter = { at = 0x089d4c9c, c = "uint32_t UI_transition_counter" }
 # AlarmsService_frequency_count records {string id, repeat}: Once, Daily, Weekdays, Weekends,
 # Weekly, Monthly, Yearly (repeat 0 to 6).
 AlarmFrequencies = { at = 0x089d39b0, c = "uint32_t AlarmFrequencies[]" }
@@ -754,13 +762,22 @@ AlarmsService_SetSelectedTone_slot = { at = 0x089888d8, kind = "slot" }
 AlarmsService_SetSelectedPlaylist_slot = { at = 0x089888dc, kind = "slot" }
 AlarmsService_SetSelectedTime_slot = { at = 0x089888e0, kind = "slot" }
 AlarmsService_ToggleSelectedAlarm_slot = { at = 0x089888e4, kind = "slot" }
+AlarmsService_Trigger_slot = { at = 0x089888ec, kind = "slot" }
 # The TSilverCntlrTransitionAddon<TCAlarmPropertiesMenu> vtable +0xf0 (AlarmPropertiesScreen_Deactivate).
 AlarmPropertiesScreen_Deactivate_slot = { at = 0x089a0f94, kind = "slot" }
 UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_TransitionToLayout+0x7c", to = "UI_DisplayPreparedLayout" }
+# The two broadcasts of Notification_LayoutChanged; r0 is the layout manager. The first runs when
+# a transition's slides have ended or another transition ends them early. The second runs for a
+# layout shown without a slide. The next transition then runs the first for that layout too.
+UI_FinishTransition_NotifyLayoutChanged_call = { at = 0x08179a38, kind = "call", in = "UI_FinishTransition+0x14c", to = "Observer_NotifyAndDelete" }
+UI_DisplayPreparedLayout_NotifyLayoutChanged_call = { at = 0x081747c0, kind = "call", in = "UI_DisplayPreparedLayout+0x35c", to = "Observer_NotifyAndDelete" }
 # The one BL to Navigator_PopToScreen that every event-driven navigator.PopToScreen
 # runs through, after ResourceName_GetId resolved the name: (screen_id, 1, 0); r5 is the
 # controller dispatching the event.
 NavigatorAction_PopToScreen_call = { at = 0x08129bc4, kind = "call", in = "Controller_ExecuteNavigatorAction+0x22c", to = "Navigator_PopToScreen" }
+# The one call of Controller_ExecuteNavigatorAction: every navigator action of an event map runs
+# through it. r0 to r3 are controller, action, action_context and stop_dispatch.
+Controller_DispatchResourceEvent_NavigatorAction_call = { at = 0x08129f20, kind = "call", in = "Controller_DispatchResourceEvent+0x12c", to = "Controller_ExecuteNavigatorAction" }
 UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0x24" }
 # r0 is the loop's own EventTimer on its stack, r1 the tick period: 33 ms.
 UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_RunMessageLoop+0x38", to = "Timer_SetPeriod" }
