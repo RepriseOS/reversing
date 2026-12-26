@@ -402,6 +402,18 @@ The reflection is a picture made with each cover picture by `ArtworkReflection_G
 
 The position and the angles of a cover are `AnimationNode` pointers in its renderer: `ArtworkRenderer_x`, `ArtworkRenderer_y`, `ArtworkRenderer_z`, `ArtworkRenderer_angle_x`, `ArtworkRenderer_angle_y` and `ArtworkRenderer_angle_z`. `AnimationNode_value` holds the current value in 16.16, also while the cover moves. In Cover Flow each node is an `AnimationBlend`, and `AnimationManager_Update` computes it once per tick.
 
+A cover moves with an ease-out node (`AnimationEaseOut_Update`):
+
+| Movement | Function | Time | Exponent |
+|---|---|---|---|
+| Cover Flow opens | `CoverFlowCover_InitializeAnimation` | 1000 ms, later by 100 ms per place | `CoverFlow_EaseExponent`, 5.0 |
+| scroll step | `CoverFlowCover_Retarget` | 1000 ms | `CoverFlow_EaseExponent` |
+| turn to the back | `CoverFlowCover_TurnToBack` | 500 ms | `CoverFlow_EaseExponent` |
+| turn to the front | `CoverFlowCover_TurnToFront` | 1000 ms | `CoverFlow_EaseExponent` |
+| middle cover to Now Playing | `CoverFlowCover_MoveBackToNowPlaying`, `CoverFlowCover_MoveToNowPlaying` | 500 ms | `CoverFlow_CenterEaseExponent`, 2.0 |
+
+Screen slides and photo transitions use the same node type and pass `AnimationEaseOut_Update_Power_call` too. A photo slideshow node also has the exponent 5.0. A replacement recognises Cover Flow by the address in `AnimationEase_exponent`. A replacement of `AnimationEaseOut_Update_slot` gets the node in r0.
+
 A turned cover shows its back when `ArtworkRenderer_back_texture` is set and equals the `GLQuadMesh_texture` of the cover mesh. `ArtworkRenderer_Draw` stores the front or back texture there before it draws. The comparison is valid at both draw calls. For the reflection it also uses the cover mesh, because `ArtworkRenderer_back_reflection_texture` can be 0.
 
 A replacement can also change single pixels. `GLContext_BeginDraw` starts a draw, and `GLTile_SelectFunctions` stores the draw's functions in the `GLTile`. After `GLContext_BeginDraw_SelectFunctions_call` a replacement can put its own function into `GLTile_draw_function` and call the stock one from there. The call runs for every triangle and quad draw, so the replacement needs its own check for the draw it wants. It has to save the stock address at each of these draws. The firmware selects the functions again at the next draw. The draw function gets the texture coordinates of the tile's edges as `GLTileVaryings`. `GLTile_DrawNearest` and `GLTile_DrawBilinear` change those values, so a replacement reads them before it calls the stock function. Clearing coverage bits before that call removes pixels. The cover functions write the coverage bytes and can store depth. Pixels that a replacement removes in the draw function keep the new depth.
