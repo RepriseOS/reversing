@@ -215,6 +215,9 @@ MediaArtworkAlbumSourceRef_Assign = { at = 0x083958b0, c = "void *MediaArtworkAl
 MediaArtworkAlbumSourceRef_Release = { at = 0x0839387c, c = "void MediaArtworkAlbumSourceRef_Release(void *reference)" }
 
 [data]
+# TSilverCntlrTransitionAddon<TMediaNowPlayingCntlr_Music>, the controller of NowPlaying_Screen and
+# NowPlaying_Screen_Video_TVOut. It plays videos too: no screen uses TMediaNowPlayingCntlr_Video.
+MusicNowPlayingScreenController_vtable = { at = 0x089a2cec, c = "void *const MusicNowPlayingScreenController_vtable[]" }
 ProgressBar_vtable = { at = 0x0899a3dc, c = "void *const ProgressBar_vtable[]" }
 # Same methods as ProgressBar_vtable except View_draw_method.
 ProgressBarStyle8_vtable = { at = 0x0899ab84, c = "void *const ProgressBarStyle8_vtable[]" }
@@ -499,5 +502,9 @@ NowPlaying_Screen_Video_RentalWarning = 0x0dad097f
 # A screen of its own, not a layout of NowPlaying_Screen: a video on TV out. Its layouts start at
 # 0x0dad0981.
 NowPlaying_Screen_Video_TVOut = 0x0dad0980
+# Asks for TV on or off before a video plays, and asks for the TV cable. Both are screens of their
+# own (TMediaNowPlayingCntlr_TVOutAsk, TMediaNowPlayingCntlr_TVOutCableConnect).
+NowPlaying_Screen_TVOutAsk = 0x0dad0967
+NowPlaying_Screen_TVOut_ConnectCable = 0x0dad096a
 # TCRentalInfo, the details of a rented film. All six layouts have a GLAlbumArtView.
 RentalInfo_Screen = 0x0dad09be

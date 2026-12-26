@@ -787,7 +787,10 @@ NavigatorAction_PopToScreen_call = { at = 0x08129bc4, kind = "call", in = "Contr
 Controller_DispatchResourceEvent_NavigatorAction_call = { at = 0x08129f20, kind = "call", in = "Controller_DispatchResourceEvent+0x12c", to = "Controller_ExecuteNavigatorAction" }
 # blx r1, the call that returns Navigator_top_controller for the top screen test. r0 is the
 # navigator, r4 the controller and r5 the event. The next instruction compares r0 with r4. A BL here
-# may change r0 to r3, ip and lr; returning r4 lets the controller handle the event.
+# may change r0 to r3, ip and lr; returning r4 lets the controller handle the event. The navigator
+# actions of the binding then run too. PopTopScreen and the PopTo actions pop the top screen,
+# PushScreen and PushController push above it, and SwitchLayout shows a layout of the covered
+# controller.
 Controller_DispatchNamedEvent_TopController_word = { at = 0x0812a348, kind = "word", in = "Controller_DispatchNamedEvent+0x2c" }
 UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0x24" }
 # r0 is the loop's own EventTimer on its stack, r1 the tick period: 33 ms.
@@ -842,6 +845,8 @@ name_method = 0x8c
 timer = 0x50
 timer_period = 0x54
 timer_method = 0xe0
+# (controller). Returns the id of the controller's screen, 0 for a controller without one.
+screen_id_method = 0x68
 push_method = 0xd0
 below = 0x14
 selection_model = 0x44

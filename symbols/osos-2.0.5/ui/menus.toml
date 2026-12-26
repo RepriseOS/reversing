@@ -222,6 +222,13 @@ GamesMenuScreenController_vtable = { at = 0x0899c798, c = "void *const GamesMenu
 # TSilverCntlrTransitionAddon<TCGameScreen>, installed by the TCGameScreen resource factory
 # 0x0811ab10.
 GameScreenController_vtable = { at = 0x0899cc68, c = "void *const GameScreenController_vtable[]" }
+# The controllers of the lock screens, each the TSilverCntlrTransitionAddon of its class:
+# TC_LockScreen on Lock_Screen, TC_LockDialog on LockConfirmation_Screen, TC_LockediPod on
+# LockediPod_Screen and TC_VolumeLimitLockScreen on VolumeLimitLock_Screen.
+LockScreenController_vtable = { at = 0x0899d8bc, c = "void *const LockScreenController_vtable[]" }
+LockConfirmationScreenController_vtable = { at = 0x0899d78c, c = "void *const LockConfirmationScreenController_vtable[]" }
+LockediPodScreenController_vtable = { at = 0x0899d9ec, c = "void *const LockediPodScreenController_vtable[]" }
+VolumeLimitLockScreenController_vtable = { at = 0x089a1d40, c = "void *const VolumeLimitLockScreenController_vtable[]" }
 ExtrasMenuController_vtable = { at = 0x0898ad40, c = "void *const ExtrasMenuController_vtable[]" }
 GamesMenuController_vtable = { at = 0x08988dbc, c = "void *const GamesMenuController_vtable[]" }
 SettingsMenuListController_vtable = { at = 0x089a7b28, c = "void *const SettingsMenuListController_vtable[]" }
@@ -476,7 +483,33 @@ Games_Menu_Screen = 0x0dad065c
 Games_Menu_Layout = 0x0dad065d
 Game_Screen = 0x0dad065e
 Game_Screen_Layout = 0x0dad065f
+# The four error layouts of Game_Screen. No game runs while one shows. The stock names end in
+# "_Screen", as does the one of Game_Running_Layout (Game_Running_Screen).
+Game_Version_Error_Layout = 0x0dad0660
+Game_Signing_Error_Layout = 0x0dad0661
+Game_Memory_Error_Layout = 0x0dad0662
+Game_Unknown_Error_Layout = 0x0dad0663
 Game_Running_Layout = 0x0dad0664
+# Extras > Screen Lock. Lock_Screen enters a new combination (New, then Confirm).
+# LockConfirmation_Screen offers Lock and Reset. LockediPod_Screen is on top while the iPod is
+# locked. It shows the padlock and, after a key, LockediPod_Unlock_Layout for the combination. The
+# right one pops to MainMenus_Main_Screen.
+LockediPod_Screen = 0x0dad06a3
+LockediPod_Default_Layout = 0x0dad06a4
+LockediPod_Locked_Layout = 0x0dad06a5
+LockediPod_Unlock_Layout = 0x0dad06a6
+LockediPod_Incorrect_Layout = 0x0dad06a7
+LockConfirmation_Screen = 0x0dad06a8
+LockConfirmation_Default_Layout = 0x0dad06a9
+LockConfirmation_Lock_Layout = 0x0dad06aa
+LockConfirmation_Passkey_Layout = 0x0dad06ab
+Lock_Screen = 0x0dad06ac
+Lock_Screen_Default_Layout = 0x0dad06ad
+Lock_Screen_Enter_Layout = 0x0dad06ae
+Lock_Screen_New_Layout = 0x0dad06af
+Lock_Screen_Confirm_Layout = 0x0dad06b0
+# The combination entry of Settings > Volume Limit.
+VolumeLimitLock_Screen = 0x0dad06b2
 # Screens that fill the display for one task: TCClock, TPhotosBrowseCntlr,
 # TCSlideshowLCD and TCSlideshowTVOut. Stopwatch_Screen (TCSportTimer) is another.
 Clock_Screen = 0x0dad05d0
