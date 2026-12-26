@@ -1027,8 +1027,20 @@ value = 0x4
 depth = 0x8
 previous = 0xc
 next = 0x10
-# Bit 0: linked.
+# Bit 0: linked. Bit 1: counted, with the number of references from bit 2 up.
 flags = 0x14
+bytes = 0x18
+
+# An AnimationNode that moves between two others. Its update method (0x0815c3dc) sets
+# AnimationNode_value to start + (end - start) * progress. The three fields point to
+# AnimationNodes, and each AnimationNode_value is 16.16. For the covers of Cover Flow progress runs
+# from 0 to 0x10000. 0x0815c32c sets all three and links the node one deeper than the deepest of
+# them.
+[offsets.AnimationBlend]
+start = 0x18
+end = 0x1c
+progress = 0x20
+bytes = 0x24
 
 [offsets.EventTimer]
 next = 0x0

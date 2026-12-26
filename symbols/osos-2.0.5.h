@@ -7737,6 +7737,10 @@ extern const uint8_t tt_driver_class[];
 #define AlbumsScreenController_layout 0x108
 #define AnalogClockDescriptor_source 0x5c
 #define AnalogClockDescriptor_style 0x60
+#define AnimationBlend_start 0x18
+#define AnimationBlend_end 0x1c
+#define AnimationBlend_progress 0x20
+#define AnimationBlend_bytes 0x24
 #define AnimationEndAction_animation_id 0x0
 #define AnimationEndAction_kind 0x4
 #define AnimationEndAction_view 0x8
@@ -7752,6 +7756,7 @@ extern const uint8_t tt_driver_class[];
 #define AnimationNode_previous 0xc
 #define AnimationNode_next 0x10
 #define AnimationNode_flags 0x14
+#define AnimationNode_bytes 0x18
 #define App_music_loading_timer 0x82c
 #define App_browser 0x30
 #define App_current_item 0x38
@@ -7798,6 +7803,12 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkImage_thumb_count 0x22
 #define ArtworkImage_thumbs 0x24
 #define ArtworkReader_database 0x10
+#define ArtworkRenderer_x 0x34
+#define ArtworkRenderer_y 0x38
+#define ArtworkRenderer_z 0x3c
+#define ArtworkRenderer_angle_x 0x40
+#define ArtworkRenderer_angle_y 0x44
+#define ArtworkRenderer_angle_z 0x48
 #define ArtworkRenderer_front_texture 0x54
 #define ArtworkRenderer_cover_mesh 0x58
 #define ArtworkRenderer_cover_points 0x80

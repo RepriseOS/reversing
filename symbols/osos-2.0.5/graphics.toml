@@ -1149,6 +1149,18 @@ bytes = 0xb8
 # both meshes. The back shows when back_texture is set and
 # the cover mesh's GLQuadMesh_texture equals it.
 [offsets.ArtworkRenderer]
+# Pointers to one AnimationNode each. ArtworkRenderer_Draw reads AnimationNode_value of all six.
+# x, y and z are the centre of the cover in 16.16; the cover reaches 35 to each side of it. In Cover
+# Flow each cover has six nodes of its own. The Now Playing cover animates x, y, z and angle_y, and
+# its angle_x and angle_z point to shared constants.
+x = 0x34
+y = 0x38
+z = 0x3c
+# Degrees in 16.16 about the x, y and z axis. angle_y turns a cover to the side and is applied
+# first, then angle_x, then angle_z.
+angle_x = 0x40
+angle_y = 0x44
+angle_z = 0x48
 front_texture = 0x54
 cover_mesh = 0x58
 cover_points = 0x80
