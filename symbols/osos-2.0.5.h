@@ -245,6 +245,7 @@ void AudioVoice_Render(void *voice, int16_t *pcm, int32_t frames);
 void AudioVoice_SelectFormatMixMethod(void *voice);
 void AudioVoice_SetSpeed(void *voice, uint32_t speed, int force);
 void *AudioWorker_Get(void);
+int AudioWorker_IsQueueEmpty(void *worker);
 void AudioWorker_QueueLoad(void *worker, uint32_t index);
 void AudioWorker_QueuePause(void *worker);
 void AudioWorker_QueuePlay(void *worker, uint32_t index);
@@ -3547,6 +3548,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioVoice_SetSpeed 0x081175bc
 #define ADDR_AudioWorkerTask_Run 0x081d5004
 #define ADDR_AudioWorker_Get 0x081d4c44
+#define ADDR_AudioWorker_IsQueueEmpty 0x08395074
 #define ADDR_AudioWorker_QueueLoad 0x081d4c08
 #define ADDR_AudioWorker_QueuePause 0x081d50cc
 #define ADDR_AudioWorker_QueuePlay 0x081d513c

@@ -24,6 +24,8 @@ The player hands playback to the task of `AudioWorkerTask_Run` through the `Audi
 
 `AudioWorker_WaitUntilIdle` can run with `MediaPlayer_mutex` held. `MediaPlayer_AdvanceTrack` does so at the end of a list, through `MediaPlayer_Stop`. The worker, the track loader and the decoder and read tasks have no path to a function that takes this mutex. This is read from code. The wait has no timeout. The calling task stands still until the worker has applied its commands.
 
+To test for pending commands and return at once, call `AudioWorker_IsQueueEmpty` and then read `AudioWorker_idle`. Both are 1 when every command is handled. A stop drops a load queued before it. The order matters, because the worker clears `AudioWorker_idle` before it empties the queue. A load that `MeCCATrackLoader_PlayIndex` only stored counts as handled.
+
 ## EQ
 
 `Audio_SetEQPreset` forwards to `EQ_SetDspPreset`, which stores the preset, reloads coefficients with `EQ_LoadPresetCoefficients` and resets every biquad history. Presets 1 to 22 have coefficient banks for 44.1 and 48 kHz. Preset 0, or any other rate, bypasses the EQ. During playback only `EQ_LoadPresetCoefficients` writes `ThreeBandEQ_enabled` (`Audio_InitEffectsChain` clears it once): set for a nonzero preset at a supported rate, clear otherwise. Every nonzero preset has at least one active stage. Unused stages are -1 in the stage map, which sets `EQStage_bypass`. Flat is preset 8, not a bypass: one unity-magnitude all-pass stage (b0 = 1, b1 and b2 equal to a1 and a2) and two bypassed ones, so the EQ keeps its latency and phase on Flat.
