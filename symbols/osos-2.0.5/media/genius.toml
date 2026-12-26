@@ -15,6 +15,8 @@ Genius_GetItem = { at = 0x08121a7c, c = "void Genius_GetItem(void *genius, uint3
 # (GotoGeniusError_NoGeniusInfoForTrack), 0 when GeniusPlaylistBuilder_Start succeeded. The builder
 # gets Genius_playlist_size and Genius_playlist_min.
 Genius_StartForItem = { at = 0x08122088, c = "int Genius_StartForItem(void *genius, struct MediaItem *item)" }
+# 1 when Genius_enabled is set, the item is valid and MediaItem_GetGeniusId is nonzero, else 0.
+Genius_CanStartForItem = { at = 0x08122028, c = "int Genius_CanStartForItem(void *genius, struct MediaItem *item)" }
 # Genius vtable +0x94, called at the end of Library_LoadDatabases: reads the genius_config row of
 # Extras.itdb (GeniusQueries_ReadConfig) and sets Genius_enabled when its data is non-empty, then
 # copies TrackData_genius_playlist_size and TrackData_genius_playlist_min.
@@ -83,6 +85,10 @@ GeniusPlaylist_WriteFile = { at = 0x080aa4c0 }
 # OnTheGo_AddSelection on its LibraryBrowser_browser for the Genius_MapVisibleRow row of the list
 # Genius vtable +0xa4 answers. Returns 1. Held in two controller vtables.
 Genius_AddRowToOnTheGo = { at = 0x0821cdd0, c = "int Genius_AddRowToOnTheGo(void *controller, int row)" }
+
+[data]
+# NULL until the first Genius_GetInstance.
+Genius_Instance = { at = 0x089d47c4, c = "void *Genius_Instance" }
 
 # The Genius service (Genius_GetInstance).
 [offsets.Genius]
