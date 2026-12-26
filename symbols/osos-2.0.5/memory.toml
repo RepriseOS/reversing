@@ -150,6 +150,10 @@ block_count = 0x2c
 request_blocks = 0x34
 
 [constants]
+HeapBlock_SizeMask = 0x3ffffffc
+HeapBlockFlag_Free = 0x1
+# The block before this one is free, so the word before the header is its size.
+HeapBlockFlag_PreviousFree = 0x2
 FixedPool_Magic = 0x46697841
 FixedPoolChunk_Magic = 0x4669784c
 # FixedPool_Allocate allocates a chunk of this plus FixedPool_slots x FixedPool_slot_size bytes.
@@ -179,9 +183,26 @@ bytes = 0x20
 free_bytes = 0x0
 total_bytes = 0x4
 used_bytes = 0x8
+# Up to 20 pairs of block address and bytes, one per Heap_AddRegion.
+regions = 0x10
+region_count = 0xb0
 # A byte, set once Heap_Lock has created the Lock at lock.
 lock_ready = 0xb4
 lock = 0xb8
+# A block of size 0 that heads the free blocks, linked in both directions by ascending size.
+free_list = 0xd0
+
+# Every block starts with a header word: the size, header included, and the HeapBlockFlag bits. An
+# allocation points at data. A free block also holds its size in its last word.
+[offsets.HeapBlock]
+header = 0x0
+# In use: halfwords.
+tag = 0x4
+task = 0x6
+data = 0x8
+# Free: pointers to blocks. next of the last block is 0.
+next = 0x4
+previous = 0x8
 
 [offsets.HeapBuffer]
 data = 0x0

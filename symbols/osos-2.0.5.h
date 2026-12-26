@@ -1125,16 +1125,21 @@ void HeapBuffer_Destroy(void *buffer);
 uint32_t HeapBuffer_GetLength(const void *buffer);
 int HeapBuffer_Grow(void **buffer, int32_t delta);
 int HeapBuffer_Resize(void *buffer, uint32_t bytes);
+void Heap_AddRegion(void *heap, void *base, uint32_t bytes);
 void *Heap_Allocate(uint32_t byte_count);
 void *Heap_AllocateBlock(void *heap, uint32_t byte_count, int zero, uint8_t tag, void *old, int copy, int quiet);
 void *Heap_AllocateWithTag(uint32_t byte_count, uint32_t tag);
 void *Heap_AllocateZeroed(uint32_t byte_count);
+void Heap_Construct(void *heap, void *base, uint32_t bytes);
+void Heap_CountBlock(void *heap, void *block, uint32_t tag);
 void Heap_Free(void *allocation);
 void Heap_FreeBlock(void *heap, void *allocation, uint32_t tag);
 void Heap_FreeIfSet(void *allocation);
 void Heap_FreeWithTag(void *allocation, uint32_t tag);
 uint32_t Heap_GetTotalBytes(void);
+void *Heap_InsertFreeBlock(void *heap, void *block);
 void Heap_Lock(void *heap);
+void *Heap_TakeFreeBlock(void *heap, uint32_t block_bytes, uint32_t tag);
 void Heap_Unlock(void *heap);
 int HfsBTreeFile_GetBlock(void *file_ref, uint32_t node, uint32_t options, void *block);
 int HfsBTreeFile_ReleaseBlock(void *file_ref, void *block, uint32_t options);
@@ -4374,16 +4379,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HeapBuffer_GetLength 0x0805221c
 #define ADDR_HeapBuffer_Grow 0x08052334
 #define ADDR_HeapBuffer_Resize 0x080523c0
+#define ADDR_Heap_AddRegion 0x08192954
 #define ADDR_Heap_Allocate 0x08052324
 #define ADDR_Heap_AllocateBlock 0x08192a34
 #define ADDR_Heap_AllocateWithTag 0x080e085c
 #define ADDR_Heap_AllocateZeroed 0x0805232c
+#define ADDR_Heap_Construct 0x08192f90
+#define ADDR_Heap_CountBlock 0x08193100
 #define ADDR_Heap_Free 0x080521c0
 #define ADDR_Heap_FreeBlock 0x08192ec8
 #define ADDR_Heap_FreeIfSet 0x0803e69c
 #define ADDR_Heap_FreeWithTag 0x080dcb50
 #define ADDR_Heap_GetTotalBytes 0x0809cc58
+#define ADDR_Heap_InsertFreeBlock 0x08192d00
 #define ADDR_Heap_Lock 0x081930b8
+#define ADDR_Heap_TakeFreeBlock 0x08192814
 #define ADDR_Heap_Unlock 0x081927d0
 #define ADDR_HfsBTreeFile_Construct 0x081b5c90
 #define ADDR_HfsBTreeFile_CreateNodeCache 0x081b5b28
@@ -6792,7 +6802,14 @@ extern const uint8_t tt_driver_class[];
 #define SITE_HeapBuffer_Grow_entry 0x08052334
 #define SITE_HeapBuffer_Resize_entry 0x080523c0
 #define SITE_HeapRegionBase_literal 0x0804b478
+#define SITE_Heap_AllocateBlock_NextUnlinked_label 0x08192b6c
+#define SITE_Heap_AllocateBlock_UnlinkNextSecond_word 0x08192b50
+#define SITE_Heap_AllocateBlock_UnlinkNext_word 0x08192b4c
 #define SITE_Heap_FreeWithTag_entry 0x080dcb50
+#define SITE_Heap_InsertFreeBlock_Abort_call 0x08192da8
+#define SITE_Heap_InsertFreeBlock_entry 0x08192d00
+#define SITE_Heap_TakeFreeBlock_Abort_call 0x08192950
+#define SITE_Heap_TakeFreeBlock_entry 0x08192814
 #define SITE_HfsBTreeFile_CatalogNodeCount_word 0x081b5b40
 #define SITE_HfsBTreeFile_ExtentsNodeCount_word 0x081b5b3c
 #define SITE_HfsVolume_Mount_slot 0x089948d4
@@ -8231,6 +8248,12 @@ extern const uint8_t tt_driver_class[];
 #define GraphicsContext_clip_left 0x38
 #define GraphicsContext_clip_bottom 0x3c
 #define GraphicsContext_clip_right 0x40
+#define HeapBlock_header 0x0
+#define HeapBlock_tag 0x4
+#define HeapBlock_task 0x6
+#define HeapBlock_data 0x8
+#define HeapBlock_next 0x4
+#define HeapBlock_previous 0x8
 #define HeapBuffer_data 0x0
 #define HeapBuffer_magic 0x4
 #define HeapBuffer_capacity 0x8
@@ -8551,8 +8574,11 @@ extern const uint8_t tt_driver_class[];
 #define MainHeap_free_bytes 0x0
 #define MainHeap_total_bytes 0x4
 #define MainHeap_used_bytes 0x8
+#define MainHeap_regions 0x10
+#define MainHeap_region_count 0xb0
 #define MainHeap_lock_ready 0xb4
 #define MainHeap_lock 0xb8
+#define MainHeap_free_list 0xd0
 #define MainMediaMenu_preview_kind 0xb0
 #define MainMediaMenu_library_cache_valid 0xb1
 #define MainMediaMenu_library_cache_result 0xc0
@@ -10331,6 +10357,9 @@ extern const uint8_t tt_driver_class[];
 #define HardwareSource_DiskGranted 0x9
 #define HardwareSource_DiskModeRequest 0x8
 #define HardwareSource_HoldChanged 0x6
+#define HeapBlockFlag_Free 0x1
+#define HeapBlockFlag_PreviousFree 0x2
+#define HeapBlock_SizeMask 0x3ffffffc
 #define HeapBuffer_Magic 0x4d656d48
 #define HeapTag_GlyphCache 0x2d
 #define Hfs_PlusSignature 0x482b
