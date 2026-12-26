@@ -357,6 +357,19 @@ Stock views set colours with `GraphicsContext_SetColor(context, rgba)` at these 
 
 The list selection bar is rendered once into `SelectionGradient_Bitmap` and copied on every row draw. `View_DrawBackgroundAndBorder` re-renders it when the bar bounds differ from the bitmap's `Bitmap_bounds`. `SelectionBar_StyleBranch_word` is a `beq` on a byte set at run time; stock falls through and renders from immediates: a `SelectionBarColor_TopLine` line, a gradient from `SelectionBarColor_GradientStart` to `SelectionBarColor_GradientEnd` and a `SelectionBarColor_BottomLine` line. The branch target blends `SelectionBar_RamGradientStart` to `SelectionBar_RamGradientEnd` from top to bottom. It reaches both words through `SelectionBar_Gradient_literal`. It draws the top line in the colour `SelectionBar_TopLine_literal` points at. In stock that is `SelectionBar_RamGradientEnd`. A theme that wants RAM colours forces the branch and patches those literals.
 
+The controls at the bottom of Now Playing are one template per mode, and the layout of the mode shows its template:
+
+| Mode | Template | Views |
+|---|---|---|
+| playing | `RES_NowPlaying_White_Progress_Template` | `RES_NowPlaying_White_Progress_View`, `RES_NowPlaying_White_Progress_TimeElapsed_View`, `RES_NowPlaying_White_Progress_TimeRemaining_View` |
+| scrubbing | `RES_NowPlaying_White_Scrub_Template` | `RES_NowPlaying_White_Scrub_View`, `RES_NowPlaying_White_Scrub_TimeElapsed_View`, `RES_NowPlaying_White_Scrub_TimeRemaining_View` |
+| volume | `RES_NowPlaying_White_Volume_Template` | `RES_NowPlaying_White_Volume_ProgressView`, `RES_NowPlaying_White_VolumeLeft_ImageView`, `RES_NowPlaying_White_VolumeRight_ImageView` |
+| rating | `RES_NowPlaying_Rating_Template` | `RES_NowPlaying_Rating_Star_View` |
+| Genius | `RES_NowPlaying_Genius_Template` | `RES_GeniusSlider_Text`, `RES_GeniusSlider_Slider_View` |
+| shuffle | `RES_NowPlaying_ShuffleSelector_Template` | `RES_ShuffleSlider_Option_View`, `RES_ShuffleSlider_Icon_View` |
+
+A template is shown and hidden through `TemplateView_SetShown_slot`. The slot serves each `TemplateView` of every screen, so a hook compares `View_id` first. In an option bar, `OptionBarView_Draw_Well_call` draws the well and `OptionBarView_Draw_Thumb_call` the thumb of the selected segment.
+
 The GL album art view draws through `GLAlbumArtView_Draw_slot`. With an animation it calls `GLAlbumArtAnimation_RenderCover`, which is `ArtworkRenderer_Draw` (`AlbumArt_RendererDraw_call`) followed by `CoverFlowEdges_SmoothCenter` (`AlbumArt_EdgeLines_call`) over the pixel buffer from `GameGraphics_GetCurrentPixelBuffer`. The Now Playing model serves the status bar's play-state icon as `Resource_Draw` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`; `Model_Notify` redraws them.
 
 Cover Flow draws a frame in `CoverFlowView_RenderFrame` while `CoverFlowView_redraw` is set. It clears the picture and the depth buffer, calls `CoverFlowList_Draw` (`CoverFlowView_DrawList_call`) and presents with `eglSwapBuffers`. A replacement of that call can draw before the covers. Whether the covers use the depth test is unverified. Covers at rest get no new frames. The list draws the middle cover first, then the left side and the right side, each from the middle outwards. `CoverFlowCover_place` is 0 for the middle cover and negative on the left, and `CoverFlowCover_next` leads to the right.
