@@ -484,6 +484,8 @@ NowPlaying_White_Background_View = 0x0dad08c5
 # Repeat's right edge 5 px from the parent's, Shuffle's right edge 5 px left of Repeat's left.
 NowPlaying_Music_Background_Template = 0x0dad08c4
 NowPlaying_Music_Background_Template_Default = 0x0dad08d0
+# The GLAlbumArtView.
+NowPlaying_Animated_Image = 0x0dad08c6
 NowPlaying_White_Repeat_ImageView = 0x0dad08c8
 NowPlaying_White_Shuffle_ImageView = 0x0dad08c9
 # Property_ShuffleImage answers the shuffle image for both shuffle modes; Property_RepeatImage
@@ -491,6 +493,28 @@ NowPlaying_White_Shuffle_ImageView = 0x0dad08c9
 NowPlaying_Classic_Shuffle_Image = 0x0dad0868
 NowPlaying_Classic_Repeat_Image = 0x0dad0869
 NowPlaying_Classic_Repeat_Once_Image = 0x0dad086a
+# The controls at the bottom of the music layouts, one template per mode. The names are those of
+# ResourceNameTable. Each _View of Progress and Scrub is a ProgressBar, as is Volume_ProgressView.
+# The elapsed time is on the left and the remaining time on the right.
+NowPlaying_White_Progress_Template = 0x0dad0904
+NowPlaying_White_Progress_View = 0x0dad0907
+NowPlaying_White_Progress_TimeRemaining_View = 0x0dad0908
+NowPlaying_White_Progress_TimeElapsed_View = 0x0dad0909
+NowPlaying_White_Scrub_Template = 0x0dad090b
+NowPlaying_White_Scrub_View = 0x0dad090e
+NowPlaying_White_Scrub_TimeElapsed_View = 0x0dad090f
+NowPlaying_White_Scrub_TimeRemaining_View = 0x0dad0910
+NowPlaying_White_Volume_Template = 0x0dad0912
+NowPlaying_White_Volume_ProgressView = 0x0dad0914
+NowPlaying_White_VolumeLeft_ImageView = 0x0dad0915
+NowPlaying_White_VolumeRight_ImageView = 0x0dad0916
+# The star view (vtable 0x08991190, View_draw_method 0x0817b96c).
+NowPlaying_Rating_Template = 0x0dad08f9
+NowPlaying_Rating_Star_View = 0x0dad08fa
+# A text and a GeniusSliderView.
+NowPlaying_Genius_Template = 0x0dad08fc
+GeniusSlider_Text = 0x0dad08fd
+GeniusSlider_Slider_View = 0x0dad08fe
 # The Shuffle slider template. Its View holds ShuffleSlider_Option_View, an 'opbr' on SORC 0x4fd
 # (NowPlaying_ShuffleOff_String, NowPlaying_ShuffleSongs_String, NowPlaying_ShuffleAlbums_String),
 # and ShuffleSlider_Icon_View, an image view on SORC 0x4fe (NowPlaying_Large_Shuffle_Image). SSin

@@ -2033,6 +2033,8 @@ int OnTheGo_SaveAsPlaylist(void *browser, const void *name, uint32_t index);
 int OnTheGo_WritePlaylistInfo(void *browser, const char *path);
 int OnTheGo_WriteSavedPlaylistInfo(void *browser, uint32_t index);
 void OptionBarView_Draw(void *view, void *draw_argument, const int32_t *clip);
+void OptionBarView_DrawThumb(void *view, void *context, const int32_t *rect);
+void OptionBarView_DrawWell(void *view, void *context, const int32_t *rect);
 void OptionBarView_SetSelected(void *bar, uint32_t index);
 void PCMDecoder_Close(void *decoder);
 int PCMDecoder_Configure(void *decoder, const uint8_t *format);
@@ -2485,6 +2487,7 @@ void TaskMessage_PostKind6(void);
 int TemplateView_HandleInput(void *view, void *event);
 int TemplateView_HandleWheel(void *view, void *wheel_event);
 int TemplateView_ScrollParent(void *view, int delta);
+void TemplateView_SetShown(void *view, int shown);
 void *TextMenuRow_Initialize(void *row, int submenu);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor);
 void TextView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -5576,6 +5579,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_OnTheGo_WriteSavedPlaylistInfo 0x080b4048
 #define ADDR_OptionBarView_Construct 0x081e0d1c
 #define ADDR_OptionBarView_Draw 0x081e06d0
+#define ADDR_OptionBarView_DrawThumb 0x081e09c8
+#define ADDR_OptionBarView_DrawWell 0x081e0b28
 #define ADDR_OptionBarView_SetSelected 0x081e0688
 #define ADDR_PCMDecoder_Close 0x081a554c
 #define ADDR_PCMDecoder_Configure 0x081a5580
@@ -6098,6 +6103,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TemplateView_HandleInput 0x08123ff0
 #define ADDR_TemplateView_HandleWheel 0x08123e8c
 #define ADDR_TemplateView_ScrollParent 0x08123db4
+#define ADDR_TemplateView_SetShown 0x081dfae8
 #define ADDR_TextMenuRow_Initialize 0x0820f2c4
 #define ADDR_TextViewTimer_ObserveInput 0x0819cdd8
 #define ADDR_TextView_CreateFromDescriptor 0x0817b238
@@ -7400,6 +7406,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_OnTheGo_AddSelection_GetOrderMode_call 0x0807c7dc
 #define SITE_OptionBarView_DrawClipped_slot 0x08997a34
 #define SITE_OptionBarView_DrawColor_call 0x081e0930
+#define SITE_OptionBarView_Draw_Thumb_call 0x081e08b4
+#define SITE_OptionBarView_Draw_Well_call 0x081e08a4
 #define SITE_PMU_BacklightLevel_literal 0x08363eb4
 #define SITE_PMU_BacklightMaxLevel_literal 0x08363eb0
 #define SITE_PMU_ReadRegisters_Address_word 0x08363dfc
@@ -7554,6 +7562,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TVEpisodes_Action_slot 0x089a5c60
 #define SITE_TVEpisodes_SecondaryContextMenu_slot 0x089aa080
 #define SITE_TVEpisodes_ShowContextMenu_slot 0x089a5c94
+#define SITE_TemplateView_SetShown_slot 0x089978c4
 #define SITE_TextView_DrawColor_call 0x082872a8
 #define SITE_TextView_DrawString_entry 0x082883f8
 #define SITE_TextView_DrawTextLayout_MeasureWrapped_call 0x08287384
@@ -12027,6 +12036,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_Games_Menu_Screen 0x0dad065c
 #define RES_Games_Proxy_Image 0x0dad0650
 #define RES_GeniusMixes_Background_Image 0x0dad073d
+#define RES_GeniusSlider_Slider_View 0x0dad08fe
+#define RES_GeniusSlider_Text 0x0dad08fd
 #define RES_Genius_Slider_Endcap_Image 0x0dad08c1
 #define RES_Genius_Slider_Fill_Image 0x0dad08c2
 #define RES_Genius_Slider_Icon_Image 0x0dad08c3
@@ -12219,6 +12230,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_No_Photos_Screen_Default 0x0dad0a45
 #define RES_Notes_List_Screen_Alt 0x0dad09fa
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
+#define RES_NowPlaying_Animated_Image 0x0dad08c6
 #define RES_NowPlaying_Battery_ImageView 0x0dad08d3
 #define RES_NowPlaying_Black_FF_Image 0x0dad0870
 #define RES_NowPlaying_Black_Pause_Image 0x0dad086b
@@ -12235,6 +12247,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_Classic_Shuffle_Image 0x0dad0868
 #define RES_NowPlaying_Dot_Image 0x0dad0889
 #define RES_NowPlaying_Genius_Icon 0x0dad08bf
+#define RES_NowPlaying_Genius_Template 0x0dad08fc
 #define RES_NowPlaying_Idle_Battery_0_Image 0x0dad0899
 #define RES_NowPlaying_Idle_Battery_1_Image 0x0dad089a
 #define RES_NowPlaying_Idle_Battery_2_Image 0x0dad089b
@@ -12276,6 +12289,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_ProgressFill_Growth_Image 0x0dad0879
 #define RES_NowPlaying_ProgressFill_LeftEndcap_Image 0x0dad0877
 #define RES_NowPlaying_ProgressFill_RightEndcap_Image 0x0dad0878
+#define RES_NowPlaying_Rating_Star_View 0x0dad08fa
+#define RES_NowPlaying_Rating_Template 0x0dad08f9
 #define RES_NowPlaying_Rental_Warning_Overlay_Fill 0x0dad08be
 #define RES_NowPlaying_Rental_Warning_Overlay_Left 0x0dad08bc
 #define RES_NowPlaying_Rental_Warning_Overlay_Right 0x0dad08bd
@@ -12310,12 +12325,24 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_White_FF_Image 0x0dad0872
 #define RES_NowPlaying_White_Pause_Image 0x0dad086e
 #define RES_NowPlaying_White_Play_Image 0x0dad086f
+#define RES_NowPlaying_White_Progress_Template 0x0dad0904
+#define RES_NowPlaying_White_Progress_TimeElapsed_View 0x0dad0909
+#define RES_NowPlaying_White_Progress_TimeRemaining_View 0x0dad0908
+#define RES_NowPlaying_White_Progress_View 0x0dad0907
 #define RES_NowPlaying_White_Repeat_ImageView 0x0dad08c8
 #define RES_NowPlaying_White_Rew_Image 0x0dad0873
+#define RES_NowPlaying_White_Scrub_Template 0x0dad090b
+#define RES_NowPlaying_White_Scrub_TimeElapsed_View 0x0dad090f
+#define RES_NowPlaying_White_Scrub_TimeRemaining_View 0x0dad0910
+#define RES_NowPlaying_White_Scrub_View 0x0dad090e
 #define RES_NowPlaying_White_Shuffle_ImageView 0x0dad08c9
+#define RES_NowPlaying_White_VolumeLeft_ImageView 0x0dad0915
+#define RES_NowPlaying_White_VolumeRight_ImageView 0x0dad0916
 #define RES_NowPlaying_White_Volume_High_Image 0x0dad088b
 #define RES_NowPlaying_White_Volume_Locked_Image 0x0dad088d
 #define RES_NowPlaying_White_Volume_Low_Image 0x0dad088a
+#define RES_NowPlaying_White_Volume_ProgressView 0x0dad0914
+#define RES_NowPlaying_White_Volume_Template 0x0dad0912
 #define RES_OptionBar_Black_Thumb_Center_Image 0x0dad018b
 #define RES_OptionBar_Black_Thumb_LeftCap_Image 0x0dad018a
 #define RES_OptionBar_Black_Thumb_RightCap_Image 0x0dad018c

@@ -185,6 +185,10 @@ View_ApplyPropertyBindings = { at = 0x08175b7c }
 # nonzero, only from hidden: with no parent or an invisible one the view waits in state 0x1000;
 # otherwise it becomes visible (0x800), invalidates View_bounds and calls vtable +0xa8 with 1.
 View_SetShown = { at = 0x08265428, c = "void View_SetShown(void *view, int shown)" }
+# View_show_method of TemplateView_vtable (TemplateView_SetShown_slot): the container method
+# 0x0814db78, which is View_SetShown plus View_parent_shown_method on the children, then
+# View_show_method of View_parent with the same shown. The vtable 0x08996488 holds it too.
+TemplateView_SetShown = { at = 0x081dfae8, c = "void TemplateView_SetShown(void *view, int shown)" }
 # The base View_enable_method, the 0x600 counterpart of View_SetShown: enabled 0 sets disabled
 # (0x600) and calls vtable +0xc8 with 0 when the view was enabled (0x200); enabled nonzero, only
 # from disabled, waits in 0x400 unless the parent is enabled, else sets 0x200 and calls vtable +0xc8
@@ -260,6 +264,14 @@ KeyboardView_DrawKey = { at = 0x08203e8c, c = "void KeyboardView_DrawKey(void *v
 # The segmented option bar ('opbr'): OptionBarView_segment_count labels in OptionBarView_label_color,
 # the OptionBarView_selected one in OptionBarView_selected_label_color.
 OptionBarView_Draw = { at = 0x081e06d0, c = "void OptionBarView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# The well behind all segments: the left and right cap at the ends of rect and the centre image tiled
+# between them. rect is top, left, bottom, right. OptionBarView_Draw calls it first, with
+# OptionBarView_context. The caps go to context and the centre to OptionBarView_context.
+# OptionBarView_style picks the images: 0 OptionBar_White, 1 OptionBar_Black, 2 OptionBar_NowPlaying.
+OptionBarView_DrawWell = { at = 0x081e0b28, c = "void OptionBarView_DrawWell(void *view, void *context, const int32_t *rect)" }
+# The thumb behind the selected label, built from the Thumb images in the same way. It runs after the
+# well and before the labels. It reads view and rect and always draws to OptionBarView_context.
+OptionBarView_DrawThumb = { at = 0x081e09c8, c = "void OptionBarView_DrawThumb(void *view, void *context, const int32_t *rect)" }
 # Builds an 'opbr' view: OptionBarView_segment_count is the number of entries in the view's SORC,
 # at most OptionBarView_MaxSegments; each OptionBarSegment takes the entry's service model
 # (Interface_Model) and string id.
@@ -368,6 +380,10 @@ BitmapView_DrawColor_call = { at = 0x0810020c, kind = "call", in = "BitmapView_D
 BitmapView_TileBlit_call = { at = 0x08100278, kind = "call", in = "BitmapView_Draw+0x14c", to = "GraphicsContext_CopyRect" }
 BitmapView_Blit_call = { at = 0x081002e4, kind = "call", in = "BitmapView_Draw+0x1b8", to = "GraphicsContext_CopyRect" }
 KeyboardView_DrawColor_call = { at = 0x08203f2c, kind = "call", in = "KeyboardView_DrawKey+0xa0", to = "GraphicsContext_SetColor" }
+# TemplateView_vtable + View_show_method. It runs for each TemplateView of every screen.
+TemplateView_SetShown_slot = { at = 0x089978c4, kind = "slot" }
+OptionBarView_Draw_Well_call = { at = 0x081e08a4, kind = "call", in = "OptionBarView_Draw+0x1d4", to = "OptionBarView_DrawWell" }
+OptionBarView_Draw_Thumb_call = { at = 0x081e08b4, kind = "call", in = "OptionBarView_Draw+0x1e4", to = "OptionBarView_DrawThumb" }
 OptionBarView_DrawColor_call = { at = 0x081e0930, kind = "call", in = "OptionBarView_Draw+0x260", to = "GraphicsContext_SetColor" }
 CalendarDayCell_TopMarkerBlit_call = { at = 0x081c0064, kind = "call", in = "CalendarDayCell_Draw+0x10c", to = "GraphicsContext_CopyRect" }
 CalendarDayCell_BottomMarkerBlit_call = { at = 0x081c010c, kind = "call", in = "CalendarDayCell_Draw+0x1b4", to = "GraphicsContext_CopyRect" }
