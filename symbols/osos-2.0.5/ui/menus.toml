@@ -181,6 +181,15 @@ ListView_CreateFromDescriptor = { at = 0x0817aad8 }
 # BitmapView subclass for menu row icons: a highlighted row (ViewFlags_Highlighted) draws a second
 # bitmap context when it has one; otherwise as BitmapView_Draw.
 MenuRowBitmapView_Draw = { at = 0x081911f8, c = "void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# The event handler of TC_LockDialog, the Lock and Reset dialog of LockConfirmation_Screen. An event
+# of type 0xd with UIKey_Center runs HandleSelect. Types 0xd and 0x8 with UIKey_Menu run HandleMenu.
+# Type 0x15 returns 1. The rest goes to the base handler 0x0812a39c.
+LockConfirmation_HandleEvent = { at = 0x08134d08, c = "int LockConfirmation_HandleEvent(void *controller, void *event)" }
+# Emits GotoScreen_LockediPod for row 0 (Lock), else GotoScreen_EnterPassKey. Returns 1.
+LockConfirmation_HandleSelect = { at = 0x08134be8, c = "int LockConfirmation_HandleSelect(void *controller)" }
+# With Lock_Screen on the stack (Navigator_has_screen_method) it pops to ExtrasMenu_Screen, without a
+# check for that screen. Otherwise it pops itself with ScreenController_pop_self_method. Returns 1.
+LockConfirmation_HandleMenu = { at = 0x08134af8, c = "int LockConfirmation_HandleMenu(void *controller)" }
 
 [data]
 # TListView: the lists of the stock menus and of the media screens (SettingsList_View). Apple's class
@@ -237,6 +246,9 @@ TextMenuRow_vtable = { at = 0x0899b904, c = "void *const TextMenuRow_vtable[]" }
 MenuListModel_vtable = { at = 0x08992c70, c = "void *const MenuListModel_vtable[]" }
 
 [sites]
+# r0 is ExtrasMenu_Screen, r1 1 and r2 0. Screen Lock opened from the Main menu has no Extras
+# below it.
+LockConfirmation_HandleMenu_PopToScreen_call = { at = 0x08134b28, kind = "call", in = "LockConfirmation_HandleMenu+0x30", to = "Navigator_PopToScreen" }
 Movies_SecondaryContextMenu_slot = { at = 0x089a7b14, kind = "slot" }
 TVEpisodes_SecondaryContextMenu_slot = { at = 0x089aa080, kind = "slot" }
 # TPhotosMenuCntlr's two ScreenController_action_method slots hold PhotosMenu_DispatchAction.
