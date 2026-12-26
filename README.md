@@ -22,7 +22,7 @@ python tools/symbols.py check symbols/osos-2.0.5
 python tools/symbols.py verify symbols/osos-2.0.5
 ```
 
-The Ghidra project is rebuilt from your own decrypted inputs. Never commit Apple firmware bytes.
+The Ghidra project is not in the repository. You rebuild it from your own [decrypted inputs](docs/ghidra.md#decrypted-inputs). Never commit Apple firmware bytes.
 
 ## Documentation
 
