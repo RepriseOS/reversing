@@ -458,6 +458,11 @@ Pixel_Mix = { at = 0x082687dc, c = "void Pixel_Mix(uint8_t *out, const uint8_t *
 # pixel first.
 Pixel_Unpack = { at = 0x080e261c, c = "void Pixel_Unpack(uint32_t pixel, uint32_t format, uint8_t *out_rgba)" }
 Surface_FillRect = { at = 0x08069a5c, c = "void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip)" }
+# Writes the rows of a FillState with whole words. Copies the colour for FillState_mode 0 or 4, and
+# combines it with the pixels by OR for 1 or 5, AND for 2 or 6 and XOR for 3 or 7. Other modes write
+# nothing. The fill goes to 0x0809bea8 when first_word or stride is not a multiple of 4. Its only
+# caller is Surface_FillRect.
+Surface_FillRows = { at = 0x080e6384, c = "void Surface_FillRows(const void *fill)" }
 RGB565_BlendFixed = { at = 0x0826a9a8, c = "uint32_t RGB565_BlendFixed(uint32_t first, uint32_t second, int weight)" }
 ArtworkReflection_GenerateRGB565 = { at = 0x0826a7c0 }
 # A BitmapCache_bytes record: service and BMap resource id, loaded into a graphics context on
@@ -504,6 +509,9 @@ ScalableFont_RenderGlyph_slot = { at = 0x0898bb28, kind = "slot" }
 # The boot pass's permanent build (r1 = 3) and the later passes' normal build (r1 = 0).
 UI_PreloadScreenGlyphs_BuildPermanent_call = { at = 0x081af3d0, kind = "call", in = "UI_PreloadScreenGlyphs+0xac", to = "UI_BuildFontGlyphs" }
 UI_PreloadScreenGlyphs_BuildNormal_call = { at = 0x081af48c, kind = "call", in = "UI_PreloadScreenGlyphs+0x168", to = "UI_BuildFontGlyphs" }
+FontCache_Resolve_FindScaled_call = { at = 0x0826ba9c, kind = "call", in = "FontCache_Resolve+0x60", to = "FontCache_FindScaled" }
+# r0 is the FillState. Every fill gets here except a GraphicsDrawMode_Blend fill that mixes.
+Surface_FillRect_FillRows_call = { at = 0x08069bf4, kind = "call", in = "Surface_FillRect+0x198", to = "Surface_FillRows" }
 GraphicsContext_FillRect_call = { at = 0x0825ae9c, kind = "call", in = "GraphicsContext_FillRect+0x68", to = "Surface_FillRect" }
 GraphicsContext_ClearRect_call = { at = 0x0825adb4, kind = "call", in = "GraphicsContext_ClearRect+0x68", to = "Surface_FillRect" }
 # Every Surface_CopyRect of a source with BMapFormat_HasAlpha and alpha 0xff. r0 is the BlitState.
@@ -579,8 +587,9 @@ FT_OpenFlag_Stream = 0x2
 FT_OpenFlag_Pathname = 0x4
 FT_OpenFlag_Driver = 0x8
 FT_OpenFlag_Params = 0x10
-# Surface_FillRect modes, from GraphicsContext_mode: Blend mixes by the colour's alpha when it is
-# below 0xff; every other mode, Copy and Text included, writes the colour.
+# Surface_FillRect modes, from GraphicsContext_mode. Copy writes the colour. Blend mixes by the
+# colour's alpha. Blend writes nothing with alpha 0xff, and on RGB565 from alpha 0xf8. Text and every
+# other mode above 7 write nothing either.
 GraphicsDrawMode_Copy = 0x0
 GraphicsDrawMode_Text = 0x21
 GraphicsDrawMode_Blend = 0x22
@@ -861,6 +870,37 @@ outline = 0x6c
 capacity = 0x0
 count = 0x4
 bits = 0x8
+
+# The record Surface_FillRect builds on its stack.
+[offsets.FillState]
+# The pixel value repeated through the word, big-endian like the two masks. 0x0806f18c prepares color
+# and mode: with 16 bits per pixel or more it maps the caller's mode 1 to 2, 2 to 1, 3 to 7, 5 to 6,
+# 6 to 5 and 7 to 3. A mode from 4 to 7 then inverts the colour.
+color = 0x4
+# uint8.
+mode = 0x8
+# The filled rect in Rect order, clipped to the clip argument and moved by the surface's origin.
+rect = 0xc
+surface = 0x1c
+# The word that holds the first pixel of the first row.
+first_word = 0x20
+stride = 0x24
+# The index of a row's last word, 0 when the row lies in one word.
+last_word_index = 0x28
+# The first and the end bit of a row.
+left_bit = 0x2c
+right_bit = 0x30
+# The bits to write in the first and in the last word of a row.
+first_mask = 0x34
+last_mask = 0x38
+
+# FontCache_Instance.
+[offsets.FontCache]
+# uint8, set once the font directories are scanned.
+scanned = 0x0
+# Arrays of FontFileRecord pointers and of ScaledFontEntry pointers. NULL until first use.
+files = 0x4
+scaled_fonts = 0x8
 
 # A scaled font: FontCache_CreateScaled allocates bytes and stores the font object at font.
 # FontCache_FindScaled matches family (a C string), size and style. UI_BuildFontGlyphs opens each

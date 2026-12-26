@@ -643,6 +643,13 @@ App_StoreBrightness = { at = 0x081069b0, c = "void App_StoreBrightness(void *app
 
 # Array_get_method and Array_element_method of the generic array class.
 Array_GetAt = { at = 0x0829b720, c = "int Array_GetAt(void *array, int index, void *out)" }
+# storage + index * Array_element_bytes_method, without a bounds check.
+Array_ElementAddress = { at = 0x0829b5a4, c = "void *Array_ElementAddress(void *array, int index)" }
+# Array_copy_element_method of the generic array class. It copies one word for 4-byte elements, else
+# the element's bytes. The caller checks the bounds.
+Array_CopyElement = { at = 0x0829b630, c = "void Array_CopyElement(void *array, int index, void *out)" }
+# Array_element_bytes_method of the arrays of pointers and other words. Returns 4.
+Array_ElementBytes4 = { at = 0x0829b3d8, c = "uint32_t Array_ElementBytes4(void *array)" }
 Array_ElementAt = { at = 0x0829b708, c = "void *Array_ElementAt(void *array, int index)" }
 
 [sites]
@@ -652,6 +659,9 @@ Runtime_ReportUncaughtException_slot = { at = 0x08a18260, kind = "slot" }
 ATA_Open_WaitNotBusy_call = { at = 0x08362e00, kind = "call", in = "ATA_Open+0xe8", to = "ATA_WaitNotBusy" }
 # The back edge of FileVolume_DrainAndFlush's wait loop; r5 is the volume.
 FileVolume_DrainAndFlush_Retry_branch = { at = 0x0828dce4, kind = "branch", in = "FileVolume_DrainAndFlush+0xb4" }
+Array_GetAt_entry = { at = 0x0829b720, kind = "entry" }
+# Compares index with 0x7fffffff, which stands for the last element.
+Array_GetAt_Second_word = { at = 0x0829b724, kind = "word", in = "Array_GetAt+0x4" }
 Heap_FreeWithTag_entry = { at = 0x080dcb50, kind = "entry" }
 # Only the function itself branches to its Runtime_Abort call.
 Heap_TakeFreeBlock_entry = { at = 0x08192814, kind = "entry" }
@@ -678,6 +688,11 @@ HoldSwitch_GetLogicalState_entry = { at = 0x0807c010, kind = "entry" }
 # The generic array class behind GameList, GameUserList and the font cache lists. About 60
 # vtables share its methods. An index of 0x7fffffff means the last element.
 [offsets.Array]
+# (array): the bytes of one element. 0x08291abc returns the word at array +0x10, 0x083ccdd4 returns
+# 2.
+element_bytes_method = 0x18
+# (array, index, out).
+copy_element_method = 0xa4
 count = 0x4
 storage = 0x8
 # (array, &element): copies the element in. With vtable +0x60 answering nonzero (GameList with
