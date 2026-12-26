@@ -3,8 +3,29 @@
 # Games: the eApp runtime and its host services, the loader, manifests and the Games menu.
 [functions]
 GameManifest_InitReader = { at = 0x0825e510, c = "void GameManifest_InitReader(void *reader, const char *manifest_path, uint8_t volume, const char *signature_path)" }
+# reader is a GameManifestReader. out_manifest is constructed by the caller. Reads at most 0x20000
+# bytes of manifest and 0x4000 of signature. Returns 1, or 0 when a file, the signature check or the
+# parse fails.
 GameManifest_ReadWithOptionalSignature = { at = 0x0825e428, c = "int GameManifest_ReadWithOptionalSignature(void *reader, void *out_manifest)" }
+# The parsed manifest, 0x50 bytes. Construct empties it and returns it; Destroy frees its strings.
+GameManifest_Construct = { at = 0x0825e350, c = "void *GameManifest_Construct(void *manifest)" }
+GameManifest_Destroy = { at = 0x0825e384, c = "void *GameManifest_Destroy(void *manifest)" }
+# A whole small file in memory (GameManifestFile), used for the manifest and its signature. Init
+# keeps the path pointer. Read allocates the buffer, reads the file and returns 1. It returns 0 and
+# frees the buffer when the file is missing, larger than max_bytes or short. A second Read on a
+# loaded file answers 1 with a NULL *out_data. Destroy frees the buffer.
+GameManifestFile_Init = { at = 0x0825e10c, c = "void GameManifestFile_Init(void *file, const char *path, uint8_t volume, uint32_t max_bytes)" }
+GameManifestFile_Read = { at = 0x0825dff4, c = "int GameManifestFile_Read(void *file, const void **out_data, uint32_t *out_bytes)" }
+GameManifestFile_Destroy = { at = 0x0825e12c, c = "void *GameManifestFile_Destroy(void *file)" }
+# The property list parser: two words, the text and its length. Init stores them, so the text has to
+# stay in place until Parse returns. Parse fills a constructed manifest and returns 1, or 0 on an
+# XML error. It uses one static input object, so two tasks cannot parse at once. Destroy is empty.
+GameManifestParser_Init = { at = 0x0825e678, c = "void GameManifestParser_Init(void *parser, const void *text, uint32_t bytes)" }
+GameManifestParser_Parse = { at = 0x0825e520, c = "int GameManifestParser_Parse(void *parser, void *out_manifest)" }
+GameManifestParser_Destroy = { at = 0x0825e680, c = "void GameManifestParser_Destroy(void *parser)" }
 GameLoader_LoadVerifiedManifest = { at = 0x080f9374, c = "int GameLoader_LoadVerifiedManifest(void *loader)" }
+# Loads the verified manifest, then reads, checks and decrypts the image into buffer. Returns 1 with
+# the image size in *out_bytes, or 0.
 GameLoader_ReadVerifyAndDecryptExecutable = { at = 0x080f971c, c = "int GameLoader_ReadVerifyAndDecryptExecutable(void *loader, const char *identifier, uint32_t capacity, void *buffer, uint32_t *out_bytes)" }
 GameLoader_ResolveImportsAndEntryPoints = { at = 0x080e91f8, c = "int GameLoader_ResolveImportsAndEntryPoints(void *image, uint32_t image_bytes, uint32_t *out_entries)" }
 GameAPI_FindModuleByName = { at = 0x0809d99c }
@@ -15,6 +36,9 @@ GameMemory_Free = { at = 0x082bdcb8, c = "void GameMemory_Free(void *block)" } #
 # The runtime task. Frame callbacks get the runtime as the input and runtime + GameRuntime_frame_output.
 GameRuntime_RequestLaunch = { at = 0x0828c3e4, c = "int GameRuntime_RequestLaunch(void *runtime, struct NativeString *identifier, uint8_t storage, uint32_t notification)" }
 GameRuntime_LoadManifestAndLaunch = { at = 0x0828d2a0, c = "int GameRuntime_LoadManifestAndLaunch(void *runtime)" }
+# GameRuntime_LoadManifestAndLaunch calls it for the image. 0 on success, -0xff when the image
+# fails to load or has no frame entry, -0xfe when an import fails to resolve.
+GameRuntime_LoadExecutableAndResolveImports = { at = 0x0828d3fc, c = "int GameRuntime_LoadExecutableAndResolveImports(void *runtime)" }
 GameRuntime_InvokeFrameCallback = { at = 0x0828c72c, c = "void GameRuntime_InvokeFrameCallback(void *runtime)" }
 # The milliseconds until the next frame callback, 33 to 102. 33 when the last callback took under
 # 31 ms. Longer callbacks raise it to the longest one + 2 ms once their times add up to 250000
@@ -345,6 +369,14 @@ GameAPI_Metadata_Module = { at = 0x08a18a10, c = "const uint8_t GameAPI_Metadata
 GameAPI_Users_Module = { at = 0x08a18cf8, c = "const uint8_t GameAPI_Users_Module[]" }
 
 [sites]
+# (loader, identifier, capacity, buffer, [sp] = out_bytes). capacity is 0x100000. Afterwards the
+# caller uses the result, *out_bytes and the image in buffer. The loader is a stack object that is
+# complete before the call and is only destroyed after it. The caller cleans the data cache after
+# the call, and again with an instruction cache invalidate once the imports are resolved.
+GameLoader_ReadVerifyAndDecryptExecutable_call = { at = 0x0828d44c, kind = "call", in = "GameRuntime_LoadExecutableAndResolveImports+0x50", to = "GameLoader_ReadVerifyAndDecryptExecutable" }
+# Three callers: GameCatalog_ReadManifestMetadata and GameRuntime_LoadManifestAndLaunch with a null
+# signature_path, GameLoader_LoadVerifiedManifest with a signature. Each tests the result for nonzero.
+GameManifest_ReadWithOptionalSignature_entry = { at = 0x0825e428, kind = "entry" }
 GameManifest_InitReader_call = { at = 0x080f9418, kind = "call", in = "GameLoader_LoadVerifiedManifest+0xa4", to = "GameManifest_InitReader" }
 
 # The only place where newly compiled code becomes callable. r1 is the code, r2 its bytes.
@@ -566,6 +598,22 @@ manifest_path = 0x0
 signature_path = 0x4
 volume = 0x8
 bytes = 0xc
+
+# heap_kb is the game heap the package asks for, in KB. GameRuntime_LoadManifestAndLaunch takes 0 or
+# more than 0x1400 as 0x1400 and adds 0xc00. It is probably the HeapSize key; the store is unverified.
+[offsets.GameManifest]
+heap_kb = 0x10
+bytes = 0x50
+
+# data is the allocation; GameManifestFile_Read answers an aligned address inside it.
+[offsets.GameManifestFile]
+path = 0x0
+volume = 0x4
+max_bytes = 0x8
+data = 0xc
+size = 0x10
+loaded = 0x14
+bytes = 0x18
 
 # A module of the import registry: the name, then the function pointers, then one
 # GameAPIInterface, then GameAPIModule_Tail.

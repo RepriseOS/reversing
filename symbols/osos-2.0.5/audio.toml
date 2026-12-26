@@ -305,6 +305,8 @@ AudioVoice_MixMono8Resampled_slot = { at = 0x083e41dc, kind = "slot" }
 AudioOutputQueue_SilenceFill_call = { at = 0x22006e80, kind = "call", in = "AudioOutputQueue_Read+0x2fc", to = "Memory_ZeroAligned" }
 # Last call before the processed PCM goes to AudioOutputQueue_Write: r6 is the buffer, r4 the frame
 # count, r9 the AudioEffectsContext; the buffer and count were just stored to sp+0x40 and sp+0x44.
+# The other AudioOutputQueue_Write arguments are there too: unused at sp+0x3c, unused2 at sp+0x48,
+# tag (the block's start in ms) at sp+0x4c and flags at sp+0x50. No register holds the tag.
 AudioOutputQueue_Get_call = { at = 0x0818cd7c, kind = "call", in = "Audio_ProcessEffectsAndOutput+0x19c", to = "AudioOutputQueue_Get" }
 EQ_Process_slot = { at = 0x089ae0e0, kind = "slot" }
 EQ_Reset_slot = { at = 0x089ae0d4, kind = "slot" }

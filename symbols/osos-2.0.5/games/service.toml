@@ -34,6 +34,10 @@ GameListEntry_Destroy = { at = 0x08120fa8, c = "void *GameListEntry_Destroy(void
 # GameList_owns_entries is set, closes the gap and shrinks the storage. Destroy is the destructor:
 # it deletes every entry, releases the comparator, then frees the scratch and the storage. No copy
 # or swap method exists.
+# Add (vtable +0x1c) takes the address of an entry pointer and returns the entry's index. The list
+# owns the entry from then on. With GameList_keep_sorted set it goes to its place by display name
+# (vtable +0x20), otherwise to the end. The body is shared by other pointer lists.
+GameList_Add = { at = 0x08268364, c = "int GameList_Add(void *list, void *const *entry)" }
 GameList_RemoveEntry = { at = 0x08392ab8, c = "int GameList_RemoveEntry(void *list, void *entry)" }
 GameList_RemoveAt = { at = 0x08392a5c, c = "int GameList_RemoveAt(void *list, int index)" }
 GameList_Destroy = { at = 0x08392af8, c = "void *GameList_Destroy(void *list)" }
