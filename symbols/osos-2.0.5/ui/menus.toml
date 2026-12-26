@@ -156,25 +156,51 @@ MenuList_SelectRow = { at = 0x0827d1b4 }
 # MenuList_RestoreState.
 MenuList_SaveState = { at = 0x0827d4cc, c = "void MenuList_SaveState(void *state, void *list)" }
 MenuListView_HandleInput = { at = 0x081613fc }
-MenuView_DrawRow = { at = 0x0827c6f4 }
-# The draw method in three list vtables. Moves a row renderer to each visible row rect and calls
-# MenuView_DrawRow. The selected row uses list +0xf0 while byte +0x159 is set. All other rows share
-# list +0xec. rows = visible height of the parent / row height. With list flag 0x20000 (word +0x124)
-# the rest goes to the rows from the top, rest / (rows - 1) pixels each, at least 1. With flag bit 0
-# the list wraps around, spreads nothing and uses only +0xec.
-MenuView_DrawRows = { at = 0x0827e724, c = "void MenuView_DrawRows(void *view, void *draw_argument, const int32_t *clip)" }
-# Builds a menu list with its two row renderers (list +0xec and +0xf0). Each renderer holds one view
+# Draws one row: the caller has placed the row view at rect.
+# selected_view nonzero picks ListView_selected_row_view, 0 picks ListView_row_view. highlighted
+# nonzero sets ViewFlags_Highlighted on the row view and its cells for this draw. That flag turns on
+# the selection bar and the white text.
+ListView_DrawRow = { at = 0x0827c6f4, c = "void ListView_DrawRow(void *view, void *draw_argument, const int32_t *clip, int row, const int32_t *rect, uint32_t highlighted, uint32_t selected_view)" }
+# Marks one row for redraw with View_InvalidateRect. Does nothing for a row outside
+# ListView_first_row to ListView_row_end. In a list with ListViewOptions_Wrap it does nothing unless
+# ListViewOptions_SpreadRest is set and the rows leave a rest. The marked rect of a row with extra
+# pixels is one pixel higher than the row height.
+ListView_InvalidateRow = { at = 0x0827df18, c = "void ListView_InvalidateRow(void *view, int row)" }
+# The draw method in the vtables of TListView, TListViewEx and TMenuView. Moves a row view to each
+# visible row rect and calls ListView_DrawRow. The selected row uses ListView_selected_row_view while
+# ListView_use_selected_row_view is set. All other rows share ListView_row_view. rows = visible
+# height of the parent / row height. With ListViewOptions_SpreadRest the rest goes to the rows from
+# the top, rest / (rows - 1) pixels each, at least 1. With ListViewOptions_Wrap the list wraps
+# around, spreads nothing and uses only ListView_row_view.
+ListView_DrawRows = { at = 0x0827e724, c = "void ListView_DrawRows(void *view, void *draw_argument, const int32_t *clip)" }
+# Builds the list of a 'list' view record: a TVariableListView when descriptor byte +0x5d is set,
+# else a TListView. It has two row views (ListChildView_vtable). Each row view holds one view
 # from MenuRowHolder_Descriptor. That view holds a container with cells for each style in the menu's
 # 'EEEE' resource, or for styles 2 to 24 without one.
-MenuView_CreateFromDescriptor = { at = 0x0817aad8 }
+ListView_CreateFromDescriptor = { at = 0x0817aad8 }
 # BitmapView subclass for menu row icons: a highlighted row (ViewFlags_Highlighted) draws a second
 # bitmap context when it has one; otherwise as BitmapView_Draw.
 MenuRowBitmapView_Draw = { at = 0x081911f8, c = "void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 
 [data]
-# A MenuCellDescriptor for the view between a row renderer and the cells of all styles. Only
-# MenuView_CreateFromDescriptor reads it, once per renderer. The selection bar belongs to the
-# renderer, so other left and right offsets move the cells and leave the bar.
+# TListView: the lists of the stock menus and of the media screens (SettingsList_View). Apple's class
+# names come from the type info in front of each vtable.
+ListView_vtable = { at = 0x089ae744, c = "void *const ListView_vtable[]" }
+# TListViewEx and TMenuView, two subclasses of TListView. No 'list' view record builds them. They
+# come from factories by class id, and their users are unverified.
+ListViewEx_vtable = { at = 0x089893b0, c = "void *const ListViewEx_vtable[]" }
+MenuView_vtable = { at = 0x089ae9b8, c = "void *const MenuView_vtable[]" }
+# TVariableListView, a subclass of TListView for rows of different heights with its own draw method.
+# The records of the lists 0x0dad0295, 0x0dad04da and 0x0dad0d3d build it.
+VariableListView_vtable = { at = 0x089944d4, c = "void *const VariableListView_vtable[]" }
+# TListChildView: the view that draws a row. A list has two (ListView_row_view and
+# ListView_selected_row_view).
+ListChildView_vtable = { at = 0x0898f038, c = "void *const ListChildView_vtable[]" }
+# TColorBitmapView: used for the picture, status icon and chevron cells of a row.
+MenuRowBitmapView_vtable = { at = 0x089923e4, c = "void *const MenuRowBitmapView_vtable[]" }
+# A MenuCellDescriptor for the view between a row view and the cells of all styles. Only
+# ListView_CreateFromDescriptor reads it, once per row view. The selection bar belongs to the row
+# view, so other left and right offsets move the cells and leave the bar.
 MenuRowHolder_Descriptor = { at = 0x08900494, c = "const uint32_t MenuRowHolder_Descriptor[23]" }
 # Right offsets in pixels, -6 and -27. The second one is for a selected row with a chevron. They
 # place the status icon in styles 2, 5 to 7, 10, 11 and 13 to 20, and the title ends at the icon. In
@@ -240,8 +266,36 @@ ContextMenuModel_Property_slot = { at = 0x08997648, kind = "slot" }
 ContextMenuModel_IndexedProperty_slot = { at = 0x08997664, kind = "slot" }
 ContextMenu_ScreenActionCompare_call = { at = 0x081de7b0, kind = "call", in = "ContextMenuController_DispatchAction+0xb8", to = "String_CompareCString" }
 Extras_Action_slot = { at = 0x0899cc44, kind = "slot" }
+# In ListView_vtable. The same two methods are in ListViewEx_vtable (0x0898957c, 0x08989580),
+# VariableListView_vtable (0x089946a0, 0x089946a4) and MenuView_vtable (0x089aeb84, 0x089aeb88).
+ListView_DrawRow_slot = { at = 0x089ae910, kind = "slot" }
+ListView_InvalidateRow_slot = { at = 0x089ae914, kind = "slot" }
 MenuRowBitmapView_TileBlit_call = { at = 0x0819136c, kind = "call", in = "MenuRowBitmapView_Draw+0x174", to = "GraphicsContext_CopyRect" }
 MenuRowBitmapView_Blit_call = { at = 0x081913b8, kind = "call", in = "MenuRowBitmapView_Draw+0x1c0", to = "GraphicsContext_CopyRect" }
+
+[offsets.ListView]
+# The QuickScrollModel the row cells read from, created by the vtable +0x1d4 method. Same word as
+# QuickScrollList_model. ListView_DrawRows stores each row in QuickScrollModel_row before it draws.
+# The list's own model is View_model.
+row_model = 0xe8
+row_view = 0xec
+selected_row_view = 0xf0
+# The row range: first_row is in it, row_end is not.
+first_row = 0x100
+row_end = 0x104
+# ListViewOptions_*. A 'list' record gives 0x20008, or 8 when its byte +0x61 is set, plus
+# ListViewOptions_Stripes from its byte +0x62.
+options = 0x124
+# uint8, set to 1 by the constructor.
+use_selected_row_view = 0x159
+bytes = 0x1e0
+
+[offsets.ListChildView]
+# The selected row, valid while has_selection (uint8) is 1. The method (view, row) answers whether
+# row is the selected one.
+selected_row = 0xe8
+has_selection = 0xec
+is_selected_method = 0x178
 
 # The descriptor of a view inside a menu row. Four edges of three words, in the order top, left,
 # bottom, right. A reference is a view id, 0 for the parent. With a small positive mode, reference /
@@ -327,6 +381,13 @@ GamesProperty_SelectedName = 0x6612
 GamesProperty_Name = 0x6604
 GamesProperty_Artwork = 0x6610
 GamesProperty_PlayedText = 0x6614
+ListViewOptions_Wrap = 0x1
+# Rows past the last item are drawn empty. Only without ListViewOptions_Wrap.
+ListViewOptions_EmptyRows = 0x10000
+# The pixels left over by the row height go to the upper rows (ListView_DrawRows).
+ListViewOptions_SpreadRest = 0x20000
+# Even rows, counted from 0, get a 0xf2f2f2 background unless highlighted.
+ListViewOptions_Stripes = 0x40000
 MenuRowStyle_ModelLayout = 1
 MenuRowStyle_Text = 2
 MenuRowStyle_Check = 3

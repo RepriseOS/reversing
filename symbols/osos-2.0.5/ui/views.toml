@@ -56,6 +56,10 @@ View_GetWindowBounds = { at = 0x08298fe8, c = "void View_GetWindowBounds(void *v
 # full bounds intersected with the parent's rect at +0xd0 (View_BindGraphicsContext clips to its own
 # inset bounds). ProgressBar_Draw, ProgressBarStyle8_Draw and CapacityView_Draw bind with it.
 View_BindGraphicsContextToBounds = { at = 0x082654e8, c = "void View_BindGraphicsContextToBounds(void *view, void *context)" }
+# Marks rect for redraw. rect is {top, left, bottom, right} in the coordinates of View_bounds. It is
+# clipped to View_bounds and to the parent's rect at +0xd0. Does nothing for an invisible view, while
+# the view's byte at +0xa0 is set, or while the byte at 0x089d4ee0 is 0. ListView_DrawRows sets the
+# first and clears the second while it updates the content of a row view.
 View_InvalidateRect = { at = 0x082655a0, c = "void View_InvalidateRect(void *view, const int32_t *rect)" }
 # The window the view draws into: View_window of the view or of the nearest ancestor that has one,
 # else the root's. A view moved to a compositor layer by UI_MoveViewToLayer has its own window with
@@ -487,6 +491,26 @@ art = 0x1b4
 top_marker = 0x274
 bottom_marker = 0x334
 
+# The words of View_constraints, as View_SetEdgeConstraints takes them. A mode is one of these:
+# - a ViewEdgeMode_* value
+# - 0x80000010 + (AnchorMode << 8), for AnchorMode_Top to AnchorMode_Right of the view whose id is
+#   the reference
+# - a small positive number: the edge is reference / mode of the parent's size plus the offset
+[offsets.ViewConstraints]
+top_reference = 0x0
+top_mode = 0x4
+top_offset = 0x8
+left_reference = 0xc
+left_mode = 0x10
+left_offset = 0x14
+bottom_reference = 0x18
+bottom_mode = 0x1c
+bottom_offset = 0x20
+right_reference = 0x24
+right_mode = 0x28
+right_offset = 0x2c
+bytes = 0x30
+
 [offsets.ViewDescriptor]
 frame = 0x0
 # Four edge constraints of three words, in the order left, top, bottom, right.
@@ -612,6 +636,8 @@ text = 0x220
 measured_for = 0x228
 update_text_method = 0x130
 gap = 0x238
+# Pixels before the text, inside the view. The text scrolls through them up to the view's left edge.
+# The constructor copies it from its descriptor (+0x78).
 padding = 0x23c
 text_width = 0x240
 line_count = 0x244
@@ -651,6 +677,19 @@ AnchorMode_ContentHeight = 8
 # Stock uses 9 on a left edge and 10 on a top edge, once each (QuickScroll_Background).
 AnchorMode_CenterX = 9
 AnchorMode_CenterY = 10
+# Runtime edge modes (ViewConstraints_top_mode and the other three). View_DecodeEdgeConstraint makes
+# them from AnchorMode_* values. The same edge of the parent plus the offset:
+ViewEdgeMode_Parent = 0x80000002
+# On the right edge: left plus the offset. On the left edge: right minus the offset.
+ViewEdgeMode_Width = 0x80000004
+# On the bottom edge: top plus the offset. On the top edge: bottom minus the offset.
+ViewEdgeMode_Height = 0x80000008
+# As Width and Height, and the view takes its content's size (ViewFlags_SizeToContent).
+ViewEdgeMode_ContentWidth = 0x80000024
+ViewEdgeMode_ContentHeight = 0x80000028
+# On the top or left edge: the edge resolves to 0, the offset is ignored, and
+# ViewFlags_CenterInParent centres the view on that axis.
+ViewEdgeMode_Center = 0x80000042
 OptionBarView_MaxSegments = 3
 ViewType_Progress = 0x70676f67
 ViewType_Text = 0x74657874

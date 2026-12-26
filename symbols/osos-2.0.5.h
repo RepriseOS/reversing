@@ -1372,6 +1372,9 @@ void Library_UnloadPhotoDatabase(void *browser, uint32_t kind);
 void ListArtworkSession_Destroy(void);
 void *ListArtworkSession_Get(void);
 int ListArtworkSession_SetSource(void *session, uint32_t selector);
+void ListView_DrawRow(void *view, void *draw_argument, const int32_t *clip, int row, const int32_t *rect, uint32_t highlighted, uint32_t selected_view);
+void ListView_DrawRows(void *view, void *draw_argument, const int32_t *clip);
+void ListView_InvalidateRow(void *view, int row);
 int ListenerList_Add(void *list, void *listener);
 int ListenerList_Remove(void *list, void *listener);
 void LoadProgress_BeginStage(void *progress, uint32_t stage);
@@ -1859,7 +1862,6 @@ void MenuList_RebuildVisibleItems(void *menu_list, void *view, int refresh_subsc
 void MenuList_SaveState(void *state, void *list);
 int MenuList_SetItemTable(void *menu_list, uint32_t table_id, void *view);
 void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
-void MenuView_DrawRows(void *view, void *draw_argument, const int32_t *clip);
 void *MessageQueue_Create(int32_t entries);
 int MessageQueue_FindPending(void *queue, int (*match)(void *node, void *argument), void *argument);
 int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node);
@@ -3002,7 +3004,10 @@ extern uint32_t LcdPanel_state[4];
 extern uint32_t LcdPanel_type;
 extern uint32_t Lcd_powered_off;
 extern void *const LibraryBrowser_vtable[];
+extern void *const ListChildView_vtable[];
 extern int32_t ListRow_TextHeights[18];
+extern void *const ListViewEx_vtable[];
+extern void *const ListView_vtable[];
 extern void *LoadProgress_Instance;
 extern const uint32_t MP3Parser_BitrateTableMPEG1[45];
 extern const uint32_t MP3Parser_BitrateTableMPEG2[45];
@@ -3057,10 +3062,12 @@ extern void *const MediaStream_vtable[];
 extern uint8_t MemoryWindow[16];
 extern void *const MenuListModel_vtable[];
 extern void *const MenuList_vtable[];
+extern void *const MenuRowBitmapView_vtable[];
 extern const uint32_t MenuRowHolder_Descriptor[23];
 extern const int32_t MenuRow_RightOffsets[2];
 extern const int32_t MenuRow_ScrollingTitleRightOffsets[2];
 extern void *const MenuViewQuickScrollModel_vtable[];
+extern void *const MenuView_vtable[];
 extern void *const MoviesController_vtable[];
 extern void *const MoviesScreenController_vtable[];
 extern void *const MusicLoadingTask_vtable[];
@@ -3165,6 +3172,7 @@ extern void *const USBRoleClient_vtable[];
 extern void *USBRoleManager_instance;
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
+extern void *const VariableListView_vtable[];
 extern void *const View_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
@@ -4710,6 +4718,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ListArtworkSession_Destroy 0x082006fc
 #define ADDR_ListArtworkSession_Get 0x0820068c
 #define ADDR_ListArtworkSession_SetSource 0x082006f4
+#define ADDR_ListView_CreateFromDescriptor 0x0817aad8
+#define ADDR_ListView_DrawRow 0x0827c6f4
+#define ADDR_ListView_DrawRows 0x0827e724
+#define ADDR_ListView_InvalidateRow 0x0827df18
 #define ADDR_ListenerList_Add 0x0824e6b8
 #define ADDR_ListenerList_NotifySlot0 0x0824e788
 #define ADDR_ListenerList_NotifySlot4 0x0824e810
@@ -5256,9 +5268,6 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MenuList_SelectRow 0x0827d1b4
 #define ADDR_MenuList_SetItemTable 0x08194d1c
 #define ADDR_MenuRowBitmapView_Draw 0x081911f8
-#define ADDR_MenuView_CreateFromDescriptor 0x0817aad8
-#define ADDR_MenuView_DrawRow 0x0827c6f4
-#define ADDR_MenuView_DrawRows 0x0827e724
 #define ADDR_MessageQueue_Create 0x0806f244
 #define ADDR_MessageQueue_FindPending 0x0809bde8
 #define ADDR_MessageQueue_ReceiveWait 0x0806f4ac
@@ -6528,7 +6537,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_type 0x089d31b0
 #define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
+#define ADDR_ListChildView_vtable 0x0898f038
 #define ADDR_ListRow_TextHeights 0x08a12568
+#define ADDR_ListViewEx_vtable 0x089893b0
+#define ADDR_ListView_vtable 0x089ae744
 #define ADDR_LoadProgress_Instance 0x089d2c14
 #define ADDR_MP3Parser_BitrateTableMPEG1 0x0897f5dc
 #define ADDR_MP3Parser_BitrateTableMPEG2 0x0897f690
@@ -6583,10 +6595,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MemoryWindow 0x08a18d70
 #define ADDR_MenuListModel_vtable 0x08992c70
 #define ADDR_MenuList_vtable 0x08992c60
+#define ADDR_MenuRowBitmapView_vtable 0x089923e4
 #define ADDR_MenuRowHolder_Descriptor 0x08900494
 #define ADDR_MenuRow_RightOffsets 0x089092cc
 #define ADDR_MenuRow_ScrollingTitleRightOffsets 0x089092d4
 #define ADDR_MenuViewQuickScrollModel_vtable 0x0898f268
+#define ADDR_MenuView_vtable 0x089ae9b8
 #define ADDR_MoviesController_vtable 0x089a79cc
 #define ADDR_MoviesScreenController_vtable 0x089a3980
 #define ADDR_MusicLoadingTask_vtable 0x08994174
@@ -6691,6 +6705,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBRoleManager_instance 0x089d2f08
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
+#define ADDR_VariableListView_vtable 0x089944d4
 #define ADDR_View_vtable 0x089ad8ec
 #define ADDR_VolumeLockRecord 0x08a7f76c
 #define ADDR_WAVParser_vtable 0x089af230
@@ -6925,6 +6940,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_LibraryBrowser_Destroy_entry 0x08133c30
 #define SITE_LibraryBrowser_Reset_SelectListIndex_branch 0x08131384
 #define SITE_Library_DestroyArtwork_call 0x08039e70
+#define SITE_ListView_DrawRow_slot 0x089ae910
+#define SITE_ListView_InvalidateRow_slot 0x089ae914
 #define SITE_MP4Parser_ReadEditEndTest_word 0x081bc114
 #define SITE_MP4Parser_ReadEditStartTest_word 0x081bc0f4
 #define SITE_MP4Parser_SeekAudioTrack_entry 0x081bb188
@@ -8535,7 +8552,18 @@ extern const uint8_t tt_driver_class[];
 #define LibraryModelRefBlock_count 0x4
 #define LibraryModelRefBlock_lock 0x8
 #define LibraryModelRefBlock_bytes 0xc
+#define ListChildView_selected_row 0xe8
+#define ListChildView_has_selection 0xec
+#define ListChildView_is_selected_method 0x178
 #define ListInterface_select_method 0x174
+#define ListView_row_model 0xe8
+#define ListView_row_view 0xec
+#define ListView_selected_row_view 0xf0
+#define ListView_first_row 0x100
+#define ListView_row_end 0x104
+#define ListView_options 0x124
+#define ListView_use_selected_row_view 0x159
+#define ListView_bytes 0x1e0
 #define ListenerList_add_method 0x0
 #define ListenerList_remove_method 0x4
 #define ListenerList_notify_slot0_method 0x10
@@ -9964,6 +9992,19 @@ extern const uint8_t tt_driver_class[];
 #define View_set_bounds_method 0x68
 #define View_scroll_by_method 0x144
 #define View_scroll_children_method 0x158
+#define ViewConstraints_top_reference 0x0
+#define ViewConstraints_top_mode 0x4
+#define ViewConstraints_top_offset 0x8
+#define ViewConstraints_left_reference 0xc
+#define ViewConstraints_left_mode 0x10
+#define ViewConstraints_left_offset 0x14
+#define ViewConstraints_bottom_reference 0x18
+#define ViewConstraints_bottom_mode 0x1c
+#define ViewConstraints_bottom_offset 0x20
+#define ViewConstraints_right_reference 0x24
+#define ViewConstraints_right_mode 0x28
+#define ViewConstraints_right_offset 0x2c
+#define ViewConstraints_bytes 0x30
 #define ViewDescriptor_frame 0x0
 #define ViewDescriptor_left_offset 0x0
 #define ViewDescriptor_left_reference_view 0x4
@@ -10562,6 +10603,10 @@ extern const uint8_t tt_driver_class[];
 #define LibrarySort_Composer 0x5
 #define LibrarySort_Genre 0x4
 #define LibrarySort_Title 0x1
+#define ListViewOptions_EmptyRows 0x10000
+#define ListViewOptions_SpreadRest 0x20000
+#define ListViewOptions_Stripes 0x40000
+#define ListViewOptions_Wrap 0x1
 #define Lock_bytes 0x8
 #define MMIO_BASE 0x38000000
 #define MMU_TRANSLATION_TABLE 0x2200c000
@@ -11041,6 +11086,12 @@ extern const uint8_t tt_driver_class[];
 #define UITask_stack_bytes 0x20000
 #define USB_Interrupt 0x13
 #define ViewBinding_ItemTable 0x3f1
+#define ViewEdgeMode_Center 0x80000042
+#define ViewEdgeMode_ContentHeight 0x80000028
+#define ViewEdgeMode_ContentWidth 0x80000024
+#define ViewEdgeMode_Height 0x80000008
+#define ViewEdgeMode_Parent 0x80000002
+#define ViewEdgeMode_Width 0x80000004
 #define ViewFlags_BackgroundStyle 0x38000
 #define ViewFlags_CenterInParent 0x100
 #define ViewFlags_Disabled 0x600
