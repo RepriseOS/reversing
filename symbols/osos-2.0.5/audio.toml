@@ -74,6 +74,10 @@ Audio_GetOutputFrames = { at = 0x0818cb68, c = "void Audio_GetOutputFrames(struc
 Audio_SetEQPreset = { at = 0x0818ca70, c = "void Audio_SetEQPreset(struct AudioEffectsContext *audio, uint32_t preset)" }
 # IRAM. Returns the mixer that owns the effects contexts, creating it on the first call.
 AudioMixer_Get = { at = 0x22007490, c = "void *AudioMixer_Get(void)" }
+# IRAM. The first byte of the mixer's effects context. While it is 0, Audio_FillOutputBuffer skips
+# AudioOutputQueue_Read and mixes only the tone and game channels.
+AudioMixer_SetMusicActive = { at = 0x220076f0, c = "void AudioMixer_SetMusicActive(void *mixer, uint32_t active)" }
+AudioMixer_IsMusicActive = { at = 0x2200750c, c = "uint32_t AudioMixer_IsMusicActive(void *mixer)" }
 # IRAM. (frames, &buffer): the output device's fill callback, called by MeCCAIOTask_Run with 0x400
 # frames. It zeroes the next of Audio_OutputBuffer0 and Audio_OutputBuffer1 (0x1000 bytes). While
 # the mixer has output it sets CpuSpeed request 0x01 and reads the frames with

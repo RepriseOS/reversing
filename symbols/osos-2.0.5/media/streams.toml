@@ -268,7 +268,9 @@ TrackLoader_AdvanceToNext = { at = 0x081f7cac }
 # (+0x4c..+0x54) and flag (+0x59). Otherwise it stops the decoders (0x22005134), rebuilds the
 # output queue when the start argument is nonzero, runs TrackLoader_SelectIndex and
 # TrackLoader_StartStream with the source's start and end and restarts the decoders (0x220050bc),
-# holding CPU request 4 around it.
+# holding CPU request 4 around it. With flag 1 it turns the music output on
+# (AudioMixer_SetMusicActive) once the stream has started. 0x0822c658 starts a stored track with
+# its stored flag when the block cache event 6 arrives and sets +0x71.
 MeCCATrackLoader_PlayIndex = { at = 0x0822c950 }
 # TrackLoader_select_index_method: makes index current, flushing queued streams that do not
 # continue from it, and opens the look-ahead (TrackLoader_open_upcoming_method).
@@ -312,6 +314,24 @@ StreamEngine_WakeReadTask = { at = 0x081bdee8, c = "int StreamEngine_WakeReadTas
 # 0x9c-byte subclass (MeCCATrackLoader_vtable) when FUN_081a6ca4 answers 1, which it always does,
 # else a 0x74-byte one (vtable 0x089aa7b4). MediaBrowser_CreateRoot calls it.
 MeCCAPlayer_Start = { at = 0x081a68c0, c = "void MeCCAPlayer_Start(void)" }
+# Rebuilds the output queue when the music output is off, then runs the loader's
+# TrackLoader_play_index_method with the same arguments. It restarts the decoders (0x220050bc) and
+# clears MeCCAPlayerState_stopped when that is set. It sets MeCCAPlayerState_loaded, to 0 when the
+# word at +8 is -1. start_output 1 makes MeCCATrackLoader_PlayIndex turn the music output on; 0
+# leaves the output as it is. AudioWorkerTask_Run calls this and the four functions below.
+MeCCAPlayer_PlayIndex = { at = 0x081a6938, c = "void MeCCAPlayer_PlayIndex(uint32_t index, uint32_t rebuild_queue, uint32_t start_output)" }
+# Returns at once while MeCCAPlayerState_loaded is 0. Otherwise turns the music output off
+# (0x220056b0, which first calls 0x080eadcc; its purpose is unverified).
+MeCCAPlayer_Pause = { at = 0x081a6a34, c = "void MeCCAPlayer_Pause(void)" }
+# Restarts the decoders and clears MeCCAPlayerState_stopped when that is set, then turns the music
+# output on (0x220056d0, which first calls 0x080eae98; its purpose is unverified).
+MeCCAPlayer_Resume = { at = 0x081a6a58, c = "void MeCCAPlayer_Resume(void)" }
+# Seeks through the loader's vtable +0x84.
+MeCCAPlayer_Seek = { at = 0x081a69c8, c = "void MeCCAPlayer_Seek(uint32_t position_ms)" }
+# With MeCCAPlayerState_stopped clear it turns the music output off, rebuilds the output queue, stops
+# the decoders (0x22005618) and sets it. drop_streams nonzero also runs the loader's vtable +0x74,
+# which drops the queued streams.
+MeCCAPlayer_Stop = { at = 0x081a69e8, c = "void MeCCAPlayer_Stop(int drop_streams)" }
 # StreamCacheReadTask's loop: waits on StreamCache_wake_semaphore, runs StreamCache_RunReadPass on
 # StreamEngine_Get() + 0xcb0, repeats.
 StreamCacheReadTask_Run = { at = 0x080a1318 }
@@ -705,6 +725,10 @@ entries = 0x28
 entry_count = 0x2c
 
 [offsets.MeCCAPlayerState]
+# uint8, set by MeCCAPlayer_PlayIndex. MeCCAPlayer_Pause needs it.
+loaded = 0x0
+# uint8. 1 from MeCCAPlayer_Stop until the next MeCCAPlayer_PlayIndex or MeCCAPlayer_Resume.
+stopped = 0x1
 # 1 once MeCCAPlayer_Start ran.
 started = 0x3
 # The TrackLoader playback runs on.

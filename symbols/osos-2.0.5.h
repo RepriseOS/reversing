@@ -202,8 +202,10 @@ void AudioMixer_ExitDiskMode(void);
 void *AudioMixer_Get(void);
 void AudioMixer_GetMaxOutputFrames(void *mixer, uint32_t *frames);
 uint32_t AudioMixer_GetMusicLevel(void);
+uint32_t AudioMixer_IsMusicActive(void *mixer);
 void AudioMixer_MixOutputBuffer(void *mixer, int16_t *pcm, uint32_t frames);
 void AudioMixer_ScaleStereoQ15(void *mixer, int16_t *pcm, uint32_t left_q15, uint32_t right_q15, uint32_t frames);
+void AudioMixer_SetMusicActive(void *mixer, uint32_t active);
 void AudioMixer_SetOutputLevel(void *mixer, uint32_t level, uint32_t channel);
 void AudioMixer_SetOutputRate(void *mixer, uint32_t *rate);
 void AudioMixer_SetOutputRate_thunk(void *mixer, uint32_t *rate);
@@ -242,6 +244,13 @@ void AudioVoice_Render(void *voice, int16_t *pcm, int32_t frames);
 void AudioVoice_SelectFormatMixMethod(void *voice);
 void AudioVoice_SetSpeed(void *voice, uint32_t speed, int force);
 void *AudioWorker_Get(void);
+void AudioWorker_QueueLoad(void *worker, uint32_t index);
+void AudioWorker_QueuePause(void *worker);
+void AudioWorker_QueuePlay(void *worker, uint32_t index);
+void AudioWorker_QueueResume(void *worker);
+void AudioWorker_QueueSeek(void *worker, uint32_t position_ms);
+void AudioWorker_QueueStop(void *worker);
+void AudioWorker_WaitUntilIdle(void *worker);
 void Audio_AcquirePCMReadDescriptor(void *manager, uint32_t queue, uint32_t *descriptor);
 int Audio_AcquirePCMWriteBuffer(void *manager, uint32_t queue, int16_t **out_pcm, int preserve_pointer);
 int Audio_AssignDecodedStream(uint32_t unused, const uint8_t *format, struct AudioEffectsContext **out_context);
@@ -1508,7 +1517,12 @@ void MeCCADecoder_Resume(void *decoder);
 void MeCCADecoder_ScheduleNext(void *decoder);
 int MeCCADecoder_Unhalt(void *decoder);
 int MeCCADecoder_WaitForWork(void *decoder);
+void MeCCAPlayer_Pause(void);
+void MeCCAPlayer_PlayIndex(uint32_t index, uint32_t rebuild_queue, uint32_t start_output);
+void MeCCAPlayer_Resume(void);
+void MeCCAPlayer_Seek(uint32_t position_ms);
 void MeCCAPlayer_Start(void);
+void MeCCAPlayer_Stop(int drop_streams);
 void MeCCA_AdvanceOutputSlot(void);
 const void *MeCCA_GetAACImage(void);
 const void *MeCCA_GetALACImage(void);
@@ -3469,9 +3483,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioMixer_Get 0x22007490
 #define ADDR_AudioMixer_GetMaxOutputFrames 0x22007b50
 #define ADDR_AudioMixer_GetMusicLevel 0x081a6b78
+#define ADDR_AudioMixer_IsMusicActive 0x2200750c
 #define ADDR_AudioMixer_MixOutputBuffer 0x22007d3c
 #define ADDR_AudioMixer_ProcessBlock 0x22008088
 #define ADDR_AudioMixer_ScaleStereoQ15 0x22007514
+#define ADDR_AudioMixer_SetMusicActive 0x220076f0
 #define ADDR_AudioMixer_SetOutputLevel 0x220077cc
 #define ADDR_AudioMixer_SetOutputRate 0x220076f8
 #define ADDR_AudioMixer_SetOutputRate_thunk 0x0802d210
@@ -3512,7 +3528,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioVoice_SetSpeed 0x081175bc
 #define ADDR_AudioWorkerTask_Run 0x081d5004
 #define ADDR_AudioWorker_Get 0x081d4c44
+#define ADDR_AudioWorker_QueueLoad 0x081d4c08
+#define ADDR_AudioWorker_QueuePause 0x081d50cc
+#define ADDR_AudioWorker_QueuePlay 0x081d513c
+#define ADDR_AudioWorker_QueueResume 0x081d5104
+#define ADDR_AudioWorker_QueueSeek 0x081d5054
+#define ADDR_AudioWorker_QueueStop 0x081d5094
 #define ADDR_AudioWorker_StartTask 0x081d4ca4
+#define ADDR_AudioWorker_WaitUntilIdle 0x081d4c74
 #define ADDR_Audio_AcquirePCMReadDescriptor 0x082025fc
 #define ADDR_Audio_AcquirePCMWriteBuffer 0x0820250c
 #define ADDR_Audio_AssignDecodedStream 0x0815d10c
@@ -4973,7 +4996,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MeCCADecoder_WaitForWork 0x220068d8
 #define ADDR_MeCCAIOTask_Entry 0x0806b958
 #define ADDR_MeCCAIOTask_Run 0x081ea8a4
+#define ADDR_MeCCAPlayer_Pause 0x081a6a34
+#define ADDR_MeCCAPlayer_PlayIndex 0x081a6938
+#define ADDR_MeCCAPlayer_Resume 0x081a6a58
+#define ADDR_MeCCAPlayer_Seek 0x081a69c8
 #define ADDR_MeCCAPlayer_Start 0x081a68c0
+#define ADDR_MeCCAPlayer_Stop 0x081a69e8
 #define ADDR_MeCCATrackLoader_PlayIndex 0x0822c950
 #define ADDR_MeCCA_AdvanceOutputSlot 0x080cf2e8
 #define ADDR_MeCCA_CopySegmentToWindow 0x0802e5ec
@@ -7880,6 +7908,8 @@ extern const uint8_t tt_driver_class[];
 #define AudioVoice_sound 0x90
 #define AudioVoice_mix_method 0x94
 #define AudioVoice_format_mix_method 0x9c
+#define AudioWorker_wake_semaphore 0x20
+#define AudioWorker_idle 0x26
 #define AudiobooksScreenController_screen_definition 0xd8
 #define AudiobooksScreenController_layout 0x108
 #define BMap_format 0x0
@@ -9116,6 +9146,8 @@ extern const uint8_t tt_driver_class[];
 #define MeCCAOutputSlots_word_8 0x8
 #define MeCCAOutputSlots_ready 0xa
 #define MeCCAOutputSlots_samples 0xc
+#define MeCCAPlayerState_loaded 0x0
+#define MeCCAPlayerState_stopped 0x1
 #define MeCCAPlayerState_started 0x3
 #define MeCCAPlayerState_track_loader 0x4
 #define MeCCAState_video_present 0x0
