@@ -243,23 +243,39 @@ GLShaderCache_Destruct = { at = 0x0823a31c, c = "void *GLShaderCache_Destruct(vo
 # the code after the copy, so it does not depend on its address.
 GLShaderGenerator_Finish = { at = 0x08239ac4, c = "void GLShaderGenerator_Finish(void *generator, void *cache, const void *state)" }
 # The binary shaders that 0x08252724 registers for the cover drawing of Cover Flow and Now Playing.
-# Each works on a tile of 8 x 8 pixels. tile is a GLTile. A coverage byte is one row, with bit 0 for
-# the leftmost pixel. The first pair passes every pixel, for drawing without depth test. The second
-# pair tests against the 16-bit depth buffer and stores the depth of the pixels that pass (nearer
-# than the buffer). The functions with spans get the first and the end pixel of each row as
-# halfwords in target coordinates. A result of 0 means that no pixel is left. CoverAll never
-# returns 0. TestDepth clears the coverage bits once per tile. A pixel that passes therefore sets
-# the bit of its column in all later rows of the tile too.
-GLTile_CoverAll = { at = 0x0802d400, c = "uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage)" }
-GLTile_CoverSpans = { at = 0x0802d510, c = "uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage)" }
-GLTile_TestDepth = { at = 0x0802d410, c = "uint32_t GLTile_TestDepth(void *tile, void *varyings, uint8_t *coverage)" }
-GLTile_TestDepthSpans = { at = 0x0802d5b4, c = "uint32_t GLTile_TestDepthSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage)" }
+# Each works on a tile of 8 x 8 pixels. tile is a GLTile, coverage_input a GLTileCoverageInput. A
+# coverage byte is one row, with bit 0 for the leftmost pixel. The first pair passes every pixel,
+# for drawing without depth test. The second pair tests against the 16-bit depth buffer and stores
+# the depth of the pixels that pass (nearer than the buffer). The functions with spans get the first
+# and the end pixel of each row as halfwords in target coordinates. A result of 0 means that no
+# pixel is left. CoverAll never returns 0. TestDepth clears the coverage bits once per tile. A pixel
+# that passes therefore sets the bit of its column in all later rows of the tile too.
+GLTile_CoverAll = { at = 0x0802d400, c = "uint32_t GLTile_CoverAll(void *tile, void *coverage_input, uint8_t *coverage)" }
+GLTile_CoverSpans = { at = 0x0802d510, c = "uint32_t GLTile_CoverSpans(void *tile, void *coverage_input, const uint16_t *spans, uint8_t *coverage)" }
+GLTile_TestDepth = { at = 0x0802d410, c = "uint32_t GLTile_TestDepth(void *tile, void *coverage_input, uint8_t *coverage)" }
+GLTile_TestDepthSpans = { at = 0x0802d5b4, c = "uint32_t GLTile_TestDepthSpans(void *tile, void *coverage_input, const uint16_t *spans, uint8_t *coverage)" }
 # These write the covered pixels from an opaque RGB565 texture to an RGB565 target, with
 # coordinates clamped to the texture. The texture coordinates are interpolated linearly inside the
-# tile and stepped by row in the varyings from +0x40. DrawNearest takes one texel, DrawBilinear
-# mixes four with weights of 0 to 32.
+# tile. varyings is a GLTileVaryings. After each row but the last they add the row steps to the edge
+# values in it. DrawNearest takes one texel, DrawBilinear mixes four with weights of 0 to 32.
 GLTile_DrawNearest = { at = 0x0802d68c, c = "void GLTile_DrawNearest(void *tile, void *varyings, const uint8_t *coverage)" }
 GLTile_DrawBilinear = { at = 0x0802d850, c = "void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage)" }
+# Start of a draw by glDrawArrays or glDrawElements. It runs GLTile_AssignVaryings. For modes 4 to 8
+# (triangles to quad strip) it then prepares the shader kinds 3 to 5 and runs GLTile_SelectFunctions.
+# Points and lines take other functions. It also selects the vertex functions of the mode. An unknown
+# mode sets GL error 0x500 and returns 0, else the result is 1.
+GLContext_BeginDraw = { at = 0x0824a454, c = "int GLContext_BeginDraw(void *context, uint32_t mode)" }
+# Looks up the GLShaderKind_CoverTile, CoverSpans and DrawTile code for the current state and stores
+# the addresses in the tile. Also sets both texture levels to 0. Only GLContext_BeginDraw calls it.
+GLTile_SelectFunctions = { at = 0x082382e4, c = "void GLTile_SelectFunctions(void *tile)" }
+# Gives each interpolated value of the draw its place in GLTileVaryings: four for the color if the
+# state needs it, one if state byte +0x18 is set, then two per texture in use.
+GLTile_AssignVaryings = { at = 0x0823906c, c = "void GLTile_AssignVaryings(void *tile)" }
+# These two walk the tiles of a shape and call the tile's cover and draw functions. They skip the
+# draw function for a tile without coverage. A quad takes FillPolygon, or FillTriangle when clipping
+# leaves three vertices.
+GLTile_FillPolygon = { at = 0x082373e8, c = "void GLTile_FillPolygon(void *tile, void *const *vertices, uint32_t count)" }
+GLTile_FillTriangle = { at = 0x08238458, c = "void GLTile_FillTriangle(void *tile, const void *a, const void *b, const void *c)" }
 # Reached only through EGL_ProcedureTable, not the module; eglSaveSurfaceHM only returns 1.
 eglSaveSurfaceHM = { at = 0x0808fa08, c = "uint32_t eglSaveSurfaceHM(void *surface)" }
 glPointSizePointerOES = { at = 0x082c8864, c = "void glPointSizePointerOES(uint32_t type, int32_t stride, const void *pointer)" }
@@ -322,6 +338,8 @@ GameManifest_InitReader_call = { at = 0x080f9418, kind = "call", in = "GameLoade
 
 # The only place where newly compiled code becomes callable. r1 is the code, r2 its bytes.
 GLShaderGenerator_Finish_FlushCode_call = { at = 0x08239c00, kind = "call", in = "GLShaderGenerator_Finish+0x13c", to = "GLShaderCache_FlushCode" }
+# r0 is the GLTile. Its cover and draw functions are valid after the call, until the next draw.
+GLContext_BeginDraw_SelectFunctions_call = { at = 0x0824a580, kind = "call", in = "GLContext_BeginDraw+0x12c", to = "GLTile_SelectFunctions" }
 # Read once, by the registration in 0x08252724. A changed word takes effect only before that.
 GLTile_DrawNearest_literal = { at = 0x08252abc, kind = "literal" }
 GLTile_DrawBilinear_literal = { at = 0x08252ac4, kind = "literal" }
@@ -368,8 +386,49 @@ color = 0x0
 depth = 0x4
 # Pixels from the start of one tile row to the start of the next.
 color_stride = 0xc
-# A GLTexture.
+# The GLTexture to read. With mipmaps the fill functions choose the level for each tile, before the
+# draw function.
 texture = 0x1c
+# Called for a tile inside the shape, with the arguments of GLTile_TestDepth.
+cover_tile_function = 0x50
+# Called for a tile on the edge, with the arguments of GLTile_TestDepthSpans.
+cover_spans_function = 0x54
+# Called with the arguments of GLTile_DrawBilinear. The address depends on the state, and
+# GLShaderCache_Compact moves compiled code, so it is valid for one draw.
+draw_function = 0x58
+# How many GLTileVaryings entries the draw has.
+varying_count = 0x6c
+# Index of the first texture's s entry in GLTileVaryings, or -1 without a texture. t is the next one.
+# The word after it is the same for the second texture.
+texture_varying = 0x78
+
+# What the cover functions get, on the stack of the fill function.
+[offsets.GLTileCoverageInput]
+# At the tile's first pixel, 16 times the value in the depth buffer.
+depth = 0x10
+# Change per pixel to the right and per row down.
+depth_step_x = 0x14
+depth_step_y = 0x18
+# The tile's first pixel in the target. The stock cover functions read only x.
+x = 0xb0
+y = 0xb4
+
+# What the draw function gets: one GLTileVarying after the other. s and t have these places when the
+# four color entries are the only ones before them. GLTile_DrawNearest and GLTile_DrawBilinear always
+# read them here. GLTile_texture_varying has the place for any draw.
+[offsets.GLTileVaryings]
+s = 0x40
+t = 0x50
+
+# One interpolated value at the centers of the tile's first pixel column (left) and of the column 8
+# pixels further right (right). The steps are per row. For s and t the words are 16.16, and 0x10000
+# is the full width or height of the texture. On edge tiles they can lie outside 0 to 0x10000.
+[offsets.GLTileVarying]
+left = 0x0
+left_step = 0x4
+right = 0x8
+right_step = 0xc
+bytes = 0x10
 
 [offsets.GLTexture]
 texels = 0x0

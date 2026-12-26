@@ -1124,7 +1124,9 @@ owns_pixels = 0xb4
 bytes = 0xb8
 
 # A square cover and its reflection. The points arrays are GLVertexArray records. Each texture field
-# points to an object whose first word is the GL texture name.
+# points to an object whose first word is the GL texture name. ArtworkRenderer_Draw first puts
+# the front or the back textures into both meshes. The back shows when back_texture is set and
+# the cover mesh's GLQuadMesh_texture equals it.
 [offsets.ArtworkRenderer]
 front_texture = 0x54
 cover_mesh = 0x58
