@@ -54,6 +54,11 @@ GeniusPlaylistBuilder_AddNext = { at = 0x08164760 }
 # seeds of a mix builder (GeniusPlaylistBuilder_Start) whose target and minimum are both
 # Genius_playlist_min.
 GeniusMix_Start = { at = 0x081abc00 }
+# The Genius Mix object, created on first use.
+GeniusMix_GetInstance = { at = 0x081aaeec, c = "void *GeniusMix_GetInstance(void)" }
+# 1 while MediaPlayer_source_view holds the list of the mix, else 0. The player ignores shuffle and
+# repeat changes then.
+GeniusMix_IsPlaying = { at = 0x081ab910, c = "int GeniusMix_IsPlaying(void *mix)" }
 # Genius library. CreateSession(host, queries, context) parses the config
 # (GeniusSession_ParseConfig). CreatePlaylist(session, unused, seed) and
 # CreateMixPlaylist(session, seeds, count) return a generator, NextTrack its next genius id (the

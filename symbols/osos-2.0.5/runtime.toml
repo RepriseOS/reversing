@@ -553,6 +553,14 @@ FileVolumeRef_Destroy = { at = 0x0817fae4, c = "void *FileVolumeRef_Destroy(void
 # FAT drive and frees its sector buffers.
 FileVolume_DrainAndFlush = { at = 0x0828dc30, c = "int FileVolume_DrainAndFlush(void *volume, void *ref)" }
 FileVolume_Flush = { at = 0x0806aaa4, c = "int FileVolume_Flush(uint32_t index)" }
+# Size and free space of the volume in slot index, in kilobytes.
+FileVolume_GetTotalKilobytes = { at = 0x080907d4, c = "uint64_t FileVolume_GetTotalKilobytes(uint32_t index)" }
+FileVolume_GetFreeKilobytes = { at = 0x08085d4c, c = "uint64_t FileVolume_GetFreeKilobytes(uint32_t index)" }
+# The same for FileVolume_Disk in bytes. GetFreeBytes also stores its result; GetCachedFreeBytes
+# answers that value and calls GetFreeBytes only while it is 0.
+Disk_GetTotalBytes = { at = 0x0804b108, c = "uint64_t Disk_GetTotalBytes(void)" }
+Disk_GetFreeBytes = { at = 0x0804b124, c = "uint64_t Disk_GetFreeBytes(void)" }
+Disk_GetCachedFreeBytes = { at = 0x0804b14c, c = "uint64_t Disk_GetCachedFreeBytes(void)" }
 # 0 for an empty slot. When mounted: FileVolume_Flush, then deletes the volume and empties its slot
 # if no reference is left (0x12 otherwise).
 FileVolume_Unmount = { at = 0x080c8704, c = "int FileVolume_Unmount(uint32_t index)" }
@@ -686,6 +694,19 @@ RegionalVolumeResult_word = { at = 0x0804b188, kind = "word", in = "Platform_Has
 Runtime_ReportUncaughtException_entry = { at = 0x0825de34, kind = "entry" }
 IRQ_Dispatch_entry = { at = 0x22008150, kind = "entry" }
 HoldSwitch_GetLogicalState_entry = { at = 0x0807c010, kind = "entry" }
+# RTC_WriteClock_entry sees every new date and time. The zone store 0x0806205c also shifts the clock
+# itself (RTC_ApplyDateTime at 0x08062124); RTC_SetZoneOffsets then writes the time through here.
+# RTC_SetDateTime_entry sees the dates set in Date & Time and each store of the zone or DST.
+# DateTimeScreen_Activate passes it too, with the time that is already set. 0x0825203c and a host
+# that sets the clock (0x080efd7c) reach RTC_WriteClock without it.
+RTC_WriteClock_entry = { at = 0x0805c5f0, kind = "entry" }
+RTC_SetDateTime_entry = { at = 0x0808d7bc, kind = "entry" }
+# Every store of the zone or DST: PreferencesService_SetTimeZone (zone list, start-up, reconcile),
+# the DST setting and the automatic DST change (0x0817cf2c). The values can be unchanged.
+RTC_SetZoneOffsets_entry = { at = 0x080d15bc, kind = "entry" }
+# The zone picker (DateTimeSettings_SelectTimeZone), and also PreferencesService_Start and
+# PreferencesService_ReconcileTimeZone without a choice by the user.
+PreferencesService_SetTimeZone_entry = { at = 0x08165048, kind = "entry" }
 
 # The generic array class behind GameList, GameUserList and the font cache lists. About 60
 # vtables share its methods. An index of 0x7fffffff means the last element.

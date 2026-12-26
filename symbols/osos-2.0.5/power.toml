@@ -299,6 +299,10 @@ HardwareEvent_Dispatch = { at = 0x081dc214, c = "int HardwareEvent_Dispatch(uint
 HardwareEvent_HandleChanges = { at = 0x080559dc, c = "void HardwareEvent_HandleChanges(uint32_t changes)" }
 App_HandleDiskModeRequest = { at = 0x0810b6e8, c = "void App_HandleDiskModeRequest(void *app)" }
 App_PollDiskModeEntry = { at = 0x081089ec, c = "void App_PollDiskModeEntry(void *app)" }
+# SystemUI_HandleEvent runs it for MediaPlayerEvent_PlayStateChanged. With the player stopped it
+# runs 0x081082f8, 0x081c7bd8('noSG') and App_PollDiskModeEntry. It always notifies the 'BMap'
+# properties 0x63d9 and 0x63da.
+App_HandlePlayStateChanged = { at = 0x08108150, c = "void App_HandlePlayStateChanged(void *app)" }
 App_EnterDiskMode = { at = 0x08106854, c = "void App_EnterDiskMode(void *app)" }
 App_ExitDiskMode = { at = 0x0810b5e0, c = "void App_ExitDiskMode(void *app)" }
 System_PrepareDiskMode = { at = 0x0805df34, c = "void System_PrepareDiskMode(void *system)" }
@@ -579,6 +583,9 @@ PMU_SetBacklightLevel_MinLevel_word = { at = 0x08363e7c, kind = "word", in = "PM
 # PMU_SetBacklightLevel's pointers to PMU_BacklightMaxLevel and PMU_BacklightLevel.
 PMU_BacklightMaxLevel_literal = { at = 0x08363eb0, kind = "literal" }
 PMU_BacklightLevel_literal = { at = 0x08363eb4, kind = "literal" }
+Backlight_SetState_entry = { at = 0x0814ed14, kind = "entry" }
+App_SetDiskModeState_entry = { at = 0x08109cc8, kind = "entry" }
+HardwareEvent_Dispatch_entry = { at = 0x081dc214, kind = "entry" }
 
 [data]
 BatteryGauge_State = { at = 0x089d8470, c = "uint8_t BatteryGauge_State[]" }
@@ -806,12 +813,20 @@ I2C_TransferDone = 0x2100
 HardwareSource_DiskModeRequest = 0x8
 HardwareSource_DiskGranted = 0x9
 HardwareSource_HoldChanged = 0x6
+# Posted by the "HPhoneDetTask" task (0x08389e8c) when the headphone jack changed, after a debounce
+# wait. While the hold switch is on it posts only when 0x08361bb0 answers 1.
+HardwareSource_HeadphonesChanged = 0xd
 AppMessage_DiskModeRequest = 0x63800003
 AppMessage_DiskActivity = 0x63800006
 AppMessage_DiskBusyActivity = 0x63800007
 AppMessage_DiskGranted = 0x63800004
 AppMessage_HoldOn = 0x63800013
 AppMessage_HoldOff = 0x63800014
+# HardwareEvent_Dispatch sends one of the two when the headphone state differs from its last one.
+# SystemUI_DispatchSystemEvent passes them to 0x0810b408, which sends them on and can pause the
+# player when the headphones are unplugged.
+AppMessage_HeadphonesConnected = 0x63800015
+AppMessage_HeadphonesDisconnected = 0x63800016
 # Sent by App_ExitDiskMode to the preferences, games and one more service.
 AppMessage_DiskModeExited = 0x6380002e
 ScsiDiskClientState_Refused = 0x0

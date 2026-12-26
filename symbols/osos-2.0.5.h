@@ -112,6 +112,7 @@ int App_FinishLibraryLoad(void *app);
 void App_FinishVolumeLimitEdit(void *app);
 void App_HandleDiskGranted(void *app);
 void App_HandleDiskModeRequest(void *app);
+void App_HandlePlayStateChanged(void *app);
 void App_HandleReloadTimer(void *app);
 int App_IsVolumeLimitOff(void *app);
 void App_PollDiskModeEntry(void *app);
@@ -227,6 +228,7 @@ int AudioOutputQueue_Write(void *queue, uint32_t unused, const int16_t *pcm, uin
 int AudioOutputQueue_Write_thunk(void *queue, uint32_t unused, const int16_t *pcm, uint32_t frames, uint32_t unused2, uint32_t tag, uint32_t flags);
 void AudioService_OutputDecodedBlock(void *service);
 int AudioService_SetProperty(void *service, struct AudioEffectsContext *context, uint32_t property, const void *value);
+void AudioService_SetSpeed(uint8_t mode, int16_t value);
 void *AudioWorker_Get(void);
 void Audio_AcquirePCMReadDescriptor(void *manager, uint32_t queue, uint32_t *descriptor);
 int Audio_AcquirePCMWriteBuffer(void *manager, uint32_t queue, int16_t **out_pcm, int preserve_pointer);
@@ -235,6 +237,7 @@ void Audio_CommitPCMWriteBuffer(void *manager, uint32_t queue, uint32_t unused, 
 void Audio_GetOutputFrames(struct AudioEffectsContext *context, uint32_t *frames);
 uint32_t Audio_GetOutputRoute(void);
 void *Audio_GetPCMBufferManager(void);
+uint32_t Audio_GetVolumeExposureSeconds(void);
 void Audio_OutputDecodedBlock(void *effects_slot);
 void Audio_ReleasePCMReadBuffer(void *manager, uint32_t queue, int notify);
 int Audio_RepositionDecoder(void *stream, uint32_t position);
@@ -321,6 +324,7 @@ void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
 int Catalog_ReadFolderEntry(void *catalog, uint32_t folder_id, uint16_t index, void *out_record, uint32_t *out_id, uint16_t *out_kind);
 void Clicker_PlayClick(void);
+void Clicker_PlayClick_thunk(void);
 int ClockGate_IsOn(uint32_t gate0, uint32_t gate1, uint32_t *out);
 int ClockGate_Set(uint32_t gate0, uint32_t gate1, int clear);
 int ClockGate_Set_thunk(uint32_t gate0, uint32_t gate1, int clear);
@@ -351,6 +355,7 @@ void *ControllerRegistry_InvokeScreenFactory(void *registry, const char *class_n
 int Controller_AssignEventMap(void *controller, void *event_map);
 uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_name, uint32_t action_context, uint32_t handler_argument);
 int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch);
+int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument);
 uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
 int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
 void CoverFlowEdges_SmoothCenter(const void *buffer);
@@ -429,7 +434,10 @@ void *DiskReader_Get(void);
 void DiskReader_SetRunning(void *self, int running);
 void DiskReader_Start(void *reader);
 void DiskReader_Stop(void *reader);
+uint64_t Disk_GetCachedFreeBytes(void);
+uint64_t Disk_GetFreeBytes(void);
 int Disk_GetPowerState(uint32_t *out_powered);
+uint64_t Disk_GetTotalBytes(void);
 int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
 int Disk_Standby(int reopen);
@@ -606,7 +614,9 @@ void *FileVolumeTable_Get(void);
 int FileVolumeTable_IsMounted(void *table, uint32_t index);
 int FileVolume_DrainAndFlush(void *volume, void *ref);
 int FileVolume_Flush(uint32_t index);
+uint64_t FileVolume_GetFreeKilobytes(uint32_t index);
 void *FileVolume_GetNull(void);
+uint64_t FileVolume_GetTotalKilobytes(uint32_t index);
 int FileVolume_MountFileSystem(uint32_t index);
 int FileVolume_MountFileSystemRef(void *volume, void *ref);
 int FileVolume_ReadSectors(void *volume, uint32_t sector, uint32_t count, void *buffer, uint32_t flags);
@@ -1088,6 +1098,8 @@ void *GeniusHost_Create(void);
 int GeniusLib_GetVersionLimits(uint32_t *limits);
 void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth);
 uint64_t GeniusLib_NextTrack(void *generator);
+void *GeniusMix_GetInstance(void);
+int GeniusMix_IsPlaying(void *mix);
 void *GeniusQueries_Create(void *queries);
 void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes, uint32_t *out_version);
 void GeniusSliderView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -1724,6 +1736,7 @@ struct MediaEntry *MediaList_AllocateEntry(struct MediaList *list);
 int MediaList_AppendSelection(void *destination_view, void *browser, int row, void *source_list, uint32_t order_mode, uint32_t reverse);
 int MediaList_BuildEntryOrderIndex(struct MediaList *list, uint32_t order);
 int MediaList_BuildOrderIndex(struct MediaList *list, uint32_t order);
+int MediaList_BuildShuffleOrder(struct MediaList *list, struct MediaEntry *first, int force);
 void MediaList_ClearGroupIds(struct MediaList *list);
 int MediaList_CompareEntriesBySortFields(void *left, void *right, void *context);
 void *MediaList_CopyEntryAtPosition(void *source, void *destination, void *cursor, uint32_t flags);
@@ -1770,6 +1783,7 @@ const char *MediaPlaybackSource_GetPath(void *source, struct MediaItem *item);
 uint32_t MediaPlaybackSource_GetStartMs(void *source, struct MediaItem *item);
 uint32_t MediaPlaybackSource_GetStopMs(void *source, struct MediaItem *item);
 int MediaPlayer_AdvanceTrack(void *player, uint32_t mode);
+int MediaPlayer_AppendPlaybackSelection(void *player, int row, void *source_list, uint32_t order_mode, uint32_t reverse, void *browser);
 int MediaPlayer_ApplyAudiobookSpeed(void *player, int8_t speed);
 void MediaPlayer_ApplyEQSettingsId(void *player, uint8_t settings_id);
 int MediaPlayer_ClearPreparedTrack(void *player);
@@ -1818,6 +1832,7 @@ int MediaPlayer_Seek(void *player, uint32_t position_ms);
 int MediaPlayer_SetArtworkFormats(void *player, int format, int second_format);
 void MediaPlayer_SetAudiobookSpeedPreference(void *player, int speed);
 void MediaPlayer_SetCurrentIndex(void *player, int index, int restart);
+void MediaPlayer_SetEventRecipient(void *player, void *recipient);
 void MediaPlayer_SetPlaybackOrder(void *player, uint32_t order);
 void MediaPlayer_SetPlayedOutCallback(void *callback, uint32_t argument);
 void MediaPlayer_SetRepeatMode(void *player, uint32_t mode);
@@ -2369,10 +2384,12 @@ int StringCache_CopyToken(void *source_cache, uint32_t token, void *destination_
 int StringCache_Destroy(void *cache);
 int StringCache_FinalizeAll(void);
 int StringCache_GetTokenView(void *cache, uint32_t token, void **data, uint32_t *bytes);
+int StringCache_GetTokenViewWithPolicy(void *cache, uint32_t token, int unlocked, void **data, uint32_t *bytes);
 uint32_t StringCache_GetUsedBytes(const void *cache);
 int StringCache_Initialize(void *cache, uint32_t flags, const char *name);
 int StringCache_Insert(void *cache, const void *data, uint32_t bytes, uint32_t *out_token);
 int StringCache_IsValid(const void *cache);
+int StringCache_PeekTokenView(void *cache, uint32_t token, void **data, uint32_t *bytes);
 int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes);
 int StringCache_ReleaseReadAccess(void *cache);
 int StringCache_ReleaseToken(void *cache, uint32_t token);
@@ -2627,6 +2644,11 @@ int View_WidthFollowsContent(void *view);
 int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms);
 void *VolumeAccess_Destroy(void *access);
 void *VolumeAccess_Init(void *access, uint32_t index);
+void VolumePolicy_AcknowledgeWarning(void *volume);
+void VolumePolicy_ClearWarningAcknowledgment(void *volume);
+uint32_t VolumePolicy_GetWarningThreshold(void);
+void VolumePolicy_Save(void *volume);
+void VolumePolicy_SaveWarning(void *volume);
 void Volume_Apply(void *volume, uint32_t level, int notify);
 void *Volume_Get(void);
 uint32_t Volume_GetLimit(void *volume);
@@ -3075,6 +3097,7 @@ extern uint8_t MediaGroupAccumulator[];
 extern void *const MediaListView_vtable[];
 extern const uint64_t MediaOrder_TitleSortFields[];
 extern void *const MediaPlaybackSource_vtable[];
+extern void *MediaPlayer_Instance;
 extern void *const MediaPlayer_ListenerList_vtable[];
 extern void *const MediaPlayer_vtable[];
 extern void *const MediaStream_vtable[];
@@ -3179,6 +3202,8 @@ extern const uint8_t UIKeyNames_Remote[];
 extern const uint8_t UIKeyNames_Video[];
 extern const uint32_t UIMessageHandlers[][3];
 extern uint8_t UI_SlideEaseExponent[];
+extern uint8_t UI_finishing_animations;
+extern uint32_t UI_transition_counter;
 extern uint8_t USBAudioState[];
 extern void *const USBAudioStream_vtable[];
 extern void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer);
@@ -3298,6 +3323,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_App_FinishVolumeLimitEdit 0x0810bf38
 #define ADDR_App_HandleDiskGranted 0x08108bf0
 #define ADDR_App_HandleDiskModeRequest 0x0810b6e8
+#define ADDR_App_HandlePlayStateChanged 0x08108150
 #define ADDR_App_HandleReloadTimer 0x081084d0
 #define ADDR_App_IsVolumeLimitOff 0x08108114
 #define ADDR_App_PollDiskModeEntry 0x081089ec
@@ -3421,6 +3447,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioOutputQueue_Write_thunk 0x0802d220
 #define ADDR_AudioService_OutputDecodedBlock 0x220050b4
 #define ADDR_AudioService_SetProperty 0x220050ac
+#define ADDR_AudioService_SetSpeed 0x081a6a94
 #define ADDR_AudioWorkerTask_Run 0x081d5004
 #define ADDR_AudioWorker_Get 0x081d4c44
 #define ADDR_AudioWorker_StartTask 0x081d4ca4
@@ -3433,6 +3460,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Audio_GetOutputFrames 0x0818cb68
 #define ADDR_Audio_GetOutputRoute 0x0818cfc8
 #define ADDR_Audio_GetPCMBufferManager 0x08202454
+#define ADDR_Audio_GetVolumeExposureSeconds 0x081a6880
 #define ADDR_Audio_InitEffectsChain 0x0818ced8
 #define ADDR_Audio_OutputDecodedBlock 0x0815d064
 #define ADDR_Audio_ProcessEffectsAndOutput 0x0818cbe0
@@ -3531,6 +3559,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Catalog_Lookup 0x0804671c
 #define ADDR_Catalog_ReadFolderEntry 0x08046b64
 #define ADDR_Clicker_PlayClick 0x0806364c
+#define ADDR_Clicker_PlayClick_thunk 0x081b0d48
 #define ADDR_ClockGate_IsOn 0x083618f8
 #define ADDR_ClockGate_Set 0x22000318
 #define ADDR_ClockGate_Set_thunk 0x0802cf10
@@ -3563,6 +3592,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Controller_AssignEventMap 0x08129d20
 #define ADDR_Controller_DispatchResourceEvent 0x08129df4
 #define ADDR_Controller_ExecuteNavigatorAction 0x08129998
+#define ADDR_Controller_InvokeActionHandler 0x08129960
 #define ADDR_CoverFlowController_Deactivate 0x08163084
 #define ADDR_CoverFlowController_TransitionEnded 0x081632b4
 #define ADDR_CoverFlowEdges_SmoothCenter 0x0826a44c
@@ -3659,7 +3689,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskReader_SetRunning 0x08251364
 #define ADDR_DiskReader_Start 0x081489a4
 #define ADDR_DiskReader_Stop 0x08148980
+#define ADDR_Disk_GetCachedFreeBytes 0x0804b14c
+#define ADDR_Disk_GetFreeBytes 0x0804b124
 #define ADDR_Disk_GetPowerState 0x082b3630
+#define ADDR_Disk_GetTotalBytes 0x0804b108
 #define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_Disk_Open 0x082b3708
 #define ADDR_Disk_Standby 0x082b3874
@@ -3862,7 +3895,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FileVolume_Construct 0x0828dcf0
 #define ADDR_FileVolume_DrainAndFlush 0x0828dc30
 #define ADDR_FileVolume_Flush 0x0806aaa4
+#define ADDR_FileVolume_GetFreeKilobytes 0x08085d4c
 #define ADDR_FileVolume_GetNull 0x0813f69c
+#define ADDR_FileVolume_GetTotalKilobytes 0x080907d4
 #define ADDR_FileVolume_Mount 0x080718e8
 #define ADDR_FileVolume_MountFileSystem 0x080e4694
 #define ADDR_FileVolume_MountFileSystemRef 0x0828dbc8
@@ -4377,6 +4412,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GeniusLib_GetVersionLimits 0x082c1744
 #define ADDR_GeniusLib_Inflate 0x082c1548
 #define ADDR_GeniusLib_NextTrack 0x082c1730
+#define ADDR_GeniusMix_GetInstance 0x081aaeec
+#define ADDR_GeniusMix_IsPlaying 0x081ab910
 #define ADDR_GeniusMix_Start 0x081abc00
 #define ADDR_GeniusPlaylistBuilder_AddNext 0x08164760
 #define ADDR_GeniusPlaylistBuilder_Fill 0x08164574
@@ -5129,6 +5166,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaList_AppendSelection 0x0827a96c
 #define ADDR_MediaList_BuildEntryOrderIndex 0x080d1670
 #define ADDR_MediaList_BuildOrderIndex 0x080d438c
+#define ADDR_MediaList_BuildShuffleOrder 0x0805cf40
 #define ADDR_MediaList_ClearGroupIds 0x08061338
 #define ADDR_MediaList_CompareEntriesBySortFields 0x080d88c0
 #define ADDR_MediaList_CompareEntryField 0x080d1760
@@ -5178,6 +5216,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlaybackSource_GetStartMs 0x08227fd8
 #define ADDR_MediaPlaybackSource_GetStopMs 0x08227f70
 #define ADDR_MediaPlayer_AdvanceTrack 0x081729e4
+#define ADDR_MediaPlayer_AppendPlaybackSelection 0x0816f750
 #define ADDR_MediaPlayer_ApplyAudiobookSpeed 0x0816fae0
 #define ADDR_MediaPlayer_ApplyEQSettingsId 0x081723e0
 #define ADDR_MediaPlayer_ClearPreparedTrack 0x0817190c
@@ -5223,6 +5262,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_RebuildPlaybackListFromBrowser 0x0816f2b4
 #define ADDR_MediaPlayer_ReleaseLists 0x08171640
 #define ADDR_MediaPlayer_RemoveEntryAtIndex 0x081700bc
+#define ADDR_MediaPlayer_ResetHighVolumeWarning 0x08171d68
 #define ADDR_MediaPlayer_ResetPlaybackList 0x0816fbf0
 #define ADDR_MediaPlayer_RestoreLists 0x08171648
 #define ADDR_MediaPlayer_Resume 0x08172474
@@ -5230,6 +5270,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_SetArtworkFormats 0x08171a88
 #define ADDR_MediaPlayer_SetAudiobookSpeedPreference 0x08171784
 #define ADDR_MediaPlayer_SetCurrentIndex 0x0816f058
+#define ADDR_MediaPlayer_SetEventRecipient 0x081705dc
 #define ADDR_MediaPlayer_SetPlaybackOrder 0x0816ea74
 #define ADDR_MediaPlayer_SetPlayedOutCallback 0x081a6834
 #define ADDR_MediaPlayer_SetRepeatMode 0x08173008
@@ -5868,10 +5909,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StringCache_Destroy 0x08093328
 #define ADDR_StringCache_FinalizeAll 0x080d799c
 #define ADDR_StringCache_GetTokenView 0x08093598
+#define ADDR_StringCache_GetTokenViewWithPolicy 0x080cbf60
 #define ADDR_StringCache_GetUsedBytes 0x080c75d0
 #define ADDR_StringCache_Initialize 0x08092fa8
 #define ADDR_StringCache_Insert 0x080bac60
 #define ADDR_StringCache_IsValid 0x0809c8e8
+#define ADDR_StringCache_PeekTokenView 0x080cc01c
 #define ADDR_StringCache_ReadToken 0x080a94ec
 #define ADDR_StringCache_ReleaseReadAccess 0x08094920
 #define ADDR_StringCache_ReleaseToken 0x080bb0c8
@@ -6172,7 +6215,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_VolumeAccess_Destroy 0x081fcf88
 #define ADDR_VolumeAccess_Init 0x081fcf5c
 #define ADDR_VolumeLimitLockScreen_HandleSelect 0x082049d8
+#define ADDR_VolumePolicy_AcknowledgeWarning 0x08155aa4
+#define ADDR_VolumePolicy_ClearWarningAcknowledgment 0x08155ab4
+#define ADDR_VolumePolicy_GetWarningThreshold 0x08155ac8
 #define ADDR_VolumePolicy_IsWarningAcknowledged 0x08155a88
+#define ADDR_VolumePolicy_Save 0x0815594c
+#define ADDR_VolumePolicy_SaveWarning 0x08155ba4
 #define ADDR_Volume_Apply 0x08155d00
 #define ADDR_Volume_Construct 0x08155e18
 #define ADDR_Volume_Get 0x081557d0
@@ -6628,6 +6676,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaListView_vtable 0x089ae504
 #define ADDR_MediaOrder_TitleSortFields 0x083ea7b0
 #define ADDR_MediaPlaybackSource_vtable 0x089a9298
+#define ADDR_MediaPlayer_Instance 0x089d2e10
 #define ADDR_MediaPlayer_ListenerList_vtable 0x08990f84
 #define ADDR_MediaPlayer_vtable 0x08990da4
 #define ADDR_MediaStream_vtable 0x08996bdc
@@ -6732,6 +6781,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UIKeyNames_Video 0x083e47f8
 #define ADDR_UIMessageHandlers 0x083e4980
 #define ADDR_UI_SlideEaseExponent 0x08a819c4
+#define ADDR_UI_finishing_animations 0x089d4c98
+#define ADDR_UI_transition_counter 0x089d4c9c
 #define ADDR_USBAudioState 0x089d8bac
 #define ADDR_USBAudioStream_vtable 0x089886e8
 #define ADDR_USBAudio_PcmCallback 0x08a123b0
@@ -6770,6 +6821,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AlarmsService_SetSelectedTime_slot 0x089888e0
 #define SITE_AlarmsService_SetSelectedTone_slot 0x089888d8
 #define SITE_AlarmsService_ToggleSelectedAlarm_slot 0x089888e4
+#define SITE_AlarmsService_Trigger_slot 0x089888ec
 #define SITE_AlbumArt_ClearColor_call 0x08164230
 #define SITE_AlbumArt_EdgeLines_call 0x0815cd7c
 #define SITE_AlbumArt_RendererDraw_call 0x0815cd54
@@ -6784,6 +6836,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_App_PollMusicLoading_GlyphsReady_call 0x0810a52c
 #define SITE_App_PrepareDiskMode_call 0x0810687c
+#define SITE_App_SetDiskModeState_entry 0x08109cc8
 #define SITE_App_ShowDiskModeScreen_call 0x0810b788
 #define SITE_Array_GetAt_Second_word 0x0829b724
 #define SITE_Array_GetAt_entry 0x0829b720
@@ -6809,6 +6862,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Audiobooks_CancelAppend_call 0x0822ac80
 #define SITE_BacklightDriver_Enable_slot 0x08997d74
 #define SITE_BacklightDriver_SetLevel_slot 0x08997d6c
+#define SITE_Backlight_SetState_entry 0x0814ed14
 #define SITE_BitmapView_Blit_call 0x081002e4
 #define SITE_BitmapView_DrawColor_call 0x0810020c
 #define SITE_BitmapView_TileBlit_call 0x08100278
@@ -6824,6 +6878,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ContextMenuModel_IndexedProperty_slot 0x08997664
 #define SITE_ContextMenuModel_Property_slot 0x08997648
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
+#define SITE_Controller_DispatchResourceEvent_NavigatorAction_call 0x08129f20
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
 #define SITE_CoverFlow_ClearColor_call 0x08138304
 #define SITE_DigitalAudio_ChooseRate_slot 0x089af758
@@ -6915,6 +6970,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
 #define SITE_GraphicsContext_MeasureWrappedUtf8_entry 0x0825a9e0
+#define SITE_HardwareEvent_Dispatch_entry 0x081dc214
 #define SITE_HardwareEvent_HandleChanges_SignalAutobaud_call 0x08055a54
 #define SITE_HeapBuffer_Grow_Resize_call 0x0805237c
 #define SITE_HeapBuffer_Grow_entry 0x08052334
@@ -7179,6 +7235,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_PowerStatusView_FitChildren_slot 0x089929a8
 #define SITE_PowerStatusView_Refresh_slot 0x089929f8
 #define SITE_Power_EnterLightSleep_SignalUartInit_call 0x0805d234
+#define SITE_PreferencesService_SetTimeZone_entry 0x08165048
 #define SITE_Preferences_FlushIfDirty_call 0x0806392c
 #define SITE_Preferences_LoadFile_call 0x08058808
 #define SITE_ProgressBarStyle8_DrawMarkers_slot 0x0899acbc
@@ -7196,6 +7253,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_QuickScrollList_Update_ShowDigitsImage_call 0x0827e4a0
 #define SITE_QuickScrollModel_AddGlyphs_Derived_slot 0x0898f2bc
 #define SITE_QuickScrollModel_AddGlyphs_slot 0x0898f210
+#define SITE_RTC_SetDateTime_entry 0x0808d7bc
+#define SITE_RTC_SetZoneOffsets_entry 0x080d15bc
+#define SITE_RTC_WriteClock_entry 0x0805c5f0
 #define SITE_RegionalVolumeResult_word 0x0804b188
 #define SITE_ResistorAccessoryTask_Run_Init_call 0x080bee90
 #define SITE_ResistorAccessoryTask_Run_PostEvent_call 0x080bee04
@@ -7380,7 +7440,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UI_AnimateViewEdge_CreateAnimation_call 0x081773b4
 #define SITE_UI_CompositeRoots_call 0x08288c18
 #define SITE_UI_ControllerEventsGet_call 0x081d634c
+#define SITE_UI_DisplayPreparedLayout_NotifyLayoutChanged_call 0x081747c0
 #define SITE_UI_DisplayPreparedLayout_call 0x08175208
+#define SITE_UI_FinishTransition_NotifyLayoutChanged_call 0x08179a38
 #define SITE_UI_LayoutEventsGet_call 0x081d62b4
 #define SITE_UI_LoadLayoutEvents_call 0x081d63f8
 #define SITE_UI_PreloadScreenGlyphs_BuildNormal_call 0x081af48c
@@ -7414,6 +7476,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
+#define SITE_Volume_Apply_entry 0x08155d00
 #define SITE_Volume_EUDefaultLimit_word 0x08155af0
 #define SITE_Volume_EUOffCeiling_word 0x081558f4
 #define SITE_Volume_StartupClampTest_word 0x08058a30
@@ -9095,6 +9158,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaList_entry_order_index 0x224
 #define MediaList_order_mode 0xc8
 #define MediaList_repeat_mode 0x184
+#define MediaList_shuffle_generation 0x188
 #define MediaList_flags 0x18c
 #define MediaList_order_flags 0x18d
 #define MediaList_shuffle_index 0x3b4
@@ -9163,6 +9227,15 @@ extern const uint8_t tt_driver_class[];
 #define MediaPlayer_finish_flags 0x93c
 #define MediaPlayer_play_state 0x93d
 #define MediaPlayer_scan_direction 0x93e
+#define MediaPlayer_repeat_locked 0x940
+#define MediaPlayer_shuffle_locked 0x941
+#define MediaPlayer_ignore_next_skip 0x942
+#define MediaPlayer_event_recipient 0x9ac
+#define MediaPlayer_scan_forward_method 0xf4
+#define MediaPlayer_scan_backward_method 0xf8
+#define MediaPlayer_end_scan_method 0xfc
+#define MediaPlayer_append_item_method 0x120
+#define MediaPlayer_append_selection_method 0x128
 #define MediaPlayer_current_track 0x54
 #define MediaPlayer_prepared_track 0x58
 #define MediaPlayer_browser 0x9a8
@@ -9218,6 +9291,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecord_stop_ms 0x64
 #define MediaRecord_bookmark_ms 0x68
 #define MediaRecord_date_modified 0x6c
+#define MediaRecord_file_size 0x70
 #define MediaRecord_sample_rate 0x74
 #define MediaRecord_year 0x7a
 #define MediaRecord_volume 0x7c
@@ -9374,6 +9448,8 @@ extern const uint8_t tt_driver_class[];
 #define MoviesScreenController_screen_definition 0xd4
 #define MoviesScreenController_layout 0x104
 #define MusicNowPlayingScreenController_screen_definition 0xec
+#define MusicNowPlayingScreenController_video_on_lcd 0xe4
+#define MusicNowPlayingScreenController_item_is_video 0xe5
 #define MusicNowPlayingScreenController_layout 0x11c
 #define MusicNowPlayingScreenController_show_default_layout_method 0x138
 #define NativePath_bytes 0x8
@@ -10116,6 +10192,8 @@ extern const uint8_t tt_driver_class[];
 #define Volume_current 0x58
 #define Volume_limit 0x5c
 #define Volume_track_adjustment 0x60
+#define Volume_warning_acknowledged 0x54
+#define Volume_warning_changed 0x55
 #define Volume_limit_enabled 0x52
 #define Volume_get_limit_enabled_method 0x8c
 #define VolumeAccess_lock 0xc
@@ -10242,6 +10320,8 @@ extern const uint8_t tt_driver_class[];
 #define AppMessage_DiskGranted 0x63800004
 #define AppMessage_DiskModeExited 0x6380002e
 #define AppMessage_DiskModeRequest 0x63800003
+#define AppMessage_HeadphonesConnected 0x63800015
+#define AppMessage_HeadphonesDisconnected 0x63800016
 #define AppMessage_HoldOff 0x63800014
 #define AppMessage_HoldOn 0x63800013
 #define ArtworkCategory_Albums 0x3
@@ -10595,6 +10675,7 @@ extern const uint8_t tt_driver_class[];
 #define GraphicsDrawMode_Text 0x21
 #define HardwareSource_DiskGranted 0x9
 #define HardwareSource_DiskModeRequest 0x8
+#define HardwareSource_HeadphonesChanged 0xd
 #define HardwareSource_HoldChanged 0x6
 #define HeapBlockFlag_Free 0x1
 #define HeapBlockFlag_PreviousFree 0x2
@@ -11383,6 +11464,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Clock_Mins_Image_7 0x0dad04b5
 #define RES_Clock_Mins_Image_8 0x0dad04b6
 #define RES_Clock_Mins_Image_9 0x0dad04b7
+#define RES_Clock_Screen 0x0dad05d0
 #define RES_Clock_Secs_Image_0 0x0dad04be
 #define RES_Clock_Secs_Image_1 0x0dad04bf
 #define RES_Clock_Secs_Image_10 0x0dad04c8
@@ -11839,6 +11921,15 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_Repeat_Image 0x0dad0866
 #define RES_NowPlaying_Repeat_Once_Image 0x0dad0867
 #define RES_NowPlaying_Screen 0x0dad096c
+#define RES_NowPlaying_Screen_Video_Brightness 0x0dad097e
+#define RES_NowPlaying_Screen_Video_Caption 0x0dad097a
+#define RES_NowPlaying_Screen_Video_Default 0x0dad0978
+#define RES_NowPlaying_Screen_Video_Progress 0x0dad097b
+#define RES_NowPlaying_Screen_Video_RentalWarning 0x0dad097f
+#define RES_NowPlaying_Screen_Video_Scrub 0x0dad097c
+#define RES_NowPlaying_Screen_Video_StatusBar 0x0dad0979
+#define RES_NowPlaying_Screen_Video_TVOut 0x0dad0980
+#define RES_NowPlaying_Screen_Video_Volume 0x0dad097d
 #define RES_NowPlaying_Scrub_Image 0x0dad087a
 #define RES_NowPlaying_ShuffleAlbums_String 0x0dad0854
 #define RES_NowPlaying_ShuffleOff_String 0x0dad0852
@@ -11882,6 +11973,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_OptionBar_White_Well_RightCap_Image 0x0dad0183
 #define RES_Page_White_Active_Image 0x0dad025e
 #define RES_Page_White_Inactive_Image 0x0dad025d
+#define RES_PhotoBrowse_Screen 0x0dad0a56
 #define RES_PhotosMenu_Album_Item 0x0dad0a43
 #define RES_PhotosMenu_AllPhotos_Item 0x0dad0a41
 #define RES_PhotosMenu_Items 0x0000003a
@@ -12093,6 +12185,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_VolumeLimit_Image 0x0dad0bfd
 #define RES_ShuffleSlider_Icon_View 0x0dad0902
 #define RES_ShuffleSlider_Option_View 0x0dad0901
+#define RES_Slideshow_Screen 0x0dad0a5c
 #define RES_SpeakersIcon_Template 0x0dad07a2
 #define RES_Speakers_Icon_Image 0x0dad0de8
 #define RES_StatusBarBlack_Background_Image 0x0dad012c
@@ -12248,6 +12341,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_System_ScrollbarBottom_Image 0x0dad0124
 #define RES_System_ScrollbarCenter_Image 0x0dad0123
 #define RES_System_ScrollbarTop_Image 0x0dad0122
+#define RES_TVOutSlideshow_Screen 0x0dad0a7d
 #define RES_TVOut_30_Pin_Connector_Image 0x0dad08a9
 #define RES_TVOut_Background_LeftCap_Image 0x0dad08b1
 #define RES_TVOut_Background_Middle_Image 0x0dad08b3

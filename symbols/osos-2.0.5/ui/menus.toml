@@ -477,6 +477,12 @@ Games_Menu_Layout = 0x0dad065d
 Game_Screen = 0x0dad065e
 Game_Screen_Layout = 0x0dad065f
 Game_Running_Layout = 0x0dad0664
+# Screens that fill the display for one task: TCClock, TPhotosBrowseCntlr,
+# TCSlideshowLCD and TCSlideshowTVOut. Stopwatch_Screen (TCSportTimer) is another.
+Clock_Screen = 0x0dad05d0
+PhotoBrowse_Screen = 0x0dad0a56
+Slideshow_Screen = 0x0dad0a5c
+TVOutSlideshow_Screen = 0x0dad0a7d
 GamesMenu_Title_String = 0x0dad063d
 GamesMenu_NoGames_String = 0x0dad063e
 GamesMenu_OneGame_String = 0x0dad063f

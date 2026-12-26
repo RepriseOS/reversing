@@ -62,6 +62,12 @@ StringCache_ReleaseToken = { at = 0x080bb0c8, c = "int StringCache_ReleaseToken(
 # StringCache_readers is not 0, StringCache_Insert and StringCache_ReleaseToken refuse with -0x32.
 # The data moves only in StringCache_Insert (growth, StringCache_Compact) and StringCache_TrimData.
 StringCache_GetTokenView = { at = 0x08093598, c = "int StringCache_GetTokenView(void *cache, uint32_t token, void **data, uint32_t *bytes)" }
+# The body of StringCache_GetTokenView, which passes unlocked 0. With unlocked nonzero it answers
+# without StringCache_AcquireReadAccess; the view is then valid only until the next change of the
+# cache. data and bytes may be null. Returns 0, with a null view for token 0, or -0x32.
+StringCache_GetTokenViewWithPolicy = { at = 0x080cbf60, c = "int StringCache_GetTokenViewWithPolicy(void *cache, uint32_t token, int unlocked, void **data, uint32_t *bytes)" }
+# StringCache_GetTokenViewWithPolicy with unlocked 1.
+StringCache_PeekTokenView = { at = 0x080cc01c, c = "int StringCache_PeekTokenView(void *cache, uint32_t token, void **data, uint32_t *bytes)" }
 StringCache_AcquireReadAccess = { at = 0x08083330, c = "int StringCache_AcquireReadAccess(void *cache)" }
 StringCache_ReleaseReadAccess = { at = 0x08094920, c = "int StringCache_ReleaseReadAccess(void *cache)" }
 StringCache_IsValid = { at = 0x0809c8e8, c = "int StringCache_IsValid(const void *cache)" }

@@ -328,6 +328,10 @@ renderer = 0x128
 
 [offsets.MusicNowPlayingScreenController]
 screen_definition = 0xec
+# uint8. item_is_video: the current item is a video. video_on_lcd: it is shown on the LCD; whether it
+# stays set under a screen pushed on top is unverified.
+video_on_lcd = 0xe4
+item_is_video = 0xe5
 layout = 0x11c
 # MusicNowPlaying_ShowDefaultLayout in the vtables at 0x0899bd3c and 0x089a2cec (those of
 # NowPlaying_Action_slot and NowPlaying_SecondaryAction_slot); a bare return in 0x0899b3ec.
@@ -464,3 +468,15 @@ CoverFlow_Backside_Template_Default = 0x0dad05eb
 NowPlaying_StatusBarWhite_Template = 0x0dad05ee
 NowPlaying_StatusBarWhite_Template_Default = 0x0dad05ef
 NowPlaying_Screen = 0x0dad096c
+# The layouts of NowPlaying_Screen for a video on the LCD, all LayoutKind_FullScreen.
+NowPlaying_Screen_Video_Default = 0x0dad0978
+NowPlaying_Screen_Video_StatusBar = 0x0dad0979
+NowPlaying_Screen_Video_Caption = 0x0dad097a
+NowPlaying_Screen_Video_Progress = 0x0dad097b
+NowPlaying_Screen_Video_Scrub = 0x0dad097c
+NowPlaying_Screen_Video_Volume = 0x0dad097d
+NowPlaying_Screen_Video_Brightness = 0x0dad097e
+NowPlaying_Screen_Video_RentalWarning = 0x0dad097f
+# A screen of its own, not a layout of NowPlaying_Screen: a video on TV out. Its layouts start at
+# 0x0dad0981.
+NowPlaying_Screen_Video_TVOut = 0x0dad0980

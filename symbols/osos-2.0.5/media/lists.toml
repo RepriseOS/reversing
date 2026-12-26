@@ -235,6 +235,13 @@ MediaList_PostAdded = { at = 0x08045f60, c = "void MediaList_PostAdded(struct Me
 # MediaList_flags bit 1 = flag; when bit 0 differs from shuffle it sets it, posts 'cshf', builds the
 # shuffle order when on, then MediaList_NotifyChanged. Lists of kind 'dev ' and 'tune' are skipped.
 MediaList_SetShuffle = { at = 0x0805c4c8, c = "void MediaList_SetShuffle(struct MediaList *list, uint32_t shuffle, uint32_t flag)" }
+# Builds the shuffle order with first, a track entry or null, in front. Sets
+# MediaListFlags_ShuffleOrderBuilt, raises MediaList_shuffle_generation, posts 'cshf' and returns 1.
+# Returns 0 for an empty list, with MediaListFlags bit 0x8, or when the order is already built and
+# force is 0. Also 0 when 0x0803c96c returns null; the flag and the generation are then already
+# changed. It does not test MediaListFlags_Shuffled. MediaList_SetShuffle, 0x08059a78 and the steps
+# past either end of the list (0x08048e30, 0x080499e4) call it.
+MediaList_BuildShuffleOrder = { at = 0x0805cf40, c = "int MediaList_BuildShuffleOrder(struct MediaList *list, struct MediaEntry *first, int force)" }
 # MediaList_repeat_mode (0..2) with 'cprm' on MediaList_notifier.
 MediaList_SetRepeatMode = { at = 0x0805c464, c = "void MediaList_SetRepeatMode(struct MediaList *list, uint32_t mode)" }
 # The record's first entry in subtree's list that lies inside subtree; null when subtree is not a
@@ -465,6 +472,8 @@ genius_seed = 0x218
 entry_order_index = 0x224
 order_mode = 0xc8
 repeat_mode = 0x184
+# Raised by MediaList_BuildShuffleOrder before it builds an order.
+shuffle_generation = 0x188
 flags = 0x18c
 order_flags = 0x18d
 shuffle_index = 0x3b4
