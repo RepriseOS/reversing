@@ -507,6 +507,9 @@ GLVertexArray_SetPoints = { at = 0x083ca558, c = "void GLVertexArray_SetPoints(v
 GLVertexArray_UploadTextureCoordinates = { at = 0x083ca638, c = "void GLVertexArray_UploadTextureCoordinates(void *array, const int32_t *values, uint32_t count, uint32_t components)" }
 # Smooths the centre edge lines of a PixelBuffer in place. It runs after the cover is drawn.
 CoverFlowEdges_SmoothCenter = { at = 0x0826a44c, c = "void CoverFlowEdges_SmoothCenter(const void *buffer)" }
+# The same for a cover at rest beside the middle one. place is CoverFlowCover_place, -3 to -1 or 1 to
+# 3. Any other place changes nothing. It blends the top and the bottom edge at fixed screen positions.
+CoverFlowEdges_SmoothSide = { at = 0x0826a4d0, c = "void CoverFlowEdges_SmoothSide(const void *buffer, int place)" }
 GameGraphics_GetCurrentPixelBuffer = { at = 0x082c7f14, c = "void GameGraphics_GetCurrentPixelBuffer(void **out_pixels)" }
 # The surface constructor of eglCreateWindowSurface, eglCreatePbufferSurface and
 # eglCreatePixmapSurface: two 320x240 display buffers at +0x7c and +0x80.
@@ -610,6 +613,10 @@ palette = 0x20
 # Z order: 0 and 1 are one edge, 2 and 3 the opposite one, with 2 next to 0.
 GL_Quads = 7
 GL_Fixed = 0x140c
+# For glGetIntegerv: x, y, width and height.
+GL_Viewport = 0xba2
+# For glGetFixedv: the 16 values of the current projection matrix.
+GL_ProjectionMatrix = 0xba7
 GL_ArrayBuffer = 0x8892
 # Font_style bits. The scalable font sets Bold for FreeType style flag 0x2 and Italic for 0x1.
 FontStyle_Bold = 0x1
@@ -1193,7 +1200,8 @@ components = 0xc
 animated_values = 0x10
 bytes = 0x14
 
-# What CoverFlowEdges_SmoothCenter takes: the pixels and their size as two uint16.
+# What CoverFlowEdges_SmoothCenter and CoverFlowEdges_SmoothSide take: the pixels and their size as
+# two uint16.
 [offsets.PixelBuffer]
 pixels = 0x0
 width = 0x4

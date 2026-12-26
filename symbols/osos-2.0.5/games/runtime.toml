@@ -260,6 +260,8 @@ GLTile_TestDepthSpans = { at = 0x0802d5b4, c = "uint32_t GLTile_TestDepthSpans(v
 # values in it. DrawNearest takes one texel, DrawBilinear mixes four with weights of 0 to 32.
 GLTile_DrawNearest = { at = 0x0802d68c, c = "void GLTile_DrawNearest(void *tile, void *varyings, const uint8_t *coverage)" }
 GLTile_DrawBilinear = { at = 0x0802d850, c = "void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage)" }
+# The current GLContext, or null. eglGetCurrentContext and every GL entry use it.
+GLContext_GetCurrent = { at = 0x08249578, c = "void *GLContext_GetCurrent(void)" }
 # Start of a draw by glDrawArrays or glDrawElements. It runs GLTile_AssignVaryings. For modes 4 to 8
 # (triangles to quad strip) it then prepares the shader kinds 3 to 5 and runs GLTile_SelectFunctions.
 # Points and lines take other functions. It also selects the vertex functions of the mode. An unknown
@@ -371,6 +373,8 @@ GLTile_FillTriangle_TilesDone = { at = 0x08238f88, kind = "label", in = "GLTile_
 
 [offsets.GLContext]
 shader_cache = 0x918
+# The GLTile of every draw.
+tile = 0xa8c
 # The map GLTextureMap_GetOrCreate takes.
 textures = 0xab8
 
@@ -416,6 +420,8 @@ color_stride = 0xc
 # int16, base-2 logarithms of the bytes per pixel in the target and in the depth buffer.
 color_shift = 0x10
 depth_shift = 0x12
+# The GameSurface that eglMakeCurrent got as draw surface, or null.
+surface = 0x34
 # The GLTexture to read. With mipmaps the fill functions choose the level for each tile, before the
 # draw function.
 texture = 0x1c
@@ -505,7 +511,16 @@ bytes = 0xf8
 # The EGL window surface eglGetCurrentSurface returns.
 [offsets.GameSurface]
 color_mode = 0x64
+# uint8: 0 for a depth buffer of uint16, 1 for one of uint32. With any other value depth is null.
+depth_mode = 0x65
+# Linear rows of width pixels.
 pixels = 0x68
+# Width times height values in tiles of 8 x 8 pixels. The 64 values of a tile lie one after the other,
+# then come those of the tile to the right. The value of pixel x, y has the index
+# (y & ~7) * width + (x & ~7) * 8 + (y & 7) * 8 + (x & 7). A smaller value is nearer in
+# GLTile_TestDepth.
+depth = 0x70
+# uint32 each.
 width = 0x94
 height = 0x98
 

@@ -384,6 +384,7 @@ uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
 int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
 void CoverFlowCover_Draw(void *cover);
 void CoverFlowEdges_SmoothCenter(const void *buffer);
+void CoverFlowEdges_SmoothSide(const void *buffer, int place);
 void CoverFlowList_Draw(void *list);
 int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out);
 void CoverFlowModel_SelectAlbum(void *model, int row);
@@ -687,6 +688,7 @@ void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
 void GLAlbumArtView_Refresh(void *view);
 void GLAlbumArtView_UseOwnLayer(void *view);
 int GLContext_BeginDraw(void *context, uint32_t mode);
+void *GLContext_GetCurrent(void);
 int32_t GLFixed_Invert(int32_t value);
 void GLQuadMesh_Draw(void *mesh);
 void *GLShaderCache_AddRecord(void *cache, uint32_t kind, const void *state, uint32_t bytes);
@@ -3700,6 +3702,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CoverFlowController_TransitionEnded 0x081632b4
 #define ADDR_CoverFlowCover_Draw 0x08147f3c
 #define ADDR_CoverFlowEdges_SmoothCenter 0x0826a44c
+#define ADDR_CoverFlowEdges_SmoothSide 0x0826a4d0
 #define ADDR_CoverFlowList_Draw 0x080ec764
 #define ADDR_CoverFlowModel_Construct 0x082751f4
 #define ADDR_CoverFlowModel_GetIndexedProperty 0x08274fd8
@@ -4066,6 +4069,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
 #define ADDR_GLAlbumArtView_UseOwnLayer 0x08163dec
 #define ADDR_GLContext_BeginDraw 0x0824a454
+#define ADDR_GLContext_GetCurrent 0x08249578
 #define ADDR_GLFixed_Invert 0x0806b3c8
 #define ADDR_GLQuadMesh_Draw 0x08273d78
 #define ADDR_GLShaderCache_AddRecord 0x0823a1d0
@@ -7046,6 +7050,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
 #define SITE_Controller_DispatchNamedEvent_TopController_word 0x0812a348
 #define SITE_Controller_DispatchResourceEvent_NavigatorAction_call 0x08129f20
+#define SITE_CoverFlowCover_Draw_SmoothCenter_call 0x08148030
+#define SITE_CoverFlowCover_Draw_SmoothSide_call 0x08148054
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
 #define SITE_CoverFlowView_DrawList_call 0x081380fc
 #define SITE_CoverFlow_ClearColor_call 0x08138304
@@ -8467,6 +8473,7 @@ extern const uint8_t tt_driver_class[];
 #define GLAlbumArtView_own_layer_only 0xb9
 #define GLAlbumArtView_cover_loaded 0xba
 #define GLContext_shader_cache 0x918
+#define GLContext_tile 0xa8c
 #define GLContext_textures 0xab8
 #define GLQuadMesh_points 0x0
 #define GLQuadMesh_colors 0x4
@@ -8507,6 +8514,7 @@ extern const uint8_t tt_driver_class[];
 #define GLTile_color_stride 0xc
 #define GLTile_color_shift 0x10
 #define GLTile_depth_shift 0x12
+#define GLTile_surface 0x34
 #define GLTile_texture 0x1c
 #define GLTile_cover_tile_function 0x50
 #define GLTile_cover_spans_function 0x54
@@ -8692,7 +8700,9 @@ extern const uint8_t tt_driver_class[];
 #define GameSound_attached 0x4c
 #define GameSound_bytes 0x50
 #define GameSurface_color_mode 0x64
+#define GameSurface_depth_mode 0x65
 #define GameSurface_pixels 0x68
+#define GameSurface_depth 0x70
 #define GameSurface_width 0x94
 #define GameSurface_height 0x98
 #define GameUser_name 0x0
@@ -10802,7 +10812,9 @@ extern const uint8_t tt_driver_class[];
 #define GLShaderKind_Vertex 0x6
 #define GL_ArrayBuffer 0x8892
 #define GL_Fixed 0x140c
+#define GL_ProjectionMatrix 0xba7
 #define GL_Quads 0x7
+#define GL_Viewport 0xba2
 #define GameAPIModule_NameBytes 0x20
 #define GameAPIModule_Tail 0x13061973
 #define GameAPI_AsyncFileIO_Count 0x11
