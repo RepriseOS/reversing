@@ -218,6 +218,9 @@ TemplateView_HandleWheel = { at = 0x08123e8c, c = "int TemplateView_HandleWheel(
 # SelectionModel_scroll_view_method(UI_GetSelectionModel(), View_id of View_parent, -delta).
 TemplateView_ScrollParent = { at = 0x08123db4, c = "int TemplateView_ScrollParent(void *view, int delta)" }
 TextView_DrawString = { at = 0x082883f8, c = "void TextView_DrawString(void *view, const char *text, void *argument)" }
+# Draws the text on one line, or wrapped when View_flags has 0x8000000. 0x1000000 centres wrapped
+# text vertically, 0x2000000 and 0x4000000 put it at the bottom. With any of the three, every draw
+# first measures the whole wrapped text (TextView_DrawTextLayout_MeasureWrapped_call).
 TextView_DrawTextLayout = { at = 0x082872f8 }
 # View_draw_method of TextView_vtable, SelectedRowTextView_vtable and the vtable whose slot is at
 # 0x0898d924. Calls TextView_LoadText, which reloads TextView_text when the byte at +0xe8 is 0 and
@@ -313,6 +316,9 @@ Window_SwapBuffers_CopyFrame_branch = { at = 0x082830f4, kind = "branch", in = "
 Window_Present_CopyChild_call = { at = 0x082845f4, kind = "call", in = "Window_Present+0xec", to = "GraphicsContext_CopyRect" }
 TextView_DrawTextWithColor_call = { at = 0x08288514, kind = "call", in = "TextView_DrawString+0x11c", to = "TextView_DrawTextWithColor" }
 TextView_DrawTextLayout_call = { at = 0x082884a8, kind = "call", in = "TextView_DrawString+0xb0", to = "TextView_DrawTextLayout" }
+# Runs on every draw of wrapped text with View_flags 0x1000000, 0x2000000 or 0x4000000. r1 is the
+# whole text, r2 the content width.
+TextView_DrawTextLayout_MeasureWrapped_call = { at = 0x08287384, kind = "call", in = "TextView_DrawTextLayout+0x8c", to = "GraphicsContext_MeasureWrappedUtf8" }
 TextView_DrawString_entry = { at = 0x082883f8, kind = "entry" }
 # TextView_vtable + View_draw_method.
 TextView_Draw_slot = { at = 0x089af0f0, kind = "slot" }

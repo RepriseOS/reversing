@@ -632,6 +632,8 @@ void FontStream_Close(void *stream);
 int FontStream_Open(void *stream, const char *path);
 unsigned long FontStream_Read(void *stream, unsigned long offset, unsigned char *buffer, unsigned long count);
 void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t style);
+int Font_GetCharAdvance(uint32_t character, const uint32_t *font, void *unused, uint32_t upper_case);
+void Font_GetTaskState(const uint32_t *font, void **out);
 void GLAlbumArtAnimation_RenderCover(void *animation);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *GLAlbumArtView_GetImage(void *view);
@@ -2364,6 +2366,9 @@ void TextView_DrawString(void *view, const char *text, void *argument);
 void TextView_LoadText(void *view);
 void TextView_Refresh(void *view);
 void TextView_SizeToText(void *view);
+int Text_DrawLine(void *context, const char *text, int count, int width, uint32_t align, uint8_t unused, void *layout);
+int Text_FitWidth(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, int width, int *out_width, uint32_t unused);
+int Text_MeasureCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, uint32_t unused);
 void ThreadRecord_Destroy(void *record);
 void *Thread_Create(void (*entry)(void *argument), uint32_t priority_class, uint32_t stack_bytes, void *argument, const char *name);
 void *Thread_GetCurrentPthread(void);
@@ -3835,6 +3840,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FontStream_Read 0x082ca7b0
 #define ADDR_Font_Construct 0x0826c0f4
 #define ADDR_Font_CreateForEntry 0x08261cf0
+#define ADDR_Font_GetCharAdvance 0x080760dc
+#define ADDR_Font_GetTaskState 0x080933ec
 #define ADDR_FrameDoneTask_Run 0x220046ac
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
 #define ADDR_GLAlbumArtView_Draw 0x08163efc
@@ -5803,6 +5810,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_PreloadGlyphs 0x0817b3c0
 #define ADDR_TextView_Refresh 0x08288054
 #define ADDR_TextView_SizeToText 0x08287a64
+#define ADDR_Text_DrawLine 0x08259b88
+#define ADDR_Text_FitWidth 0x0809cc74
+#define ADDR_Text_MeasureCharacters 0x080703b8
 #define ADDR_ThreadRecord_Destroy 0x080a9e20
 #define ADDR_Thread_Create 0x0804b4f4
 #define ADDR_Thread_GetCurrentPthread 0x08099044
@@ -6761,9 +6771,12 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Genius_CancelAppend_call 0x0821d26c
 #define SITE_Genius_DispatchAction_entry 0x0821c0e4
 #define SITE_GlobalController_Action_slot 0x0899ffc4
+#define SITE_GlyphCache_Build_entry 0x081041a4
+#define SITE_GlyphCache_FreeStrike_entry 0x08104bfc
 #define SITE_GraniteLayerManager_Update_RequestFrame_call 0x081cebf4
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
+#define SITE_GraphicsContext_MeasureWrappedUtf8_entry 0x0825a9e0
 #define SITE_HardwareEvent_HandleChanges_SignalAutobaud_call 0x08055a54
 #define SITE_HeapBuffer_Grow_Resize_call 0x0805237c
 #define SITE_HeapBuffer_Grow_entry 0x08052334
@@ -7044,8 +7057,11 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Runtime_ReportUncaughtException_entry 0x0825de34
 #define SITE_Runtime_ReportUncaughtException_slot 0x08a18260
 #define SITE_SCSI_RequestMedium_call 0x08156610
+#define SITE_ScalableFont_Close_entry 0x08123670
 #define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
 #define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
+#define SITE_ScalableFont_Init_entry 0x0812380c
+#define SITE_ScalableFont_Open_entry 0x081235d4
 #define SITE_ScalableFont_RenderGlyph_slot 0x0898bb28
 #define SITE_ScreenController_Enter_Activate_call 0x0810321c
 #define SITE_ScreenController_Leave_Deactivate_call 0x0810314c
@@ -7130,9 +7146,13 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TVEpisodes_ShowContextMenu_slot 0x089a5c94
 #define SITE_TextView_DrawColor_call 0x082872a8
 #define SITE_TextView_DrawString_entry 0x082883f8
+#define SITE_TextView_DrawTextLayout_MeasureWrapped_call 0x08287384
 #define SITE_TextView_DrawTextLayout_call 0x082884a8
 #define SITE_TextView_DrawTextWithColor_call 0x08288514
 #define SITE_TextView_Draw_slot 0x089af0f0
+#define SITE_Text_DrawLine_entry 0x08259b88
+#define SITE_Text_FitWidth_entry 0x0809cc74
+#define SITE_Text_MeasureCharacters_entry 0x080703b8
 #define SITE_TimeZone_IsDSTActive_GetOffsetMinutes_call 0x080f50b4
 #define SITE_TrackCount_0803b2d8_word 0x0803b2d8
 #define SITE_TrackCount_0803bf9c_word 0x0803bf9c
@@ -8176,6 +8196,8 @@ extern const uint8_t tt_driver_class[];
 #define GraniteLayerManager_display 0x94
 #define GraniteLayerManager_suspended 0xa5
 #define GraphicsContext_bytes 0x44
+#define GraphicsContext_pen_x 0x0
+#define GraphicsContext_pen_y 0x4
 #define GraphicsContext_mode 0x10
 #define GraphicsContext_color 0x11
 #define GraphicsContext_background_color 0x15
