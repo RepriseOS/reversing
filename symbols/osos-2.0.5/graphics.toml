@@ -429,7 +429,7 @@ GraphicsContext_DrawUtf8InWidth = { at = 0x08259d7c, c = "int GraphicsContext_Dr
 # - alpha below 0xff: per-pixel loops with Pixel_Unpack and Pixel_Mix, only for
 #   GraphicsDrawMode_Copy. The other modes draw nothing.
 # - alpha 0xff, source format with BMapFormat_HasAlpha: Blit_BlendAlpha.
-# - alpha 0xff, same format apart from BMapFormat_ByteSwapped: a plain copy (0x080e160c) for
+# - alpha 0xff, same format apart from BMapFormat_ByteSwapped: Blit_CopyRows for
 #   GraphicsDrawMode_Copy, a colour-key loop for mode 0x20 (16-bit pixels only), 0x0806de34 for the
 #   other modes. BMapFormat_Mask8 has its own loop there, which ORs the bytes for mode 1.
 # - alpha 0xff, other formats: Blit_ConvertFormat. With bit 3 of mode set a loop from 32-bit to
@@ -441,6 +441,9 @@ Surface_CopyRect = { at = 0x080e67e0, c = "void Surface_CopyRect(void *source, v
 # with alpha 0xff is stored, the others go through Pixel_BlendOver. Surface_CopyRect is the only
 # caller.
 Blit_BlendAlpha = { at = 0x08073394, c = "void Blit_BlendAlpha(void *state)" }
+# state is a BlitState. Copies the pixels row by row as they are, for any depth. Within one Surface it
+# starts at the bottom row when the rects overlap that way. Blit_ConvertFormat also jumps to it.
+Blit_CopyRows = { at = 0x080e160c, c = "void Blit_CopyRows(void *state)" }
 # state is a BlitState, color the background_color of Surface_CopyRect packed for the source
 # format. The loop for BMapFormat_Indexed16 to 32-bit starts at 0x080a8c80. It reads a uint16 index
 # and its palette word, skips alpha 0 and stores alpha 0xff. The others go through Pixel_Unpack on
@@ -547,6 +550,9 @@ GraphicsContext_FillRect_call = { at = 0x0825ae9c, kind = "call", in = "Graphics
 GraphicsContext_ClearRect_call = { at = 0x0825adb4, kind = "call", in = "GraphicsContext_ClearRect+0x68", to = "Surface_FillRect" }
 # Every Surface_CopyRect of a source with BMapFormat_HasAlpha and alpha 0xff. r0 is the BlitState.
 Surface_CopyRect_BlendAlpha_call = { at = 0x080e6be8, kind = "call", in = "Surface_CopyRect+0x408", to = "Blit_BlendAlpha" }
+# GraphicsDrawMode_Copy with alpha 0xff, a source without BMapFormat_HasAlpha and the same format on
+# both sides apart from BMapFormat_ByteSwapped. r0 is the BlitState.
+Surface_CopyRect_CopyRows_call = { at = 0x080e6c18, kind = "call", in = "Surface_CopyRect+0x438", to = "Blit_CopyRows" }
 # r0 is the BlitState, r1 the packed colour, r2 fade_rect.
 Surface_CopyRect_ConvertFormat_call = { at = 0x080e6fb8, kind = "call", in = "Surface_CopyRect+0x7d8", to = "Blit_ConvertFormat" }
 ArtworkReflection_Blend_call = { at = 0x0826a890, kind = "call", in = "ArtworkReflection_GenerateRGB565+0xd0", to = "RGB565_BlendFixed" }

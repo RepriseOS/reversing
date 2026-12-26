@@ -26,6 +26,22 @@ UI_RegisterViewFactory = { at = 0x081d70d8, c = "void UI_RegisterViewFactory(uin
 UI_LoadLayoutEventTables = { at = 0x081d61b0, c = "void UI_LoadLayoutEventTables(void *layout)" }
 UI_GetLayoutEventTable = { at = 0x081d63e0 }
 UIEventMap_ReadStream = { at = 0x082a191c, c = "void UIEventMap_ReadStream(void *stream, void *map)" }
+# The binding of a CppString key. A missing key gets an empty binding with handled 1.
+UIEventMap_GetOrInsert = { at = 0x083d1ffc, c = "void *UIEventMap_GetOrInsert(void *map, const void *key)" }
+# result is the UIEventMapNode and a uint8, 1 when the row is new. row is a CppString key followed by
+# a UIEventBinding, and a new node gets copies of both. A key that exists keeps its binding.
+# UIEventMap_GetOrInsert is the only caller.
+UIEventMap_InsertUnique = { at = 0x083b89ec, c = "void UIEventMap_InsertUnique(void *result, void *map, const void *row)" }
+# Empties map, copies every row of source into it and returns map. Returns at once when both are the
+# same. No caller reads source before it is emptied or destroyed: Controller_AssignEventMap and nine
+# layout loaders pass Layout_events and run UI_ClearLayoutEventTables next, and 0x081d5980 passes
+# a map on its stack.
+UIEventMap_Assign = { at = 0x083b8e00, c = "void *UIEventMap_Assign(void *map, const void *source)" }
+# Copies every binding of source into map. A key in both takes the binding of source. The three calls
+# are in UI_LoadLayoutEventTables, which destroys source right after each.
+UIEventMap_Merge = { at = 0x080d929c, c = "void UIEventMap_Merge(const void *source, void *map)" }
+# Destroys the actions and the handler name and frees the action array. Returns binding.
+UIEventBinding_Destruct = { at = 0x0818d610, c = "void *UIEventBinding_Destruct(void *binding)" }
 ScreenController_CreateNamed = { at = 0x0812a0d8, c = "void *ScreenController_CreateNamed(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
 ScreenController_HandleEvent = { at = 0x0812a39c, c = "int ScreenController_HandleEvent(void *controller, void *event)" }
 ResourceScreen_Activate = { at = 0x08398954, c = "uint32_t ResourceScreen_Activate(void *controller, uint32_t entering)" }
@@ -757,6 +773,9 @@ DiskModeModel_GetProperty_slot = { at = 0x0898ef2c, kind = "slot" }
 DiskModeController_HandleTimer_slot = { at = 0x0898ee7c, kind = "slot" }
 # The +0xe0 slot of DiskModeScreenController_vtable, the vtable of the pushed DiskMode_Screen.
 DiskModeScreenController_HandleTimer_slot = { at = 0x0899e234, kind = "slot" }
+UIEventMap_ReadStream_entry = { at = 0x082a191c, kind = "entry" }
+UIEventMap_Merge_entry = { at = 0x080d929c, kind = "entry" }
+UIEventMap_Assign_entry = { at = 0x083b8e00, kind = "entry" }
 UI_LoadLayoutEvents_call = { at = 0x081d63f8, kind = "call", in = "UI_GetLayoutEventTable+0x18", to = "UI_LoadLayoutEventTables" }
 UI_TemplateEventsGet_call = { at = 0x081d6218, kind = "call", in = "UI_LoadLayoutEventTables+0x68", to = "ResourceBank_GetResource" }
 UI_LayoutEventsGet_call = { at = 0x081d62b4, kind = "call", in = "UI_LoadLayoutEventTables+0x104", to = "ResourceBank_GetResource" }
@@ -881,7 +900,7 @@ pop_after_enter = 0x41
 # uint8, 1 from the base constructor FUN_081035b4. ScreenController_Enter passes it as entering
 # and clears it.
 first_enter = 0x48
-# The event map: bindings by event name, filled by Controller_AssignEventMap.
+# A UIEventMap: bindings by event name, filled by Controller_AssignEventMap.
 events = 0x94
 # (controller): ScreenController_Enter in the stock vtables.
 enter_method = 0x78
@@ -1061,6 +1080,42 @@ events = 0x38
 screen = 0x58
 kind = 0xc
 bytes = 0x5c
+
+# A tree of UIEventMapNode, sorted by key. The map owns its nodes: blocks lists the arrays they come
+# from and free the unused ones. The unused rest of the newest array starts at next and ends at
+# blocks_end. head is a node without a row. Its parent is the root, its left the first node and its
+# right the last.
+[offsets.UIEventMap]
+blocks = 0x0
+free = 0x4
+next = 0x8
+blocks_end = 0xc
+head = 0x10
+count = 0x14
+# uint8, 0 in every map: one row per key.
+allows_duplicates = 0x18
+bytes = 0x1c
+
+[offsets.UIEventMapNode]
+parent = 0x4
+left = 0x8
+right = 0xc
+# A CppString.
+key = 0x10
+binding = 0x14
+bytes = 0x28
+
+[offsets.UIEventBinding]
+# A CppString.
+handler = 0x0
+# An array of 16-byte actions: a CppString name and an array of CppString arguments (begin, end, end
+# of the allocation).
+actions = 0x4
+actions_end = 0x8
+actions_allocation_end = 0xc
+# uint8
+handled = 0x10
+bytes = 0x14
 
 [offsets.LayoutInstance]
 id = 0x8

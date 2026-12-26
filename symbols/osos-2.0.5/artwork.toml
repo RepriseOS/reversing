@@ -95,6 +95,8 @@ ArtworkImageData_Construct = { at = 0x080f36e0, c = "void *ArtworkImageData_Cons
 ArtworkImageData_Load = { at = 0x080f33a4, c = "void ArtworkImageData_Load(void *data, void *pool)" }
 
 [sites]
+# r0 is the artwork folder for a file token that begins with ':', else null.
+ArtworkThumb_ResolveFilePath_Find_call = { at = 0x080475a8, kind = "call", in = "ArtworkThumb_ResolveFilePath+0xa4", to = "LegacyPath_Find" }
 ArtworkDatabase_Import_call = { at = 0x0804d458, kind = "call", in = "Library_LoadArtworkDatabase+0xd4", to = "ArtworkDatabase_Import" }
 ArtworkDatabase_ReadImageThumbs_call = { at = 0x08074f34, kind = "call", in = "ArtworkDatabase_ReadImageList+0x17c", to = "ArtworkDatabase_ReadImageThumbs" }
 ArtworkDatabase_FindById_PhotoAlbum_call = { at = 0x08074d44, kind = "call", in = "ArtworkDatabase_ReadAlbumList+0x298", to = "ArtworkDatabase_FindById" }
