@@ -41,6 +41,28 @@ Heap_FreeBlock = { at = 0x08192ec8, c = "void Heap_FreeBlock(void *heap, void *a
 Heap_Lock = { at = 0x081930b8, c = "void Heap_Lock(void *heap)" }
 # Lock_Release on MainHeap_lock once MainHeap_lock_ready is set.
 Heap_Unlock = { at = 0x081927d0, c = "void Heap_Unlock(void *heap)" }
+# The first block of MainHeap_free_list with at least block_bytes (header included, a multiple of
+# 8), as its data, or 0. It cuts block_bytes from the block's high end and puts the rest back with
+# Heap_InsertFreeBlock; a rest of 16 bytes or less stays with the block. Counts the block and adds
+# it to MainHeap_used_bytes. Runtime_Abort on a misaligned block or size, or when the next block's
+# header does not say in use with a free block before it. Its only caller is Heap_AllocateBlock,
+# under Heap_Lock.
+Heap_TakeFreeBlock = { at = 0x08192814, c = "void *Heap_TakeFreeBlock(void *heap, uint32_t block_bytes, uint32_t tag)" }
+# Merges block with a free block after it and before it, sets the free bits and the size in the last
+# word, and puts it into MainHeap_free_list ahead of the first block of its size or larger. Adds it
+# to MainHeap_free_bytes. Returns the merged block. Runs under Heap_Lock.
+Heap_InsertFreeBlock = { at = 0x08192d00, c = "void *Heap_InsertFreeBlock(void *heap, void *block)" }
+# Turns the region into one free block, aligned to 8 and at least 16 bytes smaller, and records the
+# block in MainHeap_regions. Does nothing after 20 regions. base and bytes 0 take the region given
+# to Heap_Construct.
+Heap_AddRegion = { at = 0x08192954, c = "void Heap_AddRegion(void *heap, void *base, uint32_t bytes)" }
+# Clears the counters and the region table and sets up the empty free list. When base and bytes are
+# both nonzero, the first allocation adds them as a region.
+Heap_Construct = { at = 0x08192f90, c = "void Heap_Construct(void *heap, void *base, uint32_t bytes)" }
+# Writes HeapBlock_tag and HeapBlock_task (the current task number). Adds the block's bytes to the
+# counters per task (heap +0xe0) and per tag (+0x224), and 1 to the block counter of its size class
+# (+0x310). Updates their totals and the peak bytes at +0x394.
+Heap_CountBlock = { at = 0x08193100, c = "void Heap_CountBlock(void *heap, void *block, uint32_t tag)" }
 Runtime_Malloc = { at = 0x08023ed4, c = "void *Runtime_Malloc(uint32_t byte_count)" }
 Runtime_Free = { at = 0x08023ef0, c = "void Runtime_Free(void *allocation)" }
 # Runtime_Free for byte_count 0, Runtime_Malloc for a null allocation.
@@ -631,6 +653,17 @@ ATA_Open_WaitNotBusy_call = { at = 0x08362e00, kind = "call", in = "ATA_Open+0xe
 # The back edge of FileVolume_DrainAndFlush's wait loop; r5 is the volume.
 FileVolume_DrainAndFlush_Retry_branch = { at = 0x0828dce4, kind = "branch", in = "FileVolume_DrainAndFlush+0xb4" }
 Heap_FreeWithTag_entry = { at = 0x080dcb50, kind = "entry" }
+# Only the function itself branches to its Runtime_Abort call.
+Heap_TakeFreeBlock_entry = { at = 0x08192814, kind = "entry" }
+Heap_TakeFreeBlock_Abort_call = { at = 0x08192950, kind = "call", in = "Heap_TakeFreeBlock+0x13c", to = "Runtime_Abort" }
+Heap_InsertFreeBlock_entry = { at = 0x08192d00, kind = "entry" }
+Heap_InsertFreeBlock_Abort_call = { at = 0x08192da8, kind = "call", in = "Heap_InsertFreeBlock+0xa8", to = "Runtime_Abort" }
+# A block that grows in place takes the free block after it. These are the first two of eight words
+# that unlink that block (r0) from the free list of heap r6. The label is the word after them; the
+# code from there loads r0 and r1 again.
+Heap_AllocateBlock_UnlinkNext_word = { at = 0x08192b4c, kind = "word", in = "Heap_AllocateBlock+0x118" }
+Heap_AllocateBlock_UnlinkNextSecond_word = { at = 0x08192b50, kind = "word", in = "Heap_AllocateBlock+0x11c" }
+Heap_AllocateBlock_NextUnlinked_label = { at = 0x08192b6c, kind = "label", in = "Heap_AllocateBlock+0x138" }
 System_Create_MountFileSystem_call = { at = 0x0804da28, kind = "call", in = "System_Create+0x80", to = "FileVolume_MountFileSystem" }
 Preferences_LoadFile_call = { at = 0x08058808, kind = "call", in = "Preferences_LoadAndMigrate+0x14", to = "Preferences_LoadFile" }
 HeapRegionBase_literal = { at = 0x0804b478, kind = "literal" }

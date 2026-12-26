@@ -39,6 +39,10 @@ A file offset in the DRAM part of the OSOS image maps to `offset - OSOS_RUNTIME_
 
 Every public allocator and free first sets up `MainHeap` on its first use, outside the lock. `Heap_Lock` creates the lock on its first call from a task that has a context (`Process_GetCurrentContext`) and then sets `MainHeap_lock_ready`. Calls before that run unlocked.
 
+A heap is one or more regions filled with blocks (`HeapBlock`). `MainHeap_free_list` heads the free blocks in ascending size. `Heap_AllocateBlock` adds 8 bytes to a request and rounds it up to a multiple of 8, at least 16. `Heap_TakeFreeBlock` walks the list from the head to the first block that is large enough and cuts the request from its high end. `Heap_InsertFreeBlock` merges a freed block or a cut-off rest with its free neighbours and walks the list again to its place. A block goes ahead of blocks of the same size. When an allocation grows in place, `Heap_AllocateBlock` takes the free block that follows it.
+
+After `Heap_Construct` sets up the empty list, only these three functions change it. All of this runs between `Heap_Lock` and `Heap_Unlock`. The game heap (`GameRuntime_game_heap`) and a few other heaps use the same functions.
+
 Any task may allocate and free. The USB device task (`USBDeviceTask_Run`) allocates. The music loading task (`MusicLoadingTask_Run`) allocates in `Library_LoadDatabases`. The media player task (`AudioWorkerTask_Run`) frees. Allocation and freeing belong in tasks. An interrupt handler cannot wait for the lock, and the task it interrupted may hold it.
 
 ## Interrupts and interworking
