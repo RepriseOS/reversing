@@ -93,9 +93,45 @@ Audio_SetOutputLevel = { at = 0x081a66c0, c = "void Audio_SetOutputLevel(uint32_
 AudioMixer_SetSoundCheckGain = { at = 0x22007c78, c = "void AudioMixer_SetSoundCheckGain(void *mixer, int16_t gain_db)" }
 # Accepts 8000..48000 Hz, 8 or 16 bits and 1 or 2 channels and answers 1, or 0 for any other
 # format. Stores rate, bits and channels at +0, +4 and +8, the rate ratio to the voice's output rate
-# (+0xc) as a float at +0x40 (1.0 when equal) and a 16.16 step at +0x48, then calls FUN_08117848.
+# (+0xc) as a float at +0x40 (1.0 when equal) and a 16.16 step at +0x48, then calls
+# AudioVoice_SelectFormatMixMethod.
 # Each field is stored as its check passes, so a rejected format can leave the rate or bits changed.
 AudioMixer_SetVoiceFormat = { at = 0x08118720, c = "int AudioMixer_SetVoiceFormat(void *voice, uint32_t sample_rate, uint32_t bits_per_sample, uint32_t channels)" }
+# The voice mix functions, called through AudioVoice_mix_method. Each mixes up to *frames output
+# frames of the voice into mix_in with saturation and writes S16 stereo to out. AudioVoice_Render
+# passes the same buffer as out and mix_in. 8-bit samples are signed. When both gains are equal and
+# at least 0x7fff, the samples are added unscaled. These four read one source frame per output
+# frame. They change neither the voice nor *frames.
+AudioVoice_MixMono16 = { at = 0x0811855c, c = "void AudioVoice_MixMono16(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+AudioVoice_MixStereo16 = { at = 0x08117928, c = "void AudioVoice_MixStereo16(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+AudioVoice_MixStereo8 = { at = 0x08117e0c, c = "void AudioVoice_MixStereo8(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+AudioVoice_MixMono8 = { at = 0x08116f84, c = "void AudioVoice_MixMono8(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+# These four step through the source by AudioVoice_step from AudioVoice_fraction and interpolate
+# linearly between a source frame and the next one. The interpolation weight has 15 bits. They add
+# the whole frames passed to AudioVoice_source_frame. They write the frames done to *frames and the
+# new fraction to AudioVoice_fraction. When source_frame + 1 reaches source_frame_count and
+# plays_left is not 1, they set AudioVoice_source_ended and stop after that output frame.
+# AudioVoice_fraction then keeps the value from before the last step.
+AudioVoice_MixStereo16Resampled = { at = 0x08117ac4, c = "void AudioVoice_MixStereo16Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+AudioVoice_MixMono16Resampled = { at = 0x08116cb8, c = "void AudioVoice_MixMono16Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+AudioVoice_MixStereo8Resampled = { at = 0x0811692c, c = "void AudioVoice_MixStereo8Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+AudioVoice_MixMono8Resampled = { at = 0x08117260, c = "void AudioVoice_MixMono8Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames)" }
+# Stores the AudioVoice_MixMethods entry for the voice's bits, channels and format_step in
+# format_mix_method and sets format_pending. A format_step of 0x10000 selects a function without
+# resampling.
+AudioVoice_SelectFormatMixMethod = { at = 0x08117848, c = "void AudioVoice_SelectFormatMixMethod(void *voice)" }
+# speed is per mille, clamped to GameSound_SpeedMin..GameSound_SpeedMax. Sets step from sample_rate,
+# speed and output_rate and stores the matching AudioVoice_MixMethods entry in mix_method. Writes
+# the clamped speed back to GameSound_speed. Returns at once when the voice has that speed and force
+# is 0.
+AudioVoice_SetSpeed = { at = 0x081175bc, c = "void AudioVoice_SetSpeed(void *voice, uint32_t speed, int force)" }
+# Mixes frames of the voice's GameSound into the S16 stereo buffer pcm. It takes over a pending
+# format, applies the sound's volume, pan and speed and calls AudioVoice_mix_method. It calls it
+# again for each further play that starts in the buffer. On the last play it limits the frames to
+# end 10 source frames before the end of the data. For a resampled sound with fewer than 10 source
+# frames left there, the limit wraps and *frames becomes far larger than pcm. A step up to 5000 or
+# above 800000 ends the sound without a call.
+AudioVoice_Render = { at = 0x08117fb0, c = "void AudioVoice_Render(void *voice, int16_t *pcm, int32_t frames)" }
 # Returns the hardware output device (the dock route when Audio_GetOutputRoute is nonzero).
 AudioOutputDevice_Get = { at = 0x0818d000, c = "void *AudioOutputDevice_Get(void)" }
 # The headphone device's set_sound_check_method: stores the dB and passes the low byte to the codec
@@ -246,8 +282,19 @@ EQ_Presets = { at = 0x089d4b58, c = "const uint8_t EQ_Presets[]" }
 EQ_PresetIds = { at = 0x083e4110, c = "const uint32_t EQ_PresetIds[]" }
 # EQ_PresetCount Resource_String ids in EQ menu order, the EQPreset_name column of EQ_Presets.
 EQ_PresetNameIds = { at = 0x083e40b4, c = "const uint32_t EQ_PresetNameIds[]" }
+# The eight mix functions as ARM C++ member pointers: 8-byte entries {function, 0}. In order Mono16,
+# Stereo16, Stereo8, Mono8, then Stereo16Resampled, Mono16Resampled, Stereo8Resampled and
+# Mono8Resampled. AudioVoice_SelectFormatMixMethod, AudioVoice_SetSpeed and the voice constructor
+# (0x081187c8) read it.
+AudioVoice_MixMethods = { at = 0x083e41a4, c = "const uint32_t AudioVoice_MixMethods[]" }
 
 [sites]
+# The function words of the resampling entries of AudioVoice_MixMethods. A voice keeps the copy it
+# read until its next format or speed change.
+AudioVoice_MixStereo16Resampled_slot = { at = 0x083e41c4, kind = "slot" }
+AudioVoice_MixMono16Resampled_slot = { at = 0x083e41cc, kind = "slot" }
+AudioVoice_MixStereo8Resampled_slot = { at = 0x083e41d4, kind = "slot" }
+AudioVoice_MixMono8Resampled_slot = { at = 0x083e41dc, kind = "slot" }
 AudioOutputQueue_SilenceFill_call = { at = 0x22006e80, kind = "call", in = "AudioOutputQueue_Read+0x2fc", to = "Memory_ZeroAligned" }
 # Last call before the processed PCM goes to AudioOutputQueue_Write: r6 is the buffer, r4 the frame
 # count, r9 the AudioEffectsContext; the buffer and count were just stored to sp+0x40 and sp+0x44.
@@ -385,6 +432,43 @@ duck_count = 0x74
 duck_restore_level = 0x78
 ramping = 0x7c
 ramp_requested = 0x7d
+
+# One of the AudioMixer_VoiceCount voices. It plays a GameSound.
+[offsets.AudioVoice]
+sample_rate = 0x0
+bits_per_sample = 0x4
+channels = 0x8
+output_rate = 0xc
+# uint8. AudioVoice_Render copies format_step and format_mix_method to step and mix_method when it is
+# 1, then clears it. It then sets speed to 1000 and applies the sound's own speed.
+format_pending = 0x18
+# The samples the next render starts from.
+samples = 0x1c
+# uint32, source frames per output frame as 16.16.
+step = 0x44
+format_step = 0x48
+# uint32, the low 16 bits of the 16.16 source position. The mix functions count the whole part from
+# their samples argument.
+fraction = 0x4c
+speed = 0x54
+# uint32, from GameSound_play_count. 1 is the last play and 0 repeats without end.
+plays_left = 0x64
+# uint32 Q15, volume and pan combined.
+left_gain = 0x70
+right_gain = 0x74
+# uint32, the source frames of the sound.
+source_frame_count = 0x84
+# uint32, the source frames passed in this play. Only the resampling mix functions advance it.
+# AudioVoice_Render clears it when a further play starts within a buffer, and not when a play ends
+# exactly at the end of one.
+source_frame = 0x88
+# uint8, set by the resampling mix functions at the end of a play that is not the last.
+source_ended = 0x8c
+# The GameSound, or null.
+sound = 0x90
+# ARM C++ member pointers of 8 bytes, copied from AudioVoice_MixMethods.
+mix_method = 0x94
+format_mix_method = 0x9c
 
 # AudioService_SetProperty adds effects to the audio service pointer.
 [offsets.AudioService]

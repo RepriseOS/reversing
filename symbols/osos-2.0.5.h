@@ -229,6 +229,17 @@ int AudioOutputQueue_Write_thunk(void *queue, uint32_t unused, const int16_t *pc
 void AudioService_OutputDecodedBlock(void *service);
 int AudioService_SetProperty(void *service, struct AudioEffectsContext *context, uint32_t property, const void *value);
 void AudioService_SetSpeed(uint8_t mode, int16_t value);
+void AudioVoice_MixMono16(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixMono16Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixMono8(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixMono8Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixStereo16(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixStereo16Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixStereo8(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_MixStereo8Resampled(void *voice, int16_t *out, const int16_t *mix_in, const void *samples, uint32_t *frames);
+void AudioVoice_Render(void *voice, int16_t *pcm, int32_t frames);
+void AudioVoice_SelectFormatMixMethod(void *voice);
+void AudioVoice_SetSpeed(void *voice, uint32_t speed, int force);
 void *AudioWorker_Get(void);
 void Audio_AcquirePCMReadDescriptor(void *manager, uint32_t queue, uint32_t *descriptor);
 int Audio_AcquirePCMWriteBuffer(void *manager, uint32_t queue, int16_t **out_pcm, int preserve_pointer);
@@ -2907,6 +2918,7 @@ extern void *const ArtistsController_vtable[];
 extern void *const ArtistsScreenController_vtable[];
 extern void *const AudibleParser_vtable[];
 extern uint8_t AudioOutputQueue[];
+extern const uint32_t AudioVoice_MixMethods[];
 extern uint32_t Audio_CurrentStreamId;
 extern uint32_t Audio_DecodeCondition[3];
 extern uint32_t Audio_DecodeLock[2];
@@ -3451,6 +3463,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioService_OutputDecodedBlock 0x220050b4
 #define ADDR_AudioService_SetProperty 0x220050ac
 #define ADDR_AudioService_SetSpeed 0x081a6a94
+#define ADDR_AudioVoice_MixMono16 0x0811855c
+#define ADDR_AudioVoice_MixMono16Resampled 0x08116cb8
+#define ADDR_AudioVoice_MixMono8 0x08116f84
+#define ADDR_AudioVoice_MixMono8Resampled 0x08117260
+#define ADDR_AudioVoice_MixStereo16 0x08117928
+#define ADDR_AudioVoice_MixStereo16Resampled 0x08117ac4
+#define ADDR_AudioVoice_MixStereo8 0x08117e0c
+#define ADDR_AudioVoice_MixStereo8Resampled 0x0811692c
+#define ADDR_AudioVoice_Render 0x08117fb0
+#define ADDR_AudioVoice_SelectFormatMixMethod 0x08117848
+#define ADDR_AudioVoice_SetSpeed 0x081175bc
 #define ADDR_AudioWorkerTask_Run 0x081d5004
 #define ADDR_AudioWorker_Get 0x081d4c44
 #define ADDR_AudioWorker_StartTask 0x081d4ca4
@@ -6489,6 +6512,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtistsScreenController_vtable 0x089a40e4
 #define ADDR_AudibleParser_vtable 0x0898c8c0
 #define ADDR_AudioOutputQueue 0x22010398
+#define ADDR_AudioVoice_MixMethods 0x083e41a4
 #define ADDR_Audio_CurrentStreamId 0x08a12380
 #define ADDR_Audio_DecodeCondition 0x220106d0
 #define ADDR_Audio_DecodeLock 0x22008d78
@@ -6864,6 +6888,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AudioMixer_SetOutputRoute_literal 0x0802d244
 #define SITE_AudioOutputQueue_Get_call 0x0818cd7c
 #define SITE_AudioOutputQueue_SilenceFill_call 0x22006e80
+#define SITE_AudioVoice_MixMono16Resampled_slot 0x083e41cc
+#define SITE_AudioVoice_MixMono8Resampled_slot 0x083e41dc
+#define SITE_AudioVoice_MixStereo16Resampled_slot 0x083e41c4
+#define SITE_AudioVoice_MixStereo8Resampled_slot 0x083e41d4
 #define SITE_Audiobooks_Action_slot 0x089a5ae8
 #define SITE_Audiobooks_CancelAppend_call 0x0822ac80
 #define SITE_BacklightDriver_Enable_slot 0x08997d74
@@ -7740,6 +7768,25 @@ extern const uint8_t tt_driver_class[];
 #define AudioOutputQueue_start_callback 0x148
 #define AudioOutputQueue_start_callback_argument 0x14c
 #define AudioService_effects 0x8
+#define AudioVoice_sample_rate 0x0
+#define AudioVoice_bits_per_sample 0x4
+#define AudioVoice_channels 0x8
+#define AudioVoice_output_rate 0xc
+#define AudioVoice_format_pending 0x18
+#define AudioVoice_samples 0x1c
+#define AudioVoice_step 0x44
+#define AudioVoice_format_step 0x48
+#define AudioVoice_fraction 0x4c
+#define AudioVoice_speed 0x54
+#define AudioVoice_plays_left 0x64
+#define AudioVoice_left_gain 0x70
+#define AudioVoice_right_gain 0x74
+#define AudioVoice_source_frame_count 0x84
+#define AudioVoice_source_frame 0x88
+#define AudioVoice_source_ended 0x8c
+#define AudioVoice_sound 0x90
+#define AudioVoice_mix_method 0x94
+#define AudioVoice_format_mix_method 0x9c
 #define AudiobooksScreenController_screen_definition 0xd8
 #define AudiobooksScreenController_layout 0x108
 #define BMap_format 0x0
