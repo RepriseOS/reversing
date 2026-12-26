@@ -742,6 +742,7 @@ GLAlbumArtView_Refresh = 0x08163ea8;
 GLAlbumArtView_UpdateActiveState = 0x081641b8;
 GLAlbumArtView_UseOwnLayer = 0x08163dec;
 GLContext_BeginDraw = 0x0824a454;
+GLFixed_Invert = 0x0806b3c8;
 GLQuadMesh_Draw = 0x08273d78;
 GLShaderCache_AddRecord = 0x0823a1d0;
 GLShaderCache_Allocate = 0x0823a27c;
