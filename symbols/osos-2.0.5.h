@@ -2465,6 +2465,9 @@ uint32_t Thread_PriorityForClass(uint32_t priority_class);
 int Thread_RegisterName(uint32_t task, const char *name);
 void Thread_SetContext(void *context);
 void TimeManager_Arm(void *timer);
+void TimeManager_Disarm(void *timer);
+void TimeManager_FinishExpiry(void *timer);
+void TimeManager_Unlink(void *timer);
 void TimeZone_BuildSortedList(void);
 uint32_t TimeZone_FindSortedRow(uint32_t zone_id);
 void TimeZone_FreeSortedList(void);
@@ -3214,6 +3217,12 @@ extern void *const TextMenuRow_vtable[];
 extern void *const TextView_vtable[];
 extern uint32_t Thread_names[0x50][2];
 extern void *const ThreeBandEQ_vtable[];
+extern uint8_t TimeManager_condition[];
+extern uint8_t TimeManager_lock[];
+extern void *TimeManager_queue;
+extern void *TimeManager_semaphore;
+extern void *TimeManager_timers;
+extern uint32_t TimeManager_wake_us;
 extern const uint8_t TimeZoneOffsets[];
 extern uint8_t TimeZone_sorted[];
 extern uint8_t *TimeZone_sorted_records;
@@ -6025,8 +6034,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Thread_RegisterName 0x08058460
 #define ADDR_Thread_SetContext 0x0804ba24
 #define ADDR_TimeManager_Arm 0x0806f3ec
+#define ADDR_TimeManager_Disarm 0x0806bb18
+#define ADDR_TimeManager_FinishExpiry 0x08083420
 #define ADDR_TimeManager_Init 0x080b3100
 #define ADDR_TimeManager_Run 0x08084884
+#define ADDR_TimeManager_Unlink 0x080937fc
 #define ADDR_TimeZone_BuildSortedList 0x080f4f10
 #define ADDR_TimeZone_FindSortedRow 0x080f4d44
 #define ADDR_TimeZone_FreeSortedList 0x080f5048
@@ -6818,6 +6830,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_vtable 0x089af07c
 #define ADDR_Thread_names 0x08a18ec8
 #define ADDR_ThreeBandEQ_vtable 0x089ae0c4
+#define ADDR_TimeManager_condition 0x08a18d64
+#define ADDR_TimeManager_lock 0x089d2954
+#define ADDR_TimeManager_queue 0x089d2940
+#define ADDR_TimeManager_semaphore 0x089d294c
+#define ADDR_TimeManager_timers 0x089d293c
+#define ADDR_TimeManager_wake_us 0x089d2950
 #define ADDR_TimeZoneOffsets 0x083eb8ec
 #define ADDR_TimeZone_sorted 0x08a812c8
 #define ADDR_TimeZone_sorted_records 0x089d3aa4

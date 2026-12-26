@@ -47,8 +47,7 @@ EventTimer_Init = { at = 0x0812197c, c = "void EventTimer_Init(void *timer, uint
 # EventMessage_Timer message for timer to EventTimer_event_queue without waiting.
 Timer_PostExpiry = { at = 0x08121504, c = "void Timer_PostExpiry(void *timer)" }
 # The "TimerEventManager" task: receives expired timers on EventManager_timer_port and runs
-# Timer_PostExpiry. It then sets EventTimer_manager_state to EventTimer_Stopped under the lock at
-# 0x089d2954 and wakes the waiters on 0x08a18d64.
+# Timer_PostExpiry, then TimeManager_FinishExpiry.
 TimerEventManager_Run = { at = 0x0812170c }
 # MessageQueue_ReceiveWait on queue, then copies the event's EventMessage to out and frees the
 # event. For EventMessage_Timer it writes EventTimer_Stopped to the timer without a lock.

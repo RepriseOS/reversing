@@ -371,20 +371,33 @@ MessageQueue_ReleaseNode = { at = 0x080e2b38, c = "int MessageQueue_ReleaseNode(
 # Calls match(node, argument) on each used node of queue under its lock until one returns nonzero;
 # returns 1 then.
 MessageQueue_FindPending = { at = 0x0809bde8, c = "int MessageQueue_FindPending(void *queue, int (*match)(void *node, void *argument), void *argument)" }
-# Creates a 0x20-entry message queue at 0x089d2940, which TimeManager_Run sends from. It also
-# creates the list lock at 0x089d2954 with the condition 0x08a18d64 and the semaphore at
-# 0x089d294c. Then it starts the "TimeManager" task (priority 0x20, queue 5).
+# Creates the 0x20-entry TimeManager_queue, TimeManager_lock, TimeManager_condition and
+# TimeManager_semaphore. Then it starts the "TimeManager" task (priority argument 0x20, which is
+# RTXC priority 0x31; queue 5).
 TimeManager_Init = { at = 0x080b3100 }
-# Takes the timers whose EventTimer_deadline_us has passed off the list at 0x089d293c. It calls
+# Takes the timers whose EventTimer_deadline_us has passed off TimeManager_timers: a timer has
+# passed when deadline - now is 0 or negative as a signed 32-bit number. It calls
 # EventTimer_callback when set; otherwise it sends the timer to EventTimer_port. It then waits on
-# the semaphore at 0x089d294c through Semaphore_WaitTimeout for the milliseconds to the next
-# deadline, or 0x20c49b with none. Callbacks and sends run while it holds the list lock.
+# TimeManager_semaphore through Semaphore_WaitTimeout for the milliseconds to the next deadline, or
+# 0x20c49b with none. Callbacks and sends run while it holds TimeManager_lock.
 TimeManager_Run = { at = 0x08084884 }
-# Returns at once when EventTimer_armed is set. Otherwise, under the lock at 0x089d2954, it takes
-# the timer off the list. With a nonzero EventTimer_period_ms it sets EventTimer_deadline_us, sets
-# EventTimer_manager_state to EventTimer_Running, puts the timer on the list by deadline and sets
-# EventTimer_armed. It then signals TimeManager_Run.
+# Returns at once when EventTimer_armed is set. Otherwise, under TimeManager_lock, it runs
+# TimeManager_Unlink. With a nonzero EventTimer_period_ms it sets EventTimer_deadline_us, sets
+# EventTimer_manager_state to EventTimer_Running, puts the timer on TimeManager_timers by deadline
+# and sets EventTimer_armed. It then posts TimeManager_semaphore.
 TimeManager_Arm = { at = 0x0806f3ec, c = "void TimeManager_Arm(void *timer)" }
+# TimeManager_Unlink under TimeManager_lock.
+TimeManager_Disarm = { at = 0x0806bb18, c = "void TimeManager_Disarm(void *timer)" }
+# The caller holds TimeManager_lock. A running timer leaves TimeManager_timers and its
+# EventTimer_armed is cleared. When it was the first and the new first deadline is later than
+# TimeManager_wake_us, it posts TimeManager_semaphore. For an expired timer it cancels the message
+# still in the EventTimer_port queue. When that was already received, it waits on
+# TimeManager_condition until TimeManager_FinishExpiry. It ends by setting EventTimer_manager_state
+# to EventTimer_Stopped, except for a running timer that is not armed.
+TimeManager_Unlink = { at = 0x080937fc, c = "void TimeManager_Unlink(void *timer)" }
+# Under TimeManager_lock: sets EventTimer_manager_state to EventTimer_Stopped and wakes the waiters
+# on TimeManager_condition. The receiver of an expired timer calls it.
+TimeManager_FinishExpiry = { at = 0x08083420, c = "void TimeManager_FinishExpiry(void *timer)" }
 # Runs Kernel_TerminateTask on ThreadRecord_kernel_thread and frees ThreadRecord_stack_base and the
 # record. Its only caller is the reaper task (0x080b0d50), for processes whose main has returned.
 ThreadRecord_Destroy = { at = 0x080a9e20, c = "void ThreadRecord_Destroy(void *record)" }
@@ -411,14 +424,14 @@ RTC_ReadDateTime = { at = 0x08083ba4, c = "int RTC_ReadDateTime(struct DateTime 
 RTC_GetZoneOffsets = { at = 0x080a072c, c = "int RTC_GetZoneOffsets(int16_t *zone_minutes, uint8_t *dst_minutes)" }
 # DateTimeSettings_ToggleDaylightSaving, PreferencesService_SetTimeZone and 0x0817cf2c call it. It
 # passes zone and dst (0 or 60) to RTC_WriteFields with mask 0x180, which stores zone / 15 at
-# 0x08a6e938 +6 and dst / 60 at +7 through 0x0806205c. It calls the hook at 0x089d293c +0xc when
+# 0x08a6e938 +6 and dst / 60 at +7 through 0x0806205c. It calls the hook at 0x089d2948 when
 # set. Then it rewrites the RTC time shifted by the change in zone plus DST minutes
 # (RTC_SetDateTime), so the local clock moves with it. It does not write the preferences file.
 # Returns 1.
 RTC_SetZoneOffsets = { at = 0x080d15bc, c = "int RTC_SetZoneOffsets(int zone_minutes, int dst_minutes)" }
 # Copies second, minute, hour, day, month and year into a zeroed 0x14-byte record at +2, +3, +4,
 # +5, +6 and +8. It writes them with RTC_WriteFields(record, 0x7f), then calls the hook at
-# 0x089d293c +8 when set. Returns 0. RTC_SetZoneOffsets, DateTimeScreen_Activate and
+# 0x089d2944 when set. Returns 0. RTC_SetZoneOffsets, DateTimeScreen_Activate and
 # DateTimeSettings_CommitDate call it with 0x3f in r1, which it does not read.
 RTC_SetDateTime = { at = 0x0808d7bc, c = "int RTC_SetDateTime(const struct DateTime *date)" }
 # Reads the current 12-byte clock record (0x08059408). Mask bits 0x70 replace the date from record
@@ -975,6 +988,22 @@ TimeZone_sorted = { at = 0x08a812c8, c = "uint8_t TimeZone_sorted[]" }
 # The heap copy of TimeZones the pointers in TimeZone_sorted point into, NULL while no list is
 # built.
 TimeZone_sorted_records = { at = 0x089d3aa4, c = "uint8_t *TimeZone_sorted_records" }
+# The first armed EventTimer, NULL with none. Linked through EventTimer_next, earliest
+# EventTimer_deadline_us first; the order is by signed difference.
+TimeManager_timers = { at = 0x089d293c, c = "void *TimeManager_timers" }
+# The 0x20-entry message queue TimeManager_Run sends expired timers from.
+TimeManager_queue = { at = 0x089d2940, c = "void *TimeManager_queue" }
+# Posted by TimeManager_Arm and TimeManager_Unlink to wake TimeManager_Run.
+TimeManager_semaphore = { at = 0x089d294c, c = "void *TimeManager_semaphore" }
+# Clock_GetMicroseconds at which TimeManager_Run plans to wake, written before it waits. After the
+# wait it holds the current time.
+TimeManager_wake_us = { at = 0x089d2950, c = "uint32_t TimeManager_wake_us" }
+# A Lock over TimeManager_timers and TimeManager_wake_us. TimeManager_Run writes the time after its
+# wait without it.
+TimeManager_lock = { at = 0x089d2954, c = "uint8_t TimeManager_lock[]" }
+# Signalled by TimeManager_FinishExpiry. The wait (0x080e2bbc) releases TimeManager_lock once, so a
+# task that holds the lock twice blocks TimeManager_FinishExpiry and never wakes.
+TimeManager_condition = { at = 0x08a18d64, c = "uint8_t TimeManager_condition[]" }
 IRQ_Nesting = { at = 0x22008af4, c = "uint8_t IRQ_Nesting" }
 
 [offsets.IRQFrame]

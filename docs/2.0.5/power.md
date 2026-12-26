@@ -13,6 +13,25 @@ After an idle-sleep wake, `PowerController_HandleIdleSleep` posts `PowerEvent_Sl
 
 Light sleep was seen only on battery or USB power. On the power adapter the iPod stays awake, so sleep hooks (site `Sleep_Idle_call` or `Sleep_Request_call`) never run there. TODO: confirm on hardware.
 
+### Timers across sleep
+
+An armed `EventTimer` keeps its deadline as an absolute `Clock_GetMicroseconds` value. No code shifts or restarts the timers after a wake.
+
+After requested sleep the count restarts at 0 and the old deadlines stay. `TimeManager_Run` compares with a signed difference. A deadline of 2^31 µs (about 35.8 minutes) or more counts as passed, and the timer expires on the task's first pass (seen with shifted deadlines in the emulator). A timer with a smaller deadline runs late by the count at the sleep.
+
+`PowerController_HandleRequestedSleep` runs on the UI task (seen), at priority 0x34. `Power_EnterLightSleep` raises the task to priority 2 and masks interrupts before the sleep. After the wake it unmasks them, restores the priority and then waits for the PMU. TimeManager has priority 0x31, so from the restored priority on it can run before `Power_EnterLightSleep` returns. In the emulator its first pass came after the return.
+
+Kernel ticks stand still during both sleeps. The wait of `TimeManager_Run` continues after the wake with the ticks it had left.
+
+Code that moves the deadlines has to take these facts into account:
+
+- A timer armed after the restart already has a deadline in the new count.
+- `TimeManager_wake_us` is in the same count as the deadlines. `TimeManager_Unlink` compares the two.
+- `TimeManager_Run` works out its wait again only after `TimeManager_semaphore` is posted or its wait ends.
+- `TimeManager_lock` is recursive, so its owner can arm timers. If the owner stops or arms an expired timer that TimerEventManager is still handling, both tasks hang (from the code).
+
+Idle sleep (mode 0) does not call `Platform_InitMicrosecondCounter`. It gates most clocks off through `ClockRegister_PowerGate0` and `ClockRegister_PowerGate1`. TODO: check on hardware whether the count stands still during idle sleep.
+
 ## CPU speed
 
 `CpuSpeed_level` runs from 0 (fastest) to 3. `CpuSpeed_Apply` picks it from the request bits, the boost and the governor's level. `CpuSpeed_dividers` holds the clock dividers of each level. The core voltage is 1200 mV at level 0 and 1100 mV at the others.
@@ -41,7 +60,7 @@ UI timers are in [ui.md](ui.md).
 
 ## Clock and reset
 
-`Clock_GetMicroseconds` returns the 32-bit timer register `ClockRegister_Microseconds`, which wraps after 2^32 µs (about 71.6 minutes). `Platform_InitMicrosecondCounter` configures, clears and starts the timer. The OSOS entry code calls it early, so the count starts at OSOS start, not SoC reset. A second caller runs it from a registered handler, which was not seen running on wake from idle sleep. No other tick counter since boot is known.
+`Clock_GetMicroseconds` returns the 32-bit timer register `ClockRegister_Microseconds`, which wraps after 2^32 µs (about 71.6 minutes). `Platform_InitMicrosecondCounter` configures, clears and starts the timer. The OSOS entry code calls it early, so the count starts at OSOS start, not SoC reset. `Hibernate_Resume` calls it again, so the count restarts at 0 after requested sleep (mode 1). No other tick counter since boot is known.
 
 `SetWarmBootModeTag` copies an 8-byte tag to `WarmBootTag_address` in IRAM. The modes are `WarmBootMode_None` through `WarmBootMode_RetailOS`, with tags "--------", "diskmode", "diskscan", "softupdt" and "retailOS". `ResetSocAndWait` stops the watchdog, requests a software SoC reset and spins until it happens. `System_CheckVolumeOrRestart`, the first call in `App_ExitDiskMode`, sets `WarmBootMode_RetailOS` and resets when its volume check fails. IRAM retention depends on the reset path: the reserved tail below `IRAM0_END` keeps the crash record across a controlled software restart. BootROM owns the context word at the top of IRAM.
 
