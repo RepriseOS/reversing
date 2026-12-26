@@ -14,6 +14,14 @@ Submission is two calls. `AudioOutputQueue_Get` returns `AudioOutputQueue`, allo
 
 `Audio_FillOutputBuffer` runs from IRAM whenever the output needs a buffer. While audio is active it reads from `AudioOutputQueue` through `AudioOutputQueue_Read`. An empty queue fills the whole buffer with silence (site `AudioOutputQueue_SilenceFill_call`) and increments `AudioOutputQueue_underruns` and `AudioOutputQueue_underruns_since_reset`. A queue holding less than a buffer is copied without silence and not counted. Both counters were seen constant during steady playback.
 
+## Playback commands
+
+The player hands playback to the task of `AudioWorkerTask_Run` through the `AudioWorker_Queue...` functions. The worker takes every queued command at once. It applies them in a fixed order: stop, pause, resume, play or load, seek. A pause taken together with a play runs before it, and the song plays. `AudioWorker_WaitUntilIdle` between the two keeps their order once the loader has its read-ahead memory. Until then `MeCCATrackLoader_PlayIndex` only stores the track, and the worker is idle before the stream starts. The block cache event that brings the memory starts it (0x0822c658). A stored play turns the output on at that point, and a stored load leaves it as it is.
+
+`AudioWorker_QueuePlay` turns the music output on once the stream has started. `AudioWorker_QueueLoad` loads the same track and leaves the output as it is. The output is off after `MediaPlayer_Stop` or a pause, so a load is silent. `MediaTrack_StartPaused` queues a load, then a seek to the start position with `AudioWorker_QueueSeek`. `AudioWorker_QueueResume` turns the output on. `MediaPlayer_Resume` queues it while `MediaPlayer_play_state` is 2.
+
+`AudioWorker_WaitUntilIdle` can run with `MediaPlayer_mutex` held. `MediaPlayer_AdvanceTrack` does so at the end of a list, through `MediaPlayer_Stop`. The worker, the track loader and the decoder and read tasks have no path to a function that takes this mutex. This is read from code. The wait has no timeout. The calling task stands still until the worker has applied its commands.
+
 ## EQ
 
 `Audio_SetEQPreset` forwards to `EQ_SetDspPreset`, which stores the preset, reloads coefficients with `EQ_LoadPresetCoefficients` and resets every biquad history. Presets 1 to 22 have coefficient banks for 44.1 and 48 kHz. Preset 0, or any other rate, bypasses the EQ. During playback only `EQ_LoadPresetCoefficients` writes `ThreeBandEQ_enabled` (`Audio_InitEffectsChain` clears it once): set for a nonzero preset at a supported rate, clear otherwise. Every nonzero preset has at least one active stage. Unused stages are -1 in the stage map, which sets `EQStage_bypass`. Flat is preset 8, not a bypass: one unity-magnitude all-pass stage (b0 = 1, b1 and b2 equal to a1 and a2) and two bypassed ones, so the EQ keeps its latency and phase on Flat.

@@ -19,7 +19,30 @@ AudioWorker_Get = { at = 0x081d4c44, c = "void *AudioWorker_Get(void)" }
 # Spawns "TPodMediaPlayer Task" (AudioWorkerTask_Run, priority 0x20, 0x8000 stack bytes, queue of
 # 0x32 entries) once.
 AudioWorker_StartTask = { at = 0x081d4ca4 }
+# Drains the whole queue, then applies the commands in a fixed order: stop, pause, resume, play or
+# load, seek. A pause taken together with a play runs before that play. A stop drops the play, load,
+# seek, pause and resume queued before it. A play or load drops an earlier seek.
 AudioWorkerTask_Run = { at = 0x081d5004 }
+# Polls every 100 ms (Scheduler_YieldOrDelay) until the queue is empty and AudioWorker_idle is set,
+# without a timeout. MediaPlayer_Stop runs it after AudioWorker_QueueStop. MediaPlayer_AdvanceTrack
+# reaches that with MediaPlayer_mutex held when no playable entry is left. The worker's commands
+# have no path to a function that takes MediaPlayer_mutex (read from code). A call on the worker
+# task itself hangs.
+AudioWorker_WaitUntilIdle = { at = 0x081d4c74, c = "void AudioWorker_WaitUntilIdle(void *worker)" }
+# The AudioWorker_Queue functions allocate a 12-byte command, queue it, start the task if needed and
+# post AudioWorker_wake_semaphore. index is the MediaOrderMode_Playback index (MediaTrack +0x1c).
+# Command 0: MeCCAPlayer_PlayIndex(index, 1, 1).
+AudioWorker_QueuePlay = { at = 0x081d513c, c = "void AudioWorker_QueuePlay(void *worker, uint32_t index)" }
+# Command 1: MeCCAPlayer_PlayIndex(index, 1, 0). Loads the track and leaves the music output as it is.
+AudioWorker_QueueLoad = { at = 0x081d4c08, c = "void AudioWorker_QueueLoad(void *worker, uint32_t index)" }
+# Command 3: MeCCAPlayer_Pause.
+AudioWorker_QueuePause = { at = 0x081d50cc, c = "void AudioWorker_QueuePause(void *worker)" }
+# Command 4: MeCCAPlayer_Resume.
+AudioWorker_QueueResume = { at = 0x081d5104, c = "void AudioWorker_QueueResume(void *worker)" }
+# Command 5: MeCCAPlayer_Seek.
+AudioWorker_QueueSeek = { at = 0x081d5054, c = "void AudioWorker_QueueSeek(void *worker, uint32_t position_ms)" }
+# Command 7: MeCCAPlayer_Stop(1).
+AudioWorker_QueueStop = { at = 0x081d5094, c = "void AudioWorker_QueueStop(void *worker)" }
 # MediaPlayer_vtable +0x58. Resets playback and attaches a new MediaPlayer_CreatePlaybackList list
 # without starting a track. Unless repeat is MediaPlayerRepeat_Preference it sets the list's repeat
 # mode through 0x08171968. Then it applies shuffle (0x0817127c,
@@ -241,8 +264,10 @@ MediaPlayer_FollowPlayedOutTrack = { at = 0x08171458, c = "void MediaPlayer_Foll
 # queued, so a prepared track (state 1 or 2) gets no worker command. MediaPlayer_AdvanceTrack
 # runs it while MediaPlayer_IsPlaying.
 MediaTrack_Start = { at = 0x081739e0, c = "void MediaTrack_Start(struct MediaTrack *track, int option_a, int option_b)" }
-# The same state change with audio worker command 5 (prepare without playing); MediaPlayer_AdvanceTrack
-# runs it while the player is paused or stopped.
+# The same state change with AudioWorker_QueueLoad, then AudioWorker_QueueSeek to the track's
+# MediaPlaybackSource_GetStartMs. The track loads and the music output stays as it is. From
+# MediaTrackState_Started it returns with no command queued. MediaPlayer_AdvanceTrack runs it while
+# the player is paused or stopped.
 MediaTrack_StartPaused = { at = 0x08173680, c = "void MediaTrack_StartPaused(struct MediaTrack *track, int option_a, int option_b)" }
 # States 0 and MediaTrackState_Counted run MediaTrack_Start(track, 0, 0). State 1 becomes
 # MediaTrackState_Started and 2 becomes MediaTrackState_StartedLoaded, then
@@ -282,13 +307,13 @@ MediaPlayer_FindPreviousPlayableEntry = { at = 0x08170fb0, c = "struct MediaEntr
 # is below index.
 MediaPlayer_GetNextPlayableIndex = { at = 0x08172580, c = "int MediaPlayer_GetNextPlayableIndex(void *player, uint32_t index)" }
 # MediaPlayer_vtable +0xe4. With a valid playback list and MediaPlayer_IsPlaying: calls FUN_0819afe0
-# on the power controller (FUN_0819b444 for a video with byte +0x944 set), calls FUN_081d50cc on the
-# audio worker (FUN_081d4c44), sets MediaPlayer_play_state to 2 and posts
+# on the power controller (FUN_0819b444 for a video with byte +0x944 set), calls
+# AudioWorker_QueuePause, sets MediaPlayer_play_state to 2 and posts
 # MediaPlayerEvent_PlayStateChanged.
 MediaPlayer_Pause = { at = 0x08172310, c = "void MediaPlayer_Pause(void *player)" }
 # MediaPlayer_vtable +0xe8. With a valid playback list and MediaPlayer_IsPaused: calls FUN_0819afd8
-# on the power controller (FUN_0819b41c for a video with byte +0x944 set), calls FUN_081d5104 on the
-# audio worker (FUN_081d4c44), sets MediaPlayer_play_state to 1 and posts
+# on the power controller (FUN_0819b41c for a video with byte +0x944 set), calls
+# AudioWorker_QueueResume, sets MediaPlayer_play_state to 1 and posts
 # MediaPlayerEvent_PlayStateChanged.
 MediaPlayer_Resume = { at = 0x08172474, c = "void MediaPlayer_Resume(void *player)" }
 # MediaPlayer_vtable +0x78. order 0 turns shuffle off, 1 turns it on, 2 turns it on with
@@ -347,6 +372,11 @@ MediaPlayer_FinishCurrentTrack_RecordStop_call = { at = 0x08173254, kind = "call
 MediaPlayer_AdvanceTrack_SetCurrentIndex_call = { at = 0x08172ba4, kind = "call", in = "MediaPlayer_AdvanceTrack+0x1c0", to = "MediaPlayer_SetCurrentIndex" }
 MediaPlayer_ReadAheadMinTest_word = { at = 0x0822c944, kind = "word", in = "MediaPlayer_GetReadAheadBytes+0x18" }
 MediaPlayer_ReadAheadMinSet_word = { at = 0x0822c948, kind = "word", in = "MediaPlayer_GetReadAheadBytes+0x1c" }
+
+[offsets.AudioWorker]
+wake_semaphore = 0x20
+# uint8. 1 while AudioWorkerTask_Run waits for wake_semaphore, 0 while it takes and applies commands.
+idle = 0x26
 
 [offsets.MediaOrder]
 capacity = 0x4
