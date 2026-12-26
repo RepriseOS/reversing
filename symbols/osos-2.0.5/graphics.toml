@@ -464,7 +464,12 @@ Surface_FillRect = { at = 0x08069a5c, c = "void Surface_FillRect(void *surface, 
 # caller is Surface_FillRect.
 Surface_FillRows = { at = 0x080e6384, c = "void Surface_FillRows(const void *fill)" }
 RGB565_BlendFixed = { at = 0x0826a9a8, c = "uint32_t RGB565_BlendFixed(uint32_t first, uint32_t second, int weight)" }
-ArtworkReflection_GenerateRGB565 = { at = 0x0826a7c0 }
+# (reflection, cover), both PixelBuffer. Copies the cover from its bottom row upwards. Row 0 is the one
+# at the cover's edge. The weight of a row is (0.6 * (1 - row / height)) ^ 1.4 in 16.16, height being
+# that of the reflection, half the cover. With ArtworkReflection_FadeToWhite set a pixel is
+# cover * weight + white * (1 - weight) through RGB565_BlendFixed, in steps of 1/32. Otherwise it is
+# cover * weight.
+ArtworkReflection_GenerateRGB565 = { at = 0x0826a7c0, c = "void ArtworkReflection_GenerateRGB565(const void *reflection, const void *cover)" }
 # A BitmapCache_bytes record: service and BMap resource id, loaded into a graphics context on
 # first use.
 BitmapCache_Init = { at = 0x08119d54, c = "void *BitmapCache_Init(void *cache, void *service, uint32_t resource_id)" }
@@ -480,7 +485,7 @@ Rect_Offset = { at = 0x08262f00, c = "void Rect_Offset(int32_t *rect, int dx, in
 Rect_Intersect = { at = 0x08262b54, c = "void Rect_Intersect(int32_t *rect, const int32_t *other)" }
 # Renders the artwork into the current GL target: GLQuadMesh_Draw of cover_mesh, then of
 # reflection_mesh when reflection_texture is set. cover_mesh gets the back texture when the cover
-# shows its back. The only callers are the Cover Flow cover (0x08147f3c) and
+# shows its back. The only callers are the Cover Flow cover (CoverFlowCover_Draw) and
 # GLAlbumArtAnimation_RenderCover.
 ArtworkRenderer_Draw = { at = 0x08271fa0, c = "void ArtworkRenderer_Draw(void *renderer)" }
 # Draws mesh with glDrawArrays(GL_Quads, 0, count of points). It sets the vertex array and those of
@@ -1061,6 +1066,9 @@ destination_stride = 0x60
 bytes = 0x78
 
 [data]
+# 0 at boot. CoverFlowView_UpdateActiveState and GLAlbumArtView_UpdateActiveState set it to 1 with
+# the white clear colour; no code clears it. ArtworkReflection_GenerateRGB565 is the only reader.
+ArtworkReflection_FadeToWhite = { at = 0x089d8730, c = "uint8_t ArtworkReflection_FadeToWhite" }
 # The GLVertexArray both meshes of every ArtworkRenderer share: (1, 0), (0, 0), (1, 1), (0, 1) for
 # points 0 to 3. The constructor of the Cover Flow view fills it. The values are in a GL buffer
 # object, so data is 0. Whether it is always filled before Now Playing first draws is unverified.
@@ -1124,8 +1132,8 @@ owns_pixels = 0xb4
 bytes = 0xb8
 
 # A square cover and its reflection. The points arrays are GLVertexArray records. Each texture field
-# points to an object whose first word is the GL texture name. ArtworkRenderer_Draw first puts
-# the front or the back textures into both meshes. The back shows when back_texture is set and
+# points to an ArtworkTexture. ArtworkRenderer_Draw first puts the front or the back textures into
+# both meshes. The back shows when back_texture is set and
 # the cover mesh's GLQuadMesh_texture equals it.
 [offsets.ArtworkRenderer]
 front_texture = 0x54
@@ -1137,6 +1145,16 @@ reflection_points = 0xc0
 back_texture = 0xd4
 back_reflection_texture = 0xd8
 bytes = 0xdc
+
+[offsets.ArtworkTexture]
+# uint32, the GL texture name from glGenTextures.
+name = 0x0
+# uint8, 0 for RGB565.
+format = 0x4
+# uint16 each.
+width = 0x6
+height = 0x8
+bytes = 0xc
 
 # What GLQuadMesh_Draw takes. points, colors and texture_coordinates point to GLVertexArray records.
 # colors, texture, texture_coordinates and before_draw can be null.

@@ -271,6 +271,11 @@ GLTile_SelectFunctions = { at = 0x082382e4, c = "void GLTile_SelectFunctions(voi
 # Gives each interpolated value of the draw its place in GLTileVaryings: four for the color if the
 # state needs it, one if state byte +0x18 is set, then two per texture in use.
 GLTile_AssignVaryings = { at = 0x0823906c, c = "void GLTile_AssignVaryings(void *tile)" }
+# The GLTexture of a texture name in GLContext_textures. It returns an entry for every name: for an
+# unknown one it grows the table to that name, allocates a GLTexture of 0x110 bytes and marks the
+# name as used. Name 0 has an entry too. glBindTexture calls it. eglGetCurrentContext returns the
+# context, or null. Returns through pop pc.
+GLTextureMap_GetOrCreate = { at = 0x083ab500, c = "void *GLTextureMap_GetOrCreate(void *map, uint32_t name)" }
 # These two walk the tiles of a shape and call the tile's cover and draw functions. They skip the
 # draw function for a tile without coverage. A quad takes FillPolygon, or FillTriangle when clipping
 # leaves three vertices.
@@ -366,6 +371,8 @@ GLTile_FillTriangle_TilesDone = { at = 0x08238f88, kind = "label", in = "GLTile_
 
 [offsets.GLContext]
 shader_cache = 0x918
+# The map GLTextureMap_GetOrCreate takes.
+textures = 0xab8
 
 [offsets.GLShaderCache]
 # The code buffer, 0x10000 bytes in a GL context.
