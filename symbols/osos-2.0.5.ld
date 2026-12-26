@@ -2421,6 +2421,7 @@ ProgressBar_CreateFromResource = 0x081d5fac;
 ProgressBar_Draw = 0x08205530;
 ProgressBar_DrawMarkers = 0x0820504c;
 ProgressBar_FillWidthForValue = 0x08205028;
+ProgressBar_InitOptionsFromDescriptor = 0x08267404;
 ProgressBar_LoadBitmapCaches = 0x08205224;
 ProgressBar_RefreshFromModel = 0x082053a4;
 QuickScrollList_StepGroup = 0x0827cc00;

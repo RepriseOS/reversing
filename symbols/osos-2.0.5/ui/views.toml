@@ -616,7 +616,8 @@ source = 0x74
 source = 0x5c
 style = 0x60
 
-# style selects the class (6 another factory, 8 and 9 ProgressBarStyle8) and the bitmaps.
+# style selects the class (6 another factory, 8 and 9 ProgressBarStyle8) and the bitmaps
+# (ProgressBar_InitOptionsFromDescriptor).
 [offsets.ProgressDescriptor]
 maximum = 0x5c
 minimum = 0x60

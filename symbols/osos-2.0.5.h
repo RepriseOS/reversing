@@ -2169,6 +2169,7 @@ int ProgressBar_ComputeFillWidth(void *view, int minimum, int maximum, int value
 void ProgressBar_Draw(void *view, void *draw_argument, const int32_t *clip);
 void ProgressBar_DrawMarkers(void *view, void *context, const int32_t *bar);
 int ProgressBar_FillWidthForValue(void *view, int value, const int32_t *bar);
+void ProgressBar_InitOptionsFromDescriptor(const void *descriptor, void *options);
 void ProgressBar_LoadBitmapCaches(void *view);
 void ProgressBar_RefreshFromModel(void *view);
 int QuickScrollList_StepGroup(void *list, int direction);
@@ -5734,6 +5735,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ProgressBar_Draw 0x08205530
 #define ADDR_ProgressBar_DrawMarkers 0x0820504c
 #define ADDR_ProgressBar_FillWidthForValue 0x08205028
+#define ADDR_ProgressBar_InitOptionsFromDescriptor 0x08267404
 #define ADDR_ProgressBar_LoadBitmapCaches 0x08205224
 #define ADDR_ProgressBar_RefreshFromModel 0x082053a4
 #define ADDR_QuickScrollList_StepGroup 0x0827cc00
@@ -7424,8 +7426,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Preferences_FlushIfDirty_call 0x0806392c
 #define SITE_Preferences_LoadFile_call 0x08058808
 #define SITE_ProgressBarStyle8_DrawMarkers_slot 0x0899acbc
+#define SITE_ProgressBarStyle8_Draw_Thumb_call 0x08209920
 #define SITE_ProgressBarStyle8_Draw_slot 0x0899abf8
 #define SITE_ProgressBar_DrawMarkers_slot 0x0899a514
+#define SITE_ProgressBar_Draw_Thumb_call 0x08205cf0
 #define SITE_ProgressBar_Draw_slot 0x0899a450
 #define SITE_ProgressBar_MarkerBlit_call 0x08205180
 #define SITE_QuickScrollList_StepGroup_ClassifyBackKey_call 0x0827ccb8
