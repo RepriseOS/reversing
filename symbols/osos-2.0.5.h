@@ -132,7 +132,10 @@ void App_StepVolumeLimitDown(void *app, uint32_t delta, int click);
 void App_StepVolumeLimitUp(void *app, uint32_t delta, int click);
 void App_StoreBrightness(void *app, int value);
 void App_SyncCurrentItem(void *app);
+void Array_CopyElement(void *array, int index, void *out);
+void *Array_ElementAddress(void *array, int index);
 void *Array_ElementAt(void *array, int index);
+uint32_t Array_ElementBytes4(void *array);
 int Array_GetAt(void *array, int index, void *out);
 int ArtistsController_ApplyRequestedArtist(void *controller, int entering);
 int ArtistsController_SelectRow(void *controller, int index, int reset_selection);
@@ -637,6 +640,15 @@ void Font_GetTaskState(const uint32_t *font, void **out);
 void GLAlbumArtAnimation_RenderCover(void *animation);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *GLAlbumArtView_GetImage(void *view);
+void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
+void GLAlbumArtView_Refresh(void *view);
+void GLAlbumArtView_UseOwnLayer(void *view);
+uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage);
+uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage);
+void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage);
+void GLTile_DrawNearest(void *tile, void *varyings, const uint8_t *coverage);
+uint32_t GLTile_TestDepth(void *tile, void *varyings, uint8_t *coverage);
+uint32_t GLTile_TestDepthSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage);
 void *GameAudio_AddFile(void *browser, void *path, uint32_t unused, uint32_t length_ms);
 void GameAudio_AppendMediaSelection(const char *path, void *record, uint8_t use_record, uint32_t duration_ms);
 void GameAudio_ApplyClearPlaybackList(void *bridge);
@@ -2345,6 +2357,7 @@ int String_CompareUtf8(const char *left, const char *right);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
+void Surface_FillRows(const void *fill);
 void SysInfo_BuildExtendedXml(void *info);
 void SysInfo_PopulateDeviceCapabilities(void *info);
 int SystemUI_HandleEvent(void *system, void *event);
@@ -3263,7 +3276,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_App_StepVolumeLimitUp 0x08107d20
 #define ADDR_App_StoreBrightness 0x081069b0
 #define ADDR_App_SyncCurrentItem 0x08108d38
+#define ADDR_Array_CopyElement 0x0829b630
+#define ADDR_Array_ElementAddress 0x0829b5a4
 #define ADDR_Array_ElementAt 0x0829b708
+#define ADDR_Array_ElementBytes4 0x0829b3d8
 #define ADDR_Array_GetAt 0x0829b720
 #define ADDR_ArtistsController_ApplyRequestedArtist 0x0821f66c
 #define ADDR_ArtistsController_SelectRow 0x0821faf8
@@ -3856,7 +3872,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
 #define ADDR_GLAlbumArtView_Draw 0x08163efc
 #define ADDR_GLAlbumArtView_GetImage 0x08163d64
+#define ADDR_GLAlbumArtView_LeaveOwnLayer 0x08163d78
+#define ADDR_GLAlbumArtView_Refresh 0x08163ea8
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
+#define ADDR_GLAlbumArtView_UseOwnLayer 0x08163dec
+#define ADDR_GLTile_CoverAll 0x0802d400
+#define ADDR_GLTile_CoverSpans 0x0802d510
+#define ADDR_GLTile_DrawBilinear 0x0802d850
+#define ADDR_GLTile_DrawNearest 0x0802d68c
+#define ADDR_GLTile_TestDepth 0x0802d410
+#define ADDR_GLTile_TestDepthSpans 0x0802d5b4
 #define ADDR_GameAPI_FindModuleByName 0x0809d99c
 #define ADDR_GameAudio_AddFile 0x08031070
 #define ADDR_GameAudio_AppendMediaSelection 0x082bd4a4
@@ -5789,6 +5814,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
 #define ADDR_Surface_FillRect 0x08069a5c
+#define ADDR_Surface_FillRows 0x080e6384
 #define ADDR_SysInfo_BuildExtendedXml 0x08145938
 #define ADDR_SysInfo_GenerateExtendedXml 0x08147930
 #define ADDR_SysInfo_HandleVpdPage 0x080f2e04
@@ -6675,6 +6701,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_App_PollMusicLoading_GlyphsReady_call 0x0810a52c
 #define SITE_App_PrepareDiskMode_call 0x0810687c
 #define SITE_App_ShowDiskModeScreen_call 0x0810b788
+#define SITE_Array_GetAt_Second_word 0x0829b724
+#define SITE_Array_GetAt_entry 0x0829b720
 #define SITE_ArtistGroup_literal 0x08049020
 #define SITE_Artists_Action_slot 0x089a41f8
 #define SITE_Artists_CancelAppend_call 0x0821fee8
@@ -6769,8 +6797,11 @@ extern const uint8_t tt_driver_class[];
 #define SITE_FixedPool_Free_entry 0x0803dfdc
 #define SITE_FixedPool_SlotRoundAdd_word 0x080530b4
 #define SITE_FixedPool_SlotRoundMask_word 0x080530b8
+#define SITE_FontCache_Resolve_FindScaled_call 0x0826ba9c
 #define SITE_FontFile_Construct_FT_New_Face_call 0x0819338c
 #define SITE_GLAlbumArtView_Draw_slot 0x0899068c
+#define SITE_GLTile_DrawBilinear_literal 0x08252ac4
+#define SITE_GLTile_DrawNearest_literal 0x08252abc
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
 #define SITE_GameManifest_InitReader_call 0x080f9418
@@ -7154,6 +7185,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_StreamController_GetIramThunk_literal 0x2200379c
 #define SITE_Surface_CopyRect_BlendAlpha_call 0x080e6be8
 #define SITE_Surface_CopyRect_ConvertFormat_call 0x080e6fb8
+#define SITE_Surface_FillRect_FillRows_call 0x08069bf4
 #define SITE_SysInfo_AIFFMaximumBitDepth_call 0x08145a48
 #define SITE_SysInfo_AIFFMaximumSampleRate_call 0x08145a34
 #define SITE_SysInfo_AudioCodecs_CloseDict_call 0x08145cfc
@@ -7384,6 +7416,8 @@ extern const uint8_t tt_driver_class[];
 #define App_volume_limit_ceiling 0x744
 #define App_volume_limit_screen 0x748
 #define App_volume_limit_cancelled 0x884
+#define Array_element_bytes_method 0x18
+#define Array_copy_element_method 0xa4
 #define Array_count 0x4
 #define Array_storage 0x8
 #define Array_append_method 0x1c
@@ -7976,6 +8010,17 @@ extern const uint8_t tt_driver_class[];
 #define FileVolume_references 0x24
 #define FileVolume_lock 0x44
 #define FileVolume_scratch_sector 0x50
+#define FillState_color 0x4
+#define FillState_mode 0x8
+#define FillState_rect 0xc
+#define FillState_surface 0x1c
+#define FillState_first_word 0x20
+#define FillState_stride 0x24
+#define FillState_last_word_index 0x28
+#define FillState_left_bit 0x2c
+#define FillState_right_bit 0x30
+#define FillState_first_mask 0x34
+#define FillState_last_mask 0x38
 #define FixedPool_magic 0x0
 #define FixedPool_slot_size 0x4
 #define FixedPool_slots 0x8
@@ -8004,6 +8049,9 @@ extern const uint8_t tt_driver_class[];
 #define Font_ascent 0x52
 #define Font_descent 0x54
 #define Font_line_gap 0x56
+#define FontCache_scanned 0x0
+#define FontCache_files 0x4
+#define FontCache_scaled_fonts 0x8
 #define FontFile_path 0x0
 #define FontFile_face 0x8
 #define FontFile_references 0xc
@@ -8020,6 +8068,18 @@ extern const uint8_t tt_driver_class[];
 #define FontResource_bytes 0xc
 #define GLAlbumArtAnimation_renderer 0x128
 #define GLAlbumArtView_animation 0xac
+#define GLAlbumArtView_composite_copy 0xb4
+#define GLAlbumArtView_composite_buffer 0xb5
+#define GLAlbumArtView_own_layer_mode 0xb8
+#define GLAlbumArtView_own_layer_only 0xb9
+#define GLAlbumArtView_cover_loaded 0xba
+#define GLTexture_texels 0x0
+#define GLTexture_width_log2 0x4
+#define GLTexture_height_log2 0x8
+#define GLTile_color 0x0
+#define GLTile_depth 0x4
+#define GLTile_color_stride 0xc
+#define GLTile_texture 0x1c
 #define GameAPIInterface_id 0x0
 #define GameAPIInterface_function_count 0x10
 #define GameAPIInterface_bytes 0x14
@@ -9606,6 +9666,8 @@ extern const uint8_t tt_driver_class[];
 #define TemplateStyle_leave 0x2
 #define TemplateStyle_shared 0x8
 #define TemplateStyle_bytes 0xc
+#define TemplateView_own_layer_method 0x12c
+#define TemplateView_leave_layer_method 0x130
 #define TemplateView_enter_styles 0xfc
 #define TemplateView_leave_styles 0x107
 #define TemplateView_shared_styles 0x112
@@ -9820,6 +9882,8 @@ extern const uint8_t tt_driver_class[];
 #define View_property_type 0x40
 #define View_property 0x44
 #define View_refresh_method 0xd4
+#define View_own_layer_method 0xac
+#define View_leave_layer_method 0xb0
 #define View_destroy_method 0x4
 #define View_bytes 0xa4
 #define View_options_bytes 0x5c

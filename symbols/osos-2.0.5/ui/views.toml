@@ -348,6 +348,11 @@ model = 0x38
 property_type = 0x40
 property = 0x44
 refresh_method = 0xd4
+# (view): the layout is shown and its slides have ended. TemplateView_own_layer_method calls it on
+# the visible children. GLAlbumArtView and the Cover Flow view move to their own display layer here.
+own_layer_method = 0xac
+# (view, new_layout_kind): the layout is about to leave. From TemplateView_leave_layer_method.
+leave_layer_method = 0xb0
 destroy_method = 0x4
 bytes = 0xa4
 options_bytes = 0x5c
@@ -550,6 +555,12 @@ bytes = 0x10
 # Otherwise they read enter_styles or leave_styles at other_kind through vtable +0x108 or +0x10c.
 # A -1 entry falls back to entry 0. A -1 at entry 0 or in View +0x28/+0x2c gives style 0.
 [offsets.TemplateView]
+# (view), 0x0814cc2c. UI_FinishTransition calls it, also when another transition interrupts the
+# slides. UI_DisplayPreparedLayout calls it at once.
+own_layer_method = 0x12c
+# (view, new_layout_kind), 0x0814dd70. UI_TransitionToLayout and UI_DisplayPreparedLayout call it
+# before the old layout leaves.
+leave_layer_method = 0x130
 enter_styles = 0xfc
 leave_styles = 0x107
 shared_styles = 0x112

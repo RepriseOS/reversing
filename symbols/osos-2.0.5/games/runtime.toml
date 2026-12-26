@@ -207,6 +207,23 @@ eglCopyBuffers = { at = 0x082c17c4, c = "uint32_t eglCopyBuffers(void *display, 
 EGL_StoreSurfaceWord = { at = 0x082c1b74, c = "void EGL_StoreSurfaceWord(void *surface, uint32_t value)" } # OpenGLES 167
 glRegisterBinaryShaderAPPLE = { at = 0x082c89a0, c = "void glRegisterBinaryShaderAPPLE(uint32_t kind, const void *shader)" } # OpenGLES 168
 glUnregisterBinaryShaderAPPLE = { at = 0x082c8e50, c = "void glUnregisterBinaryShaderAPPLE(uint32_t kind)" } # OpenGLES 169
+# The binary shaders that 0x08252724 registers for the cover drawing of Cover Flow and Now Playing.
+# Each works on a tile of 8 x 8 pixels. tile is a GLTile. A coverage byte is one row, with bit 0 for
+# the leftmost pixel. The first pair passes every pixel, for drawing without depth test. The second
+# pair tests against the 16-bit depth buffer and stores the depth of the pixels that pass (nearer
+# than the buffer). The functions with spans get the first and the end pixel of each row as
+# halfwords in target coordinates. A result of 0 means that no pixel is left. CoverAll never
+# returns 0.
+GLTile_CoverAll = { at = 0x0802d400, c = "uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage)" }
+GLTile_CoverSpans = { at = 0x0802d510, c = "uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage)" }
+GLTile_TestDepth = { at = 0x0802d410, c = "uint32_t GLTile_TestDepth(void *tile, void *varyings, uint8_t *coverage)" }
+GLTile_TestDepthSpans = { at = 0x0802d5b4, c = "uint32_t GLTile_TestDepthSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage)" }
+# These write the covered pixels from an opaque RGB565 texture to an RGB565 target, with
+# coordinates clamped to the texture. The texture coordinates are interpolated linearly inside the
+# tile and stepped by row in the varyings from +0x40. DrawNearest takes one texel, DrawBilinear
+# mixes four with weights of 0 to 32.
+GLTile_DrawNearest = { at = 0x0802d68c, c = "void GLTile_DrawNearest(void *tile, void *varyings, const uint8_t *coverage)" }
+GLTile_DrawBilinear = { at = 0x0802d850, c = "void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage)" }
 # Reached only through EGL_ProcedureTable, not the module; eglSaveSurfaceHM only returns 1.
 eglSaveSurfaceHM = { at = 0x0808fa08, c = "uint32_t eglSaveSurfaceHM(void *surface)" }
 glPointSizePointerOES = { at = 0x082c8864, c = "void glPointSizePointerOES(uint32_t type, int32_t stride, const void *pointer)" }
@@ -266,6 +283,26 @@ GameAPI_Users_Module = { at = 0x08a18cf8, c = "const uint8_t GameAPI_Users_Modul
 
 [sites]
 GameManifest_InitReader_call = { at = 0x080f9418, kind = "call", in = "GameLoader_LoadVerifiedManifest+0xa4", to = "GameManifest_InitReader" }
+
+# Read once, by the registration in 0x08252724. A changed word takes effect only before that.
+GLTile_DrawNearest_literal = { at = 0x08252abc, kind = "literal" }
+GLTile_DrawBilinear_literal = { at = 0x08252ac4, kind = "literal" }
+
+[offsets.GLTile]
+# The tile's first pixel in the target.
+color = 0x0
+# The tile's 64 depths, one after the other.
+depth = 0x4
+# Pixels from the start of one tile row to the start of the next.
+color_stride = 0xc
+# A GLTexture.
+texture = 0x1c
+
+[offsets.GLTexture]
+texels = 0x0
+# Base-2 logarithms of the texture size.
+width_log2 = 0x4
+height_log2 = 0x8
 
 [offsets.GameImageHeader]
 magic = 0x0

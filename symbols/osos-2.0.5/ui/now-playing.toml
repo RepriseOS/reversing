@@ -97,8 +97,23 @@ NowPlaying_CommitShuffleSlider = { at = 0x0821484c, c = "int NowPlaying_CommitSh
 # GotoDefaultSubtitlesLayout, GotoDefaultVideoLayout or GotoStatusBarVideoLayout depending on
 # controller bytes +0xe5 and +0xe4 and the current item.
 MusicNowPlaying_ShowDefaultLayout = { at = 0x08214c44, c = "void MusicNowPlaying_ShowDefaultLayout(void *controller)" }
-# GLAlbumArtView_vtable + View_draw_method.
+# GLAlbumArtView_vtable + View_draw_method. It does not read clip and always renders the whole
+# cover. There are three ways:
+# - With composite_copy set it renders into a temporary buffer and copies that into the window.
+# - With composite_buffer set it renders into the current GL pixel buffer and copies that.
+# - With both 0, or with own_layer_only set, it renders and calls eglSwapBuffers, so the cover shows
+#   on its own display layer. It does nothing there until cover_loaded is set.
 GLAlbumArtView_Draw = { at = 0x08163efc, c = "void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# View_own_layer_method. Clears composite_copy and composite_buffer, puts the GL surface on display
+# layer 1 unless own_layer_only is set, and invalidates View_bounds. The new layer buffers are not
+# cleared: they show no cover until the next eglSwapBuffers.
+GLAlbumArtView_UseOwnLayer = { at = 0x08163dec, c = "void GLAlbumArtView_UseOwnLayer(void *view)" }
+# View_leave_layer_method. Sets composite_buffer, clears composite_copy and own_layer_only, and
+# invalidates View_bounds. Display layer 1 stays on for a new layout of kind 2.
+GLAlbumArtView_LeaveOwnLayer = { at = 0x08163d78, c = "void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind)" }
+# GLAlbumArtView_vtable + View_refresh_method. For a visible view with cover_loaded it gives the
+# current image to the animation and invalidates View_bounds.
+GLAlbumArtView_Refresh = { at = 0x08163ea8, c = "void GLAlbumArtView_Refresh(void *view)" }
 # The view's Resource_Draw image from its model (View_model, View_property).
 GLAlbumArtView_GetImage = { at = 0x08163d64, c = "void *GLAlbumArtView_GetImage(void *view)" }
 # ArtworkRenderer_Draw of GLAlbumArtAnimation_renderer, then CoverFlowEdges_SmoothCenter over the
@@ -296,6 +311,15 @@ vtable_bytes = 0x13c
 
 [offsets.GLAlbumArtView]
 animation = 0xac
+# uint8 each. GLAlbumArtView_UpdateActiveState sets composite_copy when the view becomes active.
+composite_copy = 0xb4
+composite_buffer = 0xb5
+# uint8. 0x08163dd4 sets own_layer_only with a mode of 2 or 3 and does not invalidate the view.
+own_layer_mode = 0xb8
+own_layer_only = 0xb9
+# uint8, set by 0x08163c50 at activation when the model has an image. Without one the view shows no
+# cover until it is activated again.
+cover_loaded = 0xba
 
 [offsets.GLAlbumArtAnimation]
 renderer = 0x128
