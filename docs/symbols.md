@@ -36,7 +36,7 @@ python tools/symbols.py verify symbols/osos-2.0.5 [--image <osos.bin>]
 |---|---|
 | `generate` | writes `osos-2.0.5.ld` and `osos-2.0.5.h` next to the directory; both are committed |
 | `check` | fails when they are stale |
-| `verify` | compares every function and site with `ghidra/analysis/2.0.5/osos` (or `--analysis <dir>`) and lists functions Ghidra has not defined yet; with `--image` it also compares each call and branch target with `to` |
+| `verify` | compares every function and site with `ghidra/analysis/2.0.5/osos` (or `--analysis <dir>`); fails when a function is missing there; `push` and `ghidra.py export` add it; with `--image` it also compares each call and branch target with `to` |
 | `push`, `refresh` | move names between the files and a Ghidra project, see [Ghidra](ghidra.md) |
 
 CI runs `check` and `verify`.
