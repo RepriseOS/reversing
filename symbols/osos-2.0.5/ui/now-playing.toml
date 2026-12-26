@@ -404,6 +404,8 @@ previous = 0x138
 bytes = 0x274
 
 [offsets.GLAlbumArtView]
+# A FrameClient with two empty methods.
+frame_client = 0xa4
 animation = 0xac
 # uint8 each. GLAlbumArtView_UpdateActiveState sets composite_copy when the view becomes active.
 composite_copy = 0xb4

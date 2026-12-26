@@ -211,6 +211,8 @@ A `VLyt` override can be removed at the entry of `UI_ApplyInstanceResources`. Th
 
 `UI_ApplyInstanceResources` reads `VLyt`, `VSlt` and `VCvs` into temporary lists each time a layout is displayed. `UI_CreateTemplateFromResource` copies the `TMLT` block, and `View_Construct` copies the descriptor's options. TODO: check which type-specific view factories keep a descriptor pointer.
 
+`UI_GetLayoutManager` creates the layout manager on its first call and needs the UI objects for it. Code that runs before the UI exists, such as the start of an extension, reads through NULL there. `LayoutManager_Instance` is 0 until then.
+
 The layout manager (`UI_GetLayoutManager`) keeps the ids of the last displayed screen and layout in `LayoutManager_screen` and `LayoutManager_layout`. When the next layout is displayed, `UI_DisplayPreparedLayout` and `ResourceScreen_ShowLayout` rebuild a temporary layout from `LayoutManager_layout`, rereading its `SLyt` and `SSin` by id. `UI_ApplyLinkedViewResources` reapplies that layout's and screen's `VLyt`, `VSlt` and `VCvs` to the linked views when a list has slid out. A missing or empty `SLyt` makes `UI_LoadLayoutInstances` abort. A screen's `SLst`, `SLyt` and `SSin` overrides can therefore be replaced or removed only after its controllers are destroyed and another layout has been displayed.
 
 ### Lent menu rows
@@ -380,7 +382,17 @@ The templates are built at UI start and keep their addresses while Now Playing o
 
 Each view in these templates exists twice with the same id: the view and a hidden one that shows the old content during a slide. Each is the `View_linked_view_method` view of the other (seen in memory). Code that moves a view moves its linked view too.
 
-The GL album art view draws through `GLAlbumArtView_Draw_slot`. With an animation it calls `GLAlbumArtAnimation_RenderCover`, which is `ArtworkRenderer_Draw` (`AlbumArt_RendererDraw_call`) followed by `CoverFlowEdges_SmoothCenter` (`AlbumArt_EdgeLines_call`) over the pixel buffer from `GameGraphics_GetCurrentPixelBuffer`. The Now Playing model serves the status bar's play-state icon as `Resource_Draw` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`; `Model_Notify` redraws them.
+The GL album art view draws through `GLAlbumArtView_Draw_slot`. With an animation it calls `GLAlbumArtAnimation_RenderCover`, which is `ArtworkRenderer_Draw` (`AlbumArt_RendererDraw_call`) followed by `CoverFlowEdges_SmoothCenter` (`AlbumArt_EdgeLines_call`) over the pixel buffer from `GameGraphics_GetCurrentPixelBuffer`. The cover stays on display layer 1 while the controls below it change.
+
+Each control that slides has a window of its own (`UI_SlideChildrenIn`, `UI_SlideChildrenOut`). `Window_SetOrigin` invalidates the old place of that window in its parent window, and `Window_Present` the new one. The cover view draws into the parent window and covers the whole screen, so `GLAlbumArtView_Draw` runs on every tick of the slide (seen for the song position, rating and shuffle controls). It ignores its clip and renders the whole cover. The windows already have their place for that tick. `View_window` of a control is its sliding window, with the place in `Window_origin_x` and `Window_origin_y`. At the end the window is deleted, a control that left is hidden, and the cover is drawn in that tick too. A picture that `AlbumArt_EdgeLines_call` adds to the cover can follow the controls this way.
+
+A settled screen draws the cover again only when something in that window changes. `View_InvalidateRect` on the album art view gives one new drawing in the next compositing.
+
+`UI_GL` holds the surface and the context of the album art view and Cover Flow. They are made once at start. The surface has two pictures. `eglSwapBuffers` hands over the drawn one and changes `GameSurface_pixels` to the other, which holds the picture before. So the pointer from `GameGraphics_GetCurrentPixelBuffer` is valid until the end of the draw. A game makes its own context current while it runs.
+
+While Now Playing slides in, the cover is copied into its window with `GLAlbumArtView_composite_copy`. After the slide `GLAlbumArtView_UseOwnLayer` runs, and the cover is drawn and handed over in the same tick (seen).
+
+The Now Playing model serves the status bar's play-state icon as `Resource_Draw` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`; `Model_Notify` redraws them.
 
 Cover Flow draws a frame in `CoverFlowView_RenderFrame` while `CoverFlowView_redraw` is set. It clears the picture and the depth buffer, calls `CoverFlowList_Draw` (`CoverFlowView_DrawList_call`) and presents with `eglSwapBuffers`. A replacement of that call can draw before the covers. Whether the covers use the depth test is unverified. Covers at rest get no new frames. The list draws the middle cover first, then the left side and the right side, each from the middle outwards. `CoverFlowCover_place` is 0 for the middle cover and negative on the left, and `CoverFlowCover_next` leads to the right.
 
@@ -562,6 +574,8 @@ The styles move compositor layers (`UI_GetCompositorLayer(layers, index)`, calle
 | 0, 11 | `UI_ShowInstanceView`, `UI_HideInstanceView` | shows or hides the instance in place at once |
 | 1 | `UI_ShowInstanceView`, `UI_HideInstanceView` | shows or hides the instance in place when the slides end |
 | 2 | `View_show_method` | shows or hides the instance in place at once |
+| 3 | `UI_SlideChildrenIn`, `UI_SlideChildrenOut` | each visible child moves on a window of its own: in from 320 px left, out 320 px to the left |
+| 4 | `UI_SlideChildrenIn`, `UI_SlideChildrenOut` | as 3, from and to 320 px right |
 | 5 | `UI_SlideStatusBarChildren`, `UI_SlideStatusBarChildrenOut` | each visible child of the status bar moves on a window of its own: in from 240 px above, out 240 px up |
 | 6 | `UI_SlideStatusBarChildren`, `UI_SlideStatusBarChildrenOut` | as 5, from and to 240 px below |
 | 7, 20 | `UI_SlideLayerIn` / `UI_SlideLayerOut` (layer 0) | the window slides in from x = -320, or out to the left |
@@ -580,9 +594,9 @@ The styles move compositor layers (`UI_GetCompositorLayer(layers, index)`, calle
 | 25, 26 | `UI_SlideLayerFromPane` (layer 0) | as 24. Leaving, the window is also cleared after 150 ms, from x = 140 (25) or 130 (26) to its right edge, if it is 320 px wide. |
 | 27 | `UI_SlideStatusBarChildren`, `UI_SlideStatusBarChildrenOut` | entering, each visible child drops in from above by the bottom edge of all visible children together; leaving, as 5 |
 
-Layer slides take 270 ms. Status bar children take 310 ms in styles 5 and 6, 90 ms entering with style 27, and 270 ms leaving. Entering slides ease out. Leaving layer slides ease out. Styles 20 to 23 ease in when leaving. Status bar children always ease in when leaving. Both curves are quadratic: ease-out is 1 - (1 - t)² and ease-in is t². Style 1's timer starts with the slides and runs 270 ms. After a slide that copied the instance into a layer with `UI_MoveViewToLayer`, the copy is released. After any other slide in, the layer returns to x = 0, except layer 1.
+Layer slides and styles 3 and 4 take 270 ms. Status bar children take 310 ms in styles 5 and 6, 90 ms entering with style 27, and 270 ms leaving. Entering slides ease out. Leaving layer slides ease out. Styles 20 to 23 ease in when leaving. Status bar children always ease in when leaving. Both curves are quadratic: ease-out is 1 - (1 - t)² and ease-in is t². Style 1's timer starts with the slides and runs 270 ms. After a slide that copied the instance into a layer with `UI_MoveViewToLayer`, the copy is released. After any other slide in, the layer returns to x = 0, except layer 1.
 
-The effects of 0, 8, 15, 19 and 24 were also seen in the display trace. Style 12 was seen in the emulator: a layer-2 instance stays still while the menu slides on layer 0. The others come from the code. TODO: map styles 3, 4 and 28.
+The effects of 0, 8, 15, 19 and 24 were also seen in the display trace. Style 12 was seen in the emulator: a layer-2 instance stays still while the menu slides on layer 0. The others come from the code. The Now Playing controls were seen moving as in styles 3 and 4. TODO: map style 28.
 
 Stock tables, by the other layout's kind (-1 entries left out):
 
@@ -677,11 +691,17 @@ Layer positions come from the emulator's display trace (`DISPTRACE=1`); emulator
 1. Runs all queued messages (`UI_ProcessMessage`).
 2. Waits for the timer.
 3. Arms the timer again (`UI_RunMessageLoop_StartTimer_call`).
-4. Updates animations, composites and commits the displays.
+4. Updates animations. Sliding windows move here.
+5. Calls the frame clients (`UI_RunMessageLoop_BeforeComposite_call`).
+6. Composites (`UI_CompositeRoots_call`).
+7. Calls the frame clients again (`UI_RunMessageLoop_AfterComposite_call`).
+8. Commits the displays (`UI_RunMessageLoop_CommitLcd_call`).
+
+A frame client is an object with a table of two methods, `FrameClient_before_method` and `FrameClient_after_method`. `UI_AddFrameClient` adds one and `UI_RemoveFrameClient` removes it. An extension can get a call per tick this way without a hook.
 
 The timer is armed before the frame work, so the period runs from start to start. Queued input waits for the next tick. Animations read a millisecond clock, so the tick does not set their speed.
 
-The loop does not look at the backlight. While `Lcd_powered_off` is nonzero it skips the animation clock, compositing and the display commits, and keeps ticking.
+The loop does not look at the backlight. While `Lcd_powered_off` is nonzero it skips the animation clock, the frame clients, compositing and the display commits, and keeps ticking.
 
 `AnimationManager_Update` updates every linked `AnimationNode`. Views and layers that slide are in the scheduler `AnimationScheduler_Get` returns.
 

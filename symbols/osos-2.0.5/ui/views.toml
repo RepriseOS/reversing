@@ -72,6 +72,9 @@ View_InvalidateRect = { at = 0x082655a0, c = "void View_InvalidateRect(void *vie
 # else the root's. A view moved to a compositor layer by UI_MoveViewToLayer has its own window with
 # its own Window_bitmap and Window_dirty_rect, so invalidating the root does not redraw it.
 View_GetWindow = { at = 0x08299080, c = "void *View_GetWindow(void *view)" }
+# Gives a view without View_window a window of its own over View_bounds, as a child of the window it
+# drew into. The other arguments are unverified; UI_SlideChildrenIn passes 0 for all three.
+View_CreateWindow = { at = 0x08264524 }
 # Destroys and frees View_window, sets it to NULL and invalidates View_bounds. Does nothing for a
 # view without a window of its own.
 View_DeleteWindow = { at = 0x08264774, c = "void View_DeleteWindow(void *view)" }
@@ -629,8 +632,8 @@ selected_label_color = 0x1d0
 # The view's GraphicsContext (GraphicsContext_ConstructDefault in OptionBarView_Construct).
 # OptionBarView_Draw binds it and measures and draws the labels in it.
 context = 0xd8
-# uint8. When set, OptionBarView_Draw ends with 0x082892e0(view + 0xa4), which removes view + 0xa4
-# from the clients that 0x08289048 calls on every UI_RunMessageLoop pass. No direct store was
+# uint8. When set, OptionBarView_Draw ends with UI_RemoveFrameClient(view + 0xa4), which removes it
+# from UI_FrameClients. No direct store was
 # found; meaning unverified.
 remove_tick_client = 0x1ac
 

@@ -242,7 +242,7 @@ GLShaderCache_Destruct = { at = 0x0823a31c, c = "void *GLShaderCache_Destruct(vo
 # GLShaderCache_Allocate, copies the code there and calls GLShaderCache_FlushCode. Nothing changes
 # the code after the copy, so it does not depend on its address.
 GLShaderGenerator_Finish = { at = 0x08239ac4, c = "void GLShaderGenerator_Finish(void *generator, void *cache, const void *state)" }
-# The binary shaders that 0x08252724 registers for the cover drawing of Cover Flow and Now Playing.
+# The binary shaders that UI_InitGL registers for the cover drawing of Cover Flow and Now Playing.
 # Each works on a tile of 8 x 8 pixels. tile is a GLTile, coverage_input a GLTileCoverageInput. A
 # coverage byte is one row, with bit 0 for the leftmost pixel. The first pair passes every pixel,
 # for drawing without depth test. The second pair tests against the 16-bit depth buffer and stores
@@ -351,7 +351,7 @@ GameManifest_InitReader_call = { at = 0x080f9418, kind = "call", in = "GameLoade
 GLShaderGenerator_Finish_FlushCode_call = { at = 0x08239c00, kind = "call", in = "GLShaderGenerator_Finish+0x13c", to = "GLShaderCache_FlushCode" }
 # r0 is the GLTile. Its cover and draw functions are valid after the call, until the next draw.
 GLContext_BeginDraw_SelectFunctions_call = { at = 0x0824a580, kind = "call", in = "GLContext_BeginDraw+0x12c", to = "GLTile_SelectFunctions" }
-# Read once, by the registration in 0x08252724. A changed word takes effect only before that.
+# Read once, by the registration in UI_InitGL. A changed word takes effect only before that.
 GLTile_DrawNearest_literal = { at = 0x08252abc, kind = "literal" }
 GLTile_DrawBilinear_literal = { at = 0x08252ac4, kind = "literal" }
 GLTile_TestDepth_entry = { at = 0x0802d410, kind = "entry" }
@@ -520,6 +520,12 @@ pixels = 0x68
 # (y & ~7) * width + (x & ~7) * 8 + (y & 7) * 8 + (x & 7). A smaller value is nearer in
 # GLTile_TestDepth.
 depth = 0x70
+# DisplaySurface pointers. GameGraphics_PresentAndSwapSurface swaps them. GameSurface_pixels are the
+# pixels of draw_surface; shown_surface is the one handed to the display layer last.
+shown_surface = 0x7c
+draw_surface = 0x80
+# The display layer, layer 1 of the LCD.
+layer = 0x84
 # uint32 each.
 width = 0x94
 height = 0x98

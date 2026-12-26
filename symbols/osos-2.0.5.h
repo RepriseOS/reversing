@@ -492,6 +492,7 @@ int DisplayPipe_SetBackgroundColor(void *display, uint32_t color);
 int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green, const uint32_t *blue);
 void DisplayPipe_SetSyncInterrupt(void *display, void *semaphore);
 int DisplayPipe_StartFrame(void *display, int from_interrupt);
+void DisplaySurface_SetReleased(void *surface, uint8_t released);
 void DisplaySurface_WaitReleased(void *surface);
 void DmaChannel_SetBurst(void *channel, uint8_t burst_index);
 void DmaChannel_SetWidth(void *channel, uint8_t width_index);
@@ -2572,6 +2573,7 @@ void UIEventMap_InsertUnique(void *result, void *map, const void *row);
 void UIEventMap_Merge(const void *source, void *map);
 void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
+void UI_AddFrameClient(void *client);
 void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateListClips(void *manager, void *linked_view, void *view, uint32_t unused);
@@ -2580,6 +2582,7 @@ int UI_AnimateViewEdge(void *manager, void *view, int from, int to, uint32_t edg
 uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views);
 void UI_ApplyLinkedViewResources(void *manager);
 int UI_BuildFontGlyphs(void *preloader, uint32_t kind, int incremental);
+void UI_CallFrameClients(int after);
 void UI_ClearLayoutEventTables(void *layout);
 void UI_CompositeRoots(void);
 void *UI_ConstructLayout(void *layout, uint32_t layout_id, uint8_t kind, const void *screen_list_record);
@@ -2603,6 +2606,7 @@ void *UI_GetRootView(void);
 void *UI_GetScreenState(void *manager, uint32_t screen_id, uint32_t key, int create);
 void *UI_GetSelectionModel(void);
 void UI_HideInstanceView(void *manager, void *view, int after_slides);
+void UI_InitGL(void *arg);
 void UI_InitializeEventTimer(void *controller, void *timer, uint32_t argument, void *event_queue);
 int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind);
 int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind);
@@ -2614,6 +2618,7 @@ int UI_ProcessMessage(int wait, uint8_t *out_quit);
 void UI_RegisterBuiltinViewFactories(void);
 void UI_RegisterControllerFactories(void *registry, const char *name, void *ordinary_factory, void *resource_factory);
 void UI_RegisterViewFactory(uint32_t view_type, void *create);
+void UI_RemoveFrameClient(void *client);
 void UI_RemovePendingAnimation(void *manager, uint32_t animation_id);
 void *UI_ResolveTemplateView(void *manager, uint32_t template_id, uint8_t *out_from_root);
 void UI_RestoreScreenState(void *manager, uint32_t screen_id, uint32_t key);
@@ -2625,6 +2630,8 @@ void UI_SetScreenState(void *manager, uint32_t screen_id, uint32_t state0, uint3
 void UI_SetScreenStateIndex(void *manager, uint32_t index);
 void UI_ShowContextMenuItems(void *controller, void *items);
 void UI_ShowInstanceView(void *manager, void *view, int after_slides);
+void UI_SlideChildrenIn(void *manager, void *view, int from_left);
+void UI_SlideChildrenOut(void *manager, void *view, int to_left);
 void UI_SlideLayerIn(void *manager, void *view, uint32_t layer, int from_left, int own_layer);
 void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left, int own_layer, int ease_in);
 void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by_height);
@@ -3122,6 +3129,7 @@ extern const uint32_t Kernel_ticks_per_step;
 extern const uint8_t LanguageBankImages[];
 extern void *LanguageBanks_Instance;
 extern void *const LanguageResourceService_vtable[];
+extern void *LayoutManager_Instance;
 extern const uint8_t LcdPanelDcs0_off_sequence[10];
 extern const uint8_t LcdPanelDcs0_on_sequence[0x14];
 extern const uint8_t LcdPanelDcs_off_sequence[8];
@@ -3306,6 +3314,8 @@ extern const uint8_t UIKeyNames_Mikey[];
 extern const uint8_t UIKeyNames_Remote[];
 extern const uint8_t UIKeyNames_Video[];
 extern const uint32_t UIMessageHandlers[][3];
+extern uint8_t UI_FrameClients[];
+extern uint8_t UI_GL[];
 extern uint8_t UI_SlideEaseExponent[];
 extern uint8_t UI_finishing_animations;
 extern uint32_t UI_transition_counter;
@@ -3859,6 +3869,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DisplayPipe_SetWindowEnable 0x081440b8
 #define ADDR_DisplayPipe_SetWindowSource 0x081445cc
 #define ADDR_DisplayPipe_StartFrame 0x08144d38
+#define ADDR_DisplaySurface_SetReleased 0x080fb85c
 #define ADDR_DisplaySurface_WaitReleased 0x080fb8c8
 #define ADDR_DmaChannel_Configure 0x080eceb4
 #define ADDR_DmaChannel_Construct 0x080ecff8
@@ -6224,6 +6235,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UIEventMap_ReadStream 0x082a191c
 #define ADDR_UITask_Create 0x081391b8
 #define ADDR_UITask_Main 0x08139118
+#define ADDR_UI_AddFrameClient 0x08289190
 #define ADDR_UI_AnimateInstanceIn 0x081774c8
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
 #define ADDR_UI_AnimateListClips 0x08179af0
@@ -6232,6 +6244,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
 #define ADDR_UI_ApplyLinkedViewResources 0x08179004
 #define ADDR_UI_BuildFontGlyphs 0x081af248
+#define ADDR_UI_CallFrameClients 0x08289048
 #define ADDR_UI_ClearLayoutEventTables 0x081d647c
 #define ADDR_UI_CompositeRoots 0x08288cb8
 #define ADDR_UI_ConstructLayout 0x081d6adc
@@ -6259,6 +6272,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_HandleTimerMessage 0x08105a98
 #define ADDR_UI_HideInstanceView 0x081749d0
 #define ADDR_UI_HoldViewInBackgroundLayer 0x08179dbc
+#define ADDR_UI_InitGL 0x08252724
 #define ADDR_UI_InitResourceProviders 0x081c7e68
 #define ADDR_UI_InitializeEventTimer 0x0810635c
 #define ADDR_UI_InitializeViewTemplates 0x081af5b4
@@ -6275,6 +6289,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_RegisterControllerFactories 0x081d5ac8
 #define ADDR_UI_RegisterMessageHandlers 0x08105f24
 #define ADDR_UI_RegisterViewFactory 0x081d70d8
+#define ADDR_UI_RemoveFrameClient 0x082892e0
 #define ADDR_UI_RemovePendingAnimation 0x081743a0
 #define ADDR_UI_ResolveTemplateView 0x0817481c
 #define ADDR_UI_RestoreScreenState 0x08174878
@@ -6286,6 +6301,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_SetScreenStateIndex 0x08179338
 #define ADDR_UI_ShowContextMenuItems 0x08129d78
 #define ADDR_UI_ShowInstanceView 0x08174abc
+#define ADDR_UI_SlideChildrenIn 0x08178c80
+#define ADDR_UI_SlideChildrenOut 0x08179380
 #define ADDR_UI_SlideLayerFromPane 0x081790ec
 #define ADDR_UI_SlideLayerIn 0x081786c8
 #define ADDR_UI_SlideLayerOut 0x08178924
@@ -6373,6 +6390,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_BindGraphicsContextToBounds 0x082654e8
 #define ADDR_View_CenterInParent 0x08263334
 #define ADDR_View_Construct 0x08265bf8
+#define ADDR_View_CreateWindow 0x08264524
 #define ADDR_View_DecodeEdgeConstraint 0x0826797c
 #define ADDR_View_DeleteWindow 0x08264774
 #define ADDR_View_Draw 0x0826576c
@@ -6808,6 +6826,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LanguageBankImages 0x08833a00
 #define ADDR_LanguageBanks_Instance 0x089d87e0
 #define ADDR_LanguageResourceService_vtable 0x0898ba50
+#define ADDR_LayoutManager_Instance 0x089d4ca0
 #define ADDR_LcdPanelDcs0_off_sequence 0x089d3443
 #define ADDR_LcdPanelDcs0_on_sequence 0x089d342f
 #define ADDR_LcdPanelDcs_off_sequence 0x089d31b4
@@ -6992,6 +7011,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UIKeyNames_Remote 0x083e4710
 #define ADDR_UIKeyNames_Video 0x083e47f8
 #define ADDR_UIMessageHandlers 0x083e4980
+#define ADDR_UI_FrameClients 0x08adb2c0
+#define ADDR_UI_GL 0x089d8790
 #define ADDR_UI_SlideEaseExponent 0x08a819c4
 #define ADDR_UI_finishing_animations 0x089d4c98
 #define ADDR_UI_transition_counter 0x089d4c9c
@@ -7702,6 +7723,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UI_PreloadScreenGlyphs_BuildNormal_call 0x081af48c
 #define SITE_UI_PreloadScreenGlyphs_BuildPermanent_call 0x081af3d0
 #define SITE_UI_ProcessMessage_call 0x08288b98
+#define SITE_UI_RunMessageLoop_AfterComposite_call 0x08288c20
+#define SITE_UI_RunMessageLoop_BeforeComposite_call 0x08288c14
 #define SITE_UI_RunMessageLoop_CommitLcd_call 0x08288c3c
 #define SITE_UI_RunMessageLoop_CommitTv_call 0x08288c48
 #define SITE_UI_RunMessageLoop_IsGameActive_call 0x08288c28
@@ -8538,7 +8561,10 @@ extern const uint8_t tt_driver_class[];
 #define FontResource_size 0x4
 #define FontResource_style 0x8
 #define FontResource_bytes 0xc
+#define FrameClient_before_method 0x0
+#define FrameClient_after_method 0x4
 #define GLAlbumArtAnimation_renderer 0x128
+#define GLAlbumArtView_frame_client 0xa4
 #define GLAlbumArtView_animation 0xac
 #define GLAlbumArtView_composite_copy 0xb4
 #define GLAlbumArtView_composite_buffer 0xb5
@@ -8776,6 +8802,9 @@ extern const uint8_t tt_driver_class[];
 #define GameSurface_depth_mode 0x65
 #define GameSurface_pixels 0x68
 #define GameSurface_depth 0x70
+#define GameSurface_shown_surface 0x7c
+#define GameSurface_draw_surface 0x80
+#define GameSurface_layer 0x84
 #define GameSurface_width 0x94
 #define GameSurface_height 0x98
 #define GameUser_name 0x0
@@ -10396,6 +10425,10 @@ extern const uint8_t tt_driver_class[];
 #define UIEventMapNode_key 0x10
 #define UIEventMapNode_binding 0x14
 #define UIEventMapNode_bytes 0x28
+#define UIGL_ready 0x0
+#define UIGL_display 0x4
+#define UIGL_surface 0x8
+#define UIGL_context 0xc
 #define UIKeyName_code 0x0
 #define UIKeyName_name 0x4
 #define UIKeyName_bytes 0x8
@@ -10710,6 +10743,7 @@ extern const uint8_t tt_driver_class[];
 #define AnimationEndKind_ClearPane 0xe
 #define AnimationEndKind_ClearPaneWide 0xf
 #define AnimationEndKind_DeleteWindow 0x6
+#define AnimationEndKind_DeleteWindowAndHide 0x7
 #define AnimationEndKind_HideView 0x1
 #define AnimationEndKind_RemoveView 0x4
 #define AnimationEndKind_ResetWindow 0x9

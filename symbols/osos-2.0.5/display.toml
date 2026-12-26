@@ -114,6 +114,9 @@ DisplayLayer_HoldSurface = { at = 0x08115a60, c = "void DisplayLayer_HoldSurface
 # Clears byte +0x1bd and releases DisplayLayer_held_surface. Without one it signals the condition
 # at +0x80 as Condition_Signal(..., 0) does (purpose unverified).
 DisplayLayer_ReleaseHeldSurface = { at = 0x08115a1c, c = "void DisplayLayer_ReleaseHeldSurface(void *layer)" }
+# Sets DisplaySurface_released and wakes DisplaySurface_WaitReleased. DisplayLayer_HoldSurface passes
+# 0 for the surface it holds, and 1 is passed when a held surface is released.
+DisplaySurface_SetReleased = { at = 0x080fb85c, c = "void DisplaySurface_SetReleased(void *surface, uint8_t released)" }
 # Blocks until DisplaySurface_released is nonzero. Window_SwapBuffers (LCD windows only)
 # and GameGraphics_PresentAndSwapSurface call it on the surface they are about to draw into.
 DisplaySurface_WaitReleased = { at = 0x080fb8c8, c = "void DisplaySurface_WaitReleased(void *surface)" }
