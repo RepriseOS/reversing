@@ -441,7 +441,7 @@ Outside the GL covers, stock views draw pictures, filled rects and straight line
 
 - `GraphicsContext_CopyRect` copies pixels one to one. It cannot scale or rotate.
 - `GraphicsContext_DrawLine` draws without anti-aliasing. `View_DrawBackgroundAndBorder` uses it for horizontal and vertical borders.
-- `ListView_DrawRow` draws a small triangle at the right end of the highlighted row when `View_flags` of the list has 0x40000000. It is made of horizontal lines, so its sloped edges have steps of one pixel. TODO: find the lists that set the flag.
+- `ListView_DrawRow` draws a small triangle at the right end of the highlighted row when `View_flags` of the list has 0x40000000. It is made of horizontal lines, so its sloped edges have steps of one pixel. No stock list sets the flag, so no stock screen draws the triangle. `ListView_CreateFromDescriptor` gives a list 0x24000001 and the common bits of `View_InitOptionsFromDescriptor`, up to 0xa01. It sets 0x1000000 and clears 0x5 when the descriptor byte at +0x60 is 0. The view classes registered at `0x0813de1c` can also build a list from an option block of type 0x1700, 0x1800, 0x3a00 or 0x6300, and the image contains no such block. `BitmapView_CreateFromDescriptor` sets the same bit on bitmap views, where it selects how the picture is scaled.
 - The hands of the analog clock are pictures with smooth edges, one per 3 degrees (`AnalogClockView_DrawHand`). Quarter turns and flips give the other angles.
 - The moving pictures beside the menus (`TBitmapShowcaseView`) are windows. They move by whole pixels with `Window_SetOrigin` and fade with the window alpha.
 
