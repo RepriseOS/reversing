@@ -327,7 +327,15 @@ Compositor_TakeDirtyWindow = { at = 0x0826df20, c = "int Compositor_TakeDirtyWin
 # then calls WindowManager_DrawDebugText and decrements the nesting count. At 0 it calls each listed
 # entry's +0xc callback with 0.
 Compositor_PresentLayers = { at = 0x0826e0c0, c = "void Compositor_PresentLayers(void *compositor, int present)" }
+# Raises the count of waiting events at 0x089d4e48 and posts Notification_ControllerEvent to the
+# controller with no_wait 1. The controller handles it when its task takes it off the queue.
 UI_EmitControllerEvent = { at = 0x0812a150, c = "int UI_EmitControllerEvent(void *controller, void *event_name)" }
+# ScreenController_controller_event_method of every vtable that holds
+# ScreenController_DispatchNamedEvent.
+# Lowers the count at 0x089d4e48. Returns 0 without looking for a binding when controller is not
+# Navigator_top_controller at that moment. Otherwise it passes the event name to
+# Controller_DispatchResourceEvent and returns its result.
+Controller_DispatchNamedEvent = { at = 0x0812a31c, c = "int Controller_DispatchNamedEvent(void *controller, void *event)" }
 ResourceScreen_ShowLayout = { at = 0x08398a94 }
 # ScreenController_name_method of ResourceScreenController_vtable and of the vtable
 # ScreenController_Construct installs: returns ScreenController_name as UTF-8, or "TSilverCntlr"
@@ -778,6 +786,10 @@ NavigatorAction_PopToScreen_call = { at = 0x08129bc4, kind = "call", in = "Contr
 # The one call of Controller_ExecuteNavigatorAction: every navigator action of an event map runs
 # through it. r0 to r3 are controller, action, action_context and stop_dispatch.
 Controller_DispatchResourceEvent_NavigatorAction_call = { at = 0x08129f20, kind = "call", in = "Controller_DispatchResourceEvent+0x12c", to = "Controller_ExecuteNavigatorAction" }
+# blx r1, the call that returns Navigator_top_controller for the top screen test. r0 is the
+# navigator, r4 the controller and r5 the event. The next instruction compares r0 with r4. A BL here
+# may change r0 to r3, ip and lr; returning r4 lets the controller handle the event.
+Controller_DispatchNamedEvent_TopController_word = { at = 0x0812a348, kind = "word", in = "Controller_DispatchNamedEvent+0x2c" }
 UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0x24" }
 # r0 is the loop's own EventTimer on its stack, r1 the tick period: 33 ms.
 UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_RunMessageLoop+0x38", to = "Timer_SetPeriod" }
@@ -840,6 +852,9 @@ switch_layout_method = 0x120
 transition_ended_method = 0x108
 emit_event_method = 0x11c
 pop_self_method = 0xb8
+# (controller, event). ScreenController_HandleEvent calls it for Notification_ControllerEvent and
+# named_event_method for every other event.
+controller_event_method = 0x10c
 named_event_method = 0x110
 action_method = 0x114
 event_method = 0x30

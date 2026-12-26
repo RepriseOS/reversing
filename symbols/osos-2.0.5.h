@@ -353,6 +353,7 @@ void ContextMenuModel_SetItems(void *model, const void *items);
 void *ControllerRegistry_InvokeControllerFactory(void *registry, const char *class_name, const char *controller_name);
 void *ControllerRegistry_InvokeScreenFactory(void *registry, const char *class_name, const char *controller_name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
 int Controller_AssignEventMap(void *controller, void *event_map);
+int Controller_DispatchNamedEvent(void *controller, void *event);
 uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_name, uint32_t action_context, uint32_t handler_argument);
 int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch);
 int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument);
@@ -1769,6 +1770,7 @@ void MediaList_SetRepeatMode(struct MediaList *list, uint32_t mode);
 void MediaList_SetShuffle(struct MediaList *list, uint32_t shuffle, uint32_t flag);
 void MediaList_SetSmartSettings(struct MediaList *list, const void *settings);
 void MediaList_SortOrderIndex(struct MediaList *list, void *index, uint32_t order_mode);
+uint32_t MediaObject_AllocateId(void);
 void *MediaOrder_Allocate(uint32_t capacity);
 int MediaOrder_AppendEntryCallback(struct MediaEntry *entry, void *order);
 void *MediaOrder_Copy(const void *order);
@@ -3095,6 +3097,7 @@ extern const uint32_t MediaEngine_WindowBase;
 extern void *const MediaFile_vtable[];
 extern uint8_t MediaGroupAccumulator[];
 extern void *const MediaListView_vtable[];
+extern uint32_t MediaObject_next_id;
 extern const uint64_t MediaOrder_TitleSortFields[];
 extern void *const MediaPlaybackSource_vtable[];
 extern void *MediaPlayer_Instance;
@@ -3590,6 +3593,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ControllerRegistry_InvokeControllerFactory 0x081d58dc
 #define ADDR_ControllerRegistry_InvokeScreenFactory 0x081d5a40
 #define ADDR_Controller_AssignEventMap 0x08129d20
+#define ADDR_Controller_DispatchNamedEvent 0x0812a31c
 #define ADDR_Controller_DispatchResourceEvent 0x08129df4
 #define ADDR_Controller_ExecuteNavigatorAction 0x08129998
 #define ADDR_Controller_InvokeActionHandler 0x08129960
@@ -5201,6 +5205,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaList_SetShuffle 0x0805c4c8
 #define ADDR_MediaList_SetSmartSettings 0x0805c9d0
 #define ADDR_MediaList_SortOrderIndex 0x08094148
+#define ADDR_MediaObject_AllocateId 0x0804b000
 #define ADDR_MediaOrder_Allocate 0x080cde78
 #define ADDR_MediaOrder_AppendEntryCallback 0x080d92fc
 #define ADDR_MediaOrder_Copy 0x080cf86c
@@ -6674,6 +6679,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaFile_vtable 0x08997e94
 #define ADDR_MediaGroupAccumulator 0x089d2bcc
 #define ADDR_MediaListView_vtable 0x089ae504
+#define ADDR_MediaObject_next_id 0x089d831c
 #define ADDR_MediaOrder_TitleSortFields 0x083ea7b0
 #define ADDR_MediaPlaybackSource_vtable 0x089a9298
 #define ADDR_MediaPlayer_Instance 0x089d2e10
@@ -6878,6 +6884,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ContextMenuModel_IndexedProperty_slot 0x08997664
 #define SITE_ContextMenuModel_Property_slot 0x08997648
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
+#define SITE_Controller_DispatchNamedEvent_TopController_word 0x0812a348
 #define SITE_Controller_DispatchResourceEvent_NavigatorAction_call 0x08129f20
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
 #define SITE_CoverFlow_ClearColor_call 0x08138304
@@ -7303,6 +7310,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Serial_HandleInterrupt_branch 0x082a9670
 #define SITE_Serial_InterruptEntry_literal 0x0804d654
 #define SITE_Serial_WritePort1_call 0x08143ad0
+#define SITE_SettingsEQ_ShowPreview_SetPreviewIndex_call 0x081346b0
 #define SITE_SettingsMainMenu_Action_slot 0x089a00f4
 #define SITE_SettingsMainMenu_SecondaryAction_slot 0x08996280
 #define SITE_SettingsMenuListScreenController_Deactivate_slot 0x089a3bd0
@@ -9713,6 +9721,7 @@ extern const uint8_t tt_driver_class[];
 #define ScreenController_transition_ended_method 0x108
 #define ScreenController_emit_event_method 0x11c
 #define ScreenController_pop_self_method 0xb8
+#define ScreenController_controller_event_method 0x10c
 #define ScreenController_named_event_method 0x110
 #define ScreenController_action_method 0x114
 #define ScreenController_event_method 0x30
