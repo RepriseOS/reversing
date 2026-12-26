@@ -207,8 +207,9 @@ AnimationEndAction_Run = { at = 0x081d3d60, c = "void *AnimationEndAction_Run(vo
 # the scheduler's map, runs it and deletes it.
 UI_RunAnimationEndAction = { at = 0x08179abc, c = "void UI_RunAnimationEndAction(uint32_t animation_id)" }
 # Ends every animation of the running transition through AnimationScheduler_Finish, then does the work
-# of UI_FinishTransition with LayoutManager_transition_serial. UI_TransitionToLayout and UI_DisplayPreparedLayout call it
-# before they store the new LayoutManager_screen and LayoutManager_layout.
+# of UI_FinishTransition with LayoutManager_transition_serial. UI_TransitionToLayout and
+# UI_DisplayPreparedLayout call it before they store the new LayoutManager_screen and
+# LayoutManager_layout.
 UI_FinishRunningAnimations = { at = 0x0817729c, c = "void UI_FinishRunningAnimations(void *manager)" }
 ScreenController_DispatchNamedEvent = { at = 0x0812a070, c = "int ScreenController_DispatchNamedEvent(void *controller, void *event)" }
 WheelInput_QuantizeMotion = { at = 0x08289794, c = "int WheelInput_QuantizeMotion(uint32_t motion, int threshold)" }
@@ -246,10 +247,27 @@ UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *
 # own_layer 0 the view is a UI_MoveViewToLayer copy, released at the end. Otherwise the layer
 # returns to 0,0, except layer 1. Returns early when the layer already moved in this transition.
 UI_SlideLayerIn = { at = 0x081786c8, c = "void UI_SlideLayerIn(void *manager, void *view, uint32_t layer, int from_left, int own_layer)" }
-# Vtable +8 of the ease-out node 0x081769b8 builds when its last argument is nonzero (vtable
-# 0x0898fce0; UI_SlideLayerIn passes 1). Sets the value to 1 - (1 - input)^exponent in 16.16 fixed
-# point (0x0824dd38) for an input strictly between 0 and 1, else copies the input. The exponent node
-# (+0x18) is UI_SlideEaseExponent, the input (+0x1c) the slide's timeline.
+# Builds an animation for a transition: a timer from LayoutManager_start_time + 500 ms + delay_ms, an
+# ease node on it (AnimationEaseOut_Update for a nonzero ease_out, else AnimationEaseIn_Update) and
+# the 0x54-byte animation, which it returns. UI_StartPendingAnimations later moves the start to
+# start_time + delay_ms. Each of the 16 calls passes either view or window and NULL for the other.
+# The caller adds the values to animate and hands the animation to the scheduler. Its id is at +0x4,
+# the ease node at +0x30.
+UI_CreateTransitionAnimation = { at = 0x081769b8, c = "void *UI_CreateTransitionAnimation(void *manager, void *view, void *window, uint32_t duration_ms, uint32_t delay_ms, int ease_out)" }
+# Moves one edge of view (an AnimatedProperty edge) from from to to, in pixels, with ease-out. It
+# takes 270 ms, or 200 ms after a delay of 135 ms when delayed is nonzero. Returns 0 without an
+# animation when from equals to, else 1. The only call, in UI_AnimateSharedInstance, moves the right
+# edge of a view whose width changed and passes the LayoutManager byte +0xa2 as delayed. That byte is
+# set once an instance of the transition changed both its width and its item table.
+UI_AnimateViewEdge = { at = 0x0817736c, c = "int UI_AnimateViewEdge(void *manager, void *view, int from, int to, uint32_t edge, int delayed)" }
+# Vtable +8 of the ease-in node (vtable 0x089917c0). Sets the value to input^exponent for
+# an input strictly between 0 and 1, else copies the input. The node is laid out as in
+# AnimationEaseOut_Update.
+AnimationEaseIn_Update = { at = 0x0818d14c, c = "void AnimationEaseIn_Update(void *ease)" }
+# Vtable +8 of the ease-out node (vtable 0x0898fce0; UI_SlideLayerIn uses it). Sets the value to
+# 1 - (1 - input)^exponent in 16.16 fixed point (0x0824dd38) for an input strictly between 0 and 1,
+# else copies the input. The exponent node is at +0x18, the input at +0x1c. In the nodes
+# UI_CreateTransitionAnimation builds they are UI_SlideEaseExponent and the animation's timer.
 AnimationEaseOut_Update = { at = 0x0815d2e4, c = "void AnimationEaseOut_Update(void *ease)" }
 # The layer moves 320 px right (to_left 0) or left in 270 ms. The view hides at the end. ease_in
 # selects the ease-in curve (styles 20 to 23). A layer that already moved hides the view after the
@@ -686,8 +704,8 @@ Navigator_vtable = { at = 0x089892c4, c = "void *const Navigator_vtable[]" }
 CompositorLayer_DisplayLayers = { at = 0x083ee818, c = "const uint32_t CompositorLayer_DisplayLayers[]" }
 NavigatorProperties = { at = 0x08a82268, c = "uint8_t NavigatorProperties[]" }
 # A constant animation value node (vtable 0x0898e604) whose word +4 is 0x20000, 2.0 in 16.16, built
-# at start-up at UI_SlideEaseExponent_word. 0x081769b8 makes it the exponent of every slide ease
-# node, so UI_SlideLayerIn eases out quadratically.
+# at start-up at UI_SlideEaseExponent_word. UI_CreateTransitionAnimation makes it the exponent of
+# every slide ease node, so UI_SlideLayerIn eases out quadratically.
 UI_SlideEaseExponent = { at = 0x08a819c4, c = "uint8_t UI_SlideEaseExponent[]" }
 
 [sites]
@@ -728,6 +746,8 @@ UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0
 UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_RunMessageLoop+0x38", to = "Timer_SetPeriod" }
 # Arms the next tick, before the frame work of the current one. r0 is the timer.
 UI_RunMessageLoop_StartTimer_call = { at = 0x08288bd4, kind = "call", in = "UI_RunMessageLoop+0x140", to = "Timer_Start" }
+# r0 to r3 are manager, view, NULL and the duration; [sp] is the delay and [sp+4] is 1.
+UI_AnimateViewEdge_CreateAnimation_call = { at = 0x081773b4, kind = "call", in = "UI_AnimateViewEdge+0x48", to = "UI_CreateTransitionAnimation" }
 # AnimationEndKind_ClearPane and ClearPaneWide: fills the window's right part with colour 0. r0 is a
 # context on the stack for the bitmap of AnimationEndAction_window, r1 the rect: Window_bounds with
 # the left edge moved right by 140 or 130.
@@ -1236,6 +1256,12 @@ EventTimer_Running = 0x72756e20
 EventTimer_Expired = 0x65787069
 EventTimer_Stopped = 0x73746f70
 EventPayload_Timer = 0xd00
+# What a transition animation sets on every frame. These four write the offset of one View_constraints
+# edge through View_SetEdgeConstraints.
+AnimatedProperty_TopEdge = 0x5
+AnimatedProperty_LeftEdge = 0x6
+AnimatedProperty_BottomEdge = 0x7
+AnimatedProperty_RightEdge = 0x8
 AnimationEndKind_HideView = 0x1
 AnimationEndKind_ShowView = 0x2
 # Hides the view and removes its window.
