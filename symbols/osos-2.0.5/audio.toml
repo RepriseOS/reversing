@@ -77,8 +77,9 @@ AudioMixer_Get = { at = 0x22007490, c = "void *AudioMixer_Get(void)" }
 # AudioOutputQueue_Read. It then runs AudioMixer_MixOutputBuffer and stores the buffer.
 Audio_FillOutputBuffer = { at = 0x22007840 }
 # IRAM. Scales the buffer by the mixer's own left and right Q15 levels (AudioMixer_ScaleStereoQ15,
-# skipped at unity; GameAudio_SetMixerLevel ramps them) and mixes the eight tone and game channels on
-# top. The music volume and Sound Check are not applied here.
+# skipped at unity) and mixes the eight tone and game channels on top. GameAudio_SetMixerLevel stores
+# AudioMixer_music_level at once; a duck ramps it. The music volume and Sound Check
+# are not applied here.
 AudioMixer_MixOutputBuffer = { at = 0x22007d3c, c = "void AudioMixer_MixOutputBuffer(void *mixer, int16_t *pcm, uint32_t frames)" }
 AudioMixer_ScaleStereoQ15 = { at = 0x22007514, c = "void AudioMixer_ScaleStereoQ15(void *mixer, int16_t *pcm, uint32_t left_q15, uint32_t right_q15, uint32_t frames)" }
 # IRAM. Hands a channel level (0 to 255; channel 0 is music) to the output device's
@@ -342,8 +343,22 @@ output_channels = 0x2a18c
 
 [offsets.AudioMixer]
 effects = 0x20
+# uint32, the Q15 level AudioMixer_GetMusicLevel returns; AudioMixer_FullMusicLevel at first use.
+music_level = 0x28
 # uint32, the rate AudioMixer_SetOutputRate set last; 44100 at first use.
 output_rate = 0x58
+# A ramp of music_level. AudioMixer_MixOutputBuffer takes one step per buffer and reaches ramp_target
+# (uint32) after ramp_ms (uint32) of output. It starts one when ramp_requested (uint8) is set, which it
+# clears, and keeps ramping (uint8) set until the last step.
+ramp_ms = 0x6c
+ramp_target = 0x70
+# uint32, the number of ducks in force. The first one (0x22007ca8) ramps to its level, and the end of
+# the last one ramps back to duck_restore_level (uint32). The first one stores music_level there
+# unless a ramp is running or the level is already its own.
+duck_count = 0x74
+duck_restore_level = 0x78
+ramping = 0x7c
+ramp_requested = 0x7d
 
 # AudioService_SetProperty adds effects to the audio service pointer.
 [offsets.AudioService]
@@ -406,6 +421,8 @@ record = 0xc
 playback_settings = 0x20
 
 [constants]
+# Unity for AudioMixer_music_level: AudioMixer_MixOutputBuffer does not scale by it from here up.
+AudioMixer_FullMusicLevel = 0x7fff
 # MediaTrack_state values. Starting a track (MediaTrack_Start, MediaTrack_StartPaused) stores Started from any
 # state, so a counted or stopped track that plays again is Started; MediaTrack_ApplyPlaybackSettings
 # runs on the first start. MediaTrack_AdvanceLoadState moves Started to StartedLoaded (and 1 to 2),

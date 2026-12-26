@@ -8,6 +8,7 @@ Each layer has a slot at `DisplayPipe_slot0 + layer × DisplayPipe_slot_step`:
 - `DisplaySlot_format`: format in bits 15 to 8. `DisplayFormat_ARGB8888` stores bytes B, G, R, A; `DisplayFormat_RGB565` is 16-bit.
 - `DisplaySlot_source`: pixel address.
 - `DisplaySlot_size`: width << 16 | height, signed.
+- `DisplaySlot_line_words`: 32-bit words a line of the window covers, 320 for a full ARGB line.
 - `DisplaySlot_position`: x << 16 | y, signed.
 
 `DisplayPipe_control` enables the windows: `DisplayLayerEnable_Layer0` to `DisplayLayerEnable_Layer4` for the five RGB slots and `DisplayLayerEnable_Video` for the video window. `DisplayPipe_SetWindowEnable` sets one by window index 0 to 5, 5 being video. ARGB layers blend source-over. The Settings screen uses only layer 0: 320 × 240 ARGB, stride 1280.

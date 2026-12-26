@@ -1205,7 +1205,9 @@ void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *te
 void InputWheel_ConsumeMotion(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 void InputWheel_ConsumeMotionAndExtra(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 uint32_t InputWheel_ConvertPosition(uint32_t touch);
+uint32_t Input_FilterButton(uint32_t key, uint32_t pressed);
 void Input_HandleButton(uint32_t button, uint32_t pressed);
+void Input_ReleaseAllKeys(void);
 void InterruptController_ClearHandler(void *controller, uint32_t number);
 void InterruptController_ClearHandler_thunk(void *controller, uint32_t number);
 void InterruptController_Disable(void *controller, uint32_t number);
@@ -1987,6 +1989,7 @@ void PowerController_ApplyBacklight(void *controller, uint32_t backlight, uint32
 void *PowerController_Get(void);
 void PowerController_HandleBacklightOff(void *controller);
 void PowerController_HandleBacklightOn(void *controller);
+void PowerController_HandleEnteringSleep(void *controller);
 void PowerController_HandleGameStarted(void *controller);
 void PowerController_HandleIdleTimeout(void *controller);
 void PowerController_NotifyGameStarted(void *controller);
@@ -4489,7 +4492,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_InputWheel_ConvertPosition 0x080a7bec
 #define ADDR_InputWheel_NotifyMotion 0x0807c9f4
 #define ADDR_InputWheel_PostNotification 0x08056a10
+#define ADDR_Input_FilterButton 0x0809fb80
 #define ADDR_Input_HandleButton 0x08056900
+#define ADDR_Input_ReleaseAllKeys 0x081923cc
 #define ADDR_InterruptController_ClearHandler 0x22004d6c
 #define ADDR_InterruptController_ClearHandler_thunk 0x0802d1d0
 #define ADDR_InterruptController_Disable 0x22004d10
@@ -5369,6 +5374,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_Get 0x0819aeec
 #define ADDR_PowerController_HandleBacklightOff 0x0819af1c
 #define ADDR_PowerController_HandleBacklightOn 0x0819b44c
+#define ADDR_PowerController_HandleEnteringSleep 0x0819b880
 #define ADDR_PowerController_HandleEvent 0x0819cb2c
 #define ADDR_PowerController_HandleGameStarted 0x0819c6fc
 #define ADDR_PowerController_HandleIdleSleep 0x0819b28c
@@ -6826,6 +6832,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_IdleClock_Delete_slot 0x089a27f8
 #define SITE_IdleClock_Destroy_slot 0x089a27f4
 #define SITE_InputWheel_ConsumeMotionAndExtra_entry 0x080d1a78
+#define SITE_Input_HandleButton_Filter_call 0x0805698c
 #define SITE_InterruptController_SetHandler_literal 0x0802d1cc
 #define SITE_KeyboardView_DrawColor_call 0x08203f2c
 #define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
@@ -7026,6 +7033,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Podcasts_Action_slot 0x089a4dd0
 #define SITE_Podcasts_MapVisibleRow_slot 0x089a4dec
 #define SITE_Podcasts_SecondaryAction_slot 0x089a90d4
+#define SITE_PowerController_HandleEnteringSleep_GetInstance_call 0x0819b898
 #define SITE_PowerStatusView_DrawClipped_slot 0x08992994
 #define SITE_PowerStatusView_FitChildren_slot 0x089929a8
 #define SITE_PowerStatusView_Refresh_slot 0x089929f8
@@ -7480,7 +7488,14 @@ extern const uint8_t tt_driver_class[];
 #define AudioEffectsContext_output_bits 0x2a188
 #define AudioEffectsContext_output_channels 0x2a18c
 #define AudioMixer_effects 0x20
+#define AudioMixer_music_level 0x28
 #define AudioMixer_output_rate 0x58
+#define AudioMixer_ramp_ms 0x6c
+#define AudioMixer_ramp_target 0x70
+#define AudioMixer_duck_count 0x74
+#define AudioMixer_duck_restore_level 0x78
+#define AudioMixer_ramping 0x7c
+#define AudioMixer_ramp_requested 0x7d
 #define AudioOutputDevice_set_capture_callback_method 0x4
 #define AudioOutputDevice_set_fill_callback_method 0x8
 #define AudioOutputDevice_start_method 0xc
@@ -7699,6 +7714,7 @@ extern const uint8_t tt_driver_class[];
 #define DisplaySlot_format 0x4
 #define DisplaySlot_source 0x8
 #define DisplaySlot_size 0xc
+#define DisplaySlot_line_words 0x10
 #define DisplaySlot_position 0x14
 #define DisplaySurface_released 0x3d
 #define DisplaySurface_lock 0x40
@@ -10012,6 +10028,7 @@ extern const uint8_t tt_driver_class[];
 #define AudibleParser_ReadBufferBytes 0x1900
 #define AudioCodec_I2CAddress 0x4a
 #define AudioDecoder_WaitTimeout 0xbb8
+#define AudioMixer_FullMusicLevel 0x7fff
 #define AudioMixer_VoiceCount 0x8
 #define AudioPCMFlags_End 0x2
 #define AudioPCMFlags_First 0x1
@@ -10600,6 +10617,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerGate1_UART 0x200
 #define PowerState_BacklightOff 0x1
 #define PowerState_BacklightOn 0x0
+#define PowerState_EnteringSleep 0xa
 #define PowerState_IdleSleep 0xb
 #define PowerState_RequestedSleep 0xc
 #define PreferenceType_Uint32 0x55693332

@@ -325,6 +325,7 @@ stride = 0x0
 format = 0x4
 source = 0x8
 size = 0xc
+line_words = 0x10
 position = 0x14
 # Registers at LCD_BASE.
 [offsets.LcdRegs]
