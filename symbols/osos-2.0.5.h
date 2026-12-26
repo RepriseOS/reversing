@@ -648,6 +648,16 @@ void *GLAlbumArtView_GetImage(void *view);
 void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
 void GLAlbumArtView_Refresh(void *view);
 void GLAlbumArtView_UseOwnLayer(void *view);
+void *GLShaderCache_AddRecord(void *cache, uint32_t kind, const void *state, uint32_t bytes);
+void *GLShaderCache_Allocate(void *cache, uint32_t kind, const void *state, uint32_t bytes);
+void GLShaderCache_Compact(void *cache);
+void *GLShaderCache_Construct(void *cache, uint32_t code_bytes, float keep_share, uint32_t registered_limit);
+void *GLShaderCache_Destruct(void *cache);
+void *GLShaderCache_Find(void *cache, uint32_t kind, const void *state);
+void GLShaderCache_FlushCode(void *cache, void *code, uint32_t bytes);
+void GLShaderCache_Prepare(void *cache, uint32_t kind, const void *state, void *input);
+int GLShaderCache_Register(void *cache, uint32_t kind, const void *state, const void *shader);
+void GLShaderGenerator_Finish(void *generator, void *cache, const void *state);
 uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage);
 uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage);
 void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage);
@@ -3903,6 +3913,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLAlbumArtView_Refresh 0x08163ea8
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
 #define ADDR_GLAlbumArtView_UseOwnLayer 0x08163dec
+#define ADDR_GLShaderCache_AddRecord 0x0823a1d0
+#define ADDR_GLShaderCache_Allocate 0x0823a27c
+#define ADDR_GLShaderCache_Compact 0x08239d40
+#define ADDR_GLShaderCache_Construct 0x0823a2b4
+#define ADDR_GLShaderCache_Destruct 0x0823a31c
+#define ADDR_GLShaderCache_Find 0x08239f68
+#define ADDR_GLShaderCache_FlushCode 0x0823a0f4
+#define ADDR_GLShaderCache_Prepare 0x0823a104
+#define ADDR_GLShaderCache_Register 0x08239fe8
+#define ADDR_GLShaderGenerator_Finish 0x08239ac4
 #define ADDR_GLTile_CoverAll 0x0802d400
 #define ADDR_GLTile_CoverSpans 0x0802d510
 #define ADDR_GLTile_DrawBilinear 0x0802d850
@@ -6846,6 +6866,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_FontFile_Construct_FT_New_Face_call 0x0819338c
 #define SITE_GLAlbumArtView_Draw_slot 0x0899068c
 #define SITE_GLAlbumArtView_UseOwnLayer_slot 0x089906c4
+#define SITE_GLShaderGenerator_Finish_FlushCode_call 0x08239c00
 #define SITE_GLTile_DrawBilinear_literal 0x08252ac4
 #define SITE_GLTile_DrawNearest_literal 0x08252abc
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
@@ -8123,6 +8144,27 @@ extern const uint8_t tt_driver_class[];
 #define GLAlbumArtView_own_layer_mode 0xb8
 #define GLAlbumArtView_own_layer_only 0xb9
 #define GLAlbumArtView_cover_loaded 0xba
+#define GLContext_shader_cache 0x918
+#define GLShaderCache_code 0x0
+#define GLShaderCache_code_used 0x4
+#define GLShaderCache_code_bytes 0x8
+#define GLShaderCache_records 0xc
+#define GLShaderCache_newest 0x10
+#define GLShaderCache_oldest 0x14
+#define GLShaderCache_record_count 0x18
+#define GLShaderCache_record_limit 0x1c
+#define GLShaderCache_registered_count 0x20
+#define GLShaderCache_registered_limit 0x24
+#define GLShaderCache_keep_share 0x28
+#define GLShaderCache_bytes 0x2c
+#define GLShaderRecord_newer 0x0
+#define GLShaderRecord_older 0x4
+#define GLShaderRecord_state 0x8
+#define GLShaderRecord_code 0xbc
+#define GLShaderRecord_code_bytes 0xc0
+#define GLShaderRecord_flags 0xc4
+#define GLShaderRecord_kind 0xc8
+#define GLShaderRecord_bytes 0xcc
 #define GLTexture_texels 0x0
 #define GLTexture_width_log2 0x4
 #define GLTexture_height_log2 0x8
@@ -10336,6 +10378,14 @@ extern const uint8_t tt_driver_class[];
 #define FixedPool_Magic 0x46697841
 #define FontStyle_Bold 0x1
 #define FontStyle_Italic 0x2
+#define GLShaderFlags_Kept 0x1
+#define GLShaderFlags_Registered 0x2
+#define GLShaderKind_CoverSpans 0x4
+#define GLShaderKind_CoverTile 0x3
+#define GLShaderKind_DrawTile 0x5
+#define GLShaderKind_Line 0x2
+#define GLShaderKind_Point 0x1
+#define GLShaderKind_Vertex 0x6
 #define GameAPIModule_NameBytes 0x20
 #define GameAPIModule_Tail 0x13061973
 #define GameAPI_AsyncFileIO_Count 0x11

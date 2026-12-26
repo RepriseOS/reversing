@@ -207,6 +207,41 @@ eglCopyBuffers = { at = 0x082c17c4, c = "uint32_t eglCopyBuffers(void *display, 
 EGL_StoreSurfaceWord = { at = 0x082c1b74, c = "void EGL_StoreSurfaceWord(void *surface, uint32_t value)" } # OpenGLES 167
 glRegisterBinaryShaderAPPLE = { at = 0x082c89a0, c = "void glRegisterBinaryShaderAPPLE(uint32_t kind, const void *shader)" } # OpenGLES 168
 glUnregisterBinaryShaderAPPLE = { at = 0x082c8e50, c = "void glUnregisterBinaryShaderAPPLE(uint32_t kind)" } # OpenGLES 169
+# The software renderer compiles ARM code for each GL state and keeps it in the context's
+# GLShaderCache. The binary shaders of glRegisterBinaryShaderAPPLE are in the same list. Find returns
+# the code for a GLShaderKind_* and a state, or 0. state is 0xb4 bytes for the kinds 1 to 5 and 0x58
+# bytes of another layout for GLShaderKind_Vertex. Method +0x4 of the kind's generator compares it.
+# For the kinds 1 to 5 it compares only the fields the kind uses.
+GLShaderCache_Find = { at = 0x08239f68, c = "void *GLShaderCache_Find(void *cache, uint32_t kind, const void *state)" }
+# Makes sure that code for kind and state is in the cache. A hit becomes the newest record. A miss
+# runs the generator's method +0x8 (generator, cache, input, state). The caller gets the code with
+# GLShaderCache_Find afterwards.
+GLShaderCache_Prepare = { at = 0x0823a104, c = "void GLShaderCache_Prepare(void *cache, uint32_t kind, const void *state, void *input)" }
+# Stores shader for kind and state and sets GLShaderFlags_Registered. A record with the same kind and
+# state is replaced, also a compiled one. shader 0 removes the record and lowers registered_count,
+# also for a compiled one. Returns 0 when a new registration would exceed
+# GLShaderCache_registered_limit, else 1.
+GLShaderCache_Register = { at = 0x08239fe8, c = "int GLShaderCache_Register(void *cache, uint32_t kind, const void *state, const void *shader)" }
+# Appends a record and makes it the newest. Runs GLShaderCache_Compact first when code_used + bytes
+# reaches code_bytes or all records are used. The room is not checked again after that.
+GLShaderCache_AddRecord = { at = 0x0823a1d0, c = "void *GLShaderCache_AddRecord(void *cache, uint32_t kind, const void *state, uint32_t bytes)" }
+# GLShaderCache_AddRecord and room for bytes at the end of the code buffer. Returns its address.
+GLShaderCache_Allocate = { at = 0x0823a27c, c = "void *GLShaderCache_Allocate(void *cache, uint32_t kind, const void *state, uint32_t bytes)" }
+# Keeps all registered records and the newest others, up to GLShaderCache_keep_share of the buffer
+# and of the records that are not reserved for registered ones. The first record over that and all
+# older ones go. Moves the kept code to the start of the buffer with memmove, links the records in
+# array order with the first as the newest, then flushes the CPU caches. Code addresses from before
+# are stale after it.
+GLShaderCache_Compact = { at = 0x08239d40, c = "void GLShaderCache_Compact(void *cache)" }
+# Cleans and invalidates the data cache and invalidates the instruction cache. Both work on the
+# whole cache, and the three arguments are unused.
+GLShaderCache_FlushCode = { at = 0x0823a0f4, c = "void GLShaderCache_FlushCode(void *cache, void *code, uint32_t bytes)" }
+GLShaderCache_Construct = { at = 0x0823a2b4, c = "void *GLShaderCache_Construct(void *cache, uint32_t code_bytes, float keep_share, uint32_t registered_limit)" }
+GLShaderCache_Destruct = { at = 0x0823a31c, c = "void *GLShaderCache_Destruct(void *cache)" }
+# The end of all six generators. Compiles and links the generator's program, takes room with
+# GLShaderCache_Allocate, copies the code there and calls GLShaderCache_FlushCode. Nothing changes
+# the code after the copy, so it does not depend on its address.
+GLShaderGenerator_Finish = { at = 0x08239ac4, c = "void GLShaderGenerator_Finish(void *generator, void *cache, const void *state)" }
 # The binary shaders that 0x08252724 registers for the cover drawing of Cover Flow and Now Playing.
 # Each works on a tile of 8 x 8 pixels. tile is a GLTile. A coverage byte is one row, with bit 0 for
 # the leftmost pixel. The first pair passes every pixel, for drawing without depth test. The second
@@ -284,9 +319,46 @@ GameAPI_Users_Module = { at = 0x08a18cf8, c = "const uint8_t GameAPI_Users_Modul
 [sites]
 GameManifest_InitReader_call = { at = 0x080f9418, kind = "call", in = "GameLoader_LoadVerifiedManifest+0xa4", to = "GameManifest_InitReader" }
 
+# The only place where newly compiled code becomes callable. r1 is the code, r2 its bytes.
+GLShaderGenerator_Finish_FlushCode_call = { at = 0x08239c00, kind = "call", in = "GLShaderGenerator_Finish+0x13c", to = "GLShaderCache_FlushCode" }
 # Read once, by the registration in 0x08252724. A changed word takes effect only before that.
 GLTile_DrawNearest_literal = { at = 0x08252abc, kind = "literal" }
 GLTile_DrawBilinear_literal = { at = 0x08252ac4, kind = "literal" }
+
+[offsets.GLContext]
+shader_cache = 0x918
+
+[offsets.GLShaderCache]
+# The code buffer, 0x10000 bytes in a GL context.
+code = 0x0
+code_used = 0x4
+code_bytes = 0x8
+# Array of GLShaderRecord. newest and oldest are the ends of its linked list.
+records = 0xc
+newest = 0x10
+oldest = 0x14
+record_count = 0x18
+# registered_limit + code_bytes / 256, 0x120 in a GL context.
+record_limit = 0x1c
+registered_count = 0x20
+# 32 in a GL context.
+registered_limit = 0x24
+# float, 0.6 in a GL context.
+keep_share = 0x28
+bytes = 0x2c
+
+[offsets.GLShaderRecord]
+newer = 0x0
+older = 0x4
+# 0xb4 bytes of room. GLShaderKind_Vertex fills 0x58.
+state = 0x8
+# The offset in the code buffer, or the address with GLShaderFlags_Registered.
+code = 0xbc
+code_bytes = 0xc0
+flags = 0xc4
+# uint8 GLShaderKind_*, 0 for a removed record.
+kind = 0xc8
+bytes = 0xcc
 
 [offsets.GLTile]
 # The tile's first pixel in the target.
@@ -427,6 +499,21 @@ height = 0x6
 bytes = 0x8
 
 [constants]
+# The six kinds of compiled code. A point and a line are drawn by one piece of code each.
+GLShaderKind_Point = 1
+GLShaderKind_Line = 2
+# The coverage of a tile that lies inside the triangle (GLTile_CoverAll, GLTile_TestDepth).
+GLShaderKind_CoverTile = 3
+# The coverage of a tile on the edge (GLTile_CoverSpans, GLTile_TestDepthSpans).
+GLShaderKind_CoverSpans = 4
+# The pixels of a triangle's tile (GLTile_DrawNearest).
+GLShaderKind_DrawTile = 5
+# Runs once per vertex, for every primitive.
+GLShaderKind_Vertex = 6
+# Set by GLShaderCache_Compact on the records it keeps.
+GLShaderFlags_Kept = 0x1
+# The code belongs to the caller of GLShaderCache_Register and is outside the buffer.
+GLShaderFlags_Registered = 0x2
 # The image header GameLoader_ResolveImportsAndEntryPoints accepts: 'eapp', a version no newer
 # than MaxVersion and at most MaxEntries entry points; the image is read to LoadAddress, at most MaxBytes.
 GameImage_Magic = 0x70706165
