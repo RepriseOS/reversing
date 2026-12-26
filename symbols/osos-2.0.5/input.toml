@@ -5,12 +5,13 @@ Wheel_HandleInterrupt = { at = 0x0805f688 }
 Wheel_RunTask = { at = 0x0805f738 }
 Wheel_DispatchButtonChanges = { at = 0x0807443c, c = "int Wheel_DispatchButtonChanges(int force_center)" }
 Input_HandleButton = { at = 0x08056900, c = "void Input_HandleButton(uint32_t button, uint32_t pressed)" }
-# Whether a button change counts, by its UIKey code: returns key, or 0 to ignore it. A press within
-# 100 ms of the last one that counted is ignored unless it is the same key, and so is its release.
+# Whether a button change counts, by its UIKey code: returns key, or 0 to ignore it. A press less than
+# 100 ms after the last recorded press is ignored unless it is the same key, and so is its release. A
+# repeat of the same key inside the 100 ms counts and is not recorded.
 # Keys other than Play, Previous, Next, Menu and Center always count.
 Input_FilterButton = { at = 0x0809fb80, c = "uint32_t Input_FilterButton(uint32_t key, uint32_t pressed)" }
 # Marks every key as up without a message and stops the timers for a held key and a double click.
-# A release after it sends no message. Returns with `mov pc, lr`.
+# A release after it sends no message, except for key 0x7e. Returns with `mov pc, lr`.
 Input_ReleaseAllKeys = { at = 0x081923cc, c = "void Input_ReleaseAllKeys(void)" }
 HoldSwitch_NotifyRawChange = { at = 0x080c75f8 }
 Event_Signal = { at = 0x0802cfa8, c = "void Event_Signal(uint32_t event)" }

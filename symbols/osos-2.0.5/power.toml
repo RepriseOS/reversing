@@ -84,7 +84,10 @@ Power_EnterLightSleep = { at = 0x0805d0c0, c = "uint32_t Power_EnterLightSleep(i
 Power_IsExternalPowerConnected = { at = 0x080498f8, c = "uint8_t Power_IsExternalPowerConnected(void)" }
 # State PowerState_EnteringSleep. Pauses the player. On external power it then posts event 0x13.
 # Otherwise it switches the display off and posts PowerEvent_Sleep, or starts
-# PowerController_idle_timer with 1000 ms while a client holds the disk.
+# PowerController_idle_timer with 1000 ms when FUN_0819ae30 returns 0. That is the case while a
+# DiskHoldTask_Run client holds the disk, while USBController_IsSessionValid answers nonzero and byte
+# +0xcc of the USB object (FUN_0828b7a4) is 0, or when vtable +0x10 of the FUN_0825200c object answers
+# 0 (meaning unverified).
 PowerController_HandleEnteringSleep = { at = 0x0819b880, c = "void PowerController_HandleEnteringSleep(void *controller)" }
 PowerController_HandleIdleSleep = { at = 0x0819b28c }
 PowerController_HandleRequestedSleep = { at = 0x0819bb18 }
@@ -554,7 +557,7 @@ DiskMode_ClientsAllowEntry_call = { at = 0x08108a00, kind = "call", in = "App_Po
 System_PrepareDiskMode_TrackDataDestroy_call = { at = 0x0805e0e0, kind = "call", in = "System_PrepareDiskMode+0x1ac", to = "TrackData_Destroy" }
 System_PrepareDiskMode_TrackDataCreate_call = { at = 0x0805e0f8, kind = "call", in = "System_PrepareDiskMode+0x1c4", to = "TrackData_Create" }
 # The first call of PowerController_HandleEnteringSleep. MediaPlayer_Pause follows it.
-PowerController_HandleEnteringSleep_GetInstance_call = { at = 0x0819b898, kind = "call", to = "MediaPlayer_GetInstance" }
+PowerController_HandleEnteringSleep_GetInstance_call = { at = 0x0819b898, kind = "call", in = "PowerController_HandleEnteringSleep+0x18", to = "MediaPlayer_GetInstance" }
 Sleep_Idle_call = { at = 0x0819b32c, kind = "call", in = "PowerController_HandleIdleSleep+0xa0", to = "Power_EnterLightSleep" }
 Sleep_Request_call = { at = 0x0819bba8, kind = "call", in = "PowerController_HandleRequestedSleep+0x90", to = "Power_EnterLightSleep" }
 Preferences_FlushIfDirty_call = { at = 0x0806392c, kind = "call", in = "System_SaveAll+0x54", to = "Preferences_FlushIfDirty" }
@@ -679,13 +682,14 @@ volume_limit_screen = 0x748
 volume_limit_cancelled = 0x884
 
 [offsets.PowerController]
-# uint8, stored on entry by the PowerController state handlers: 0 in
-# PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep, 1 in
-# PowerController_HandleBacklightOn, PowerController_HandleBacklightOff and
-# PowerController_HandleGameStarted. Clicker_PlayClick, its only reader, plays nothing while it is
-# 0.
+# uint8, stored on entry by the PowerController state handlers, among them 0 in
+# PowerController_HandleEnteringSleep, PowerController_HandleIdleSleep and
+# PowerController_HandleRequestedSleep, and 1 in PowerController_HandleBacklightOn,
+# PowerController_HandleBacklightOff and PowerController_HandleGameStarted. Clicker_PlayClick, its
+# only reader, plays nothing while it is 0.
 clicks_enabled = 0x69
-# uint8: 1 from construction, after a full wake and on entry to the awake states;
+# uint8: 1 from construction, after a full wake and on entry to the awake states and
+# PowerState_EnteringSleep;
 # PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep clear it before
 # Power_EnterLightSleep.
 awake = 0x6a

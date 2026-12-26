@@ -10,7 +10,7 @@
 | `WheelButton_Play` | Play/Pause |
 | `WheelButton_Menu` | Menu |
 
-`Wheel_RunTask` polls the controller once at start. On each packet `Wheel_DispatchButtonChanges` compares the mask with `WheelState_reported_buttons` and calls `Input_HandleButton` for each change. `Input_HandleButton` maps the button to a UI key through `ButtonKeyCodes` and may swap Menu with Play and Next with Previous for a rotated layout. The mask always reports the physical button. `Input_FilterButton` then ignores a press within 100 ms of another button's press, and the release that belongs to it.
+`Wheel_RunTask` polls the controller once at start. On each packet `Wheel_DispatchButtonChanges` compares the mask with `WheelState_reported_buttons` and calls `Input_HandleButton` for each change. `Input_HandleButton` maps the button to a UI key through `ButtonKeyCodes` and may swap Menu with Play and Next with Previous for a rotated layout. The mask always reports the physical button. `Input_FilterButton` then ignores a press less than 100 ms after the last press it recorded, unless it is the same button. It also ignores the release of that press. An ignored press and a repeat inside the 100 ms are not recorded.
 
 Any task can read `WheelState_buttons` to see which buttons are held. A button held from power-on was seen there by the time `Preferences_LoadFile_call` runs.
 
