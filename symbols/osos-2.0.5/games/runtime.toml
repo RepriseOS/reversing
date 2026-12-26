@@ -248,7 +248,8 @@ GLShaderGenerator_Finish = { at = 0x08239ac4, c = "void GLShaderGenerator_Finish
 # pair tests against the 16-bit depth buffer and stores the depth of the pixels that pass (nearer
 # than the buffer). The functions with spans get the first and the end pixel of each row as
 # halfwords in target coordinates. A result of 0 means that no pixel is left. CoverAll never
-# returns 0.
+# returns 0. TestDepth clears the coverage bits once per tile. A pixel that passes therefore sets
+# the bit of its column in all later rows of the tile too.
 GLTile_CoverAll = { at = 0x0802d400, c = "uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage)" }
 GLTile_CoverSpans = { at = 0x0802d510, c = "uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage)" }
 GLTile_TestDepth = { at = 0x0802d410, c = "uint32_t GLTile_TestDepth(void *tile, void *varyings, uint8_t *coverage)" }

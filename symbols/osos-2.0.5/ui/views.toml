@@ -3,6 +3,11 @@
 [functions]
 View_IsVisible = { at = 0x082990d8, c = "int View_IsVisible(void *view)" }
 CompositeView_FitChildren = { at = 0x0814d634, c = "void CompositeView_FitChildren(void *view)" }
+# Sets CompositeView_visible_bounds to View_bounds cut with the parent's. When that changes it,
+# sets bit 0x80 of View_flags in the view and up the parents until one has the bit. Vtable +0x150.
+# The vtable +0x8c method (0x0814d9c0) calls it, then updates the children of a view with the bit and
+# clears the bit. RootView_Composite runs that method on the root before it draws.
+CompositeView_UpdateVisibleBounds = { at = 0x0814d5a0, c = "void CompositeView_UpdateVisibleBounds(void *view)" }
 CompositeView_DrawClipped = { at = 0x0814da34, c = "void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
 # View_refresh_method of TPowerStatusView. Runs FUN_08193b14 (updates every view in
 # PowerStatusView_Instances) while View_flags & 0x1800 is 0x800 or the word at 0x08a12544 is 0.
@@ -52,14 +57,16 @@ View_GetLocalBounds = { at = 0x08298f04, c = "void View_GetLocalBounds(void *vie
 # View_bounds less the top-left of Window_parent's bounds (+0x80, +0x84) when the window's word at
 # +0x80 is 0 and it has a parent; otherwise View_bounds unchanged.
 View_GetWindowBounds = { at = 0x08298fe8, c = "void View_GetWindowBounds(void *view, int32_t *rect)" }
-# Like View_BindGraphicsContext with two differences: no inset of the bounds, and the clip is the
-# full bounds intersected with the parent's rect at +0xd0 (View_BindGraphicsContext clips to its own
-# inset bounds). ProgressBar_Draw, ProgressBarStyle8_Draw and CapacityView_Draw bind with it.
+# Like View_BindGraphicsContext with two differences: no inset of the bounds, and the clip starts
+# from the full bounds. While RootView_compositing is set, the clip is cut with the window's rect at
+# +0xb4. Otherwise it is cut with the parent's CompositeView_visible_bounds, if there is a parent. An
+# invisible view gets an empty clip. ProgressBar_Draw, ProgressBarStyle8_Draw and CapacityView_Draw
+# bind with it.
 View_BindGraphicsContextToBounds = { at = 0x082654e8, c = "void View_BindGraphicsContextToBounds(void *view, void *context)" }
 # Marks rect for redraw. rect is {top, left, bottom, right} in the coordinates of View_bounds. It is
-# clipped to View_bounds and to the parent's rect at +0xd0. Does nothing for an invisible view, while
-# the view's byte at +0xa0 is set, or while the byte at 0x089d4ee0 is 0. ListView_DrawRows sets the
-# first and clears the second while it updates the content of a row view.
+# clipped to View_bounds and to the parent's CompositeView_visible_bounds. Does nothing for an
+# invisible view, while the view's byte at +0xa0 is set, or while the byte at 0x089d4ee0 is 0.
+# ListView_DrawRows sets the first and clears the second while it updates the content of a row view.
 View_InvalidateRect = { at = 0x082655a0, c = "void View_InvalidateRect(void *view, const int32_t *rect)" }
 # The window the view draws into: View_window of the view or of the nearest ancestor that has one,
 # else the root's. A view moved to a compositor layer by UI_MoveViewToLayer has its own window with
@@ -341,6 +348,16 @@ CalendarDayCell_BottomMarkerBlit_call = { at = 0x081c010c, kind = "call", in = "
 CalendarDayCell_DrawColor_call = { at = 0x081c0170, kind = "call", in = "CalendarDayCell_Draw+0x218", to = "GraphicsContext_SetColor" }
 CalendarView_DrawColor_call = { at = 0x081365e4, kind = "call", in = "CalendarView_DrawClipped+0x1e8", to = "GraphicsContext_SetColor" }
 GeniusSliderView_DrawColor_call = { at = 0x08196e24, kind = "call", in = "GeniusSliderView_DrawLabel+0x50", to = "GraphicsContext_SetColor" }
+
+# TCompositeView, the view with children. It extends TView. TListView extends it.
+[offsets.CompositeView]
+# View_bounds cut with the visible_bounds the parent had at the time of the update. A rect {top,
+# left, bottom, right} in the coordinates of View_bounds, all 0 when the two do not overlap. Without
+# a parent it is View_bounds. Whether a view is shown and what is in front of it do not count. Set
+# by the constructor, CompositeView_UpdateVisibleBounds and the method that moves the view and its
+# children (vtable +0x6c, 0x0814d2e4). That method moves the children first, so theirs are cut with
+# the old rect of the parent.
+visible_bounds = 0xd0
 
 [offsets.View]
 fit_children_method = 0x84

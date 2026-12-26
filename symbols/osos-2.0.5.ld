@@ -333,6 +333,7 @@ Clock_ReadMicroseconds = 0x0807bffc;
 ComposersController_SelectRow = 0x082288a4;
 CompositeView_DrawClipped = 0x0814da34;
 CompositeView_FitChildren = 0x0814d634;
+CompositeView_UpdateVisibleBounds = 0x0814d5a0;
 Compositor_BeginFrame = 0x0826df0c;
 Compositor_PresentLayers = 0x0826e0c0;
 Compositor_TakeDirtyWindow = 0x0826df20;
