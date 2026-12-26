@@ -61,6 +61,9 @@ View_InvalidateRect = { at = 0x082655a0, c = "void View_InvalidateRect(void *vie
 # else the root's. A view moved to a compositor layer by UI_MoveViewToLayer has its own window with
 # its own Window_bitmap and Window_dirty_rect, so invalidating the root does not redraw it.
 View_GetWindow = { at = 0x08299080, c = "void *View_GetWindow(void *view)" }
+# Destroys and frees View_window, sets it to NULL and invalidates View_bounds. Does nothing for a
+# view without a window of its own.
+View_DeleteWindow = { at = 0x08264774, c = "void View_DeleteWindow(void *view)" }
 # Unions rect (window coordinates) into Window_dirty_rect; View_InvalidateRect ends here.
 Window_InvalidateRect = { at = 0x082843ac, c = "void Window_InvalidateRect(void *window, const int32_t *rect)" }
 # Wraps bitmap's pixels in a new 0x54-byte surface sized from Window_bounds: kind 2 for
@@ -421,6 +424,8 @@ alpha = 0x3f
 surface = 0x50
 # The bitmap views draw into. Window_SwapBuffers switches it between Window_bitmap and +0x58.
 draw_bitmap = 0x5c
+# Rect in Rect order. Window_Present clips the copy of a window with Window_layer -1 to it.
+clip = 0xc4
 # The lock around Window_dirty_rect.
 dirty_lock = 0xd4
 # uint8, set by Window_SetOrigin. Window_TakeDirtyRect answers 1 while it is set.

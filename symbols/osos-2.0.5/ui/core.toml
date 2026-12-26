@@ -260,6 +260,13 @@ UI_CreateTransitionAnimation = { at = 0x081769b8, c = "void *UI_CreateTransition
 # edge of a view whose width changed and passes the LayoutManager byte +0xa2 as delayed. That byte is
 # set once an instance of the transition changed both its width and its item table.
 UI_AnimateViewEdge = { at = 0x0817736c, c = "int UI_AnimateViewEdge(void *manager, void *view, int from, int to, uint32_t edge, int delayed)" }
+# For a list that changes both its width and its rows. Does nothing when the View_bounds of the two
+# views are equal. Otherwise it moves the right edge of Window_clip of both list windows from the
+# right edge of linked_view to that of view, in 200 ms after a delay of 135 ms. The 270 ms slides
+# delete both windows when they end (AnimationEndKind_RemoveView, AnimationEndKind_DeleteWindow).
+# These animations end later. They keep the window pointers and write to the freed windows until
+# then.
+UI_AnimateListClips = { at = 0x08179af0, c = "void UI_AnimateListClips(void *manager, void *linked_view, void *view, uint32_t unused)" }
 # Vtable +8 of the ease-in node (vtable 0x089917c0). Sets the value to input^exponent for
 # an input strictly between 0 and 1, else copies the input. The node is laid out as in
 # AnimationEaseOut_Update.
@@ -748,6 +755,9 @@ UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_Ru
 UI_RunMessageLoop_StartTimer_call = { at = 0x08288bd4, kind = "call", in = "UI_RunMessageLoop+0x140", to = "Timer_Start" }
 # r0 to r3 are manager, view, NULL and the duration; [sp] is the delay and [sp+4] is 1.
 UI_AnimateViewEdge_CreateAnimation_call = { at = 0x081773b4, kind = "call", in = "UI_AnimateViewEdge+0x48", to = "UI_CreateTransitionAnimation" }
+# The only call, a blne. r1 is the container view of the linked list, r2 that of the list. Their
+# windows are the ones that slide.
+UI_AnimateSharedInstance_AnimateListClips_call = { at = 0x08176ffc, kind = "call", in = "UI_AnimateSharedInstance+0x4d4", to = "UI_AnimateListClips" }
 # AnimationEndKind_ClearPane and ClearPaneWide: fills the window's right part with colour 0. r0 is a
 # context on the stack for the bitmap of AnimationEndAction_window, r1 the rect: Window_bounds with
 # the left edge moved right by 140 or 130.
@@ -1256,8 +1266,13 @@ EventTimer_Running = 0x72756e20
 EventTimer_Expired = 0x65787069
 EventTimer_Stopped = 0x73746f70
 EventPayload_Timer = 0xd00
-# What a transition animation sets on every frame. These four write the offset of one View_constraints
-# edge through View_SetEdgeConstraints.
+# What a transition animation sets on every frame. The first four write to the window the animation
+# was built with: Window_origin_x, Window_origin_y, Window_alpha and the right edge of Window_clip.
+AnimatedProperty_WindowX = 0x0
+AnimatedProperty_WindowY = 0x1
+AnimatedProperty_WindowAlpha = 0x3
+AnimatedProperty_WindowClipRight = 0x4
+# These four write the offset of one View_constraints edge through View_SetEdgeConstraints.
 AnimatedProperty_TopEdge = 0x5
 AnimatedProperty_LeftEdge = 0x6
 AnimatedProperty_BottomEdge = 0x7
@@ -1266,6 +1281,9 @@ AnimationEndKind_HideView = 0x1
 AnimationEndKind_ShowView = 0x2
 # Hides the view and removes its window.
 AnimationEndKind_RemoveView = 0x4
+# View_DeleteWindow. Without a view, or for a view without View_window, it deletes
+# AnimationEndAction_window if set.
+AnimationEndKind_DeleteWindow = 0x6
 # Sets the window's origin to 0,0.
 AnimationEndKind_ResetWindow = 0x9
 # Only UI_ApplyLinkedViewResources.

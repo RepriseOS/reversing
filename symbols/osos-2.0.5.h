@@ -2420,6 +2420,7 @@ void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
 void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateListClips(void *manager, void *linked_view, void *view, uint32_t unused);
 int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify);
 int UI_AnimateViewEdge(void *manager, void *view, int from, int to, uint32_t edge, int delayed);
 uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views);
@@ -2542,6 +2543,7 @@ void View_BindGraphicsContextToBounds(void *view, void *context);
 void View_CenterInParent(void *view);
 void *View_Construct(void *view, void *unused, void *parent, void *event_target, const void *options);
 void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint);
+void View_DeleteWindow(void *view);
 void View_Draw(void *view, void *draw_argument, const int32_t *clip);
 void View_DrawBackgroundAndBorder(void *view);
 void View_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
@@ -5874,6 +5876,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UITask_Main 0x08139118
 #define ADDR_UI_AnimateInstanceIn 0x081774c8
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
+#define ADDR_UI_AnimateListClips 0x08179af0
 #define ADDR_UI_AnimateSharedInstance 0x08176b28
 #define ADDR_UI_AnimateViewEdge 0x0817736c
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
@@ -6021,6 +6024,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_CenterInParent 0x08263334
 #define ADDR_View_Construct 0x08265bf8
 #define ADDR_View_DecodeEdgeConstraint 0x0826797c
+#define ADDR_View_DeleteWindow 0x08264774
 #define ADDR_View_Draw 0x0826576c
 #define ADDR_View_DrawBackgroundAndBorder 0x08263530
 #define ADDR_View_DrawClipped 0x08265388
@@ -7221,6 +7225,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UART_ServiceInterrupts_FrameError_call 0x083648f0
 #define SITE_UART_WriteBytes_call 0x080cf7c8
 #define SITE_UITask_StackShift_word 0x081391dc
+#define SITE_UI_AnimateSharedInstance_AnimateListClips_call 0x08176ffc
 #define SITE_UI_AnimateViewEdge_CreateAnimation_call 0x081773b4
 #define SITE_UI_CompositeRoots_call 0x08288c18
 #define SITE_UI_ControllerEventsGet_call 0x081d634c
@@ -9900,6 +9905,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_alpha 0x3f
 #define Window_surface 0x50
 #define Window_draw_bitmap 0x5c
+#define Window_clip 0xc4
 #define Window_dirty_lock 0xd4
 #define Window_force_present 0xec
 #define Window_display 0xf4
@@ -9946,9 +9952,14 @@ extern const uint8_t tt_driver_class[];
 #define AnimatedProperty_LeftEdge 0x6
 #define AnimatedProperty_RightEdge 0x8
 #define AnimatedProperty_TopEdge 0x5
+#define AnimatedProperty_WindowAlpha 0x3
+#define AnimatedProperty_WindowClipRight 0x4
+#define AnimatedProperty_WindowX 0x0
+#define AnimatedProperty_WindowY 0x1
 #define AnimationEndKind_ApplyLinked 0xb
 #define AnimationEndKind_ClearPane 0xe
 #define AnimationEndKind_ClearPaneWide 0xf
+#define AnimationEndKind_DeleteWindow 0x6
 #define AnimationEndKind_HideView 0x1
 #define AnimationEndKind_RemoveView 0x4
 #define AnimationEndKind_ResetWindow 0x9
