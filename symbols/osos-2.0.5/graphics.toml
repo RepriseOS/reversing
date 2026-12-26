@@ -470,6 +470,9 @@ ArtworkReflection_GenerateRGB565 = { at = 0x0826a7c0 }
 BitmapCache_Init = { at = 0x08119d54, c = "void *BitmapCache_Init(void *cache, void *service, uint32_t resource_id)" }
 BitmapCache_Load = { at = 0x0828fdc0, c = "void BitmapCache_Load(void *cache)" }
 BitmapCache_GetRect = { at = 0x0828fd74, c = "void BitmapCache_GetRect(int32_t *rect, void *cache)" }
+# source_rect is in the pixels of the picture. The copy (GraphicsContext_CopyRect) has no scaling:
+# rect gives the size, source_rect the first pixel. A rect larger than source_rect copies the pixels
+# after source_rect too. Where source_rect leaves the picture, rect is cut by the same amount.
 BitmapCache_Draw = { at = 0x0828fbb0, c = "void BitmapCache_Draw(void *cache, void *context, const int32_t *source_rect, const int32_t *rect, uint32_t alpha)" }
 # Rects are top, left, bottom, right.
 Rect_Offset = { at = 0x08262f00, c = "void Rect_Offset(int32_t *rect, int dx, int dy)" }
