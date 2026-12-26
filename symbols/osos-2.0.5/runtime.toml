@@ -104,6 +104,11 @@ File_OpenLegacyPath = { at = 0x0804f784, c = "int File_OpenLegacyPath(void *path
 # Fills a 0x48-byte stat block for a legacy path; +8 is the modification time from the volume's
 # vtable +0x6c (create, modify, access), as DateTime_ToUnixSeconds.
 File_GetStat = { at = 0x0804fa34, c = "int File_GetStat(void *path, void *stat, uint16_t *out)" }
+# Appends name (UTF-16, chars long) to the LegacyPath folder, turns each ':' of it into a backslash
+# and writes the result to out_path when that file exists. Returns 0 or the error of File_GetStat, and
+# leaves out_path alone on an error. It runs File_GetStat on the folder and on the result. A null
+# folder is the root of volume 0. Both paths are 0x102 bytes.
+LegacyPath_Find = { at = 0x08051a74, c = "int LegacyPath_Find(const void *folder, const uint16_t *name, uint32_t chars, void *out_path)" }
 # Maps a file-layer status to a negative native error: 7 to -43, 2 to -35, 5 to -39, 13 to -48 and
 # 14 to -37. Passes 0 and other values through. The legacy File_* calls return it.
 File_MapStatus = { at = 0x08092c04, c = "int File_MapStatus(int status)" }

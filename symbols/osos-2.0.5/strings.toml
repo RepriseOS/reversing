@@ -175,5 +175,8 @@ bytes = 0x4
 data = 0x4
 bytes = 0x8
 
+# The stream keeps its own copy of the string. next is the next byte to read, end the end of the copy.
 [offsets.StringInputStream]
+next = 0x24
+end = 0x28
 bytes = 0x7c

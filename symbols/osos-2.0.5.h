@@ -315,6 +315,7 @@ void Bitmap_LoadResource(void *bitmap, const void *resource, uint32_t argument, 
 void Bitmap_SetFromArtworkSessionImage(const void *image, void *bitmap);
 void Blit_BlendAlpha(void *state);
 void Blit_ConvertFormat(void *state, uint32_t color, const int32_t *fade_rect);
+void Blit_CopyRows(void *state);
 int BlockCacheClient_CancelPending(void *client);
 void BlockCacheClient_ReturnBlock(void *client, void *block);
 int BlockCacheClient_SetDesiredBytes(void *client, uint32_t bytes, uint32_t weight);
@@ -1391,6 +1392,7 @@ int LcdPanel_SetPower(uint32_t state, void *image);
 void LcdPanel_Setup(void);
 int LcdPanel_WriteDma(const void *pixels, uint32_t width, uint32_t height);
 uint32_t Lcd_SetPowered(int on);
+int LegacyPath_Find(const void *folder, const uint16_t *name, uint32_t chars, void *out_path);
 uint32_t LibraryBrowser_BuildAlbums(void *model);
 uint32_t LibraryBrowser_BuildArtists(void *model);
 uint32_t LibraryBrowser_BuildPodcasts(void *model);
@@ -2539,6 +2541,11 @@ void UART_SetClockGate(uint32_t port, int clear);
 void UART_StartAutobaud(uint32_t port);
 void UART_WaitTransmitterEmpty(void *context);
 int UART_WriteBytes(void *context, uint32_t count, const uint8_t *bytes);
+void *UIEventBinding_Destruct(void *binding);
+void *UIEventMap_Assign(void *map, const void *source);
+void *UIEventMap_GetOrInsert(void *map, const void *key);
+void UIEventMap_InsertUnique(void *result, void *map, const void *row);
+void UIEventMap_Merge(const void *source, void *map);
 void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
 void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
@@ -3617,6 +3624,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Bitmap_SetFromArtworkSessionImage 0x08261c34
 #define ADDR_Blit_BlendAlpha 0x08073394
 #define ADDR_Blit_ConvertFormat 0x080a7c14
+#define ADDR_Blit_CopyRows 0x080e160c
 #define ADDR_BlockCacheClient_CancelPending 0x081f2988
 #define ADDR_BlockCacheClient_ReturnBlock 0x081f2888
 #define ADDR_BlockCacheClient_SetDesiredBytes 0x081f1f50
@@ -4852,6 +4860,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_WriteDma 0x08361a14
 #define ADDR_LcdPanel_WritePixels 0x08361d6c
 #define ADDR_Lcd_SetPowered 0x08060a4c
+#define ADDR_LegacyPath_Find 0x08051a74
 #define ADDR_LibraryBrowser_BuildAlbums 0x08130e20
 #define ADDR_LibraryBrowser_BuildArtists 0x08130e44
 #define ADDR_LibraryBrowser_BuildPodcasts 0x081314dc
@@ -6155,6 +6164,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UART_StartAutobaud 0x08364adc
 #define ADDR_UART_WaitTransmitterEmpty 0x080d0170
 #define ADDR_UART_WriteBytes 0x080b0bc0
+#define ADDR_UIEventBinding_Destruct 0x0818d610
+#define ADDR_UIEventMap_Assign 0x083b8e00
+#define ADDR_UIEventMap_GetOrInsert 0x083d1ffc
+#define ADDR_UIEventMap_InsertUnique 0x083b89ec
+#define ADDR_UIEventMap_Merge 0x080d929c
 #define ADDR_UIEventMap_ReadStream 0x082a191c
 #define ADDR_UITask_Create 0x081391b8
 #define ADDR_UITask_Main 0x08139118
@@ -7000,6 +7014,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ArtworkReflection_WhiteRGB565_word 0x0826a9a4
 #define SITE_ArtworkRenderer_Draw_Cover_call 0x0827224c
 #define SITE_ArtworkRenderer_Draw_Reflection_call 0x082723b4
+#define SITE_ArtworkThumb_ResolveFilePath_Find_call 0x080475a8
 #define SITE_AudioDecoder_SelectForCodec_entry 0x22005d80
 #define SITE_AudioMixer_SetOutputRate_literal 0x0802d214
 #define SITE_AudioMixer_SetOutputRoute_literal 0x0802d244
@@ -7364,6 +7379,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_NestedVideoPlaylists_Action_slot 0x089a6d10
 #define SITE_NowPlayingModel_Property_slot 0x08998708
 #define SITE_NowPlaying_Action_slot 0x0899be50
+#define SITE_NowPlaying_AssignEvents_call 0x083a2e7c
 #define SITE_NowPlaying_CancelAppend_call 0x0821526c
 #define SITE_NowPlaying_ClearEvents_call 0x083a2e84
 #define SITE_NowPlaying_SecondaryAction_slot 0x089a2e00
@@ -7505,6 +7521,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_StreamController_GetIramThunk_literal 0x2200379c
 #define SITE_Surface_CopyRect_BlendAlpha_call 0x080e6be8
 #define SITE_Surface_CopyRect_ConvertFormat_call 0x080e6fb8
+#define SITE_Surface_CopyRect_CopyRows_call 0x080e6c18
 #define SITE_Surface_FillRect_FillRows_call 0x08069bf4
 #define SITE_SysInfo_AIFFMaximumBitDepth_call 0x08145a48
 #define SITE_SysInfo_AIFFMaximumSampleRate_call 0x08145a34
@@ -7601,6 +7618,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UART_ServiceInterrupts_BadCount_call 0x08364a08
 #define SITE_UART_ServiceInterrupts_FrameError_call 0x083648f0
 #define SITE_UART_WriteBytes_call 0x080cf7c8
+#define SITE_UIEventMap_Assign_entry 0x083b8e00
+#define SITE_UIEventMap_Merge_entry 0x080d929c
+#define SITE_UIEventMap_ReadStream_entry 0x082a191c
 #define SITE_UITask_StackShift_word 0x081391dc
 #define SITE_UI_AnimateSharedInstance_AnimateListClips_call 0x08176ffc
 #define SITE_UI_AnimateViewEdge_CreateAnimation_call 0x081773b4
@@ -10112,6 +10132,8 @@ extern const uint8_t tt_driver_class[];
 #define StringCache_released_bytes 0x34
 #define StringCache_name 0x38
 #define StringCache_bytes 0x58
+#define StringInputStream_next 0x24
+#define StringInputStream_end 0x28
 #define StringInputStream_bytes 0x7c
 #define Surface_pixels 0x0
 #define Surface_stride 0x4
@@ -10256,6 +10278,26 @@ extern const uint8_t tt_driver_class[];
 #define UARTRegisters_uabrstat 0x30
 #define UARTRegisters_ubrcontx 0x34
 #define UARTRegisters_ubrconrx 0x38
+#define UIEventBinding_handler 0x0
+#define UIEventBinding_actions 0x4
+#define UIEventBinding_actions_end 0x8
+#define UIEventBinding_actions_allocation_end 0xc
+#define UIEventBinding_handled 0x10
+#define UIEventBinding_bytes 0x14
+#define UIEventMap_blocks 0x0
+#define UIEventMap_free 0x4
+#define UIEventMap_next 0x8
+#define UIEventMap_blocks_end 0xc
+#define UIEventMap_head 0x10
+#define UIEventMap_count 0x14
+#define UIEventMap_allows_duplicates 0x18
+#define UIEventMap_bytes 0x1c
+#define UIEventMapNode_parent 0x4
+#define UIEventMapNode_left 0x8
+#define UIEventMapNode_right 0xc
+#define UIEventMapNode_key 0x10
+#define UIEventMapNode_binding 0x14
+#define UIEventMapNode_bytes 0x28
 #define UIKeyName_code 0x0
 #define UIKeyName_name 0x4
 #define UIKeyName_bytes 0x8
