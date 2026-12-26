@@ -42,6 +42,20 @@ SongText_CompareUtf16 = { at = 0x0803a574, c = "int SongText_CompareUtf16(void *
 # Skips leading units below 0x21 on both sides, sorts an empty string after a nonempty one and
 # compares the rest with FUN_0803a3c4; collation is unused.
 SongText_CompareUtf16WithOptions = { at = 0x0803a5b4, c = "int SongText_CompareUtf16WithOptions(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint32_t options)" }
+# Compares both whole texts by weight. 0x0803a3c4 uses it (through 0x0803ad4c) when option 4 is set,
+# as in the default options 0x1d. It also does when its ASCII path meets a character it does not
+# handle, or a digit with option 0x10. Runs
+# SongText_CompareWeights with SongText_Weights, levels 1 and level 1. Stores the order in *order and
+# whether it is 0 in *equal; both may be null. options is unused. Returns 0.
+SongText_CompareByWeight = { at = 0x08060afc, c = "int SongText_CompareByWeight(uint32_t options, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint8_t *equal, int32_t *order)" }
+# Compares the upper halves of the SongText_GetWeight results and skips characters where that half is
+# 0. Returns -1, 0 or 1. The text with fewer weights comes first when the shared ones are equal. Only
+# a levels value of 1 is implemented: with any other value the result is undefined.
+SongText_CompareWeights = { at = 0x080ea4c0, c = "int SongText_CompareWeights(const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, const void *weights, uint32_t levels, uint32_t level)" }
+# The weight word of character in a SongTextWeights. Level 1 returns the word as stored. Level 0
+# returns 0 when its upper half is at most SongTextWeights_limit. A character at or past
+# SongTextWeights_count returns character << 16 | 0xffff.
+SongText_GetWeight = { at = 0x08294540, c = "uint32_t SongText_GetWeight(const void *weights, int character, uint32_t level)" }
 StringCache_ReadToken = { at = 0x080a94ec, c = "int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes)" }
 StringCache_ReleaseToken = { at = 0x080bb0c8, c = "int StringCache_ReleaseToken(void *cache, uint32_t token)" }
 # The view points into StringCache_data. It needs StringCache_AcquireReadAccess; while
@@ -91,11 +105,18 @@ StringCache_FinalizeAll = { at = 0x080d799c, c = "int StringCache_FinalizeAll(vo
 [data]
 # SongText_CompareUtf16 sets it to 0x1d when 0 and passes it as options; nothing else reads it.
 SongText_CompareOptions = { at = 0x089d37fc, c = "uint32_t SongText_CompareOptions" }
+# A SongTextWeights, filled at start-up (0x082a79a0) with SongText_WeightEntries, 256 and 0x596.
+SongText_Weights = { at = 0x08aed440, c = "uint32_t SongText_Weights[3]" }
+# One weight word for each character from 0 to 0xff.
+SongText_WeightEntries = { at = 0x089070c4, c = "const uint32_t SongText_WeightEntries[256]" }
 # Slots: +0 NativeString_Destroy, +4 deleting destructor 0x0826de50 (Runtime_OperatorDelete), +8
 # resizes the buffer (0x0826cbcc: 0x080e2dd0 with the old data, size and heap tag 0x34; it stores
 # the result in NativeString_data and writes a NUL first byte when data was null), +0xc frees the
 # buffer (0x0826c76c).
 NativeString_vtable = { at = 0x089adf48, c = "void *const NativeString_vtable[]" }
+
+[sites]
+SongText_CompareByWeight_CompareWeights_call = { at = 0x08060b34, kind = "call", in = "SongText_CompareByWeight+0x38", to = "SongText_CompareWeights" }
 
 [constants]
 # StringCache_flags bits. Counted keeps a count per token: a new string starts at 1, a string found
@@ -107,6 +128,12 @@ StringCacheFlags_HashIndex = 0x4
 StringCacheFlags_ReadOnly = 0x40
 StringInputStream_ResourceMode = 0xc
 StringInputStream_DestroyComplete = 0x2
+
+[offsets.SongTextWeights]
+entries = 0x0
+count = 0x4
+# uint16.
+limit = 0x8
 
 # entries, ref_counts and data are HeapBuffers. entries holds 8 bytes per token: offset into data
 # and bytes; offset 0x80000001 once released, 0x80000000 when free with the next free token in the

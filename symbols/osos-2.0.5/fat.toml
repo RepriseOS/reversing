@@ -101,6 +101,24 @@ Fat_ReadSectors = { at = 0x082bcc6c, c = "int Fat_ReadSectors(uint32_t drive, ui
 Fat_GetFatEntry = { at = 0x082d76e0, c = "int Fat_GetFatEntry(void *volume, uint32_t cluster, uint32_t *out_entry)" }
 # The next cluster of the chain, or 0 at its end.
 Fat_GetNextCluster = { at = 0x082d6dac, c = "uint32_t Fat_GetNextCluster(void *volume, uint32_t cluster)" }
+# The number of contiguous clusters that start at cluster, at most maximum. *out_next is the next
+# cluster of the chain, or the last cluster of the run at the end of the chain. It returns 0 for a
+# cluster outside 2 to FatDrive_cluster_count and for a FAT sector that does not read. An entry with
+# the bad-cluster mark (0x0ffffff7 on FAT32) moves on to the following cluster number without
+# counting it.
+# A maximum of 0 counts as 1. *out_next is 0 when the FAT sector does not read and is left alone for
+# a cluster outside the range. FAT32 entries are compared without masking the upper four bits.
+Fat_GetClusterRun = { at = 0x082d87cc, c = "uint32_t Fat_GetClusterRun(void *volume, uint32_t cluster, uint32_t *out_next, uint32_t maximum)" }
+# The cached 0x200-byte sector of the first FAT that holds an entry. Returns 0 when it does not
+# read, lies past the FAT, or a dirty sector does not write. On FAT32 index is the cluster and the
+# entry is word cluster & 0x7f. On FAT12 and FAT16 index is a halfword index into the FAT and the
+# entry is halfword index & 0xff. A nonzero
+# write marks the sector dirty. The cache belongs to the volume and has 32 slots. On FAT32 the slot
+# is the sector number modulo 32, and a miss first writes all dirty sectors (0x082da618). There the
+# buffer stays valid until a call for another sector of the same slot. FAT12 and FAT16 fill the
+# slots in order. Once all are used, a miss writes the dirty sectors and takes over one slot, and
+# only that slot's buffer changes. The file functions hold Fat_LockDrive around it.
+Fat_GetFatSector = { at = 0x082da7ac, c = "void *Fat_GetFatSector(void *volume, uint32_t index, int write)" }
 # Walks ceil(size / cluster bytes) clusters of the file's chain and returns a heap array of
 # {first cluster, cluster count} runs ending in {0, 0}; 0 when the chain is shorter. node starts
 # with a copy of the directory entry. Fat_OpenFromSector builds it on every open.
@@ -252,6 +270,7 @@ Fat_task_contexts = { at = 0x08ae3ce4, c = "uint8_t Fat_task_contexts[8][0x38]" 
 
 [sites]
 Fat_LongNameContinue_call = { at = 0x082daf94, kind = "call", in = "Fat_ReadLongName+0xac", to = "Fat_LongNameContinue" }
+Fat_BuildExtentMap_GetClusterRun_call = { at = 0x082d9020, kind = "call", in = "Fat_BuildExtentMap+0x58", to = "Fat_GetClusterRun" }
 # The write the core patches to keep the FAT32 free-space counts in sync.
 Fat_WriteFsInfo_WriteSectors_call = { at = 0x082d7fd8, kind = "call", in = "Fat_WriteFsInfo+0xb4", to = "Fat_WriteSectors" }
 # The read the core patches to stop the grow loop at FatDrive_cluster_count.
