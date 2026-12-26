@@ -673,6 +673,7 @@ void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
 void GLAlbumArtView_Refresh(void *view);
 void GLAlbumArtView_UseOwnLayer(void *view);
 int GLContext_BeginDraw(void *context, uint32_t mode);
+int32_t GLFixed_Invert(int32_t value);
 void GLQuadMesh_Draw(void *mesh);
 void *GLShaderCache_AddRecord(void *cache, uint32_t kind, const void *state, uint32_t bytes);
 void *GLShaderCache_Allocate(void *cache, uint32_t kind, const void *state, uint32_t bytes);
@@ -4019,6 +4020,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
 #define ADDR_GLAlbumArtView_UseOwnLayer 0x08163dec
 #define ADDR_GLContext_BeginDraw 0x0824a454
+#define ADDR_GLFixed_Invert 0x0806b3c8
 #define ADDR_GLQuadMesh_Draw 0x08273d78
 #define ADDR_GLShaderCache_AddRecord 0x0823a1d0
 #define ADDR_GLShaderCache_Allocate 0x0823a27c
@@ -7044,6 +7046,14 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GLShaderGenerator_Finish_FlushCode_call 0x08239c00
 #define SITE_GLTile_DrawBilinear_literal 0x08252ac4
 #define SITE_GLTile_DrawNearest_literal 0x08252abc
+#define SITE_GLTile_FillPolygon_Tiles 0x08238230
+#define SITE_GLTile_FillPolygon_TilesDone 0x08238240
+#define SITE_GLTile_FillPolygon_Tiles_branch 0x08237f18
+#define SITE_GLTile_FillTriangle_Tiles 0x08238f78
+#define SITE_GLTile_FillTriangle_TilesDone 0x08238f88
+#define SITE_GLTile_FillTriangle_Tiles_branch 0x08238c50
+#define SITE_GLTile_TestDepthSpans_entry 0x0802d5b4
+#define SITE_GLTile_TestDepth_entry 0x0802d410
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
 #define SITE_GameManifest_InitReader_call 0x080f9418
@@ -8401,12 +8411,15 @@ extern const uint8_t tt_driver_class[];
 #define GLTile_color 0x0
 #define GLTile_depth 0x4
 #define GLTile_color_stride 0xc
+#define GLTile_color_shift 0x10
+#define GLTile_depth_shift 0x12
 #define GLTile_texture 0x1c
 #define GLTile_cover_tile_function 0x50
 #define GLTile_cover_spans_function 0x54
 #define GLTile_draw_function 0x58
 #define GLTile_varying_count 0x6c
 #define GLTile_texture_varying 0x78
+#define GLTile_mipmaps 0x80
 #define GLTileCoverageInput_depth 0x10
 #define GLTileCoverageInput_depth_step_x 0x14
 #define GLTileCoverageInput_depth_step_y 0x18
