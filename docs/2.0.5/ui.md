@@ -351,6 +351,17 @@ The list selection bar is rendered once into `SelectionGradient_Bitmap` and copi
 
 The GL album art view draws through `GLAlbumArtView_Draw_slot`. With an animation it calls `GLAlbumArtAnimation_RenderCover`, which is `ArtworkRenderer_Draw` (`AlbumArt_RendererDraw_call`) followed by `CoverFlowEdges_SmoothCenter` (`AlbumArt_EdgeLines_call`) over the pixel buffer from `GameGraphics_GetCurrentPixelBuffer`. The Now Playing model serves the status bar's play-state icon as `Resource_Draw` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`; `Model_Notify` redraws them.
 
+`ArtworkRenderer_Draw` draws the tilted cover (`ArtworkRenderer_Draw_Cover_call`) and its reflection (`ArtworkRenderer_Draw_Reflection_call`) with `GLQuadMesh_Draw`. The mesh is a `GLQuadMesh`, and its point, colour and texture coordinate lists are `GLVertexArray` records. A replacement can draw a cover of several quads with one mesh, because `GL_Quads` takes four points per quad. The mesh then needs its own texture coordinate list with one entry per point. Both meshes of every renderer share `ArtworkRenderer_TextureCoordinates`, so a replacement has to leave that record alone and put the mesh's own pointer back after the draw.
+
+Point 0 of the cover has texture coordinate (1, 0), point 1 (0, 0), point 2 (1, 1) and point 3 (0, 1). A point at `p0 + u * (p1 - p0) + v * (p2 - p0)` has (1 - u, v). Points 0, 1 and 2 of a quad decide which way it faces, so every quad keeps their winding. The cover textures are RGB565 without alpha. Soft edges need a mesh with colours that have alpha, and `GLQuadMesh_blend`.
+
+The renderer has two users:
+
+- Cover Flow (`CoverFlow_Template`), for the front of a cover and for its back when it turns over.
+- `GLAlbumArtView`, in the first seven layouts of `NowPlaying_Screen`, the first six of `NowPlaying_Screen_Video_TVOut` and all six of `RentalInfo_Screen`.
+
+Menu previews and other templates have neither view. `GLAlbumArtView_Draw` uses the same calls while a layout change composites the view.
+
 `View_InvalidateRect` draws nothing. It takes a rect in `View_bounds` coordinates, clips it to the view and its parent and queues a window invalidation, only when the view is visible and drawing is enabled. It takes no lock, so call it from the UI task (an action handler or UI timer). A full redraw is `View_InvalidateRect(UI_GetRootView(), root + View_bounds)`.
 
 A view bound to a model (`View_model`, `View_property`) is refreshed through `View_refresh_method` when `View_HandleModelNotification` gets an `Event_ModelChange` for its property with the view's own type or `Notify_All`. Descriptor words +0x34 and +0x38 bind a second service and property of type `Property_Visible`, which shows or hides the view. A view whose service is not registered when the template is built stays unbound until a `VCvs` binding sets a source. The Settings service appears to be registered in time: no resource rebinds `RES_Settings_Brightness_Bar`, yet it follows the Settings model (inferred, not traced).
