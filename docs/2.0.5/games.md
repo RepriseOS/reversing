@@ -26,6 +26,17 @@ The trailing comment on each function entry in the `games/` files gives its modu
 
 The Games list reads each package's `Manifest.plist` (`GameCatalog_ReadManifestMetadata`). `LocalizedNames` is a dict keyed by locale strings from `GameSettings_LanguageTable` (such as `en_US`). The value for the current language replaces `Name` in the Games list and in `GameSystem_GetGameName` with `localized` set.
 
+## Launch
+
+`GameRuntime_RequestLaunch` stores the identifier and the storage, and the runtime task does the rest. That task is `eAppMotor`, started by `GameRuntime_Construct` with priority 0x10 and a stack of 0x4800 bytes. It also runs the game's own entries.
+
+1. `GameRuntime_LoadManifestAndLaunch` reads `Manifest.plist` without its signature. It sets up the game heap from `GameManifest_heap_kb`, the file service and the audio bridge.
+2. `GameRuntime_LoadExecutableAndResolveImports` calls `GameLoader_ReadVerifyAndDecryptExecutable`. This reads the manifest again with its signature, then the image. The image may be 0x100000 bytes long.
+3. `GameLoader_ResolveImportsAndEntryPoints` fills the imports and `GameRuntime_entry_count` onwards.
+4. The data cache is cleaned and the instruction cache invalidated.
+
+The games service reads the same manifest when it scans for games, through `GameCatalog_ReadManifestMetadata`.
+
 ## Host objects
 
 Most entries are shims. miscTBD and the file services go through the game runtime (`GameRuntime_file_service` is the AsyncFileIO worker, `GameRuntime_game_heap` the game heap). Audio goes through a media-player bridge that posts games-service events; the UI task applies them, and the bridge predicts the result until then. SoundEffect objects live in a table indexed by the handle `GameSound_Create` returns. Metadata keeps its objects in handle tables. Users is the games service's player vector.

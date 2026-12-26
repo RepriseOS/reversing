@@ -848,12 +848,21 @@ void GameInput_ForwardButtonEvent(const struct GameInputEvent *event);
 void GameInput_ReadWheel(int32_t *out_delta, uint32_t *out_flags);
 void *GameListEntry_Construct(void *entry, struct NativeString *name, struct NativePath *empty_path, struct NativeString *identifier, struct NativePath *artwork_path, struct NativeString *version, struct NativeString *user_data_path, void *localized_names, uint8_t storage);
 void *GameListEntry_Destroy(void *entry);
+int GameList_Add(void *list, void *const *entry);
 void *GameList_Destroy(void *list);
 int GameList_RemoveAt(void *list, int index);
 int GameList_RemoveEntry(void *list, void *entry);
 int GameLoader_LoadVerifiedManifest(void *loader);
 int GameLoader_ReadVerifyAndDecryptExecutable(void *loader, const char *identifier, uint32_t capacity, void *buffer, uint32_t *out_bytes);
 int GameLoader_ResolveImportsAndEntryPoints(void *image, uint32_t image_bytes, uint32_t *out_entries);
+void *GameManifestFile_Destroy(void *file);
+void GameManifestFile_Init(void *file, const char *path, uint8_t volume, uint32_t max_bytes);
+int GameManifestFile_Read(void *file, const void **out_data, uint32_t *out_bytes);
+void GameManifestParser_Destroy(void *parser);
+void GameManifestParser_Init(void *parser, const void *text, uint32_t bytes);
+int GameManifestParser_Parse(void *parser, void *out_manifest);
+void *GameManifest_Construct(void *manifest);
+void *GameManifest_Destroy(void *manifest);
 void GameManifest_InitReader(void *reader, const char *manifest_path, uint8_t volume, const char *signature_path);
 int GameManifest_ReadWithOptionalSignature(void *reader, void *out_manifest);
 void *GameMemory_Allocate(uint32_t byte_count);
@@ -1035,6 +1044,7 @@ void GameRuntime_AppendInputEvent(void *runtime, uint8_t button, uint8_t type, u
 uint32_t GameRuntime_ChooseFrameInterval(void *runtime);
 void *GameRuntime_Get(void);
 void GameRuntime_InvokeFrameCallback(void *runtime);
+int GameRuntime_LoadExecutableAndResolveImports(void *runtime);
 int GameRuntime_LoadManifestAndLaunch(void *runtime);
 int GameRuntime_RequestLaunch(void *runtime, struct NativeString *identifier, uint8_t storage, uint32_t notification);
 int GameRuntime_RequestStop(void *runtime, uint32_t reason);
@@ -4292,12 +4302,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameInput_ReadWheel 0x082bda94
 #define ADDR_GameListEntry_Construct 0x08120ea0
 #define ADDR_GameListEntry_Destroy 0x08120fa8
+#define ADDR_GameList_Add 0x08268364
 #define ADDR_GameList_Destroy 0x08392af8
 #define ADDR_GameList_RemoveAt 0x08392a5c
 #define ADDR_GameList_RemoveEntry 0x08392ab8
 #define ADDR_GameLoader_LoadVerifiedManifest 0x080f9374
 #define ADDR_GameLoader_ReadVerifyAndDecryptExecutable 0x080f971c
 #define ADDR_GameLoader_ResolveImportsAndEntryPoints 0x080e91f8
+#define ADDR_GameManifestFile_Destroy 0x0825e12c
+#define ADDR_GameManifestFile_Init 0x0825e10c
+#define ADDR_GameManifestFile_Read 0x0825dff4
+#define ADDR_GameManifestParser_Destroy 0x0825e680
+#define ADDR_GameManifestParser_Init 0x0825e678
+#define ADDR_GameManifestParser_Parse 0x0825e520
+#define ADDR_GameManifest_Construct 0x0825e350
+#define ADDR_GameManifest_Destroy 0x0825e384
 #define ADDR_GameManifest_InitReader 0x0825e510
 #define ADDR_GameManifest_ReadWithOptionalSignature 0x0825e428
 #define ADDR_GameMemory_Allocate 0x082c0e38
@@ -4484,6 +4503,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameRuntime_HandleLoadState 0x0828d638
 #define ADDR_GameRuntime_InvokeFrameCallback 0x0828c72c
 #define ADDR_GameRuntime_InvokeShutdownCallback 0x0828d1ac
+#define ADDR_GameRuntime_LoadExecutableAndResolveImports 0x0828d3fc
 #define ADDR_GameRuntime_LoadManifestAndLaunch 0x0828d2a0
 #define ADDR_GameRuntime_RequestLaunch 0x0828c3e4
 #define ADDR_GameRuntime_RequestStop 0x0828c6c8
@@ -7249,7 +7269,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GLTile_TestDepth_entry 0x0802d410
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
+#define SITE_GameLoader_ReadVerifyAndDecryptExecutable_call 0x0828d44c
 #define SITE_GameManifest_InitReader_call 0x080f9418
+#define SITE_GameManifest_ReadWithOptionalSignature_entry 0x0825e428
 #define SITE_GameMetadata_ImageGetThumbAt_slot 0x08a18ab8
 #define SITE_GameSettings_TimeFormatTable_word 0x089d297c
 #define SITE_GamesMenuScreenController_Deactivate_slot 0x0899c888
@@ -8800,6 +8822,15 @@ extern const uint8_t tt_driver_class[];
 #define GameListEntry_user_data_path 0x34
 #define GameListEntry_name_string_id 0x48
 #define GameListEntry_bytes 0x50
+#define GameManifest_heap_kb 0x10
+#define GameManifest_bytes 0x50
+#define GameManifestFile_path 0x0
+#define GameManifestFile_volume 0x4
+#define GameManifestFile_max_bytes 0x8
+#define GameManifestFile_data 0xc
+#define GameManifestFile_size 0x10
+#define GameManifestFile_loaded 0x14
+#define GameManifestFile_bytes 0x18
 #define GameManifestReader_manifest_path 0x0
 #define GameManifestReader_signature_path 0x4
 #define GameManifestReader_volume 0x8
