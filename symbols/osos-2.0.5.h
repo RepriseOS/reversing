@@ -2286,6 +2286,7 @@ int Serial_WritePort1(int logical_port, const uint8_t *bytes, uint32_t count, in
 char *SetWarmBootModeTag(uint32_t mode);
 int SettingsBacklight_HandleAction(void *controller, const char *action, uint32_t argument);
 int SettingsBacklight_Save(void *controller);
+int SettingsBacklight_ShowPreview(void *controller);
 int SettingsEQ_ApplySelection(void *controller);
 int SettingsEQ_HandleAction(void *controller, const char *action, uint32_t argument);
 int SettingsEQ_HandleEvent(void *controller, void *event);
@@ -2299,6 +2300,8 @@ void SettingsModel_AdjustVolumeLimit(void *model, int delta);
 void SettingsModel_ApplyLanguage(void *model, uint32_t preference);
 void *SettingsModel_ApplyMainMenuPreferences(void *model);
 void *SettingsModel_ApplyMusicMenuPreferences(void *model);
+void *SettingsModel_GetBacklightPreviewBitmap(void *model, uint32_t index);
+void *SettingsModel_GetBacklightPreviewText(void *model, uint32_t index);
 void *SettingsModel_GetEQPresetName(void *model, uint32_t menu_index);
 void *SettingsModel_GetEQPresetPreview(void *model, uint32_t menu_index);
 int SettingsModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out);
@@ -2320,6 +2323,7 @@ void SettingsModel_ResetAllSettings(void *model);
 void *SettingsModel_ResetMainMenu(void *model);
 void *SettingsModel_ResetMusicMenu(void *model);
 void SettingsModel_SelectEQMenuIndex(void *model, uint32_t menu_index);
+void SettingsModel_SetBacklightPreviewIndex(void *model, uint32_t index);
 void SettingsModel_SetBacklightTimer(void *model, uint32_t value);
 void SettingsModel_SetLanguage(void *model, uint32_t menu_index);
 void SettingsModel_SetPreviewIndex(void *model, uint32_t index);
@@ -2331,6 +2335,8 @@ void SettingsModel_ToggleShuffle(void *model);
 void SettingsModel_ToggleSortBy(void *model);
 void SettingsModel_ToggleSoundCheck(void *model);
 int SettingsMusicMenu_HandleAction(void *controller, const char *action, uint32_t argument);
+int SettingsReset_HandleAction(void *controller, const char *action, uint32_t argument);
+int SettingsReset_HandleLanguage(void *controller);
 int SettingsVolumeLimit_Activate(void *controller, uint32_t entering);
 int SettingsVolumeLimit_Finish(void *controller);
 int SettingsVolumeLimit_HandleCenter(void *controller, void *event);
@@ -2345,6 +2351,7 @@ int Settings_OpenVolumeLimitOrLock(void *controller);
 int Settings_OpenVolumeLimitOrLockOrEU(void *controller);
 int Settings_SetEQPreset(void *browser, uint32_t menu_index);
 void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
+int Settings_ShowBacklightTimer(void *controller);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
 int Settings_UpdateRadioItems(void);
 void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
@@ -5838,6 +5845,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SetWarmBootModeTag 0x082b3a44
 #define ADDR_SettingsBacklight_HandleAction 0x082086a0
 #define ADDR_SettingsBacklight_Save 0x0820896c
+#define ADDR_SettingsBacklight_ShowPreview 0x08208a08
 #define ADDR_SettingsController_ConfirmResetAll 0x08212820
 #define ADDR_SettingsEQ_ApplySelection 0x081347b0
 #define ADDR_SettingsEQ_HandleAction 0x081345e4
@@ -5853,6 +5861,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_ApplyMainMenuPreferences 0x081e2a50
 #define ADDR_SettingsModel_ApplyMusicMenuPreferences 0x081e2e48
 #define ADDR_SettingsModel_Construct 0x081e4010
+#define ADDR_SettingsModel_GetBacklightPreviewBitmap 0x081e3074
+#define ADDR_SettingsModel_GetBacklightPreviewText 0x081e358c
 #define ADDR_SettingsModel_GetEQPresetName 0x081e0fc0
 #define ADDR_SettingsModel_GetEQPresetPreview 0x081e0f74
 #define ADDR_SettingsModel_GetIndexedProperty 0x081e30ac
@@ -5875,6 +5885,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_ResetMainMenu 0x081e1024
 #define ADDR_SettingsModel_ResetMusicMenu 0x081e1134
 #define ADDR_SettingsModel_SelectEQMenuIndex 0x081e4008
+#define ADDR_SettingsModel_SetBacklightPreviewIndex 0x081e39e4
 #define ADDR_SettingsModel_SetBacklightTimer 0x081e3848
 #define ADDR_SettingsModel_SetLanguage 0x081e226c
 #define ADDR_SettingsModel_SetPreviewIndex 0x081e11d4
@@ -5886,6 +5897,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_ToggleSortBy 0x081e2b78
 #define ADDR_SettingsModel_ToggleSoundCheck 0x081e37e0
 #define ADDR_SettingsMusicMenu_HandleAction 0x081dd60c
+#define ADDR_SettingsReset_HandleAction 0x08212764
+#define ADDR_SettingsReset_HandleLanguage 0x08212944
 #define ADDR_SettingsVolumeLimit_Activate 0x081f8f80
 #define ADDR_SettingsVolumeLimit_Finish 0x081f9034
 #define ADDR_SettingsVolumeLimit_HandleCenter 0x081f8fb0
@@ -5902,6 +5915,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Settings_RegisterControllerFactories 0x08167508
 #define ADDR_Settings_SetEQPreset 0x0805c0b8
 #define ADDR_Settings_SetEUVolumeLimit 0x0805ce10
+#define ADDR_Settings_ShowBacklightTimer 0x0821e504
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
 #define ADDR_Settings_UpdateRadioItems 0x082851cc
 #define ADDR_SilverGlobalController_HandleMikeyCenterDoubleClick 0x081c6314
@@ -7389,6 +7403,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Serial_HandleInterrupt_branch 0x082a9670
 #define SITE_Serial_InterruptEntry_literal 0x0804d654
 #define SITE_Serial_WritePort1_call 0x08143ad0
+#define SITE_SettingsBacklight_ShowPreview_SetBacklightPreviewIndex_call 0x08208a28
 #define SITE_SettingsEQ_ShowPreview_SetPreviewIndex_call 0x081346b0
 #define SITE_SettingsMainMenu_Action_slot 0x089a00f4
 #define SITE_SettingsMainMenu_SecondaryAction_slot 0x08996280
@@ -7409,6 +7424,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Settings_IndexedProperty_slot 0x08997b7c
 #define SITE_Settings_Property_slot 0x08997b60
 #define SITE_Settings_SecondaryAction_slot 0x089a7c3c
+#define SITE_Settings_ShowBacklightTimer_SetBacklightPreviewIndex_call 0x0821e51c
 #define SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call 0x081c6334
 #define SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call 0x081c6364
 #define SITE_SleepService_HandleTimer_call 0x082806c0
@@ -9945,6 +9961,7 @@ extern const uint8_t tt_driver_class[];
 #define SettingsMenuListScreenController_bytes 0xfc
 #define SettingsModel_main_radio_row 0x18
 #define SettingsModel_music_radio_row 0x20
+#define SettingsModel_backlight_preview_index 0x2c
 #define SilverBridgeView_state 0x109
 #define SilverBridgeView_font_index 0x11c
 #define SilverBridgeView_build_count 0x120
@@ -11255,6 +11272,7 @@ extern const uint8_t tt_driver_class[];
 #define Service_Settings 0x8900
 #define Service_String 0x80
 #define Service_WorldClock 0x6180
+#define SettingsBacklight_row_count 0x7
 #define SettingsLanguage_row_count 0x15
 #define SettingsProperty_Brightness 0x890d
 #define SettingsProperty_BrightnessText 0x8919

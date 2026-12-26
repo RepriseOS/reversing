@@ -109,6 +109,29 @@ SettingsModel_SetPreviewIndex = { at = 0x081e11d4, c = "void SettingsModel_SetPr
 SettingsEQ_HandleAction = { at = 0x081345e4, c = "int SettingsEQ_HandleAction(void *controller, const char *action, uint32_t argument)" }
 SettingsEQ_ApplySelection = { at = 0x081347b0, c = "int SettingsEQ_ApplySelection(void *controller)" }
 SettingsEQ_ShowPreview = { at = 0x08134690, c = "int SettingsEQ_ShowPreview(void *controller)" }
+# Stores index at SettingsModel_backlight_preview_index and runs Model_Notify '****' 0x891b. The
+# index is not checked. SettingsBacklight_ShowPreview and Settings_ShowBacklightTimer call it.
+SettingsModel_SetBacklightPreviewIndex = { at = 0x081e39e4, c = "void SettingsModel_SetBacklightPreviewIndex(void *model, uint32_t index)" }
+# SettingsModel_GetProperty answers property 0x891b as a string with GetBacklightPreviewText and as a
+# bitmap with GetBacklightPreviewBitmap, both with SettingsModel_backlight_preview_index. They read
+# the Str and the BMap of a SettingsBacklightRows row. For an index of SettingsBacklight_row_count or
+# more (-1 included) both return a text pointer.
+SettingsModel_GetBacklightPreviewText = { at = 0x081e358c, c = "void *SettingsModel_GetBacklightPreviewText(void *model, uint32_t index)" }
+SettingsModel_GetBacklightPreviewBitmap = { at = 0x081e3074, c = "void *SettingsModel_GetBacklightPreviewBitmap(void *model, uint32_t index)" }
+# The ShowSetting_Backlight action of SettingsBacklight_HandleAction: passes the current row of the
+# selection model to SettingsModel_SetBacklightPreviewIndex. Returns 1.
+SettingsBacklight_ShowPreview = { at = 0x08208a08, c = "int SettingsBacklight_ShowPreview(void *controller)" }
+# The ShowSetting_BacklightTimer action of Settings_HandleAction, for the Backlight row of Settings.
+# Passes PreferencesService_backlight_timer (unsigned) to SettingsModel_SetBacklightPreviewIndex.
+# Returns 1. BacklightTimer_15s gives 8, past the last row.
+Settings_ShowBacklightTimer = { at = 0x0821e504, c = "int Settings_ShowBacklightTimer(void *controller)" }
+# The TCSettings_ResetAllSettings action handler. HandleLanguageAfterReset calls vtable +0x124
+# (SettingsReset_HandleLanguage). An argument of 0xdeadbeef skips the call. Returns 1 for this
+# action, else 0.
+SettingsReset_HandleAction = { at = 0x08212764, c = "int SettingsReset_HandleAction(void *controller, const char *action, uint32_t argument)" }
+# The language list shown after Reset All Settings, bound to the chosen event of its rows. Passes the
+# current row of the selection model, unchecked, to SettingsModel_SetLanguage. Returns 1.
+SettingsReset_HandleLanguage = { at = 0x08212944, c = "int SettingsReset_HandleLanguage(void *controller)" }
 SettingsMainMenu_HandleAction = { at = 0x081d2144, c = "int SettingsMainMenu_HandleAction(void *controller, const char *action, uint32_t argument)" }
 SettingsEQ_HandleEvent = { at = 0x08398e78, c = "int SettingsEQ_HandleEvent(void *controller, void *event)" }
 SettingsEQ_SelectCurrentRow = { at = 0x08134750, c = "int SettingsEQ_SelectCurrentRow(void *controller, uint32_t deferred)" }
@@ -171,7 +194,7 @@ SettingsVolumeLimit_Finish = { at = 0x081f9034, c = "int SettingsVolumeLimit_Fin
 # SetBacklight_AlwaysOff, _2sec, _5sec, _10sec, _15sec, _20sec, _30sec and _AlwaysOn store
 # BacklightTimer_AlwaysOff, _2s, _5s, _10s, _15s, _20s, _30s and _AlwaysOn at word 0x089d49f4 + 4.
 # SaveBacklight runs SettingsBacklight_Save. CancelBacklight calls controller vtable +0xb8 with
-# 0x10. ShowSetting_Backlight calls 0x08208a08 with the argument. An argument of 0xdeadbeef skips
+# 0x10. ShowSetting_Backlight calls SettingsBacklight_ShowPreview. An argument of 0xdeadbeef skips
 # the action. It returns 0 for an unknown action.
 SettingsBacklight_HandleAction = { at = 0x082086a0, c = "int SettingsBacklight_HandleAction(void *controller, const char *action, uint32_t argument)" }
 # SettingsModel_SetBacklightTimer(controller +0xb0, word 0x089d49f4 + 4), then controller vtable +0xb8
@@ -243,7 +266,7 @@ MusicMenuSettingsRows = { at = 0x08a81898, c = "uint32_t MusicMenuSettingsRows[]
 # 21 Settings > Language rows in menu order, English first.
 Settings_LanguageTable = { at = 0x089d4a24, c = "const uint8_t Settings_LanguageTable[]" }
 # 7 Settings > Backlight rows in menu order, each a Str and a BMap id: Off, 2, 5, 10, 20 and 30
-# seconds, Always On. 0x081e358c and 0x081e3074 read the row at model +0x2c for property 0x891b.
+# seconds, Always On. The rows have the BacklightTimer_* order, minus BacklightTimer_AlwaysOff.
 SettingsBacklightRows = { at = 0x089d4b20, c = "const uint32_t SettingsBacklightRows[]" }
 
 [sites]
@@ -254,8 +277,8 @@ SettingsModel_LanguageCount_word = { at = 0x081e1d9c, kind = "word", in = "Setti
 # every type with this call (r1 the row index) and stores the result in *out.
 SettingsModel_GetLanguageName_call = { at = 0x081e32c8, kind = "call", in = "SettingsModel_GetIndexedProperty+0x21c", to = "SettingsModel_GetLanguageName" }
 # Every Language selection passes here: Settings_HandleLanguage, the 'LstC' handler of the
-# language list at 0x08100ef4, FUN_08212944 through the thunk at 0x081e3afc, and the language
-# restore after Reset All Settings (0x080f3c78).
+# language list at 0x08100ef4, SettingsReset_HandleLanguage through the thunk at 0x081e3afc, and the
+# language restore after Reset All Settings (0x080f3c78).
 SettingsModel_SetLanguage_entry = { at = 0x081e226c, kind = "entry" }
 # Reads Settings_LanguageTable at the SettingsModel_GetLanguageIndex result.
 SettingsModel_GetPackedLanguageCode_entry = { at = 0x081e3b4c, kind = "entry" }
@@ -279,6 +302,10 @@ EQ_ResourceCount_word = { at = 0x08295420, kind = "word", in = "Settings_Collect
 # r0 is the model and r1 the selection model's current row, unchecked. SettingsModel_GetProperty
 # passes the stored index to SettingsModel_GetEQPresetPreview.
 SettingsEQ_ShowPreview_SetPreviewIndex_call = { at = 0x081346b0, kind = "call", in = "SettingsEQ_ShowPreview+0x20", to = "SettingsModel_SetPreviewIndex" }
+# r0 is the model and r1 the selection model's current row, unchecked.
+SettingsBacklight_ShowPreview_SetBacklightPreviewIndex_call = { at = 0x08208a28, kind = "call", in = "SettingsBacklight_ShowPreview+0x20", to = "SettingsModel_SetBacklightPreviewIndex" }
+# r0 is the model and r1 PreferencesService_backlight_timer, unchecked.
+Settings_ShowBacklightTimer_SetBacklightPreviewIndex_call = { at = 0x0821e51c, kind = "call", in = "Settings_ShowBacklightTimer+0x18", to = "SettingsModel_SetBacklightPreviewIndex" }
 MainMenu_Index_call = { at = 0x081d2214, kind = "call", in = "MainMenuSettings_HandleSelection+0x14", to = "SelectionModel_GetCurrentIndex" }
 MusicMenu_Index_call = { at = 0x081dd6dc, kind = "call", in = "MusicMenuSettings_HandleSelection+0x14", to = "SelectionModel_GetCurrentIndex" }
 MainMenu_Toggle_call = { at = 0x081d225c, kind = "call", in = "MainMenuSettings_HandleSelection+0x5c", to = "SettingsModel_ToggleMainMenuItem" }
@@ -294,6 +321,7 @@ MusicMenuSettings_row_count = 13
 # Settings_LanguageTable rows; SettingsModel_LanguageCount_word answers it as the Language list's
 # Property_Count.
 SettingsLanguage_row_count = 21
+SettingsBacklight_row_count = 7
 # The indexed row lists of Settings > Main Menu and Music Menu. SettingsModel_GetProperty answers
 # Property_Count with MainMenuSettings_row_count and MusicMenuSettings_row_count.
 # SettingsModel_GetIndexedProperty reads the 20-byte row index of MainMenuSettingsRows or
@@ -432,6 +460,9 @@ bytes = 0x14
 [offsets.SettingsModel]
 main_radio_row = 0x18
 music_radio_row = 0x20
+# The SettingsBacklightRows row property 0x891b shows. SettingsModel_LoadPreferences sets it to
+# PreferencesService_backlight_timer.
+backlight_preview_index = 0x2c
 
 [offsets.DateTimeSettings]
 # uint8, set by DateTimeScreen_Activate, cleared by DateTimeScreen_Deactivate.
