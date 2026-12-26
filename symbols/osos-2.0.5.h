@@ -1431,6 +1431,9 @@ void LoadProgress_SetFileWeight(uint32_t stage, const void *path);
 void LoadProgress_Step(void *progress, uint32_t stage);
 void LoadProgress_SumWeights(void *progress);
 void LocaleDateTime_Load(void *service, const void *resource, void *out);
+int LockConfirmation_HandleEvent(void *controller, void *event);
+int LockConfirmation_HandleMenu(void *controller);
+int LockConfirmation_HandleSelect(void *controller);
 void Lock_Acquire(void *lock);
 void Lock_Destroy(void *lock);
 void Lock_Init(void *lock);
@@ -4872,6 +4875,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LoadProgress_Step 0x081f0470
 #define ADDR_LoadProgress_SumWeights 0x081f0440
 #define ADDR_LocaleDateTime_Load 0x080c7a88
+#define ADDR_LockConfirmation_HandleEvent 0x08134d08
+#define ADDR_LockConfirmation_HandleMenu 0x08134af8
+#define ADDR_LockConfirmation_HandleSelect 0x08134be8
 #define ADDR_Lock_Acquire 0x08074788
 #define ADDR_Lock_Destroy 0x08074814
 #define ADDR_Lock_Init 0x08069668
@@ -7149,6 +7155,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Library_DestroyArtwork_call 0x08039e70
 #define SITE_ListView_DrawRow_slot 0x089ae910
 #define SITE_ListView_InvalidateRow_slot 0x089ae914
+#define SITE_LockConfirmation_HandleMenu_PopToScreen_call 0x08134b28
 #define SITE_MP4Parser_ReadEditEndTest_word 0x081bc114
 #define SITE_MP4Parser_ReadEditStartTest_word 0x081bc0f4
 #define SITE_MP4Parser_SeekAudioTrack_entry 0x081bb188
@@ -9640,6 +9647,7 @@ extern const uint8_t tt_driver_class[];
 #define Navigator_deferred_flags 0x24
 #define Navigator_changed_callback 0x28
 #define Navigator_changed_argument 0x2c
+#define Navigator_has_screen_method 0x4c
 #define NestedPlaylistsController_context_row 0xe8
 #define NestedPlaylistsScreenController_screen_definition 0xf0
 #define NestedPlaylistsScreenController_layout 0x120

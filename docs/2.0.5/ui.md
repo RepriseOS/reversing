@@ -452,6 +452,19 @@ The Screen Lock and game rows were seen in the emulator. TODO: check the video a
 | `navigator.SwitchLayout` | layout name | `ScreenController_switch_layout_method` |
 | `navigator.PushLayout` | layout name | `ScreenController_switch_layout_method` with push set |
 
+`Navigator_PopToScreen` does not check that the screen is open. When it is not, it pops every controller, the main menu included, and the iPod panics (seen). `Navigator_has_screen_method` answers whether a screen is on the stack. These are the direct callers:
+
+| Caller | Screen | Is it open? |
+|---|---|---|
+| `NavigatorAction_PopToScreen_call` | named by the event binding | not checked |
+| `LockConfirmation_HandleMenu_PopToScreen_call` (Menu on Lock or Reset) | `RES_ExtrasMenu_Screen` | not checked; missing when Screen Lock was opened from the Main menu |
+| 0x081521d8 (stopwatch) | `RES_Stopwatch_Menu_Screen` | checked first |
+| 0x081999d0 (microphone removed) | 0x0dad0db8, the Voice Memos menu | runs only while that menu is open or a recording runs |
+| 0x081aa694 (disk full alert of Voice Memos) | 0x0dad0db8 | not checked; only a recording's timer opens the alert, and recordings start in that menu |
+| `Navigator_PopToMainScreen`, `Navigator_PopToMainScreenOnly` | `RES_MainMenus_Main_Screen` | always at the bottom |
+
+The two Voice Memos rows come from the code, not from a run.
+
 Transitions are `Transition_Standard` (`standard`), `Transition_ForegroundPush` (`foregroundpush`) and `Transition_ScreenPush` (`screenpush`). `navigator.PushScreen` looks its third argument up by name; missing or unknown gives `Transition_Standard`. The factories store the value in `ScreenDefinition_transition`. When `UI_DisplayPreparedLayout` replaces a layout, instances whose `SsinInstance_template` is in both layouts stay, and only the others leave and enter. A half-screen Settings push animates only the list because the status bar, background and pane templates are shared.
 
 Each `SLst` block also gives the layout a kind (`ScreenLayoutEntry_kind`, kept as `Layout_kind`, read through `Layout_GetKind`). Kinds in stock layouts:
