@@ -329,6 +329,7 @@ void Clock_ReadMicroseconds(uint32_t *out_microseconds);
 int ComposersController_SelectRow(void *controller, int index, int reset_selection);
 void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 void CompositeView_FitChildren(void *view);
+void CompositeView_UpdateVisibleBounds(void *view);
 void Compositor_PresentLayers(void *compositor, int present);
 int Compositor_TakeDirtyWindow(void *compositor, void **out_window, int32_t *out_rect);
 void Condition_Broadcast(void *condition);
@@ -3529,6 +3530,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_CompositeView_DrawClipped 0x0814da34
 #define ADDR_CompositeView_FitChildren 0x0814d634
+#define ADDR_CompositeView_UpdateVisibleBounds 0x0814d5a0
 #define ADDR_Compositor_BeginFrame 0x0826df0c
 #define ADDR_Compositor_PresentLayers 0x0826e0c0
 #define ADDR_Compositor_TakeDirtyWindow 0x0826df20
@@ -7749,6 +7751,7 @@ extern const uint8_t tt_driver_class[];
 #define CatalogRecord_parent 0x20c
 #define CatalogRecord_name 0x210
 #define CatalogRecord_bytes 0x238
+#define CompositeView_visible_bounds 0xd0
 #define ContextMenuItem_item 0x0
 #define ContextMenuItem_action 0x4
 #define ContextMenuItem_flags 0x8

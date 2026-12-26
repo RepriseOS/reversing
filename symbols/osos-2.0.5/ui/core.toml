@@ -1173,8 +1173,9 @@ changed_argument = 0x2c
 compositor = 0xe8
 # uint8, set while RootView_Composite runs.
 compositing = 0x100
-# uint8. Window_InvalidateRect drops the rect while it is set. Only the constructor 0x081133a0 was
-# seen writing it (0).
+# uint8. Window_InvalidateRect drops the rect while it is set. The constructor 0x081133a0 clears
+# it. ListView_DrawRows sets it and restores it at the end, unless bit 0x2000000 of the list's
+# View_flags is set.
 invalidate_suspended = 0x101
 
 # One SLst record, as UI_LoadScreenLayouts passes it to UI_ConstructLayout.
