@@ -7463,7 +7463,14 @@ extern const uint8_t tt_driver_class[];
 #define AudioEffectsContext_output_bits 0x2a188
 #define AudioEffectsContext_output_channels 0x2a18c
 #define AudioMixer_effects 0x20
+#define AudioMixer_music_level 0x28
 #define AudioMixer_output_rate 0x58
+#define AudioMixer_ramp_ms 0x6c
+#define AudioMixer_ramp_target 0x70
+#define AudioMixer_duck_count 0x74
+#define AudioMixer_duck_restore_level 0x78
+#define AudioMixer_ramping 0x7c
+#define AudioMixer_ramp_requested 0x7d
 #define AudioOutputDevice_set_capture_callback_method 0x4
 #define AudioOutputDevice_set_fill_callback_method 0x8
 #define AudioOutputDevice_start_method 0xc
@@ -7682,6 +7689,7 @@ extern const uint8_t tt_driver_class[];
 #define DisplaySlot_format 0x4
 #define DisplaySlot_source 0x8
 #define DisplaySlot_size 0xc
+#define DisplaySlot_line_words 0x10
 #define DisplaySlot_position 0x14
 #define DisplaySurface_released 0x3d
 #define DisplaySurface_lock 0x40
@@ -9987,6 +9995,7 @@ extern const uint8_t tt_driver_class[];
 #define AudibleParser_ReadBufferBytes 0x1900
 #define AudioCodec_I2CAddress 0x4a
 #define AudioDecoder_WaitTimeout 0xbb8
+#define AudioMixer_FullMusicLevel 0x7fff
 #define AudioMixer_VoiceCount 0x8
 #define AudioPCMFlags_End 0x2
 #define AudioPCMFlags_First 0x1
