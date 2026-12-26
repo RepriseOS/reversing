@@ -260,6 +260,11 @@ NowPlaying_Action_slot = { at = 0x0899be50, kind = "slot" }
 NowPlaying_SecondaryAction_slot = { at = 0x089a2e00, kind = "slot" }
 # MediaBrowser_BuildMergedAlbums for row -1; Cover Flow's rows are final when it returns.
 CoverFlowModel_SelectAlbum_BuildMergedAlbums_call = { at = 0x08274edc, kind = "call", in = "CoverFlowModel_SelectAlbum+0x48", to = "MediaBrowser_BuildMergedAlbums" }
+# Both are bleq: they run only with the Z flag set. r0 is a PixelBuffer of 320 by 240 on the stack.
+# SmoothCenter runs for the middle cover in state (cover byte +0x4) 6 or 7, SmoothSide for the others
+# in state 1 or 3, with CoverFlowCover_place in r1.
+CoverFlowCover_Draw_SmoothCenter_call = { at = 0x08148030, kind = "call", in = "CoverFlowCover_Draw+0xf4", to = "CoverFlowEdges_SmoothCenter" }
+CoverFlowCover_Draw_SmoothSide_call = { at = 0x08148054, kind = "call", in = "CoverFlowCover_Draw+0x118", to = "CoverFlowEdges_SmoothSide" }
 CoverFlowView_DrawList_call = { at = 0x081380fc, kind = "call", in = "CoverFlowView_RenderFrame+0x5c", to = "CoverFlowList_Draw" }
 CoverFlow_ClearColor_call = { at = 0x08138304, kind = "call", in = "CoverFlowView_UpdateActiveState+0x178", to = "glClearColorx" }
 AlbumArt_ClearColor_call = { at = 0x08164230, kind = "call", in = "GLAlbumArtView_UpdateActiveState+0x78", to = "glClearColorx" }
