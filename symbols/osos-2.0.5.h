@@ -1445,6 +1445,12 @@ int MP4Parser_SeekPrimaryTrack(void *parser, uint32_t *position_ms, uint32_t fla
 int MP4Parser_SeekToTime(void *parser, uint32_t position_ms);
 int MP4_ParseAudioSpecificConfig(const uint8_t *config, int bytes, uint8_t *out);
 uint32_t MP4_ParseSampleDescription(void *reader, void *file, uint32_t offset_low, uint32_t offset_high, void **out_description, uint8_t *slot, void *audible_context);
+void *MPScrollBarView_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
+void MPScrollBarView_DrawImages(void *view);
+void MPScrollBarView_FadeIn(void *view);
+void MPScrollBarView_FadeOut(void *view);
+void MPScrollBarView_GetThumbRect(int32_t *rect, void *view);
+void MPScrollBarView_LoadImages(void);
 uint32_t MainMediaMenu_ConfigureLibraryBrowser(void *controller, uint32_t include_kinds, uint32_t exclude_kinds, int reset, uint32_t grouping, uint32_t sort, uint32_t option);
 int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uint32_t argument);
 void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
@@ -2584,7 +2590,7 @@ int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t arg
 void View_BindGraphicsContext(void *view, void *context);
 void View_BindGraphicsContextToBounds(void *view, void *context);
 void View_CenterInParent(void *view);
-void *View_Construct(void *view, void *unused, void *parent, void *event_target, const void *options);
+void *View_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
 void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint);
 void View_DeleteWindow(void *view);
 void View_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -3024,6 +3030,8 @@ extern const uint32_t MP3Parser_BitrateTableMPEG1[45];
 extern const uint32_t MP3Parser_BitrateTableMPEG2[45];
 extern void *const MP3Parser_vtable[];
 extern void *const MP4Parser_vtable[];
+extern void *MPScrollBarView_Images[3];
+extern void *const MPScrollBarView_vtable[];
 extern void *MainHeap;
 extern uint32_t MainMenuSettingsRows[];
 extern int32_t MeCCADecoder_MuteFrames;
@@ -3126,6 +3134,7 @@ extern void *const RootView_vtable[];
 extern void *const SbitFont_vtable[];
 extern void *const ScalableFont_vtable[];
 extern uint8_t ScreenBitmap[];
+extern void *const ScrollBarView_vtable[];
 extern void *const ScsiDiskClient_vtable[];
 extern void *SearchService_Instance;
 extern void *const SearchService_vtable[];
@@ -4813,6 +4822,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MP4Parser_SeekToTime 0x081bd1cc
 #define ADDR_MP4_ParseAudioSpecificConfig 0x080bde88
 #define ADDR_MP4_ParseSampleDescription 0x0814971c
+#define ADDR_MPScrollBarView_Construct 0x081ae920
+#define ADDR_MPScrollBarView_DrawImages 0x081ae340
+#define ADDR_MPScrollBarView_FadeIn 0x081ae63c
+#define ADDR_MPScrollBarView_FadeOut 0x081adda4
+#define ADDR_MPScrollBarView_GetThumbRect 0x081ae0c8
+#define ADDR_MPScrollBarView_LoadImages 0x081ae6cc
 #define ADDR_MainMediaMenu_ConfigureLibraryBrowser 0x08223ab8
 #define ADDR_MainMediaMenu_DispatchCommonAction 0x08223d20
 #define ADDR_MainMediaMenu_HandleAlbumsSelected 0x08225298
@@ -6568,6 +6583,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MP3Parser_BitrateTableMPEG2 0x0897f690
 #define ADDR_MP3Parser_vtable 0x089ae388
 #define ADDR_MP4Parser_vtable 0x08994a58
+#define ADDR_MPScrollBarView_Images 0x08a124c4
+#define ADDR_MPScrollBarView_vtable 0x08993fd0
 #define ADDR_MainHeap 0x089d2c78
 #define ADDR_MainMenuSettingsRows 0x08a815f0
 #define ADDR_MeCCADecoder_MuteFrames 0x22008da4
@@ -6670,6 +6687,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SbitFont_vtable 0x089af018
 #define ADDR_ScalableFont_vtable 0x0898baec
 #define ADDR_ScreenBitmap 0x08a80294
+#define ADDR_ScrollBarView_vtable 0x0898f420
 #define ADDR_ScsiDiskClient_vtable 0x0898c96c
 #define ADDR_SearchService_Instance 0x089d8694
 #define ADDR_SearchService_vtable 0x0898c044
@@ -6970,6 +6988,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_MP4Parser_SeekAudioTrack_entry 0x081bb188
 #define SITE_MP4Parser_SeekEditEndTest_word 0x081bb5e8
 #define SITE_MP4Parser_SeekToTime_slot 0x08994a68
+#define SITE_MPScrollBarView_DrawImages_Bottom_call 0x081ae53c
+#define SITE_MPScrollBarView_DrawImages_Center_call 0x081ae5fc
+#define SITE_MPScrollBarView_DrawImages_Top_call 0x081ae4e0
+#define SITE_MPScrollBarView_DrawImages_slot 0x08994110
 #define SITE_MainMenu_Index_call 0x081d2214
 #define SITE_MainMenu_Toggle_call 0x081d225c
 #define SITE_Main_Action_slot 0x089a4c9c
@@ -8737,6 +8759,12 @@ extern const uint8_t tt_driver_class[];
 #define MP4Track_edit_duration 0xb8
 #define MP4Track_duration_ms 0xc8
 #define MP4Track_bytes 0xd8
+#define MPScrollBarView_minimum_thumb_height 0x2e0
+#define MPScrollBarView_shown_width 0x2e4
+#define MPScrollBarView_thumb_rect 0x2e8
+#define MPScrollBarView_alpha 0x52c
+#define MPScrollBarView_fade_ended 0x578
+#define MPScrollBarView_bytes 0x580
 #define MainHeap_free_bytes 0x0
 #define MainHeap_total_bytes 0x4
 #define MainHeap_used_bytes 0x8
@@ -9639,6 +9667,8 @@ extern const uint8_t tt_driver_class[];
 #define ScreenState_index 0x8
 #define ScreenState_row_offset 0xc
 #define ScreenState_bytes 0x10
+#define ScrollBarView_scrolled_view 0xb4
+#define ScrollBarView_style 0xb8
 #define ScsiDiskClient_context 0x8
 #define ScsiDiskClient_wanted 0xc
 #define ScsiDiskClient_state 0xd
@@ -10961,6 +10991,7 @@ extern const uint8_t tt_driver_class[];
 #define ScreenLockState_NewCombination 0x2
 #define ScreenLockState_NotLoaded 0x3
 #define ScreenLockState_Unlocked 0x0
+#define ScrollBarStyle_Images 0x2
 #define ScsiDiskClientState_Granted 0x2
 #define ScsiDiskClientState_Pending 0x1
 #define ScsiDiskClientState_Refused 0x0

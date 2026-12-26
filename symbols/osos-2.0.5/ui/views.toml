@@ -49,7 +49,7 @@ View_SetHeight = { at = 0x08264208, c = "void View_SetHeight(void *view, int hei
 # as AnchorMode_ContentWidth and AnchorMode_ContentHeight give.
 View_WidthFollowsContent = { at = 0x08298f2c, c = "int View_WidthFollowsContent(void *view)" }
 View_HeightFollowsContent = { at = 0x08298f6c, c = "int View_HeightFollowsContent(void *view)" }
-View_Construct = { at = 0x08265bf8, c = "void *View_Construct(void *view, void *unused, void *parent, void *event_target, const void *options)" }
+View_Construct = { at = 0x08265bf8, c = "void *View_Construct(void *view, void *model, void *parent, void *event_target, const void *options)" }
 View_BindGraphicsContext = { at = 0x08264bdc, c = "void View_BindGraphicsContext(void *view, void *context)" }
 View_GetLocalContentRect = { at = 0x08299014, c = "void View_GetLocalContentRect(void *view, int32_t *rect)" }
 # View_bounds moved to the origin: {0, 0, height, width}.
@@ -284,6 +284,26 @@ GeniusSliderView_Draw = { at = 0x08196d2c, c = "void GeniusSliderView_Draw(void 
 # (GeniusSliderView_DrawColor_call). The text wraps with TextAlign_Center right of the knob's rest
 # position, and its first line is vertically centred.
 GeniusSliderView_DrawLabel = { at = 0x08196dd4, c = "void GeniusSliderView_DrawLabel(void *view, void *context, const int32_t *rect)" }
+# The scroll bar beside lists and text pages. The View_draw_method 0x08151f44 picks
+# a method by ScrollBarView_style. This one is for ScrollBarStyle_Images. It draws nothing without a
+# scrolled view, while the bar is hidden or disabled, or when the content fits. Else it stores the
+# thumb in MPScrollBarView_thumb_rect and draws the top picture, the bottom picture and the centre
+# picture as often as needed in between, all with MPScrollBarView_alpha.
+MPScrollBarView_DrawImages = { at = 0x081ae340, c = "void MPScrollBarView_DrawImages(void *view)" }
+# Writes the rect of the thumb, {top, left, bottom, right} from the view's own top left corner. The
+# content is the first child of the scrolled view. For ScrollBarStyle_Images the thumb is
+# minimum_thumb_height high and moves between 2 pixels below the top and 2 pixels above the bottom.
+# With bit 0x2000000 of View_flags its height is the visible share of that track, but at least
+# minimum_thumb_height. The other styles get a rect 3 pixels higher and 1 pixel in from the left.
+# Leaves rect unchanged without a scrolled view.
+MPScrollBarView_GetThumbRect = { at = 0x081ae0c8, c = "void MPScrollBarView_GetThumbRect(int32_t *rect, void *view)" }
+# Fills the empty entries of MPScrollBarView_Images with a new BitmapCache.
+MPScrollBarView_LoadImages = { at = 0x081ae6cc, c = "void MPScrollBarView_LoadImages(void)" }
+# Shows the bar and brings MPScrollBarView_alpha to 255 in 1 ms, or to 0 in 500 ms. The next draw
+# after the end of the second one hides the view.
+MPScrollBarView_FadeIn = { at = 0x081ae63c, c = "void MPScrollBarView_FadeIn(void *view)" }
+MPScrollBarView_FadeOut = { at = 0x081adda4, c = "void MPScrollBarView_FadeOut(void *view)" }
+MPScrollBarView_Construct = { at = 0x081ae920, c = "void *MPScrollBarView_Construct(void *view, void *model, void *parent, void *event_target, const void *options)" }
 
 [data]
 PowerStatusView_vtable = { at = 0x08992924, c = "void *const PowerStatusView_vtable[]" }
@@ -297,6 +317,12 @@ GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_v
 # Installed by OptionBarView_Construct; + View_draw_method holds OptionBarView_Draw. Construct
 # stores the vtable + 0x128 at view + 0xa4.
 OptionBarView_vtable = { at = 0x089979c4, c = "void *const OptionBarView_vtable[]" }
+# TScrollBarView and its subclass TMP_ScrollBarView. The lists and text pages build the second.
+ScrollBarView_vtable = { at = 0x0898f420, c = "void *const ScrollBarView_vtable[]" }
+MPScrollBarView_vtable = { at = 0x08993fd0, c = "void *const MPScrollBarView_vtable[]" }
+# BitmapCaches of System_ScrollbarTop_Image, System_ScrollbarCenter_Image and
+# System_ScrollbarBottom_Image, shared by all bars.
+MPScrollBarView_Images = { at = 0x08a124c4, c = "void *MPScrollBarView_Images[3]" }
 
 [sites]
 # PowerStatusView_vtable + View_draw_clipped_method; holds CompositeView_DrawClipped.
@@ -348,6 +374,34 @@ CalendarDayCell_BottomMarkerBlit_call = { at = 0x081c010c, kind = "call", in = "
 CalendarDayCell_DrawColor_call = { at = 0x081c0170, kind = "call", in = "CalendarDayCell_Draw+0x218", to = "GraphicsContext_SetColor" }
 CalendarView_DrawColor_call = { at = 0x081365e4, kind = "call", in = "CalendarView_DrawClipped+0x1e8", to = "GraphicsContext_SetColor" }
 GeniusSliderView_DrawColor_call = { at = 0x08196e24, kind = "call", in = "GeniusSliderView_DrawLabel+0x50", to = "GraphicsContext_SetColor" }
+# In MPScrollBarView_vtable.
+MPScrollBarView_DrawImages_slot = { at = 0x08994110, kind = "slot" }
+MPScrollBarView_DrawImages_Top_call = { at = 0x081ae4e0, kind = "call", in = "MPScrollBarView_DrawImages+0x1a0", to = "BitmapCache_Draw" }
+MPScrollBarView_DrawImages_Bottom_call = { at = 0x081ae53c, kind = "call", in = "MPScrollBarView_DrawImages+0x1fc", to = "BitmapCache_Draw" }
+# In a loop. The last piece is cut at the bottom picture.
+MPScrollBarView_DrawImages_Center_call = { at = 0x081ae5fc, kind = "call", in = "MPScrollBarView_DrawImages+0x2bc", to = "BitmapCache_Draw" }
+
+[offsets.ScrollBarView]
+# The view whose first child is the content. 0 while there is none.
+scrolled_view = 0xb4
+# uint8. The constructor sets it from View_flags & 0xc000000: 0x4000000 gives 0, 0x8000000 gives
+# ScrollBarStyle_Images, none of the two gives 1. The lists and text pages use
+# ScrollBarStyle_Images.
+style = 0xb8
+
+[offsets.MPScrollBarView]
+minimum_thumb_height = 0x2e0
+# The width of the view when it attached (vtable +0x98, 0x081add2c). 0x081ae258 sets it again when
+# the content is higher than the scrolled view, else it sets the width 0. It does so only for a view
+# with View_WidthFollowsContent.
+shown_width = 0x2e4
+# The thumb of the last draw, from MPScrollBarView_GetThumbRect.
+thumb_rect = 0x2e8
+# 16.16 fixed point, 0 to 255.
+alpha = 0x52c
+# uint8, set when the running fade has ended.
+fade_ended = 0x578
+bytes = 0x580
 
 # TCompositeView, the view with children. It extends TView. TListView extends it.
 [offsets.CompositeView]
@@ -673,6 +727,7 @@ scroll = 0x68
 bytes = 0x6c
 
 [constants]
+ScrollBarStyle_Images = 2
 # MarqueeTextView_SetText drops text after the fifth line.
 MarqueeTextView_MaxLines = 5
 # The same edge of the parent plus the offset.
