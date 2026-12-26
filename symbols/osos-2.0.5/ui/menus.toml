@@ -157,11 +157,33 @@ MenuList_SelectRow = { at = 0x0827d1b4 }
 MenuList_SaveState = { at = 0x0827d4cc, c = "void MenuList_SaveState(void *state, void *list)" }
 MenuListView_HandleInput = { at = 0x081613fc }
 MenuView_DrawRow = { at = 0x0827c6f4 }
+# The draw method in three list vtables. Moves a row renderer to each visible row rect and calls
+# MenuView_DrawRow. The selected row uses list +0xf0 while byte +0x159 is set. All other rows share
+# list +0xec. rows = visible height of the parent / row height. With list flag 0x20000 (word +0x124)
+# the rest goes to the rows from the top, rest / (rows - 1) pixels each, at least 1. With flag bit 0
+# the list wraps around, spreads nothing and uses only +0xec.
+MenuView_DrawRows = { at = 0x0827e724, c = "void MenuView_DrawRows(void *view, void *draw_argument, const int32_t *clip)" }
+# Builds a menu list with its two row renderers (list +0xec and +0xf0). Each renderer holds one view
+# from MenuRowHolder_Descriptor. That view holds a container with cells for each style in the menu's
+# 'EEEE' resource, or for styles 2 to 24 without one.
+MenuView_CreateFromDescriptor = { at = 0x0817aad8 }
 # BitmapView subclass for menu row icons: a highlighted row (ViewFlags_Highlighted) draws a second
 # bitmap context when it has one; otherwise as BitmapView_Draw.
 MenuRowBitmapView_Draw = { at = 0x081911f8, c = "void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 
 [data]
+# A MenuCellDescriptor for the view between a row renderer and the cells of all styles. Only
+# MenuView_CreateFromDescriptor reads it, once per renderer. The selection bar belongs to the
+# renderer, so other left and right offsets move the cells and leave the bar.
+MenuRowHolder_Descriptor = { at = 0x08900494, c = "const uint32_t MenuRowHolder_Descriptor[23]" }
+# Right offsets in pixels, -6 and -27. The second one is for a selected row with a chevron. They
+# place the status icon in styles 2, 5 to 7, 10, 11 and 13 to 20, and the title ends at the icon. In
+# styles 8, 9 and 21 to 24 they place the title and the second line. Style 12 uses the first for its
+# value. Styles 3 and 4 use the first minus 20 for the title.
+MenuRow_RightOffsets = { at = 0x089092cc, c = "const int32_t MenuRow_RightOffsets[2]" }
+# Right offsets of the scrolling title in styles 6 to 9 and 21 to 24, -5 and -20, chosen the same
+# way. Styles 6 and 7 count from the icon's left edge.
+MenuRow_ScrollingTitleRightOffsets = { at = 0x089092d4, c = "const int32_t MenuRow_ScrollingTitleRightOffsets[2]" }
 PhotosMenuController_vtable = { at = 0x08992760, c = "void *const PhotosMenuController_vtable[]" }
 PhotosMenuScreenController_vtable = { at = 0x0899f3c0, c = "void *const PhotosMenuScreenController_vtable[]" }
 # The Photos menu model, service 0x8400 (FUN_081937d4). Indexed property 0x8403 is the album name,
@@ -220,6 +242,24 @@ ContextMenu_ScreenActionCompare_call = { at = 0x081de7b0, kind = "call", in = "C
 Extras_Action_slot = { at = 0x0899cc44, kind = "slot" }
 MenuRowBitmapView_TileBlit_call = { at = 0x0819136c, kind = "call", in = "MenuRowBitmapView_Draw+0x174", to = "GraphicsContext_CopyRect" }
 MenuRowBitmapView_Blit_call = { at = 0x081913b8, kind = "call", in = "MenuRowBitmapView_Draw+0x1c0", to = "GraphicsContext_CopyRect" }
+
+# The descriptor of a view inside a menu row. Four edges of three words, in the order top, left,
+# bottom, right. A reference is a view id, 0 for the parent. With a small positive mode, reference /
+# mode is a fraction of the parent's size.
+[offsets.MenuCellDescriptor]
+view_id = 0x8
+top_reference = 0x1c
+top_mode = 0x20
+top_offset = 0x24
+left_reference = 0x28
+left_mode = 0x2c
+left_offset = 0x30
+bottom_reference = 0x34
+bottom_mode = 0x38
+bottom_offset = 0x3c
+right_reference = 0x40
+right_mode = 0x44
+right_offset = 0x48
 
 [offsets.MenuRow]
 id = 0x30
@@ -359,6 +399,8 @@ SettingsList_Shadow_View = 0x0dad01b5
 # for HalfWidth, the shadow's left edge 320 and 160.
 SettingsList_Template_FullWidth = 0x0dad01b6
 SettingsList_Template_HalfWidth = 0x0dad01b7
+# Apple's MainMenu_Template_PartialWidth: the list's right edge is -90, the shadow's left edge 230.
+SettingsList_Template_PartialWidth = 0x0dad01b8
 Settings_DateTime_NumericDay = 0x0dad0607
 Settings_DateTime_Screen = 0x0dad0625
 FirstBoot_Screen = 0x0dad082e

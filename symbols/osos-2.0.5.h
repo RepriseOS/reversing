@@ -1859,6 +1859,7 @@ void MenuList_RebuildVisibleItems(void *menu_list, void *view, int refresh_subsc
 void MenuList_SaveState(void *state, void *list);
 int MenuList_SetItemTable(void *menu_list, uint32_t table_id, void *view);
 void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
+void MenuView_DrawRows(void *view, void *draw_argument, const int32_t *clip);
 void *MessageQueue_Create(int32_t entries);
 int MessageQueue_FindPending(void *queue, int (*match)(void *node, void *argument), void *argument);
 int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node);
@@ -3056,6 +3057,9 @@ extern void *const MediaStream_vtable[];
 extern uint8_t MemoryWindow[16];
 extern void *const MenuListModel_vtable[];
 extern void *const MenuList_vtable[];
+extern const uint32_t MenuRowHolder_Descriptor[23];
+extern const int32_t MenuRow_RightOffsets[2];
+extern const int32_t MenuRow_ScrollingTitleRightOffsets[2];
 extern void *const MenuViewQuickScrollModel_vtable[];
 extern void *const MoviesController_vtable[];
 extern void *const MoviesScreenController_vtable[];
@@ -5252,7 +5256,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MenuList_SelectRow 0x0827d1b4
 #define ADDR_MenuList_SetItemTable 0x08194d1c
 #define ADDR_MenuRowBitmapView_Draw 0x081911f8
+#define ADDR_MenuView_CreateFromDescriptor 0x0817aad8
 #define ADDR_MenuView_DrawRow 0x0827c6f4
+#define ADDR_MenuView_DrawRows 0x0827e724
 #define ADDR_MessageQueue_Create 0x0806f244
 #define ADDR_MessageQueue_FindPending 0x0809bde8
 #define ADDR_MessageQueue_ReceiveWait 0x0806f4ac
@@ -6577,6 +6583,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MemoryWindow 0x08a18d70
 #define ADDR_MenuListModel_vtable 0x08992c70
 #define ADDR_MenuList_vtable 0x08992c60
+#define ADDR_MenuRowHolder_Descriptor 0x08900494
+#define ADDR_MenuRow_RightOffsets 0x089092cc
+#define ADDR_MenuRow_ScrollingTitleRightOffsets 0x089092d4
 #define ADDR_MenuViewQuickScrollModel_vtable 0x0898f268
 #define ADDR_MoviesController_vtable 0x089a79cc
 #define ADDR_MoviesScreenController_vtable 0x089a3980
@@ -9220,6 +9229,19 @@ extern const uint8_t tt_driver_class[];
 #define MemoryWindow_virtual_base 0x4
 #define MemoryWindow_physical_base 0x8
 #define MemoryWindow_bytes 0xc
+#define MenuCellDescriptor_view_id 0x8
+#define MenuCellDescriptor_top_reference 0x1c
+#define MenuCellDescriptor_top_mode 0x20
+#define MenuCellDescriptor_top_offset 0x24
+#define MenuCellDescriptor_left_reference 0x28
+#define MenuCellDescriptor_left_mode 0x2c
+#define MenuCellDescriptor_left_offset 0x30
+#define MenuCellDescriptor_bottom_reference 0x34
+#define MenuCellDescriptor_bottom_mode 0x38
+#define MenuCellDescriptor_bottom_offset 0x3c
+#define MenuCellDescriptor_right_reference 0x40
+#define MenuCellDescriptor_right_mode 0x44
+#define MenuCellDescriptor_right_offset 0x48
 #define MenuList_item_blocks 0x18
 #define MenuRow_id 0x30
 #define MenuRow_style 0x60
@@ -11792,6 +11814,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_SettingsList_Template 0x0dad01b2
 #define RES_SettingsList_Template_FullWidth 0x0dad01b6
 #define RES_SettingsList_Template_HalfWidth 0x0dad01b7
+#define RES_SettingsList_Template_PartialWidth 0x0dad01b8
 #define RES_SettingsList_View 0x0dad01b3
 #define RES_SettingsMenu_About_Item 0x0dad0c6b
 #define RES_SettingsMenu_Audiobooks_Item 0x0dad0c73
