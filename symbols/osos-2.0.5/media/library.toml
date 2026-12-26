@@ -290,7 +290,7 @@ swapped = 0x400e3
 flags_14 = 0x14
 # MediaRecordFlags15 byte, from iTunesDB mhit +0x1e among others.
 flags_15 = 0x15
-# From MediaEntry_AllocateId (TrackData_AllocateSongRecord).
+# From MediaObject_AllocateId (TrackData_AllocateSongRecord).
 id = 0x18
 entries = 0x24
 # The TrackData whose string caches hold the tokens below.

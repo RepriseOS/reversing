@@ -60,6 +60,8 @@ SettingsModel_InitMusicMenuRows = { at = 0x081e2bac, c = "void SettingsModel_Ini
 # MusicMenu_Activate, RadioModel_vtable +0x30 (0x081115c4) and 0x0828061c call it.
 Settings_UpdateRadioItems = { at = 0x082851cc, c = "int Settings_UpdateRadioItems(void)" }
 SettingsModel_LoadPreferences = { at = 0x081e3f00 }
+# For a menu_index of EQ_PresetCount or more (-1 included) it returns a text pointer, the same one as
+# SettingsModel_GetEQPresetName, and no bitmap resource.
 SettingsModel_GetEQPresetPreview = { at = 0x081e0f74, c = "void *SettingsModel_GetEQPresetPreview(void *model, uint32_t menu_index)" }
 SettingsModel_GetEQPresetName = { at = 0x081e0fc0, c = "void *SettingsModel_GetEQPresetName(void *model, uint32_t menu_index)" }
 MainMenuSettings_HandleSelection = { at = 0x081d2200 }
@@ -274,6 +276,9 @@ Settings_IndexedProperty_slot = { at = 0x08997b7c, kind = "slot" }
 EQ_PreviewCount_word = { at = 0x081e0f74, kind = "word", in = "SettingsModel_GetEQPresetPreview+0x0" }
 EQ_NameCount_word = { at = 0x081e0fc0, kind = "word", in = "SettingsModel_GetEQPresetName+0x0" }
 EQ_ResourceCount_word = { at = 0x08295420, kind = "word", in = "Settings_CollectPropertyResources+0x2ac" }
+# r0 is the model and r1 the selection model's current row, unchecked. SettingsModel_GetProperty
+# passes the stored index to SettingsModel_GetEQPresetPreview.
+SettingsEQ_ShowPreview_SetPreviewIndex_call = { at = 0x081346b0, kind = "call", in = "SettingsEQ_ShowPreview+0x20", to = "SettingsModel_SetPreviewIndex" }
 MainMenu_Index_call = { at = 0x081d2214, kind = "call", in = "MainMenuSettings_HandleSelection+0x14", to = "SelectionModel_GetCurrentIndex" }
 MusicMenu_Index_call = { at = 0x081dd6dc, kind = "call", in = "MusicMenuSettings_HandleSelection+0x14", to = "SelectionModel_GetCurrentIndex" }
 MainMenu_Toggle_call = { at = 0x081d225c, kind = "call", in = "MainMenuSettings_HandleSelection+0x5c", to = "SettingsModel_ToggleMainMenuItem" }

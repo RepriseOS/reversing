@@ -135,7 +135,12 @@ MediaList_CopyEntryAtPosition = { at = 0x0803bbf0, c = "void *MediaList_CopyEntr
 # new group named through StringCache_CopyToken, otherwise none; its children are copied
 # recursively. Each new entry is posted as Notify_AddListItem on destination's MediaList_notifier.
 MediaList_CopyEntryTree = { at = 0x080c6a68, c = "void *MediaList_CopyEntryTree(struct MediaEntry *entry, struct MediaList *destination, void *cursor, uint32_t argument)" }
-# Takes an entry from MediaList_entry_pool and sets its list, a new MediaEntry_id and flags 0.
+# Returns MediaObject_next_id and adds 1 to it. MediaList_AllocateEntry takes MediaEntry_id from it.
+# MediaList_Create, TrackData_Create, SongRecord_CopyToTrackData and 0x08053744, which allocates a
+# song record, take the ids of their objects from it too.
+MediaObject_AllocateId = { at = 0x0804b000, c = "uint32_t MediaObject_AllocateId(void)" }
+# Takes an entry from MediaList_entry_pool and sets its list, a MediaEntry_id from
+# MediaObject_AllocateId and flags 0.
 MediaList_AllocateEntry = { at = 0x080833ec, c = "struct MediaEntry *MediaList_AllocateEntry(struct MediaList *list)" }
 # Adds record to list after cursor when record belongs to the list's TrackData. With
 # MediaList_order_flags bit 0x10 and an entry for the record already in the list it returns that
@@ -382,6 +387,9 @@ MediaList_SetSmartSettings = { at = 0x0805c9d0, c = "void MediaList_SetSmartSett
 MediaKind_FromGameMediaKind = { at = 0x080b57d4, c = "uint32_t MediaKind_FromGameMediaKind(uint32_t game_kinds)" }
 
 [data]
+# One counter for all entries, lists, track databases and song records. It is 1 in the image.
+# MediaObject_AllocateId is the only code that refers to it.
+MediaObject_next_id = { at = 0x089d831c, c = "uint32_t MediaObject_next_id" }
 # +0xc MediaListView_IsValid, +0x10 returns MediaList_persistent_id, +0x14 MediaListView_GetName,
 # +0x18 MediaListView_GetCount, +0x20 MediaListView_IsOnTheGo, +0x24 tests for a list without
 # MediaList_parent, +0x3c FUN_0827ab80 (empty), +0x44 and +0x48 MediaList_GetVideoTrackCount and
