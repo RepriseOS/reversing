@@ -1,6 +1,6 @@
 # Ghidra
 
-The Ghidra project is rebuilt from your own decrypted inputs plus the committed analysis.
+The Ghidra project is not in the repository because it contains Apple's firmware. You rebuild it from your own decrypted inputs plus the committed analysis.
 
 ## Requirements
 
@@ -10,6 +10,19 @@ The Ghidra project is rebuilt from your own decrypted inputs plus the committed 
 | JDK 21 | |
 | [`reprise` CLI](https://github.com/RepriseOS/repriseos/tree/main/host/crates/reprise-cli) | Runs `firmware extract-efi`. Put it on `PATH` or provide its path with `--cli` |
 | Decrypted 2.0.5 inputs | `osos.bin` and `apple-loader.bin`, checked against `ghidra/profiles/firmware-2.0.5.json` |
+
+## Decrypted inputs
+
+You need Apple's `iPod_38.2.0.5.ipsw` and a supported iPod Classic in BootROM DFU (blank screen). The iPod decrypts the images.
+
+```sh
+reprise firmware unpack --ipsw iPod_38.2.0.5.ipsw --out ipsw
+reprise decrypt --input ipsw/osos.bin --output osos-body.bin
+reprise decrypt --input ipsw/aupd.bin --output aupd-body.bin
+reprise firmware prepare --ipsw iPod_38.2.0.5.ipsw --osos osos-body.bin --aupd aupd-body.bin --out inputs
+```
+
+`inputs/` then holds `osos.bin` and `apple-loader.bin`. Pass it to `import`. Keep these files outside the repository. The [host tools README](https://github.com/RepriseOS/repriseos/blob/main/host/README.md) covers DFU on macOS.
 
 ## Commands
 
