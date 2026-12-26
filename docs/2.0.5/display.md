@@ -48,7 +48,9 @@ The video window shows a planar YUV picture through a scaler, programmed by `Dis
 | `DisplayPipe_video_scale` | horizontal << 16 \| vertical step, 0x1000 = 1:1 |
 | `DisplayPipe_video_position`, `DisplayPipe_video_size` | on-screen x << 16 \| y and width << 16 \| height |
 
-The scaler filter tables at `DISPLAY_PIPE_BASE` + 0x180, + 0x31c and + 0x364 are loaded with it. Formats 9 and 10 use the same registers with two and four plane addresses and have not been seen.
+`DisplayLayer_SetRects` sets the place on screen and the shown part of the source of a layer. Only layer 5, the video window, can show the source at another size. `DisplayPipe_ConfigureWindow` uses the size on screen for both on the other windows.
+
+The scaler filter tables at `DISPLAY_PIPE_BASE` + 0xf0, + 0x180, + 0x31c and + 0x364 are loaded with it. Each has 9 phases. The table at + 0xf0 has 8 taps per phase, the others have 4. Formats 9 and 10 use the same registers with two and four plane addresses and have not been seen.
 
 `DisplayLayer_Commit` applies a UI layer to its window: it releases the previous surface, takes the new one, splits a YUV surface into planes and calls the configure, source and enable methods. While the main-menu preview pane changes and while menus slide, the preview background goes to the video window. It was seen holding the Podcasts pane background as 320 × 240 YUV 4:2:0 (stride 320, chroma stride 160), and the control word went from 0x41118141 to 0x411181c1. Settled screens draw the background into layer 0 and turn video off.
 

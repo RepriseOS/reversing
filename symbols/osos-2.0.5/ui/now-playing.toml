@@ -179,6 +179,13 @@ GLAlbumArtView_LeaveOwnLayer = { at = 0x08163d78, c = "void GLAlbumArtView_Leave
 GLAlbumArtView_Refresh = { at = 0x08163ea8, c = "void GLAlbumArtView_Refresh(void *view)" }
 # The view's Resource_Draw image from its model (View_model, View_property).
 GLAlbumArtView_GetImage = { at = 0x08163d64, c = "void *GLAlbumArtView_GetImage(void *view)" }
+# Binds the renderer's position and angle_y to AnimationBlend nodes in animation, driven by a timer
+# of 1 ms that starts at start_ms. The end values are x -43, y -10, z 72.5 and angle_y 171 degrees,
+# constants for every screen. angle_x and angle_z are 0. The only caller is 0x08163c50, called by
+# GLAlbumArtView_UpdateActiveState.
+GLAlbumArtAnimation_Start = { at = 0x0815cd84, c = "void GLAlbumArtAnimation_Start(void *animation, uint32_t start_ms)" }
+# Gives the renderer a new picture and ends with ArtworkRenderer_SetLinearFiltering(renderer, 1).
+GLAlbumArtAnimation_SetImage = { at = 0x0815ceac }
 # ArtworkRenderer_Draw of GLAlbumArtAnimation_renderer, then CoverFlowEdges_SmoothCenter over the
 # 320 by 240 pixel buffer from GameGraphics_GetCurrentPixelBuffer.
 GLAlbumArtAnimation_RenderCover = { at = 0x0815cd4c, c = "void GLAlbumArtAnimation_RenderCover(void *animation)" }

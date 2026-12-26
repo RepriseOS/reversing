@@ -316,6 +316,14 @@ GeniusSliderView_LoadBitmapCaches = { at = 0x081966b8, c = "void GeniusSliderVie
 GeniusSliderView_HandleWheel = { at = 0x08196844, c = "int GeniusSliderView_HandleWheel(void *view, void *event)" }
 # Clears knob_at_end and puts the knob at rest (-4).
 GeniusSliderView_ResetKnob = { at = 0x08196830, c = "void GeniusSliderView_ResetKnob(void *view)" }
+# View_draw_method of the analog clock ('aclk'), in a GraphicsContext of its own: the face, then the
+# hands and, in the styles other than 2, the centre picture.
+AnalogClockView_Draw = { at = 0x0818e86c, c = "void AnalogClockView_Draw(void *view)" }
+# Draws one hand at angle, 0 to 359 degrees. pictures holds a bitmap per 3 degrees: 30 for a quarter
+# when full_quarter is 1, else 16 for 0 to 45. The picture is copied into a bitmap of its own,
+# turned by quarter turns and flips and drawn with GraphicsContext_CopyRect. color applies to
+# pictures of 8 bits per pixel. offset is x, y.
+AnalogClockView_DrawHand = { at = 0x0818e698, c = "void AnalogClockView_DrawHand(void *view, void *context, const int32_t *rect, void *const *pictures, int angle, const uint8_t *color, const int32_t *offset, int full_quarter)" }
 # The star rating ('star', 0xc0 bytes): a row of filled pictures up to StarView_value and empty
 # ones up to StarView_maximum.
 StarView_CreateFromDescriptor = { at = 0x081f12fc }

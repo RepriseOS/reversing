@@ -85,6 +85,8 @@ void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector);
 void AlbumGroupVector_Append(void *vector, const void *row);
 void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
+void AnalogClockView_Draw(void *view);
+void AnalogClockView_DrawHand(void *view, void *context, const int32_t *rect, void *const *pictures, int angle, const uint8_t *color, const int32_t *offset, int full_quarter);
 void AnimationEaseIn_Update(void *ease);
 void AnimationEaseOut_Bind(void *ease, void *input, void *exponent);
 void AnimationEaseOut_Update(void *ease);
@@ -164,6 +166,7 @@ void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, i
 void *ArtworkLibrary_GetTrackArtwork(void *library, uint32_t unused, uint64_t track_dbid);
 void ArtworkReflection_GenerateRGB565(const void *reflection, const void *cover);
 void ArtworkRenderer_Draw(void *renderer);
+void ArtworkRenderer_SetLinearFiltering(void *renderer, int enabled);
 int ArtworkSession_Attach(void *session, void *listener);
 int ArtworkSession_BindQuery(void *session);
 int ArtworkSession_Center(void *session, int absolute, int value);
@@ -488,6 +491,7 @@ int DisplayLayer_PushState(void *layer);
 void DisplayLayer_ReleaseHeldSurface(void *layer);
 void DisplayLayer_SetAlpha(void *layer, uint8_t alpha);
 void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3);
+void *DisplayLayer_SetRects(void *layer, int x, int y, int source_y, int source_x, int width, int height, int source_width, int source_height);
 int DisplayLayer_SetSurface(void *layer, void *surface);
 void *DisplayLayer_Unlock(void *layer);
 void *DisplayPipe_Get(void);
@@ -694,6 +698,7 @@ void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t s
 int Font_GetCharAdvance(uint32_t character, const uint32_t *font, void *unused, uint32_t upper_case);
 void Font_GetTaskState(const uint32_t *font, void **out);
 void GLAlbumArtAnimation_RenderCover(void *animation);
+void GLAlbumArtAnimation_Start(void *animation, uint32_t start_ms);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *GLAlbumArtView_GetImage(void *view);
 void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
@@ -1194,6 +1199,7 @@ void GraphicsContext_ClearRect(void *context, const int32_t *rect);
 void *GraphicsContext_ConstructDefault(void *context);
 void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, const int32_t *fade_rect);
 void GraphicsContext_Destroy(void *context);
+void GraphicsContext_DrawLine(void *context, int x0, int y0, int x1, int y1);
 void GraphicsContext_DrawUtf8(void *context, const char *text);
 int GraphicsContext_DrawUtf8InWidth(void *context, const char *text, int width, uint32_t align);
 int GraphicsContext_DrawUtf8Truncated(void *context, const char *text, const char *ellipsis, int width, uint32_t align, uint32_t mode);
@@ -3423,6 +3429,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumGroupVector_InsertRange 0x083d8954
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
 #define ADDR_AlbumsController_ShowContextMenu 0x0821bfc4
+#define ADDR_AnalogClockView_Draw 0x0818e86c
+#define ADDR_AnalogClockView_DrawHand 0x0818e698
 #define ADDR_AnimationEaseIn_Update 0x0818d14c
 #define ADDR_AnimationEaseOut_Bind 0x0815d26c
 #define ADDR_AnimationEaseOut_Update 0x0815d2e4
@@ -3505,6 +3513,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkLibrary_GetTrackArtwork 0x0815e318
 #define ADDR_ArtworkReflection_GenerateRGB565 0x0826a7c0
 #define ADDR_ArtworkRenderer_Draw 0x08271fa0
+#define ADDR_ArtworkRenderer_SetLinearFiltering 0x082723d0
 #define ADDR_ArtworkSession_Attach 0x0821674c
 #define ADDR_ArtworkSession_BindQuery 0x082168b0
 #define ADDR_ArtworkSession_Center 0x082221f0
@@ -3870,6 +3879,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DisplayLayer_ReleaseHeldSurface 0x08115a1c
 #define ADDR_DisplayLayer_SetAlpha 0x081150b4
 #define ADDR_DisplayLayer_SetPlanes 0x081151d4
+#define ADDR_DisplayLayer_SetRects 0x081150c4
 #define ADDR_DisplayLayer_SetSurface 0x08114f68
 #define ADDR_DisplayLayer_Unlock 0x08115c0c
 #define ADDR_DisplayPipe_ConfigureWindow 0x08143c30
@@ -4119,6 +4129,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Font_GetTaskState 0x080933ec
 #define ADDR_FrameDoneTask_Run 0x220046ac
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
+#define ADDR_GLAlbumArtAnimation_SetImage 0x0815ceac
+#define ADDR_GLAlbumArtAnimation_Start 0x0815cd84
 #define ADDR_GLAlbumArtView_Draw 0x08163efc
 #define ADDR_GLAlbumArtView_GetImage 0x08163d64
 #define ADDR_GLAlbumArtView_LeaveOwnLayer 0x08163d78
@@ -4652,6 +4664,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsContext_ConstructDefault 0x0825b008
 #define ADDR_GraphicsContext_CopyRect 0x08259568
 #define ADDR_GraphicsContext_Destroy 0x0825b038
+#define ADDR_GraphicsContext_DrawLine 0x0825aab8
 #define ADDR_GraphicsContext_DrawUtf8 0x08259648
 #define ADDR_GraphicsContext_DrawUtf8InWidth 0x08259d7c
 #define ADDR_GraphicsContext_DrawUtf8Truncated 0x0825a29c
@@ -8253,8 +8266,14 @@ extern const uint8_t tt_driver_class[];
 #define DiskModeScreenController_bytes 0xf8
 #define DisplayLayer_tv_out 0x9
 #define DisplayLayer_format 0xa
+#define DisplayLayer_x 0xc
+#define DisplayLayer_y 0x10
+#define DisplayLayer_source_x 0x14
+#define DisplayLayer_source_y 0x18
 #define DisplayLayer_width 0x1c
 #define DisplayLayer_height 0x20
+#define DisplayLayer_source_width 0x24
+#define DisplayLayer_source_height 0x28
 #define DisplayLayer_stride 0x30
 #define DisplayLayer_enabled 0x41
 #define DisplayLayer_pending_surface 0x50
