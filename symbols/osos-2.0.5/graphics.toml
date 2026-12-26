@@ -368,6 +368,41 @@ GraphicsContext_DrawUtf8Truncated = { at = 0x0825a29c, c = "int GraphicsContext_
 # GraphicsContext_DrawWrappedUtf8: GraphicsContext_GetFontLineHeight plus line_gap per line, 0 for
 # empty text.
 GraphicsContext_MeasureWrappedUtf8 = { at = 0x0825a9e0, c = "int GraphicsContext_MeasureWrappedUtf8(void *context, const char *text, int width, int line_gap)" }
+# How many of the first count UTF-8 characters of text fit in width pixels. Adds up
+# Font_GetCharAdvance with bit 0x8 of font_flags and stops before the character that would exceed
+# width. The width of the characters that fit goes to *out_width unless it is NULL. A handle without
+# a font returns 0 and leaves *out_width alone. surface and the last argument are unread. Its callers
+# are Text_DrawLine, the line breaking of wrapped text (0x08259e6c) and 0x080846f4.
+Text_FitWidth = { at = 0x0809cc74, c = "int Text_FitWidth(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, int width, int *out_width, uint32_t unused)" }
+# The width of the first count UTF-8 characters of text: the sum of their Font_GetCharAdvance, 0 for
+# a count of 0 or less. It does not check for a handle without a font. surface and the last argument
+# are unread.
+Text_MeasureCharacters = { at = 0x080703b8, c = "int Text_MeasureCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, uint32_t unused)" }
+# Draws one line from the text pen, placed in width by align as GraphicsContext_DrawUtf8InWidth
+# describes, and returns the width of the drawn text. It leaves GraphicsContext_pen_x after the
+# text. The glyph drawing (0x080697d0) receives unused and does not read it. Every stock call passes
+# 0. layout may be NULL.
+Text_DrawLine = { at = 0x08259b88, c = "int Text_DrawLine(void *context, const char *text, int count, int width, uint32_t align, uint8_t unused, void *layout)" }
+# The GlyphMetrics_advance of a character for a FontHandle. A nonzero upper_case first maps
+# characters below 0x100 to upper case. U+200B, U+2060 and characters that no font has built return
+# 0. The font is asked through Font_built_glyph_method. When that answers 0, FontFallback_Find looks
+# for a fallback font. A font with Font_uses_glyph_set_method reads the advance from its strike
+# (GlyphCache_GetGlyph), a built-in font from its own data. The third argument is unread. The call
+# looks up Font_GetTaskState itself and leaves that record on the font that supplied the glyph.
+# The advance of a scalable or sbit glyph changes in three cases:
+# - A strike is built or freed. A new one counts from the end of GlyphCache_Build, a freed one until
+#   GlyphCache_FreeStrike has cleared its map or its caller has unlinked it.
+# - The character maps to another glyph index. ScalableFont_Open, ScalableFont_Close,
+#   ScalableFont_Init and ScalableFont_BuildGlyphs with GlyphStrikeKind_Permanent change the map of a
+#   scalable font. An sbit font loads its map once and keeps it when its file is closed.
+# - Another fallback font is chosen. That depends on Font_size of font, on the characters the
+#   fallback fonts have built and on FontFallback_TablePointer, which no stock code writes.
+Font_GetCharAdvance = { at = 0x080760dc, c = "int Font_GetCharAdvance(uint32_t character, const uint32_t *font, void *unused, uint32_t upper_case)" }
+# The text record of the calling process, 0xc0 bytes: a FontHandle and, at +0x8, a bitmap view. For a
+# font with strikes the view is of the last glyph looked up, for a built-in font of its whole bitmap.
+# The record is made on first use and kept at process +0x18. Code that runs outside a process shares
+# one static record. *out is NULL for a handle without a font.
+Font_GetTaskState = { at = 0x080933ec, c = "void Font_GetTaskState(const uint32_t *font, void **out)" }
 # Returns the line height of the context's font: the signed halfwords at native font +0x52 (ascent),
 # +0x54 (descent) and +0x56 added, after masking the handle's low flag bit; 0 for a null face.
 GraphicsContext_GetFontLineHeight = { at = 0x0829878c, c = "int GraphicsContext_GetFontLineHeight(void *context)" }
@@ -380,7 +415,7 @@ GraphicsContext_GetFontLineHeight = { at = 0x0829878c, c = "int GraphicsContext_
 # only filled with layout. Both may be NULL.
 GraphicsContext_DrawWrappedUtf8 = { at = 0x08259b30, c = "void GraphicsContext_DrawWrappedUtf8(void *context, const char *text, const int32_t *rect, uint32_t align, int line_gap, void *lines, void *layout)" }
 # Draws a UTF-8 string from the text pen within width pixels and returns the width of the drawn
-# text. FUN_080e5228 counts the code points and FUN_0809cc74 how many of them fit in width;
+# text. FUN_080e5228 counts the code points and Text_FitWidth how many of them fit in width;
 # TextAlign_Left draws those, TextAlign_Center first moves the pen by (width - fit width + 1) / 2
 # and TextAlign_Right by width - fit width. With TextAlign_Right and a string that does not fit, the
 # start is pen + width - fit width, leading bytes are skipped one at a time while it lies left of
@@ -449,6 +484,18 @@ GameGraphics_PresentAndSwapSurface = { at = 0x0824cf04 }
 # r0 FontScaler_Engine, r1 the path FontFile_Construct received, r2 0, r3 &FontFile_face. The
 # result decides FontFile_references (1 on success, 0 on failure).
 FontFile_Construct_FT_New_Face_call = { at = 0x0819338c, kind = "call", in = "FontFile_Construct+0x3c", to = "FT_New_Face" }
+GraphicsContext_MeasureWrappedUtf8_entry = { at = 0x0825a9e0, kind = "entry" }
+Text_MeasureCharacters_entry = { at = 0x080703b8, kind = "entry" }
+Text_DrawLine_entry = { at = 0x08259b88, kind = "entry" }
+Text_FitWidth_entry = { at = 0x0809cc74, kind = "entry" }
+# Reached by two tail branches, from the make-strike methods of ScalableFont_vtable and
+# SbitFont_vtable. The new strike joins the cache at the end of the call.
+GlyphCache_Build_entry = { at = 0x081041a4, kind = "entry" }
+GlyphCache_FreeStrike_entry = { at = 0x08104bfc, kind = "entry" }
+# Stock code reaches Close and Open only through ScalableFont_vtable.
+ScalableFont_Close_entry = { at = 0x08123670, kind = "entry" }
+ScalableFont_Open_entry = { at = 0x081235d4, kind = "entry" }
+ScalableFont_Init_entry = { at = 0x0812380c, kind = "entry" }
 # ScalableFont_vtable + Font_glyph_index_method, Font_glyph_metrics_method and
 # Font_render_glyph_method.
 ScalableFont_GetGlyphIndex_slot = { at = 0x0898baf4, kind = "slot" }
@@ -483,6 +530,9 @@ bytes = 0xc8
 
 [offsets.GraphicsContext]
 bytes = 0x44
+# int32 each, the text pen in local coordinates. pen_y is the baseline.
+pen_x = 0x0
+pen_y = 0x4
 mode = 0x10
 color = 0x11
 background_color = 0x15
