@@ -33,6 +33,10 @@ GraphicsContext_MeasureUtf8 = { at = 0x08259d10, c = "int GraphicsContext_Measur
 # MarqueeTextView_Draw pass View_bounds there; the other 46 calls pass 0. source_rect and rect are
 # moved by the context origin, fade_rect is passed unchanged.
 GraphicsContext_CopyRect = { at = 0x08259568, c = "void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, const int32_t *fade_rect)" }
+# Draws a line one pixel wide from x0, y0 to x1, y1 in GraphicsContext_color, without anti-aliasing,
+# and leaves the text pen at its end. The last argument of 0x080dca50 turns anti-aliasing on for
+# 32-bit targets; all four callers pass 0.
+GraphicsContext_DrawLine = { at = 0x0825aab8, c = "void GraphicsContext_DrawLine(void *context, int x0, int y0, int x1, int y1)" }
 GraphicsContext_InitWithBitmap = { at = 0x0825aefc, c = "void *GraphicsContext_InitWithBitmap(void *context, void *bitmap)" }
 GraphicsContext_InitFromBitmapResource = { at = 0x0825af2c, c = "void *GraphicsContext_InitFromBitmapResource(void *context, void *bitmap, const void *resource)" }
 GraphicsContext_SetOrigin = { at = 0x0825aef0, c = "void GraphicsContext_SetOrigin(void *context, int x, int y)" }
@@ -493,6 +497,10 @@ Rect_Intersect = { at = 0x08262b54, c = "void Rect_Intersect(int32_t *rect, cons
 # shows its back. The only callers are the Cover Flow cover (CoverFlowCover_Draw) and
 # GLAlbumArtAnimation_RenderCover.
 ArtworkRenderer_Draw = { at = 0x08271fa0, c = "void ArtworkRenderer_Draw(void *renderer)" }
+# Sets the minification and magnification filter of the front and back textures and of their
+# reflections, those that exist: GL_LINEAR for enabled 1, GL_NEAREST for 0. CoverFlowCover_Draw sets
+# 1 for a cover in state 6 or 7 and 0 after every draw. GLAlbumArtAnimation_SetImage ends with 1.
+ArtworkRenderer_SetLinearFiltering = { at = 0x082723d0, c = "void ArtworkRenderer_SetLinearFiltering(void *renderer, int enabled)" }
 # Draws mesh with glDrawArrays(GL_Quads, 0, count of points). It sets the vertex array and those of
 # the texture coordinates and colours the mesh has, with type GL_Fixed and stride 0, each after
 # glBindBuffer(GL_ArrayBuffer, its buffer). It disables the array of a missing list. The firmware

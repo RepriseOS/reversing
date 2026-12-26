@@ -402,7 +402,9 @@ The reflection is a picture made with each cover picture by `ArtworkReflection_G
 
 The position and the angles of a cover are `AnimationNode` pointers in its renderer: `ArtworkRenderer_x`, `ArtworkRenderer_y`, `ArtworkRenderer_z`, `ArtworkRenderer_angle_x`, `ArtworkRenderer_angle_y` and `ArtworkRenderer_angle_z`. `AnimationNode_value` holds the current value in 16.16, also while the cover moves. In Cover Flow each node is an `AnimationBlend`, and `AnimationManager_Update` computes it once per tick.
 
-A cover moves with an ease-out node (`AnimationEaseOut_Update`):
+In Now Playing the cover stays in one place. `GLAlbumArtAnimation_Start` binds its position and angle to blends that end after 1 ms. The first drawn frame has the end values (seen): x -43, y -10, z 72.5 and `angle_y` 171 degrees. They are the same in every screen with a `GLAlbumArtView`, so the fixed lines of `CoverFlowEdges_SmoothCenter` fit each of them. The textures use `GL_LINEAR`. In Cover Flow only covers in state 6 or 7 use it.
+
+A Cover Flow cover moves with an ease-out node (`AnimationEaseOut_Update`):
 
 | Movement | Function | Time | Exponent |
 |---|---|---|---|
@@ -432,6 +434,30 @@ Menu previews and other templates have neither view. `GLAlbumArtView_Draw` uses 
 `View_InvalidateRect` draws nothing. It takes a rect in `View_bounds` coordinates, clips it to the view and its parent and queues a window invalidation, only when the view is visible and drawing is enabled. It takes no lock, so call it from the UI task (an action handler or UI timer). A full redraw is `View_InvalidateRect(UI_GetRootView(), root + View_bounds)`.
 
 A view bound to a model (`View_model`, `View_property`) is refreshed through `View_refresh_method` when `View_HandleModelNotification` gets an `Event_ModelChange` for its property with the view's own type or `Notify_All`. Descriptor words +0x34 and +0x38 bind a second service and property of type `Property_Visible`, which shows or hides the view. A view whose service is not registered when the template is built stays unbound until a `VCvs` binding sets a source. The Settings service appears to be registered in time: no resource rebinds `RES_Settings_Brightness_Bar`, yet it follows the Settings model (inferred, not traced).
+
+### Edges and scaling
+
+Outside the GL covers, stock views draw pictures, filled rects and straight lines.
+
+- `GraphicsContext_CopyRect` copies pixels one to one. It cannot scale or rotate.
+- `GraphicsContext_DrawLine` draws without anti-aliasing. `View_DrawBackgroundAndBorder` uses it for horizontal and vertical borders.
+- `ListView_DrawRow` draws a small triangle at the right end of the highlighted row when `View_flags` of the list has 0x40000000. It is made of horizontal lines, so its sloped edges have steps of one pixel. TODO: find the lists that set the flag.
+- The hands of the analog clock are pictures with smooth edges, one per 3 degrees (`AnalogClockView_DrawHand`). Quarter turns and flips give the other angles.
+- The moving pictures beside the menus (`TBitmapShowcaseView`) are windows. They move by whole pixels with `Window_SetOrigin` and fade with the window alpha.
+
+Photos are scaled by the display controller. The transition converts the picture to YUV 4:2:0, shows it on layer 5 and changes the size with `DisplayLayer_SetRects`. The [video window](display.md#video-window) filters it. `0x0814bac4` starts a slideshow transition on the LCD:
+
+| Transition | Effect | Draw |
+|---|---|---|
+| 1, 15 | wipe across the screen, with a soft edge of 32 pixels | `0x08113890` |
+| 3 | wipe from the centre to both sides, with the same edge | `0x0814df04` |
+| 5, 23 | fade through a colour | `0x08103f60` |
+| 16 to 19 | slide | `0x081398bc` |
+| 20 | a growing rect, unscaled, with a fade | `0x08105334` |
+| 21, 22, 24 | zoom with a fade | `0x08125868`, `0x08102d5c`, `0x081d5488` |
+| others | cross-fade | `0x08163760` |
+
+Opening a photo from its thumbnail zooms in the same way (`0x081fbbb0`). All transitions keep the picture upright.
 
 ### Templates
 
