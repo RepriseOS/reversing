@@ -248,6 +248,8 @@ CoverFlow_ClearColor_call = { at = 0x08138304, kind = "call", in = "CoverFlowVie
 AlbumArt_ClearColor_call = { at = 0x08164230, kind = "call", in = "GLAlbumArtView_UpdateActiveState+0x78", to = "glClearColorx" }
 NowPlaying_CancelAppend_call = { at = 0x0821526c, kind = "call", in = "NowPlaying_BuildAndShowContextualMenu+0x210", to = "ContextMenuItems_Append" }
 GLAlbumArtView_Draw_slot = { at = 0x0899068c, kind = "slot" }
+# GLAlbumArtView_vtable + View_own_layer_method.
+GLAlbumArtView_UseOwnLayer_slot = { at = 0x089906c4, kind = "slot" }
 AlbumArt_RendererDraw_call = { at = 0x0815cd54, kind = "call", in = "GLAlbumArtAnimation_RenderCover+0x8", to = "ArtworkRenderer_Draw" }
 AlbumArt_EdgeLines_call = { at = 0x0815cd7c, kind = "call", in = "GLAlbumArtAnimation_RenderCover+0x30", to = "CoverFlowEdges_SmoothCenter" }
 MediaArtworkProvider_GetSlotArtwork_entry = { at = 0x081ac834, kind = "entry" }

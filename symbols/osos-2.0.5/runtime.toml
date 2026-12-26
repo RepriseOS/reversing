@@ -650,6 +650,8 @@ Array_ElementAddress = { at = 0x0829b5a4, c = "void *Array_ElementAddress(void *
 Array_CopyElement = { at = 0x0829b630, c = "void Array_CopyElement(void *array, int index, void *out)" }
 # Array_element_bytes_method of the arrays of pointers and other words. Returns 4.
 Array_ElementBytes4 = { at = 0x0829b3d8, c = "uint32_t Array_ElementBytes4(void *array)" }
+# Array_element_bytes_method of the arrays with an element size field. Returns Array_element_bytes.
+Array_ElementBytesField = { at = 0x08291abc, c = "uint32_t Array_ElementBytesField(void *array)" }
 Array_ElementAt = { at = 0x0829b708, c = "void *Array_ElementAt(void *array, int index)" }
 
 [sites]
@@ -688,13 +690,15 @@ HoldSwitch_GetLogicalState_entry = { at = 0x0807c010, kind = "entry" }
 # The generic array class behind GameList, GameUserList and the font cache lists. About 60
 # vtables share its methods. An index of 0x7fffffff means the last element.
 [offsets.Array]
-# (array): the bytes of one element. 0x08291abc returns the word at array +0x10, 0x083ccdd4 returns
-# 2.
+# (array): the bytes of one element. Array_ElementBytesField, Array_ElementBytes4, or 0x083ccdd4,
+# which returns 2.
 element_bytes_method = 0x18
 # (array, index, out).
 copy_element_method = 0xa4
 count = 0x4
 storage = 0x8
+# Only in arrays with Array_ElementBytesField as their Array_element_bytes_method.
+element_bytes = 0x10
 # (array, &element): copies the element in. With vtable +0x60 answering nonzero (GameList with
 # keep_sorted) it inserts in sort order through vtable +0x20. With +0x60 answering 0 it appends at
 # index count and returns that index.

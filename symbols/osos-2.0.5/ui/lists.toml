@@ -369,8 +369,11 @@ QuickScroll_Text_Color = 0x0dad00d0
 MediaLists_Podcasts_Screen = 0x0dad07f6
 MediaLists_Podcasts_WithEpisodeCount_Layout = 0x0dad07f7
 MediaLists_PodcastEpisodes_Screen = 0x0dad07f8
+MediaLists_PodcastEpisodes_Plain_Layout = 0x0dad07f9
 MediaLists_iTunesUEpisodes_Screen = 0x0dad07fc
+MediaLists_iTunesUEpisodes_Plain_Layout = 0x0dad07fd
 MediaLists_Audiobooks_Screen = 0x0dad07e1
+MediaLists_Audiobooks_WithAuthorName_Layout = 0x0dad07e2
 MediaLists_Movies_Screen = 0x0dad0804
 MediaLists_Movies_WithTime_Layout = 0x0dad0805
 MediaLists_TVEpisodes_Screen = 0x0dad0802
@@ -380,6 +383,7 @@ MediaLists_MixedVideoTracks_Screen = 0x0dad0812
 MediaLists_MixedVideoTracks_WithSubInfo_Layout = 0x0dad0813
 MediaLists_Songs_Screen = 0x0dad07e9
 MediaLists_Songs_Plain_Layout = 0x0dad07ea
+MediaLists_Songs_WithArtist_Layout = 0x0dad07eb
 # Songs list with artwork, pushed for one-album artists and music videos; no press-and-hold binding.
 MediaLists_Songs_WithArtistAndArtwork_Layout = 0x0dad07ec
 MediaLists_NestedPlaylists_Screen = 0x0dad0808
@@ -389,3 +393,9 @@ MediaLists_Artists_Screen = 0x0dad07f0
 MediaLists_VariousArtists_String = 0x0dad06f4
 MediaLists_Artists_Screen_Default = 0x0dad07f1
 MediaLists_Albums_Screen = 0x0dad07ed
+# The stock menus, All Albums of an artist and a composer with several albums open Albums with
+# WithArtistName. An artist with several albums and GotoAlbums open it with WithTrackCount.
+MediaLists_Albums_WithTrackCount_Layout = 0x0dad07ee
+MediaLists_Albums_WithArtistName_Layout = 0x0dad07ef
+MediaLists_TVShows_Screen = 0x0dad07fe
+MediaLists_TVShows_WithEpisodeCount_Layout = 0x0dad07ff

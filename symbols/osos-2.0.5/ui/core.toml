@@ -82,6 +82,19 @@ UITask_Main = { at = 0x08139118, c = "void UITask_Main(void)" }
 Timer_SetPeriod = { at = 0x0812195c, c = "void Timer_SetPeriod(void *timer, uint32_t milliseconds)" }
 # Nonzero while EventTimer_state is 'run ' (Timer_Start sets it; Timer_Stop writes 'stop').
 Timer_IsRunning = { at = 0x081216d0, c = "int Timer_IsRunning(void *timer)" }
+# Copies event_map into ScreenController_events. Then it asks the controller's action method about
+# each handler name and looks each navigator action up. Returns 1 when all of them are known, else 0.
+# The map is in place either way. ResourceScreen_ShowLayout calls it with the map of
+# UI_GetLayoutEventTable.
+Controller_AssignEventMap = { at = 0x08129d20, c = "int Controller_AssignEventMap(void *controller, void *event_map)" }
+# Looks event_name, a CppString, up in ScreenController_events and then under its aliases
+# (0x082919a4). Calls the binding's handler through the action method with handler_argument, then
+# runs its navigator actions with action_context. The actions are skipped when the handler destroyed
+# the controller or left a pop pending, and stop after one that sets stop_dispatch. Returns the
+# binding's handled byte, or 0 without a binding. It does not check that the controller is on top.
+# Controller_DispatchNamedEvent, the handler of Notification_ControllerEvent, does and passes 1 and
+# 0. ScreenController_DispatchNamedEvent passes 0 and the event.
+Controller_DispatchResourceEvent = { at = 0x08129df4, c = "uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_name, uint32_t action_context, uint32_t handler_argument)" }
 Controller_ExecuteNavigatorAction = { at = 0x08129998, c = "int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch)" }
 # Calls vtable +0x19c of the App (FUN_081c7dc4); that method (0x081c73f8) loads the Navigator at
 # App +0xf4 and jumps to Navigator_vtable +0x8, which calls Navigator_PopControllers(navigator, 0,
@@ -831,6 +844,8 @@ pop_after_enter = 0x41
 # uint8, 1 from the base constructor FUN_081035b4. ScreenController_Enter passes it as entering
 # and clears it.
 first_enter = 0x48
+# The event map: bindings by event name, filled by Controller_AssignEventMap.
+events = 0x94
 # (controller): ScreenController_Enter in the stock vtables.
 enter_method = 0x78
 # (controller): ScreenController_Cover.
@@ -1077,6 +1092,9 @@ bytes = 0x24
 
 [offsets.Notification]
 code = 0x4
+# The word that points to the payload's own copy of its data, 0 without data. The data of
+# Notification_ControllerEvent is the event name with its NUL.
+data = 0xc
 
 [offsets.ControlRange]
 value = 0x0
@@ -1310,6 +1328,9 @@ Interface_Template = 0x3b80
 # Object_GetInterface before OptionBarView_SetSelected.
 Interface_OptionBar = 0x9080
 Event_Notification = 0x16
+# Posted by UI_EmitControllerEvent as "controller.<name>" and by the context menu
+# (ContextMenuController_ForwardAction and 0x081d4764) as "contextualMenu.<name>".
+Notification_ControllerEvent = 0x2a
 Notification_LayoutShown = 0x2502
 # Broadcast by the layout manager when a transition ends: after its last animation, or at once
 # when it has none. Resource screens get it while active. ResourceScreen_HandleEvent ignores it.
