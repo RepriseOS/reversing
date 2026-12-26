@@ -671,6 +671,7 @@ void *GLAlbumArtView_GetImage(void *view);
 void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
 void GLAlbumArtView_Refresh(void *view);
 void GLAlbumArtView_UseOwnLayer(void *view);
+int GLContext_BeginDraw(void *context, uint32_t mode);
 void GLQuadMesh_Draw(void *mesh);
 void *GLShaderCache_AddRecord(void *cache, uint32_t kind, const void *state, uint32_t bytes);
 void *GLShaderCache_Allocate(void *cache, uint32_t kind, const void *state, uint32_t bytes);
@@ -682,12 +683,16 @@ void GLShaderCache_FlushCode(void *cache, void *code, uint32_t bytes);
 void GLShaderCache_Prepare(void *cache, uint32_t kind, const void *state, void *input);
 int GLShaderCache_Register(void *cache, uint32_t kind, const void *state, const void *shader);
 void GLShaderGenerator_Finish(void *generator, void *cache, const void *state);
-uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage);
-uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage);
+void GLTile_AssignVaryings(void *tile);
+uint32_t GLTile_CoverAll(void *tile, void *coverage_input, uint8_t *coverage);
+uint32_t GLTile_CoverSpans(void *tile, void *coverage_input, const uint16_t *spans, uint8_t *coverage);
 void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage);
 void GLTile_DrawNearest(void *tile, void *varyings, const uint8_t *coverage);
-uint32_t GLTile_TestDepth(void *tile, void *varyings, uint8_t *coverage);
-uint32_t GLTile_TestDepthSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage);
+void GLTile_FillPolygon(void *tile, void *const *vertices, uint32_t count);
+void GLTile_FillTriangle(void *tile, const void *a, const void *b, const void *c);
+void GLTile_SelectFunctions(void *tile);
+uint32_t GLTile_TestDepth(void *tile, void *coverage_input, uint8_t *coverage);
+uint32_t GLTile_TestDepthSpans(void *tile, void *coverage_input, const uint16_t *spans, uint8_t *coverage);
 void GLVertexArray_SetPoints(void *array, const int32_t *data, uint32_t count, uint32_t components);
 void GLVertexArray_UploadTextureCoordinates(void *array, const int32_t *values, uint32_t count, uint32_t components);
 void *GameAudio_AddFile(void *browser, void *path, uint32_t unused, uint32_t length_ms);
@@ -3990,6 +3995,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLAlbumArtView_Refresh 0x08163ea8
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
 #define ADDR_GLAlbumArtView_UseOwnLayer 0x08163dec
+#define ADDR_GLContext_BeginDraw 0x0824a454
 #define ADDR_GLQuadMesh_Draw 0x08273d78
 #define ADDR_GLShaderCache_AddRecord 0x0823a1d0
 #define ADDR_GLShaderCache_Allocate 0x0823a27c
@@ -4001,10 +4007,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLShaderCache_Prepare 0x0823a104
 #define ADDR_GLShaderCache_Register 0x08239fe8
 #define ADDR_GLShaderGenerator_Finish 0x08239ac4
+#define ADDR_GLTile_AssignVaryings 0x0823906c
 #define ADDR_GLTile_CoverAll 0x0802d400
 #define ADDR_GLTile_CoverSpans 0x0802d510
 #define ADDR_GLTile_DrawBilinear 0x0802d850
 #define ADDR_GLTile_DrawNearest 0x0802d68c
+#define ADDR_GLTile_FillPolygon 0x082373e8
+#define ADDR_GLTile_FillTriangle 0x08238458
+#define ADDR_GLTile_SelectFunctions 0x082382e4
 #define ADDR_GLTile_TestDepth 0x0802d410
 #define ADDR_GLTile_TestDepthSpans 0x0802d5b4
 #define ADDR_GLVertexArray_SetPoints 0x083ca558
@@ -6986,6 +6996,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_FontFile_Construct_FT_New_Face_call 0x0819338c
 #define SITE_GLAlbumArtView_Draw_slot 0x0899068c
 #define SITE_GLAlbumArtView_UseOwnLayer_slot 0x089906c4
+#define SITE_GLContext_BeginDraw_SelectFunctions_call 0x0824a580
 #define SITE_GLShaderGenerator_Finish_FlushCode_call 0x08239c00
 #define SITE_GLTile_DrawBilinear_literal 0x08252ac4
 #define SITE_GLTile_DrawNearest_literal 0x08252abc
@@ -8345,6 +8356,23 @@ extern const uint8_t tt_driver_class[];
 #define GLTile_depth 0x4
 #define GLTile_color_stride 0xc
 #define GLTile_texture 0x1c
+#define GLTile_cover_tile_function 0x50
+#define GLTile_cover_spans_function 0x54
+#define GLTile_draw_function 0x58
+#define GLTile_varying_count 0x6c
+#define GLTile_texture_varying 0x78
+#define GLTileCoverageInput_depth 0x10
+#define GLTileCoverageInput_depth_step_x 0x14
+#define GLTileCoverageInput_depth_step_y 0x18
+#define GLTileCoverageInput_x 0xb0
+#define GLTileCoverageInput_y 0xb4
+#define GLTileVarying_left 0x0
+#define GLTileVarying_left_step 0x4
+#define GLTileVarying_right 0x8
+#define GLTileVarying_right_step 0xc
+#define GLTileVarying_bytes 0x10
+#define GLTileVaryings_s 0x40
+#define GLTileVaryings_t 0x50
 #define GLVertexArray_buffer 0x0
 #define GLVertexArray_data 0x4
 #define GLVertexArray_count 0x8
