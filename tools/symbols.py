@@ -11,9 +11,9 @@ A symbols directory holds one TOML file per subsystem, large subsystems in
 subfolders; together they form one symbol set with unique names. generate
 writes <dir>.ld and <dir>.h next to it.
 check fails when the written files differ from what generate would produce.
-verify compares every function and site with the exported analysis; with --image
-it also decodes the BL or B at each call and branch site and compares its target
-with the site's "to".
+verify compares every function and site with the exported analysis and fails when a
+function is missing from it; with --image it also decodes the BL or B at each call
+and branch site and compares its target with the site's "to".
 push names the project's functions and data after the symbols file and applies the
 prototypes; sites become Note bookmarks in category "site".
 refresh rewrites the address, thumb flag and prototype of existing entries from the
@@ -213,7 +213,7 @@ def branch_target(image, firmware, address):
 
 
 def verify(path, analysis, image_path=None):
-    """Functions must start a Ghidra function or lie in a gap; sites must match their
+    """Functions must start a function in the exported analysis; sites must match their
     "in", and with an image their "to"."""
     data = load(path)
     image = None
@@ -237,12 +237,14 @@ def verify(path, analysis, image_path=None):
         return None
 
     problems = []
-    undefined = []
     for name, entry in data["functions"].items():
         ghidra = functions.get(entry["at"])
         if ghidra is None:
             if containing(entry["at"]) is None:
-                undefined.append(name)
+                problems.append(
+                    f"{name}: 0x{entry['at']:08x} is not in the exported analysis; "
+                    "run push and export (docs/ghidra.md)"
+                )
             else:
                 problems.append(
                     f"{name}: 0x{entry['at']:08x} is inside another function"
@@ -281,8 +283,6 @@ def verify(path, analysis, image_path=None):
         print(problem)
     if problems:
         raise SystemExit(1)
-    for name in undefined:
-        print(f"{name}: not a function in Ghidra yet")
     print(f"verified {len(data['functions'])} functions and {len(data['sites'])} sites")
     if image is not None:
         print(f"decoded the target of {decoded} call and branch sites")
