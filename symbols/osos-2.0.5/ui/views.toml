@@ -58,10 +58,10 @@ View_GetLocalBounds = { at = 0x08298f04, c = "void View_GetLocalBounds(void *vie
 # +0x80 is 0 and it has a parent; otherwise View_bounds unchanged.
 View_GetWindowBounds = { at = 0x08298fe8, c = "void View_GetWindowBounds(void *view, int32_t *rect)" }
 # Like View_BindGraphicsContext with two differences: no inset of the bounds, and the clip starts
-# from the full bounds. While RootView_compositing is set, the clip is cut with the window's rect at
-# +0xb4. Otherwise it is cut with the parent's CompositeView_visible_bounds, if there is a parent. An
-# invisible view gets an empty clip. ProgressBar_Draw, ProgressBarStyle8_Draw and CapacityView_Draw
-# bind with it.
+# from the full bounds. While RootView_compositing is set, the clip is cut with
+# Window_draw_clip. Otherwise it is cut with the parent's CompositeView_visible_bounds, if there is a
+# parent. An invisible view gets an empty clip. ProgressBar_Draw, ProgressBarStyle8_Draw and
+# CapacityView_Draw bind with it.
 View_BindGraphicsContextToBounds = { at = 0x082654e8, c = "void View_BindGraphicsContextToBounds(void *view, void *context)" }
 # Marks rect for redraw. rect is {top, left, bottom, right} in the coordinates of View_bounds. It is
 # clipped to View_bounds and to the parent's CompositeView_visible_bounds. Does nothing for an
@@ -262,6 +262,10 @@ BitmapView_Draw = { at = 0x0810012c, c = "void BitmapView_Draw(void *view, void 
 # row, and DrawKey draws one key: GraphicsContext_SetColor(context, view +
 # KeyboardView_letter_color, or KeyboardView_selected_letter_color when selected) and the letter.
 KeyboardView_Draw = { at = 0x08204170, c = "void KeyboardView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# The dark well behind the letters. KeyboardView_Draw calls it before KeyboardView_DrawKeyRow. The
+# left and right cap go to context at the ends of rect. The centre is tiled between them in
+# KeyboardView_context, the context KeyboardView_Draw passes.
+KeyboardView_DrawWell = { at = 0x08204320, c = "void KeyboardView_DrawWell(void *view, void *context, const int32_t *rect)" }
 KeyboardView_DrawKeyRow = { at = 0x08203f6c, c = "void KeyboardView_DrawKeyRow(void *view, void *context, const int32_t *rect)" }
 KeyboardView_DrawKey = { at = 0x08203e8c, c = "void KeyboardView_DrawKey(void *view, void *context, int key, const int32_t *rect, int selected)" }
 # The segmented option bar ('opbr'): OptionBarView_segment_count labels in OptionBarView_label_color,
@@ -367,6 +371,11 @@ TextView_vtable = { at = 0x089af07c, c = "void *const TextView_vtable[]" }
 SelectedRowTextView_vtable = { at = 0x08993504, c = "void *const SelectedRowTextView_vtable[]" }
 GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_vtable[]" }
 StarView_vtable = { at = 0x08991190, c = "void *const StarView_vtable[]" }
+# TAppleKeyboardView, the class of a ViewType_Keyboard view (Search_Keyboard). Its child is a
+# TAppleKeyboardLayoutView, whose View_draw_method is KeyboardView_Draw. The KeyboardView offsets are
+# fields of the child.
+AppleKeyboardView_vtable = { at = 0x08994b14, c = "void *const AppleKeyboardView_vtable[]" }
+AppleKeyboardLayoutView_vtable = { at = 0x0899a034, c = "void *const AppleKeyboardLayoutView_vtable[]" }
 # Installed by OptionBarView_Construct; + View_draw_method holds OptionBarView_Draw. Construct
 # stores the vtable + 0x128 at view + 0xa4.
 OptionBarView_vtable = { at = 0x089979c4, c = "void *const OptionBarView_vtable[]" }
@@ -423,6 +432,7 @@ BitmapView_Blit_call = { at = 0x081002e4, kind = "call", in = "BitmapView_Draw+0
 KeyboardView_DrawColor_call = { at = 0x08203f2c, kind = "call", in = "KeyboardView_DrawKey+0xa0", to = "GraphicsContext_SetColor" }
 # TemplateView_vtable + View_show_method. It runs for each TemplateView of every screen.
 TemplateView_SetShown_slot = { at = 0x089978c4, kind = "slot" }
+KeyboardView_Draw_Well_call = { at = 0x082041a8, kind = "call", in = "KeyboardView_Draw+0x38", to = "KeyboardView_DrawWell" }
 OptionBarView_Draw_Well_call = { at = 0x081e08a4, kind = "call", in = "OptionBarView_Draw+0x1d4", to = "OptionBarView_DrawWell" }
 OptionBarView_Draw_Thumb_call = { at = 0x081e08b4, kind = "call", in = "OptionBarView_Draw+0x1e4", to = "OptionBarView_DrawThumb" }
 OptionBarView_DrawColor_call = { at = 0x081e0930, kind = "call", in = "OptionBarView_Draw+0x260", to = "GraphicsContext_SetColor" }
@@ -570,6 +580,11 @@ alpha = 0x3f
 surface = 0x50
 # The bitmap views draw into. Window_SwapBuffers switches it between Window_bitmap and +0x58.
 draw_bitmap = 0x5c
+# Rect in Rect order, the part of the window views may draw in. The bounds setters store
+# Window_bounds. RootView_Composite cuts it to the dirty rect around Window_Redraw and puts it back
+# afterwards. FUN_08283204 stores Window_bounds around its full redraw. While RootView_compositing is
+# set, View_BindGraphicsContext and View_BindGraphicsContextToBounds cut the clip of the view with it.
+draw_clip = 0xb4
 # Rect in Rect order. Window_Present clips the copy of a window with Window_layer -1 to it.
 clip = 0xc4
 # The lock around Window_dirty_rect.
@@ -594,6 +609,11 @@ context = 0x15c
 color = 0x160
 
 [offsets.KeyboardView]
+context = 0xc4
+# BitmapCaches of the OptionBar_Black_Well images, created at the first draw.
+well_left_cache = 0x1f4
+well_center_cache = 0x1f8
+well_right_cache = 0x1fc
 letter_color = 0x1cd
 selected_letter_color = 0x1d1
 

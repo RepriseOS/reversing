@@ -1677,7 +1677,22 @@ System_ScrollbarBottom_Image = 0x0dad0124
 StatusBarBlack_Background_Image = 0x0dad012c
 About_Capacity_Template = 0x0dad0b4e
 RentalInfo_White_Background_View = 0x0dad09ae
+# The box with the letter keyboard at the bottom of the Search screen. Its View resource holds, in
+# this order: the System_Overlay left, right and middle images, the System_Input_Field left, right
+# and middle images, Search_Input_Text and Search_Keyboard (ViewType_Keyboard). The two middle image
+# views have id 0 and tile between the caps. The WithKeyboard and WithKeyboardNow layouts are the
+# only ones with the template.
+Search_Keyboard_Template = 0x0dad0dd7
+Search_Overlay_Left_View = 0x0dad0dd8
+Search_Overlay_Right_View = 0x0dad0dd9
+Search_InputArea_Left_View = 0x0dad0dda
+Search_InputArea_Right_View = 0x0dad0ddb
 Search_Input_Text = 0x0dad0ddc
+Search_Keyboard = 0x0dad0ddd
+Search_Main_Screen = 0x0dad0ddf
+Search_Main_Screen_NoKeyboard = 0x0dad0de1
+Search_Main_Screen_WithKeyboard = 0x0dad0de2
+Search_Main_Screen_WithKeyboardNow = 0x0dad0de3
 Alarms_PickDate_Preivew_NumericDay = 0x0dad030e
 LockScreen_TumblerDigit0_View = 0x0dad0688
 LockScreen_TumblerDigit1_View = 0x0dad0689

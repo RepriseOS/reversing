@@ -66,6 +66,21 @@ QuickScroll_ClassifyLabel = { at = 0x080cffd0, c = "uint32_t QuickScroll_Classif
 # the digits image for '#' or '@' (QuickScrollList_Update_ShowDigitsImage_call) and a hidden
 # overlay for '!'.
 QuickScrollList_Update = { at = 0x0827e428 }
+# List vtable +0x1f8: 1 when QuickScrollList_state is nonzero.
+QuickScrollList_IsActive = { at = 0x0827d578, c = "int QuickScrollList_IsActive(void *list)" }
+# List vtable +0x1fc: stores QuickScrollList_state. 1 and 2 start the 2000 ms timer at +0x16c. 0
+# stops it and clears the letter at +0x160. The wheel method 0x0827ce14 sets 0 at an event whose word
+# +0x10 has 0x40000000 clear.
+QuickScrollList_SetState = { at = 0x0827d3cc, c = "void QuickScrollList_SetState(void *list, uint32_t state)" }
+# List vtable +0x1f4. On 1 the wheel method sets QuickScrollList_state 1. The answer is 1 when all of
+# these hold:
+# - QuickScrollList_label_id is set and QuickScrollList_model answers nonzero for it as 'BoQN'
+# - start_row is not -1
+# - steps is 16 or more in either direction
+# - WheelAccumulator_IsFastTurn answers 1 for speed
+# - the letter of the current row (QuickScroll_ClassifyLabel) differs from the uint16 at +0x160
+# The wheel method stores that letter and start_row (+0x164) at the start of a turn.
+QuickScrollList_ShouldStart = { at = 0x0827d958, c = "int QuickScrollList_ShouldStart(void *list, int steps, uint32_t speed, int start_row)" }
 # Moves the selection one quick-scroll group in direction's sign: it reads labels row by row by
 # storing the row in QuickScrollModel_row of the overlay model, and a group is a run of rows whose
 # QuickScroll_ClassifyLabel results match case-insensitively; grouping comes from the labels alone.
@@ -242,6 +257,8 @@ digits_image = 0x30
 # The answer is the label of the overlay model's QuickScrollModel_row.
 [offsets.QuickScrollList]
 model = 0xe8
+# uint8: 0 normal scrolling, 1 and 2 scrolling by letter. 2 follows a row whose label gives '!'.
+state = 0x198
 label_id = 0x1a0
 
 [offsets.MediaListController]
