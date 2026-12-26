@@ -32,6 +32,16 @@ ProgressBar_Draw = { at = 0x08205530, c = "void ProgressBar_Draw(void *view, voi
 # neither the empty left cap nor the alternate_* bitmaps.
 ProgressBarStyle8_Draw = { at = 0x0820938c, c = "void ProgressBarStyle8_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 CoverFlowView_UpdateActiveState = { at = 0x0813818c }
+# One frame of Cover Flow, called by the view's View_draw_method (0x08138154) through vtable +0x118.
+# Returns at once while CoverFlowView_redraw is 0. Clears colour and depth, adds and removes covers at
+# both ends of the list (0x08137cb4), runs CoverFlowList_Draw, eglWaitGL and eglSwapBuffers. While
+# view byte +0xc8 is set it leaves the list as it is until the time at +0xc4.
+CoverFlowView_RenderFrame = { at = 0x081380a0, c = "void CoverFlowView_RenderFrame(void *view)" }
+# Draws the middle cover first, then the covers left of it from the middle outwards, then those right
+# of it. Each goes through CoverFlowCover_Draw. CoverFlowView_RenderFrame is the only caller.
+CoverFlowList_Draw = { at = 0x080ec764, c = "void CoverFlowList_Draw(void *list)" }
+# ArtworkRenderer_Draw of CoverFlowCover_renderer, then the edge smoothing for its state.
+CoverFlowCover_Draw = { at = 0x08147f3c, c = "void CoverFlowCover_Draw(void *cover)" }
 # The Cover Flow model (Service_CoverFlow): Construct registers the service, keeps a LibraryBrowser
 # with ownership Main over App_browser at +0x158 and runs CoverFlowModel_SelectAlbum(-1).
 # SelectAlbum with -1 runs that LibraryBrowser's reset_method and
@@ -247,6 +257,7 @@ NowPlaying_Action_slot = { at = 0x0899be50, kind = "slot" }
 NowPlaying_SecondaryAction_slot = { at = 0x089a2e00, kind = "slot" }
 # MediaBrowser_BuildMergedAlbums for row -1; Cover Flow's rows are final when it returns.
 CoverFlowModel_SelectAlbum_BuildMergedAlbums_call = { at = 0x08274edc, kind = "call", in = "CoverFlowModel_SelectAlbum+0x48", to = "MediaBrowser_BuildMergedAlbums" }
+CoverFlowView_DrawList_call = { at = 0x081380fc, kind = "call", in = "CoverFlowView_RenderFrame+0x5c", to = "CoverFlowList_Draw" }
 CoverFlow_ClearColor_call = { at = 0x08138304, kind = "call", in = "CoverFlowView_UpdateActiveState+0x178", to = "glClearColorx" }
 AlbumArt_ClearColor_call = { at = 0x08164230, kind = "call", in = "GLAlbumArtView_UpdateActiveState+0x78", to = "glClearColorx" }
 NowPlaying_CancelAppend_call = { at = 0x0821526c, kind = "call", in = "NowPlaying_BuildAndShowContextualMenu+0x210", to = "ContextMenuItems_Append" }
@@ -313,6 +324,35 @@ descriptor_byte = 0x148
 bytes = 0x14c
 # ProgressBar_vtable through ProgressBar_draw_markers_method; the next vtable's header follows.
 vtable_bytes = 0x13c
+
+[offsets.CoverFlowView]
+# uint8. Set when something moves or changes, cleared once the covers are at rest.
+redraw = 0xa8
+# The CoverFlowList, inside the view.
+list = 0xac
+
+[offsets.CoverFlowList]
+# The leftmost and the rightmost cover.
+first = 0x0
+last = 0x4
+# Unused covers, linked by CoverFlowCover_next.
+free = 0x8
+# uint32, the number of albums and the album row of the middle cover.
+album_count = 0x10
+selected_row = 0x14
+
+[offsets.CoverFlowCover]
+# An ArtworkRenderer.
+renderer = 0x128
+# uint32, the row in the Cover Flow model.
+row = 0x12c
+# int32, places from the middle: 0 in the middle, negative on the left. A scroll step changes it
+# before the cover starts to move.
+place = 0x130
+# The cover to the right and the one to the left, or null.
+next = 0x134
+previous = 0x138
+bytes = 0x274
 
 [offsets.GLAlbumArtView]
 animation = 0xac

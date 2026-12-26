@@ -161,6 +161,7 @@ void *ArtworkLibrary_Construct(void *library, uint8_t mode);
 void *ArtworkLibrary_Create(void);
 void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, int16_t format_id);
 void *ArtworkLibrary_GetTrackArtwork(void *library, uint32_t unused, uint64_t track_dbid);
+void ArtworkReflection_GenerateRGB565(const void *reflection, const void *cover);
 void ArtworkRenderer_Draw(void *renderer);
 int ArtworkSession_Attach(void *session, void *listener);
 int ArtworkSession_BindQuery(void *session);
@@ -380,10 +381,13 @@ int Controller_ExecuteNavigatorAction(void *controller, void *action, int action
 int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument);
 uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
 int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
+void CoverFlowCover_Draw(void *cover);
 void CoverFlowEdges_SmoothCenter(const void *buffer);
+void CoverFlowList_Draw(void *list);
 int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out);
 void CoverFlowModel_SelectAlbum(void *model, int row);
 int CoverFlowScreen_HandleEvent(void *controller, void *event);
+void CoverFlowView_RenderFrame(void *view);
 void CppString_Destroy(void *string);
 void *CppString_Init(void *string, const char *text);
 void *CppString_InitBytes(void *string, const void *data, uint32_t bytes, void *allocator);
@@ -694,6 +698,7 @@ void GLShaderCache_FlushCode(void *cache, void *code, uint32_t bytes);
 void GLShaderCache_Prepare(void *cache, uint32_t kind, const void *state, void *input);
 int GLShaderCache_Register(void *cache, uint32_t kind, const void *state, const void *shader);
 void GLShaderGenerator_Finish(void *generator, void *cache, const void *state);
+void *GLTextureMap_GetOrCreate(void *map, uint32_t name);
 void GLTile_AssignVaryings(void *tile);
 uint32_t GLTile_CoverAll(void *tile, void *coverage_input, uint8_t *coverage);
 uint32_t GLTile_CoverSpans(void *tile, void *coverage_input, const uint16_t *spans, uint8_t *coverage);
@@ -2955,6 +2960,7 @@ extern void *AnimationManager_Instance;
 extern void *App;
 extern void *const ArtistsController_vtable[];
 extern void *const ArtistsScreenController_vtable[];
+extern uint8_t ArtworkReflection_FadeToWhite;
 extern uint8_t ArtworkRenderer_TextureCoordinates[];
 extern void *const AudibleParser_vtable[];
 extern uint8_t AudioOutputQueue[];
@@ -3684,11 +3690,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Controller_InvokeActionHandler 0x08129960
 #define ADDR_CoverFlowController_Deactivate 0x08163084
 #define ADDR_CoverFlowController_TransitionEnded 0x081632b4
+#define ADDR_CoverFlowCover_Draw 0x08147f3c
 #define ADDR_CoverFlowEdges_SmoothCenter 0x0826a44c
+#define ADDR_CoverFlowList_Draw 0x080ec764
 #define ADDR_CoverFlowModel_Construct 0x082751f4
 #define ADDR_CoverFlowModel_GetIndexedProperty 0x08274fd8
 #define ADDR_CoverFlowModel_SelectAlbum 0x08274e94
 #define ADDR_CoverFlowScreen_HandleEvent 0x0839a920
+#define ADDR_CoverFlowView_RenderFrame 0x081380a0
 #define ADDR_CoverFlowView_UpdateActiveState 0x0813818c
 #define ADDR_CppString_Destroy 0x083cf7d4
 #define ADDR_CppString_Init 0x083cf82c
@@ -4061,6 +4070,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLShaderCache_Prepare 0x0823a104
 #define ADDR_GLShaderCache_Register 0x08239fe8
 #define ADDR_GLShaderGenerator_Finish 0x08239ac4
+#define ADDR_GLTextureMap_GetOrCreate 0x083ab500
 #define ADDR_GLTile_AssignVaryings 0x0823906c
 #define ADDR_GLTile_CoverAll 0x0802d400
 #define ADDR_GLTile_CoverSpans 0x0802d510
@@ -6601,6 +6611,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_App 0x089d2cb4
 #define ADDR_ArtistsController_vtable 0x089a8130
 #define ADDR_ArtistsScreenController_vtable 0x089a40e4
+#define ADDR_ArtworkReflection_FadeToWhite 0x089d8730
 #define ADDR_ArtworkRenderer_TextureCoordinates 0x08a81ddc
 #define ADDR_AudibleParser_vtable 0x0898c8c0
 #define ADDR_AudioOutputQueue 0x22010398
@@ -7021,6 +7032,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Controller_DispatchNamedEvent_TopController_word 0x0812a348
 #define SITE_Controller_DispatchResourceEvent_NavigatorAction_call 0x08129f20
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
+#define SITE_CoverFlowView_DrawList_call 0x081380fc
 #define SITE_CoverFlow_ClearColor_call 0x08138304
 #define SITE_DigitalAudio_ChooseRate_slot 0x089af758
 #define SITE_DiskClient_Yield_slot 0x08996ba0
@@ -7782,6 +7794,11 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkSessionImage_format 0x24
 #define ArtworkSessionImage_bytes 0x28
 #define ArtworkSessionListener_cover_loaded_method 0x8
+#define ArtworkTexture_name 0x0
+#define ArtworkTexture_format 0x4
+#define ArtworkTexture_width 0x6
+#define ArtworkTexture_height 0x8
+#define ArtworkTexture_bytes 0xc
 #define ArtworkThumb_next 0x0
 #define ArtworkThumb_image 0x4
 #define ArtworkThumb_format 0x8
@@ -8032,6 +8049,19 @@ extern const uint8_t tt_driver_class[];
 #define ControlRange_minimum 0x4
 #define ControlRange_maximum 0x8
 #define ControlRange_bytes 0xc
+#define CoverFlowCover_renderer 0x128
+#define CoverFlowCover_row 0x12c
+#define CoverFlowCover_place 0x130
+#define CoverFlowCover_next 0x134
+#define CoverFlowCover_previous 0x138
+#define CoverFlowCover_bytes 0x274
+#define CoverFlowList_first 0x0
+#define CoverFlowList_last 0x4
+#define CoverFlowList_free 0x8
+#define CoverFlowList_album_count 0x10
+#define CoverFlowList_selected_row 0x14
+#define CoverFlowView_redraw 0xa8
+#define CoverFlowView_list 0xac
 #define CppString_bytes 0x4
 #define CpuSpeedState_requests 0x0
 #define CpuSpeedState_busy_ticks 0x4
@@ -8417,6 +8447,7 @@ extern const uint8_t tt_driver_class[];
 #define GLAlbumArtView_own_layer_only 0xb9
 #define GLAlbumArtView_cover_loaded 0xba
 #define GLContext_shader_cache 0x918
+#define GLContext_textures 0xab8
 #define GLQuadMesh_points 0x0
 #define GLQuadMesh_colors 0x4
 #define GLQuadMesh_texture 0x8
