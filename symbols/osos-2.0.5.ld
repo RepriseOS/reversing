@@ -173,6 +173,7 @@ AudibleParser_GetInfo = 0x0812d680;
 AudibleParser_Open = 0x0812d89c;
 Audible_CodecTagParams = 0x0804c0f4;
 AudioCodec_Init = 0x0809f274;
+AudioCodec_InitViaOps = 0x080a6bfc;
 AudioCodec_ReadRegister = 0x0809f234;
 AudioCodec_RoundRate = 0x080d9370;
 AudioCodec_SetRate = 0x080a78e4;
