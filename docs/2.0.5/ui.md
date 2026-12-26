@@ -78,8 +78,8 @@ The row-style table holds one object per style, 2 to 27 and 31. Every style draw
 | 15, 16 | tall, indented | no; the left area stays empty | no | 16 only | none |
 | 17 | tall | yes | no | no | none |
 | 18 | tall | yes | no | yes | none |
-| 19 | one line | no | no | a fixed refresh icon on every row | Genius |
-| 20 | one line | no | no | yes | Genius |
+| 19 | one line in a 44-pixel row | no | no | a fixed refresh icon on every row | Genius |
+| 20 | one line in a 44-pixel row | no | no | yes | Genius |
 | 21, 23 | tall | yes | broken: drawn in the empty left slot | no | none |
 | 22, 24 | tall | yes | broken: drawn in the empty left slot | yes | Podcasts (24) |
 | 25, 26, 27, 31 | — | — | — | — | crash the firmware when built this way |
@@ -88,6 +88,32 @@ Supported:
 - One line: 2, 5 (chevron), 12 (value on the right), 20 (chevron).
 - Two lines: 7 (chevron), 8, 9 (chevron), 10, 11 (chevron).
 - Tall two lines: 13, 14 (chevron), 17, 18 (chevron), 21 to 24 (22 and 24 chevron).
+
+Styles 2 to 26 and 31 have a fixed height in pixels. An immediate in the constructor sets it. Style 27 takes its height from its content.
+
+| Styles | Height | Site of `mov r2, #height` |
+|---|---|---|
+| 2, 5 | 24 | `0x0820f2cc` |
+| 3 | 24 | `0x0823189c` |
+| 4 | 24 | `0x082575c8` |
+| 12, 25 | 24 | `0x0821f5d0`, `0x082316ec` |
+| 6, 7 | 44 | `0x0822b8c0` |
+| 8, 9 | 44 | `0x08257a00` |
+| 10, 11 | 44 | `0x08257edc` |
+| 19, 20 | 44 | `0x0822b49c` |
+| 13, 14 | 55 | `0x0822e958` |
+| 15, 16 | 55 | `0x082544ec` |
+| 17, 18 | 55 | `0x0825493c` |
+| 21, 22 | 55 | `0x082615a0` |
+| 23, 24 | 55 | `0x082619f0` |
+| 26 | 20 | `0x0822e3f8` |
+| 31 | 80 | `0x08218a4c` |
+
+`MenuView_DrawRows` divides the visible height of the list by the row height. A full list is 220 pixels high and shows nine, five or four rows. With 24-pixel rows the four remaining pixels go to the first four rows.
+
+The cells take their edges from `MenuCellDescriptor` records in ROM. Titles start 5 pixels from the left in styles 2, 3, 5, 6, 7, 12, 19 and 20. The offset is 13 in style 4 and 25 in styles 8 to 11. In styles 13 and 14 the title starts 10 pixels right of the cover. In styles 21 to 24 it starts 26 pixels right of the artwork cell. The cover takes its size from its bitmap and is copied without scaling.
+
+The media lists (songs, albums, artists, podcasts, movies, TV shows, audiobooks) use `RES_SettingsList_Template` with `RES_SettingsList_Template_FullWidth`. Its `VLyt` sets the top edge of the list to 20 and the other three to 0.
 
 The chevron is not a `SORC` cell. When the row is drawn, its views ask the list model, through `ResourceService_GetIndexedResource`, for `Property_Bitmap` with property `RES_Menu_Chevron_Bitmap` (and `Property_Visible` for the style's own record), and `MenuList_GetRowProperty` passes the query to the row's provider. Stock providers do not answer, so the lookup falls back to the resource bank and finds the 10 × 15 chevron bitmap (seen). A provider that claims the query without answering hides the chevron. Single selection is the list highlight on the current row (see the EQ list) and works with any style. A checkmark (multiple selection) renders correctly only in 3 and 4, which have neither a second line nor a chevron; the tall styles draw destination 12 in their artwork slot. Style 6 drew its second line from the music library in Songs but not from a Settings source. TODO: trace why. Destinations 8, 9, 13 to 20 and 32 were not tested; Artists and Songs carry destination-8 bindings that are never asked for.
 
