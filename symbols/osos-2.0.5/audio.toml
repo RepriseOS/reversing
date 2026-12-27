@@ -179,6 +179,8 @@ AudioOutputQueue_HandlePlayedOut = { at = 0x22007280, c = "void AudioOutputQueue
 # page tag of the page at the read position. MediaPlayer_GetPosition reaches it through the
 # MediaTrack position (0x08173724), 0x081a6648 and 0x220051f0. So the Now Playing position is the
 # start_ms that Audio_CommitPCMWriteBuffer got for the block being played, one value per 4 KiB page.
+# On an MP3 it was seen falling about 0.5 % behind the audio: each block counts as 26 ms where it
+# lasts 26.12 ms. Frames written minus AudioOutputQueue_queued_bytes / 4 has no such drift.
 AudioOutputQueue_GetPlayedMs = { at = 0x2200724c, c = "uint32_t AudioOutputQueue_GetPlayedMs(void *queue)" }
 # IRAM. Returns AudioOutputQueue, allocating its 128 KiB ring on the first call.
 AudioOutputQueue_Get = { at = 0x22006ea8, c = "void *AudioOutputQueue_Get(void)" }
