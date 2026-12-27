@@ -69,7 +69,7 @@ QuickScrollList_Update = { at = 0x0827e428 }
 # List vtable +0x1f8: 1 when QuickScrollList_state is nonzero.
 QuickScrollList_IsActive = { at = 0x0827d578, c = "int QuickScrollList_IsActive(void *list)" }
 # List vtable +0x1fc: stores QuickScrollList_state. 1 and 2 start the 2000 ms timer at +0x16c. 0
-# stops it and clears the letter at +0x160. The wheel method 0x0827ce14 sets 0 at an event whose word
+# stops it and clears the letter at +0x160. ListView_HandleWheel sets 0 at an event whose word
 # +0x10 has 0x40000000 clear.
 QuickScrollList_SetState = { at = 0x0827d3cc, c = "void QuickScrollList_SetState(void *list, uint32_t state)" }
 # List vtable +0x1f4. On 1 the wheel method sets QuickScrollList_state 1. The answer is 1 when all of

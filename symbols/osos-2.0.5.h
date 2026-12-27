@@ -1327,6 +1327,7 @@ int ITunesUEpisodes_BuildAndShowContextualMenu(void *controller);
 int ITunesUEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
 int Id3File_ReadLyrics(void *file, void **out_data, uint32_t *out_bytes);
 void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *text, uint32_t count);
+void InputWheel_AccumulateMotion(void);
 void InputWheel_ConsumeMotion(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 void InputWheel_ConsumeMotionAndExtra(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 uint32_t InputWheel_ConvertPosition(uint32_t touch);
@@ -1479,7 +1480,9 @@ void *ListArtworkSession_Get(void);
 int ListArtworkSession_SetSource(void *session, uint32_t selector);
 void ListView_DrawRow(void *view, void *draw_argument, const int32_t *clip, int row, const int32_t *rect, uint32_t highlighted, uint32_t selected_view);
 void ListView_DrawRows(void *view, void *draw_argument, const int32_t *clip);
+int ListView_HandleWheel(void *view, void *event);
 void ListView_InvalidateRow(void *view, int row);
+void ListView_ScrollByWheel(void *view, int steps, uint32_t speed);
 int ListenerList_Add(void *list, void *listener);
 int ListenerList_Remove(void *list, void *listener);
 void LoadProgress_BeginStage(void *progress, uint32_t stage);
@@ -2644,6 +2647,7 @@ void UI_InitGL(void *arg);
 void UI_InitializeEventTimer(void *controller, void *timer, uint32_t argument, void *event_queue);
 int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind);
 int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind);
+uint32_t UI_IsListSliding(void *manager);
 void UI_LoadLayoutEventTables(void *layout);
 void UI_LoadLayoutInstances(void *layout);
 void UI_LoadScreenLayouts(void *definition);
@@ -2813,6 +2817,8 @@ void WheelAccumulator_SetThreshold(void *state, int threshold);
 void WheelEvent_DecodeMotion(void *event);
 uint32_t WheelEvent_GetSpeed(void *event);
 int WheelInput_QuantizeMotion(uint32_t motion, int threshold);
+uint32_t WheelSpeed_GetMean(void);
+void WheelSpeed_RecordStep(void);
 int Wheel_DispatchButtonChanges(int force_center);
 void WindowManager_DrawDebugText(void);
 void WindowManager_PrintDebugText(const char *format, ...);
@@ -3037,6 +3043,7 @@ extern void *const ArtistsScreenController_vtable[];
 extern uint8_t ArtworkReflection_FadeToWhite;
 extern uint8_t ArtworkRenderer_TextureCoordinates[];
 extern void *const AudibleParser_vtable[];
+extern uint8_t AudioMixer[];
 extern uint8_t AudioOutputQueue[];
 extern const uint32_t AudioVoice_MixMethods[];
 extern uint32_t Audio_CurrentStreamId;
@@ -3377,6 +3384,8 @@ extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
 extern volatile uint32_t WatchdogRegister_Control;
 extern volatile uint32_t WheelController[];
+extern uint32_t WheelSpeed_intervals[16];
+extern uint32_t WheelSpeed_state[4];
 extern uint8_t WheelState[];
 extern uint8_t WindowManager[];
 extern char WindowManager_debug_text[];
@@ -5024,7 +5033,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ListView_CreateFromDescriptor 0x0817aad8
 #define ADDR_ListView_DrawRow 0x0827c6f4
 #define ADDR_ListView_DrawRows 0x0827e724
+#define ADDR_ListView_HandleWheel 0x0827ce14
 #define ADDR_ListView_InvalidateRow 0x0827df18
+#define ADDR_ListView_ScrollByWheel 0x0827deb8
 #define ADDR_ListenerList_Add 0x0824e6b8
 #define ADDR_ListenerList_NotifySlot0 0x0824e788
 #define ADDR_ListenerList_NotifySlot4 0x0824e810
@@ -6350,6 +6361,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_InitializeViewTemplates 0x081af5b4
 #define ADDR_UI_InstanceEnterStyle 0x08179d04
 #define ADDR_UI_InstanceLeaveStyle 0x0817a040
+#define ADDR_UI_IsListSliding 0x08177334
 #define ADDR_UI_LoadLayoutEventTables 0x081d61b0
 #define ADDR_UI_LoadLayoutInstances 0x081d64cc
 #define ADDR_UI_LoadScreenLayouts 0x0813c91c
@@ -6544,6 +6556,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WheelEvent_DecodeMotion 0x08289490
 #define ADDR_WheelEvent_GetSpeed 0x082894e8
 #define ADDR_WheelInput_QuantizeMotion 0x08289794
+#define ADDR_WheelSpeed_GetMean 0x080b2ac4
+#define ADDR_WheelSpeed_RecordStep 0x0807c964
 #define ADDR_Wheel_DispatchButtonChanges 0x0807443c
 #define ADDR_Wheel_HandleInterrupt 0x0805f688
 #define ADDR_Wheel_RunTask 0x0805f738
@@ -6772,6 +6786,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkReflection_FadeToWhite 0x089d8730
 #define ADDR_ArtworkRenderer_TextureCoordinates 0x08a81ddc
 #define ADDR_AudibleParser_vtable 0x0898c8c0
+#define ADDR_AudioMixer 0x22010318
 #define ADDR_AudioOutputQueue 0x22010398
 #define ADDR_AudioVoice_MixMethods 0x083e41a4
 #define ADDR_Audio_CurrentStreamId 0x08a12380
@@ -7112,6 +7127,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WAVParser_vtable 0x089af230
 #define ADDR_WatchdogRegister_Control 0x3c800000
 #define ADDR_WheelController 0x3c200000
+#define ADDR_WheelSpeed_intervals 0x08a7dc54
+#define ADDR_WheelSpeed_state 0x089d3528
 #define ADDR_WheelState 0x089d2b8c
 #define ADDR_WindowManager 0x089d3944
 #define ADDR_WindowManager_debug_text 0x08a80374
@@ -7379,7 +7396,9 @@ extern const uint8_t tt_driver_class[];
 #define SITE_LibraryBrowser_Reset_SelectListIndex_branch 0x08131384
 #define SITE_Library_DestroyArtwork_call 0x08039e70
 #define SITE_ListView_DrawRow_slot 0x089ae910
+#define SITE_ListView_HandleWheel_slot 0x089ae8fc
 #define SITE_ListView_InvalidateRow_slot 0x089ae914
+#define SITE_ListView_ScrollByWheel_slot 0x089ae924
 #define SITE_LockConfirmation_HandleMenu_PopToScreen_call 0x08134b28
 #define SITE_MP4Parser_ReadEditEndTest_word 0x081bc114
 #define SITE_MP4Parser_ReadEditStartTest_word 0x081bc0f4
@@ -8849,6 +8868,9 @@ extern const uint8_t tt_driver_class[];
 #define GameManifestFile_size 0x10
 #define GameManifestFile_loaded 0x14
 #define GameManifestFile_bytes 0x18
+#define GameManifestParser_text 0x0
+#define GameManifestParser_size 0x4
+#define GameManifestParser_bytes 0x8
 #define GameManifestReader_manifest_path 0x0
 #define GameManifestReader_signature_path 0x4
 #define GameManifestReader_volume 0x8
@@ -9119,6 +9141,7 @@ extern const uint8_t tt_driver_class[];
 #define LayoutManager_start_time 0x84
 #define LayoutManager_screen_state 0x88
 #define LayoutManager_instance_group 0xcd
+#define LayoutManager_list_sliding 0xcc
 #define LayoutManager_transition_window 0xc8
 #define LayoutScreen_id 0x4
 #define LcdPanelDescriptor_width 0x0
@@ -9198,6 +9221,8 @@ extern const uint8_t tt_driver_class[];
 #define ListView_row_end 0x104
 #define ListView_options 0x124
 #define ListView_use_selected_row_view 0x159
+#define ListView_wheel_accumulator 0x1d8
+#define ListView_wheel_threshold 0x1dc
 #define ListView_bytes 0x1e0
 #define ListenerList_add_method 0x0
 #define ListenerList_remove_method 0x4

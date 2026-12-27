@@ -212,6 +212,8 @@ LayoutManager_HandleEvent = { at = 0x0817a10c }
 # Clears LayoutManager_transition_serial, shows the views held back until the slides end and
 # broadcasts Notification_LayoutChanged to the layout manager's observers.
 UI_FinishTransition = { at = 0x081798ec, c = "void UI_FinishTransition(void *manager, uint32_t serial)" }
+# LayoutManager_list_sliding. ListView_HandleWheel is the only caller.
+UI_IsListSliding = { at = 0x08177334, c = "uint32_t UI_IsListSliding(void *manager)" }
 # ScreenController_action_method with action and argument. Returns whether the method answered
 # nonzero, and 1 for a null or empty action.
 Controller_InvokeActionHandler = { at = 0x08129960, c = "int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument)" }
@@ -1307,6 +1309,9 @@ start_time = 0x84
 screen_state = 0x88
 # The SLyt instance group UI_TransitionToLayout passes to UI_GetLayoutInstanceCount.
 instance_group = 0xcd
+# uint8, 1 while a list shared by both layouts slides to its new content. UI_AnimateSharedInstance
+# sets it, UI_FinishTransition clears it. Lists ignore the wheel meanwhile.
+list_sliding = 0xcc
 # The off-screen window of a Transition_ForegroundPush or Transition_ScreenPush slide. It is
 # created on the first such transition and kept. Its BGRA8888 bitmap has the template owner's
 # bounds, and it sits on compositor layer 3. UI_TransitionToLayout copies compositor layer 0 into

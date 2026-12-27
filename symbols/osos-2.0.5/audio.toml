@@ -72,7 +72,8 @@ Audio_SetOutputFormat = { at = 0x0818ca88, c = "int Audio_SetOutputFormat(struct
 # Asks every enabled effect for the frames it produces from AudioEffectsContext_input_frames.
 Audio_GetOutputFrames = { at = 0x0818cb68, c = "void Audio_GetOutputFrames(struct AudioEffectsContext *context, uint32_t *frames)" }
 Audio_SetEQPreset = { at = 0x0818ca70, c = "void Audio_SetEQPreset(struct AudioEffectsContext *audio, uint32_t preset)" }
-# IRAM. Returns the mixer that owns the effects contexts, creating it on the first call.
+# IRAM. Returns AudioMixer, the mixer that owns the effects contexts, and constructs it on the first
+# call. MeCCAPlayer_Start makes that call and the first one of AudioOutputQueue_Get.
 AudioMixer_Get = { at = 0x22007490, c = "void *AudioMixer_Get(void)" }
 # IRAM. The first byte of the mixer's effects context. While it is 0, Audio_FillOutputBuffer skips
 # AudioOutputQueue_Read and mixes only the tone and game channels.
@@ -276,6 +277,9 @@ Clicker_PlayClick_thunk = { at = 0x081b0d48, c = "void Clicker_PlayClick_thunk(v
 [data]
 ThreeBandEQ_vtable = { at = 0x089ae0c4, c = "void *const ThreeBandEQ_vtable[]" }
 AudioOutputQueue = { at = 0x22010398, c = "uint8_t AudioOutputQueue[]" }
+# IRAM. What AudioMixer_Get returns. MediaBrowser_CreateRoot runs MeCCAPlayer_Start, which constructs
+# it and AudioOutputQueue, so both are valid before the first playback.
+AudioMixer = { at = 0x22010318, c = "uint8_t AudioMixer[]" }
 # Set by the decoder stop (0x22005134) when its second argument is nonzero, and by
 # Audio_RepositionDecoder at entry for the audio track. Cleared by the restart (0x220050bc) and by
 # Audio_RepositionDecoder before it resumes the decoder. While set, Audio_OutputDecodedBlock skips

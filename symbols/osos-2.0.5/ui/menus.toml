@@ -166,6 +166,16 @@ ListView_DrawRow = { at = 0x0827c6f4, c = "void ListView_DrawRow(void *view, voi
 # ListViewOptions_SpreadRest is set and the rows leave a rest. The marked rect of a row with extra
 # pixels is one pixel higher than the row height.
 ListView_InvalidateRow = { at = 0x0827df18, c = "void ListView_InvalidateRow(void *view, int row)" }
+# The wheel method, vtable +0x1b8. event is an InputEvent_Wheel event. It returns 1 without decoding
+# the event when the list has no rows or UI_IsListSliding is 1. Otherwise it feeds the motion to
+# ListView_wheel_accumulator, which it creates at the first event, and passes the steps to the
+# scroll method +0x1e0, or to +0x1ec while the quick scroll overlay is active. It then returns 0
+# with option bit 4 set, else 1.
+ListView_HandleWheel = { at = 0x0827ce14, c = "int ListView_HandleWheel(void *view, void *event)" }
+# The scroll method, vtable +0x1e0. speed is WheelEvent_GetSpeed. A slow turn
+# (WheelAccumulator_IsSlowTurn) moves one row at most. It moves the selection through vtable +0x1e4
+# and plays the click when that returns nonzero.
+ListView_ScrollByWheel = { at = 0x0827deb8, c = "void ListView_ScrollByWheel(void *view, int steps, uint32_t speed)" }
 # The draw method in the vtables of TListView, TListViewEx and TMenuView. Moves a row view to each
 # visible row rect and calls ListView_DrawRow. The selected row uses ListView_selected_row_view while
 # ListView_use_selected_row_view is set. All other rows share ListView_row_view. rows = visible
@@ -289,6 +299,10 @@ Extras_Action_slot = { at = 0x0899cc44, kind = "slot" }
 # VariableListView_vtable (0x089946a0, 0x089946a4) and MenuView_vtable (0x089aeb84, 0x089aeb88).
 ListView_DrawRow_slot = { at = 0x089ae910, kind = "slot" }
 ListView_InvalidateRow_slot = { at = 0x089ae914, kind = "slot" }
+# In ListView_vtable. The same two methods are in ListViewEx_vtable (0x08989568, 0x08989590),
+# VariableListView_vtable (0x0899468c, 0x089946b4) and MenuView_vtable (0x089aeb70, 0x089aeb98).
+ListView_HandleWheel_slot = { at = 0x089ae8fc, kind = "slot" }
+ListView_ScrollByWheel_slot = { at = 0x089ae924, kind = "slot" }
 MenuRowBitmapView_TileBlit_call = { at = 0x0819136c, kind = "call", in = "MenuRowBitmapView_Draw+0x174", to = "GraphicsContext_CopyRect" }
 MenuRowBitmapView_Blit_call = { at = 0x081913b8, kind = "call", in = "MenuRowBitmapView_Draw+0x1c0", to = "GraphicsContext_CopyRect" }
 
@@ -307,6 +321,10 @@ row_end = 0x104
 options = 0x124
 # uint8, set to 1 by the constructor.
 use_selected_row_view = 0x159
+# The list's WheelAccumulator, null before the first wheel event, and the threshold
+# ListView_HandleWheel sets at each event: 4 or 6.
+wheel_accumulator = 0x1d8
+wheel_threshold = 0x1dc
 bytes = 0x1e0
 
 [offsets.ListChildView]
