@@ -514,6 +514,11 @@ AnimationManager_Get = { at = 0x0826a398, c = "void *AnimationManager_Get(void)"
 # or depth 0.
 AnimationManager_Link = { at = 0x0826a290, c = "void AnimationManager_Link(void *manager, void *node)" }
 AnimationManager_Unlink = { at = 0x0826a2d8, c = "void AnimationManager_Unlink(void *manager, void *node)" }
+# Gives the timer AnimationNode_depth 1 and links it.
+AnimationTimer_Start = { at = 0x0815609c }
+# AnimationNode_update_method of a timer. A timer without a repeat mode unlinks itself when its
+# duration is over and calls its callback.
+AnimationTimer_Update = { at = 0x08155f6c }
 # Counts observer's subscriptions to subject and adds it to the delivery list on the first one.
 Observer_AddSubscription = { at = 0x08119e10, c = "void Observer_AddSubscription(void *subject, void *observer)" }
 # Takes one subscription away. Delivery ends at zero or with remove_all nonzero.
@@ -1087,7 +1092,10 @@ notify_slot4_method = 0x14
 lock = 0x20
 
 [offsets.AnimationManager]
-# Twelve list heads, one per AnimationNode_depth.
+# Twelve list heads, one per AnimationNode_depth. List 0 holds the running AnimationTimers. A node
+# that reads others is linked one list deeper than the deepest of them when it is bound, and stays
+# linked at rest. A node whose inputs all have depth 0 goes to list 0 too. With list 0 empty no timer
+# runs.
 lists = 0x0
 now_ms = 0x30
 bytes = 0x34
@@ -1096,7 +1104,7 @@ bytes = 0x34
 update_method = 0x8
 value = 0x4
 # 1 to 12. A node that reads other nodes is deeper than all of them, so it updates
-# after them. AnimationTimer_Start (0x0815609c) sets 1.
+# after them. AnimationTimer_Start sets 1.
 depth = 0x8
 previous = 0xc
 next = 0x10

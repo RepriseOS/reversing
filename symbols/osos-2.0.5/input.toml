@@ -64,7 +64,7 @@ EventManager_ForwardMessage = { at = 0x081213a4, c = "int EventManager_ForwardMe
 # list and starts the EventManager and TimerEventManager tasks.
 EventManager_Init = { at = 0x0812113c }
 # The "EventManager" task: reads 0x1c-byte messages from the ring at EventManager_queue, the
-# priority_queue ring first. 'kDwn' and 'kUp ' messages first go to 0x08192448, which starts or
+# priority_queue ring first. EventMessage_KeyDown and EventMessage_KeyUp first go to 0x08192448, which starts or
 # stops a timer (purpose unverified). It stamps EventMessage_time_us, clears the word at +8 and
 # runs the routers in EventManager_handlers.
 EventManager_Run = { at = 0x081217ec }
@@ -75,8 +75,9 @@ EventManager_AddRouter = { at = 0x0812187c, c = "int EventManager_AddRouter(int 
 WindowManager_Init = { at = 0x0813e10c }
 # The only EventManager router: claims every message for the WindowManager queue.
 WindowManager_RouteMessage = { at = 0x0813e460 }
-# Forwards 'kDwn', 'kUp ', 'kD&H', 'kP&H', 'kQ&H', 'kDbl', 'kTpl', 'kAut', EventMessage_Wheel and
-# EventMessage_SendEvent to UI_GetRootOwner() +0x14 without waiting. It drops other kinds, and
+# Forwards EventMessage_KeyDown, EventMessage_KeyUp, 'kD&H', 'kP&H', 'kQ&H', 'kDbl', 'kTpl', 'kAut',
+# EventMessage_Wheel and EventMessage_SendEvent to UI_GetRootOwner() +0x14 without waiting. It drops
+# other kinds, and
 # every message while the owner or its +0x14 is NULL.
 WindowManager_Run = { at = 0x0813e354 }
 # Copies text to WindowManager_debug_text and clears its expiry time. WindowManager_PrintDebugText is
@@ -301,6 +302,9 @@ WheelTouch_Down = 0x40000000
 WheelTouch_PositionMask = 0xff
 WheelEvent_Signal = 5
 EventMessage_Wheel = 0x5765656c
+# 'kDwn' and 'kUp ', a key goes down or up. WindowManager_Run forwards them to the UI queue.
+EventMessage_KeyDown = 0x6b44776e
+EventMessage_KeyUp = 0x6b557020
 EventManager_EventCount = 100
 
 [offsets.InputEvent]

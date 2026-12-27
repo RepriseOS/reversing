@@ -53,7 +53,7 @@ GraniteLayerManager_GetLayer = { at = 0x081cef94, c = "void *GraniteLayerManager
 GraniteLayerManager_StartDriverTask = { at = 0x081ce6c8 }
 # Runs DisplayLayer_Commit for each layer with byte +0x1bc set. Then it sets the layer order
 # through display (GraniteLayerManager_display) vtable +0x6c on the LCD, +0x74 and +0x70 on TV
-# out. When a layer was committed or the order changed it requests a frame through display vtable
+# out. While GraniteLayerManager_committed is set it requests a frame through display vtable
 # +0x78 (GraniteLayerManager_Update_RequestFrame_call). While GraniteLayerManager_suspended is set
 # it commits only layers of kind 5 and requests no frame. UI_RunMessageLoop calls it per output
 # (UI_RunMessageLoop_CommitLcd_call); 17 other sites call it too, among them the game task and the
@@ -274,7 +274,11 @@ DisplayPipe_instance = { at = 0x08acf384, c = "uint8_t DisplayPipe_instance[]" }
 [sites]
 DisplayPipe_SetBackgroundColor_slot = { at = 0x0898e590, kind = "slot" }
 DisplayPipe_Init_SetGammaTables_call = { at = 0x081441bc, kind = "call", in = "DisplayPipe_Init+0x64", to = "DisplayPipe_SetGammaTables" }
-# blx r1 through display vtable +0x78. Reached when a layer was committed or the order changed.
+# Runs for each layer with DisplayLayer_dirty set; r0 is the layer. The pass for a suspended manager
+# has its own call at 0x081cea6c.
+GraniteLayerManager_Update_Commit_call = { at = 0x081ceae4, kind = "call", in = "GraniteLayerManager_Update+0xbc", to = "DisplayLayer_Commit" }
+# blx r1 through display vtable +0x78. Reached while GraniteLayerManager_committed is set, also when
+# this pass committed nothing.
 GraniteLayerManager_Update_RequestFrame_call = { at = 0x081cebf4, kind = "call", in = "GraniteLayerManager_Update+0x1cc", to = "DisplayPipe_RequestFrame" }
 # blx r2 in interrupt context. r0 == 0 after the call means the frame started.
 DisplayPipe_HandleSyncInterrupt_StartFrame_call = { at = 0x081444ac, kind = "call", in = "DisplayPipe_HandleSyncInterrupt+0x24", to = "DisplayPipe_StartFrame" }
@@ -381,7 +385,9 @@ sync_semaphore = 0x4c
 # it.
 order_changed = 0x24
 # uint8, set by GraniteLayerManager_Update when it commits a layer, the order or the setting
-# flagged by byte +0x1e; GraniteLayerManager_SyncSurfaces clears it on the next sync.
+# flagged by byte +0x1e; GraniteLayerManager_SyncSurfaces clears it on the next sync. For TV out it
+# does so only while byte +0x98 is set. Without that the byte stays set after the first commit, and
+# every GraniteLayerManager_Update requests a frame.
 committed = 0x25
 # Taken by GraniteLayerManager_GetLayer, GraniteLayerManager_PushOrder, 0x081ceff4 and 0x081cef04.
 # GraniteLayerManager_Update does not take it.
