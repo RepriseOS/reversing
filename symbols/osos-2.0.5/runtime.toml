@@ -146,6 +146,17 @@ ATA_Open = { at = 0x08362d18, c = "int ATA_Open(uint32_t unit, void **out_drive)
 # sends it only while Disk_GetPowerState reports power, around its own ATA_Open and close.
 # Returns 0 without a drive.
 ATA_Standby = { at = 0x083637d8, c = "int ATA_Standby(int reopen)" }
+# ATA_DriverTable +0x1c: sends FLUSH CACHE (0xe7) with ATA_SendCommand. With reopen 0 the drive has
+# to be open, else the answer is 7. With reopen nonzero it needs a closed drive: it returns 0
+# without power, and otherwise the error of ATA_Open, which is 0xe for an open drive. No command
+# is sent in these cases. Returns 0 without a drive.
+ATA_FlushCache = { at = 0x08362808, c = "int ATA_FlushCache(int reopen)" }
+# ATA_DriverTable +8. Clears ATADrive_open. Returns 7 when the drive is not open.
+ATA_Close = { at = 0x083626d0, c = "int ATA_Close(void *drive)" }
+# Writes the task file registers and the command, waits for the interrupt (0x083638b4), then up to
+# 5000 ms in ATA_WaitNotBusy. Returns 7 for a drive that is not open, 0x58 when the drive stays
+# busy before the command, 0x59 when it does not become ready after it. It takes no lock.
+ATA_SendCommand = { at = 0x083628c0, c = "int ATA_SendCommand(void *drive, const void *task_file)" }
 # Polls the status register (ATARegisters_status of ATADrive_registers) through ATA_ReadRegister
 # until BSY clears or milliseconds pass (timer E at 1 MHz), calling Scheduler_YieldOrDelay(10) per
 # poll once 10 ms have passed. Returns 2
@@ -974,8 +985,8 @@ bytes = 0x14
 [data]
 # 0x50 pairs {task number, name}, written by Thread_RegisterName and never cleared.
 Thread_names = { at = 0x08a18ec8, c = "uint32_t Thread_names[0x50][2]" }
-# The ATA disk driver's methods: +0 ATA_Init, +4 ATA_Open, +8 close, +0xc ATA_ReadSectors, +0x10
-# ATA_WriteSectors, +0x1c flush cache (0xe7), +0x20 standby (0xe0), +0x24 power, +0x28 power state
+# The ATA disk driver's methods: +0 ATA_Init, +4 ATA_Open, +8 ATA_Close, +0xc ATA_ReadSectors, +0x10
+# ATA_WriteSectors, +0x1c ATA_FlushCache, +0x20 ATA_Standby, +0x24 power, +0x28 power state
 # (Disk_GetPowerState), +0x30 ATA_ResetDrive. The CE-ATA table for storage kind 3 follows at
 # 0x089d3170.
 ATA_DriverTable = { at = 0x089d313c, c = "void *const ATA_DriverTable[13]" }

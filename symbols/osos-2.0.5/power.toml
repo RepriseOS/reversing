@@ -225,20 +225,27 @@ TaskMessage_PostEndAfter = { at = 0x0803d064, c = "void TaskMessage_PostEndAfter
 # TaskMessage_PostEndAfter(3, 1000). Event 4 comes from the audio read-ahead pass FUN_081a4f50
 # (callback 0x080ce128); sleep and power-off paths do not call System_SaveAll.
 System_SaveAll = { at = 0x080638d8, c = "void System_SaveAll(void *browser)" }
-# Returns 0x080d9d40's answer when nonzero, 0x11 without Disk_Driver. Otherwise runs the driver's
-# init (+0) with its two arguments, which both inits ignore, and, when that answers 0, tail-calls
-# Disk_Open(0, &Disk_Handle); Disk_Open always gets unit 0. Returns 0 on success.
+# Picks Disk_Driver by storage kind when it is 0. Returns 0, or 0x13 for an unknown kind. Takes no
+# lock.
+Disk_SelectDriver = { at = 0x080d9d40, c = "int Disk_SelectDriver(void)" }
+# Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver. Otherwise runs the
+# driver's init (+0) with its two arguments, which both inits ignore, and, when that answers 0,
+# tail-calls Disk_Open(0, &Disk_Handle); Disk_Open always gets unit 0. Returns 0 on success.
 Disk_InitAndOpen = { at = 0x082b36b0, c = "int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b)" }
-# Returns 0x080d9d40's answer when nonzero, 0x11 without Disk_Driver; otherwise tail-calls the
+# Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver; otherwise tail-calls the
 # driver's open (+4) with unit and out_handle.
 Disk_Open = { at = 0x082b3708, c = "int Disk_Open(uint32_t unit, void **out_handle)" }
-# Runs 0x080d9d40, which picks Disk_Driver on first use, and returns its error (0x13 for an unknown
-# storage kind). Returns 0x11 without Disk_Driver, else 0. With the ATA driver, method +0x28
+# Runs Disk_SelectDriver, which picks Disk_Driver on first use, and returns its error (0x13 for an
+# unknown storage kind). Returns 0x11 without Disk_Driver, else 0. With the ATA driver, method +0x28
 # (0x08362a14) sets *out_powered to ClockGate_IsOn(PowerGate0_ATA, 0): 1 while the ATA clock is on.
 # The clock goes on at the end of the driver's power-on (0x083632bc), before ATA_Open's not-busy
 # wait, so 1 includes the spin-up. A nonzero return leaves *out_powered unwritten. Takes no lock and
 # does not wait.
 Disk_GetPowerState = { at = 0x082b3630, c = "int Disk_GetPowerState(uint32_t *out_powered)" }
+# Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver, 0 for a driver without the
+# method. Otherwise tail-calls the driver's flush (+0x1c, ATA_FlushCache) with reopen. It takes no
+# lock. DiskMedia_ExecuteCommand is its only caller, with reopen 0.
+Disk_FlushCache = { at = 0x082b3524, c = "int Disk_FlushCache(int reopen)" }
 StorageArbiter_Get = { at = 0x0807bf3c, c = "void *StorageArbiter_Get(void)" }
 StorageArbiter_Activate = { at = 0x0815dde4, c = "void StorageArbiter_Activate(void *arbiter, void *owner)" }
 StorageArbiter_SetOwner = { at = 0x0815dc00, c = "void StorageArbiter_SetOwner(void *arbiter, void *client)" }
@@ -253,7 +260,7 @@ DiskClient_Yield = { at = 0x081d8258, c = "int DiskClient_Yield(void *client)" }
 # disk power method 0x0827a34c sends 1 after power-on and 2 before power-off. Other events return at
 # once.
 ScsiDiskMedia_HandlePowerEvent = { at = 0x08130be8, c = "int ScsiDiskMedia_HandlePowerEvent(void *media, uint32_t event)" }
-# Returns 0x080d9d40's answer when nonzero, 0x11 without Disk_Driver. Runs the driver's standby
+# Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver. Runs the driver's standby
 # (+0x20, ATA_Standby) with reopen and returns a nonzero answer. With reopen 0 and a standby answer
 # of 0 it returns the driver's close (+8) on Disk_Handle. Callers: ScsiDiskMedia_HandlePowerEvent
 # (event 2, reopen 0) and Hibernate_Enter.
@@ -291,6 +298,19 @@ DiskDevice_WriteSectors = { at = 0x08143820, c = "int DiskDevice_WriteSectors(vo
 # Disk_InitAndOpen and ATA_Open) and +0x1c (power off). Return 1 when the call answers nonzero.
 DiskDevice_PowerUp = { at = 0x08143548, c = "int DiskDevice_PowerUp(void *device)" }
 DiskDevice_PowerDown = { at = 0x081432ec, c = "int DiskDevice_PowerDown(void *device)" }
+# Vtable +0x44, run by DiskPowerTask_Run command 3. Under DiskDevice_lock it runs the media's
+# vtable +0x14 (DiskDeviceMedia_FlushCache) and returns 1 when that answers nonzero. It returns after
+# the drive has answered. An error of the drive is lost (see DiskMedia_ExecuteCommand). It does not
+# power the disk up.
+DiskDevice_FlushCache = { at = 0x081433bc, c = "int DiskDevice_FlushCache(void *device)" }
+# On the wrapper at DiskDevice_media. Sends command 0xe7, or 0xea when byte +0x5c of the
+# ScsiDiskMedia object is set, to ATAWorkLoopTask (0x08158cf4) through 0x08130c48 and waits for its
+# semaphore. The caller holds DiskDevice_lock.
+DiskDeviceMedia_FlushCache = { at = 0x0826fec4, c = "int DiskDeviceMedia_FlushCache(void *media)" }
+# Runs the ATA command of the current request: the read and write commands go to
+# Disk_Driver, and 0xe0, 0xe7 and 0xea run Disk_FlushCache(0). It drops the answer of
+# Disk_FlushCache and completes the request with status 0x50 and result 0.
+DiskMedia_ExecuteCommand = { at = 0x08279fac, c = "void DiskMedia_ExecuteCommand(void *media)" }
 # A sector sweeper. It waits on the counting semaphore at reader +0x20 (0x082593c8), clears the
 # stop byte at +0 under the mutex at +4, takes TaskMessage_PostBegin(0x24, 0) and spins until the
 # stop byte is 1, then calls TaskMessage_PostEndAfter(0x24, 1000). A pass would read one sector of
@@ -344,6 +364,9 @@ TaskMessage_PostKind3 = { at = 0x0803d000, c = "void TaskMessage_PostKind3(uint3
 # DiskHoldTask_Run forwards kind 4 as DiskPowerTask_Run command 2 (power down). PostKind4 does
 # not wait for PowerController_WaitAwake.
 TaskMessage_PostKind4 = { at = 0x0803d0cc, c = "void TaskMessage_PostKind4(void)" }
+# Kind 5 becomes DiskPowerTask_Run command 3, DiskDevice_FlushCache. Every step waits for its
+# answer, so PostKind5 returns after the flush. DiskHoldTask_Run then powers the disk down when no
+# client holds it. Library_LoadDatabases, 0x081305c4 and System_PrepareDiskMode call it.
 TaskMessage_PostKind5 = { at = 0x0803cf18, c = "void TaskMessage_PostKind5(void)" }
 TaskMessage_PostKind6 = { at = 0x0803cf74, c = "void TaskMessage_PostKind6(void)" }
 # System_PrepareDiskMode's audio step and App_ExitDiskMode's counterpart (flag at 0x089d3888 +2);
@@ -626,11 +649,12 @@ DiskHoldTask_status = { at = 0x089d2bc4, c = "volatile uint32_t DiskHoldTask_sta
 DiskReader_instance = { at = 0x08a12650, c = "void *DiskReader_instance" }
 # Pointer to the counted lock {resource handle, 0, hold count} (0xc heap bytes) that
 # DiskDevice_Get allocates on first use and passes to every unit as DiskDevice_lock.
-# DiskDevice_ReadSectors and DiskDevice_WriteSectors hold it for the whole transfer.
+# DiskDevice_ReadSectors, DiskDevice_WriteSectors, DiskDevice_FlushCache and the power methods hold
+# it for the whole operation.
 DiskDevice_shared_lock = { at = 0x089d8a08, c = "void *DiskDevice_shared_lock" }
 # The disk driver method table Disk_InitAndOpen and Disk_Open call through. 0 in the image;
-# 0x080d9d40 sets it on first use: ATA_DriverTable for storage kind 2, the table at 0x089d3170 for
-# kind 3. Kind 4 leaves it 0 (the 0x11 answers), other kinds return 0x13.
+# Disk_SelectDriver sets it on first use: ATA_DriverTable for storage kind 2, the table at
+# 0x089d3170 for kind 3. Kind 4 leaves it 0 (the 0x11 answers), other kinds return 0x13.
 Disk_Driver = { at = 0x089d3134, c = "void *const *Disk_Driver" }
 # The handle Disk_InitAndOpen opens into.
 Disk_Handle = { at = 0x089d3138, c = "void *Disk_Handle" }
@@ -782,7 +806,8 @@ state = 0xd
 
 # The device DiskDevice_Get returns.
 [offsets.DiskDevice]
-# The media wrapper whose vtable +0 writes, +4 reads, +0x18 powers on and +0x1c powers off.
+# The media wrapper whose vtable +0 writes, +4 reads, +0x14 flushes the write cache, +0x18 powers on
+# and +0x1c powers off.
 media = 0x4
 # Pointer to a counted lock {resource handle, 0, count} shared by every unit. Acquire (0x080895c8)
 # waits through Kernel_LockResource.
