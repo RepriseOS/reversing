@@ -211,6 +211,74 @@ A playlist or folder inside a folder opens `RES_MediaLists_NestedPlaylists_Scree
 
 Three bindings run `navigator.PopToScreen` with `RES_MediaLists_Playlists_Screen`: saving the On-The-Go playlist, clearing it (`RES_MediaLists_NestedPlaylists_Screen_OTGDialog`) and saving a Genius playlist. The action pops every screen and the iPod panics when that id is missing from the stack (see [Navigation](#navigation)). A screen that replaces the Playlists screen above Apple's inner lists has to answer the same id.
 
+### Reading the rows of a list
+
+A media list controller has its `LibraryModelRef` at `MediaListController_model` as soon as it is set up. The rows can be read through that model.
+
+The rows are built on first use. The build method returns the number of rows, and the All row is extra. It returns at once when the rows exist. Otherwise it goes once over the tracks of the current list. `MediaBrowser_genre_count` keeps its value when the genres are cleared, so use the returned number.
+
+| List | Build | Name | Second line | Value for select | Select |
+|---|---|---|---|---|---|
+| Artists | `LibraryBrowser_build_artists_method` | `LibraryBrowser_artist_name_method` | `LibraryBrowser_artist_albums_method` | `LibraryBrowser_artist_value_method` | `LibraryBrowser_select_artist_method` |
+| Albums | `LibraryBrowser_build_albums_method` | `LibraryBrowser_album_name_method` | `LibraryBrowser_album_subtitle_method`, `LibraryBrowser_album_tracks_method` | `LibraryBrowser_album_value_method` | `LibraryBrowser_select_value_method` |
+| Genres | `LibraryBrowser_build_genres_method` | `LibraryBrowser_genre_name_method` | `LibraryBrowser_genre_artists_method`, `LibraryBrowser_genre_albums_method` | `LibraryBrowser_genre_value_method` | `LibraryBrowser_select_genre_method` |
+| Composers | `LibraryBrowser_build_composers_method` | `LibraryBrowser_composer_name_method` | | `LibraryBrowser_composer_value_method` | `LibraryBrowser_select_composer_method` |
+
+The name methods give an empty text for a row that is not built. Artists and albums without a name are shown as `RES_MediaLists_UnknownArtist_String` and `RES_MediaLists_UnknownAlbum_String`.
+
+All models of `LibraryBrowserOwnership_Main` share `App_browser`. A selection made through one model changes the rows of all of them. `MediaListController_layout_shown_method` of Artists, Genres and Composers first clears the selection of its own group.
+
+#### First row
+
+`MediaListController_list_option` is nonzero for a list with an All row: Artists and Composers (All Albums), Genres (All Artists) and Albums (All Songs). Playlists starts with Genius and sets `MediaListController_genius_row` in its `ScreenController_activate_method`. Visible row 0 is then index -1 and row n is index n - 1.
+
+`MediaListController_map_visible_row_method` reads the shared `MediaListSelection`, which `MediaListController_LayoutShown` fills. Until that ran, use `MediaListController_list_option` of the controller. For a Playlists controller, always count the Genius row.
+
+#### Playlists
+
+`LibraryBrowser_playlist_count_method` and `LibraryBrowser_playlist_value_method` give the top-level playlists in library order. The screen shows Genius playlists by name, then folders, smart playlists and the others. `MediaListSelection_BuildPlaylistOrder` makes that order, and `MediaListSelection_GetPlaylist` returns the view of a shown index. Both work on the model of the shared selection, so `MediaListSelection_SetList` has to come first.
+
+The name is `MediaListView_GetName`, and `RES_MediaLists_OnTheGo_String` for the list `MediaListView_IsOnTheGo` accepts. The second line is `MediaListView_GetMusicCount`. A Genius playlist shows the artist of its seed song there.
+
+#### Inside a playlist or folder
+
+`LibraryBrowser_current_list_method` gives the list. `NestedPlaylistsController_LayoutShown` selects it, so before that the model has another list. `LibraryBrowser_select_list_method` selects one by its view.
+
+- A folder has a nonzero `MediaListView_GetChildCount`. Every row is a list, read with `MediaListView_GetChild`. A row is a folder itself when it has children.
+- Every row of any other list is a song. `LibraryBrowser_build_songs_method` gives their number and `LibraryBrowser_song_item_method` the item.
+
+The On-The-Go list has two action rows above the songs and a Genius playlist has one. `NestedPlaylists_MapVisibleRow` returns negative indices for them. `NestedPlaylistsController_SelectRow` treats a negative index as a song to play.
+
+#### Covers
+
+- Album: `LibraryBrowser_album_artwork_method`, or the id from `LibraryBrowser_album_artwork_id_method`.
+- Artist: `ArtistGroup_artwork` of the row in `MediaBrowser_artists` points to `ArtistGroup_artwork_count` ids. `ArtworkDatabase_FindById` finds the entry of an id.
+- Playlist: `PlaybackList_GetEntryByIndex` on its view gives an entry without a selection. `MediaEntry_GetRecord` and `MediaBrowser_GetRecordArtworkId` lead to the id. A folder has not been checked.
+
+#### Select
+
+`MediaListController_select_row_method` holds the select function of each class.
+
+| List | Reads |
+|---|---|
+| `ArtistsController_SelectRow`, `AlbumsController_SelectRow`, `GenresController_SelectRow`, `ComposersController_SelectRow` | `MediaListController_model` |
+| `PlaylistsController_SelectRow` | the model and playlist order of the shared `MediaListSelection` |
+| `NestedPlaylistsController_SelectRow` | the current list of `MediaListController_model` |
+
+Playlists needs `MediaListSelection_SetList` with its own model and `MediaListSelection_BuildPlaylistOrder` before the call when its layout was never shown. The functions emit their events through the controller. They were read in the code, and a call on a controller outside the navigator's stack is unverified.
+
+#### Order of the calls
+
+A list is set up in three steps.
+
+1. `MediaListController_InitList` stores the model and the options.
+2. `ScreenController_activate_method` runs when the navigator enters the controller. Playlists sets its title and its media kinds there.
+3. `MediaListController_layout_shown_method` runs for `Notification_LayoutShown`. It fills the shared `MediaListSelection`.
+
+#### Title
+
+The select function of the parent list stores the title of the next one with `MediaListSelection_SetTitle`. It is the name of the row or the All text. `MediaListController_LayoutShown` copies it to `MediaListController_title`. Read `MediaListSelection_GetTitle` before that call and `MediaListController_title` after it.
+
 ## Resource blocks
 
 UI resources are a 32-bit count followed by blocks of `{bytes, kind, data}`, each padded to 4 bytes. `ResourceBlockList_Load` passes the kind word to `ResourceBlockList_AppendBorrowedBlock` as metadata.

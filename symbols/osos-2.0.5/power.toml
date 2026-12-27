@@ -499,7 +499,7 @@ Backlight_Get = { at = 0x08148a74, c = "void *Backlight_Get(void)" }
 # and calls it with 1; other states do nothing. PowerController_ApplyBacklight and the code at
 # 0x0815c69c and 0x08251314 jump to it.
 Backlight_SetState = { at = 0x0814ed14, c = "void Backlight_SetState(uint32_t state)" }
-# Answers Backlight_state.
+# Answers Backlight_state, a BacklightState_* value.
 Backlight_GetState = { at = 0x0814ed04, c = "uint8_t Backlight_GetState(void)" }
 
 # Sets (set nonzero) or clears bits in CpuSpeedState_requests with IRQ and FIQ masked; CpuSpeed_Apply or
@@ -634,7 +634,7 @@ DiskDevice_shared_lock = { at = 0x089d8a08, c = "void *DiskDevice_shared_lock" }
 Disk_Driver = { at = 0x089d3134, c = "void *const *Disk_Driver" }
 # The handle Disk_InitAndOpen opens into.
 Disk_Handle = { at = 0x089d3138, c = "void *Disk_Handle" }
-# 1 off, 4 on. Only Backlight_SetState writes it. The image holds 1.
+# BacklightState_Off or BacklightState_On. Only Backlight_SetState writes it. The image holds 1.
 Backlight_state = { at = 0x089d4f48, c = "uint8_t Backlight_state" }
 # Indexed by CpuSpeedState offset / 4.
 CpuSpeed_state = { at = 0x2200af7c, c = "uint32_t CpuSpeed_state[6]" }
@@ -789,6 +789,9 @@ media = 0x4
 lock = 0x10
 
 [constants]
+# The states Backlight_SetState takes. It ignores every other value.
+BacklightState_Off = 0x1
+BacklightState_On = 0x4
 # Property_Bitmap properties of the power controller's model: the lock picture of the black and the
 # white status bar.
 PowerProperty_LockBlack = 0x8c01

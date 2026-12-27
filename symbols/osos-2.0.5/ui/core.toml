@@ -1452,6 +1452,13 @@ bytes = 0xf8
 [constants]
 Property_PodcastStatus = 0x7835
 Property_PodcastStatusSelected = 0x7836
+# MediaListSelection properties of the list rows. Property_Count of one builds the rows and adds the
+# All and Genius rows; the indexed Property_String is the name.
+Property_ComposerName = 0x7812
+Property_ArtistName = 0x7814
+Property_GenreName = 0x7816
+Property_PlaylistName = 0x781c
+Property_NestedPlaylistRow = 0x7804
 # MediaListSelection properties of the Podcasts root rows, bound by SORC 0x441 through ITEM 0x26
 # of MediaLists_Podcasts_WithEpisodeCount_Layout. Property_Count of Property_PodcastName is the
 # row count; its indexed Property_String is the podcast name.

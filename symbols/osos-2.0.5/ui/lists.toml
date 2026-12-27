@@ -101,6 +101,26 @@ ArtistsController_SelectRow = { at = 0x0821faf8, c = "int ArtistsController_Sele
 # LibraryBrowser_build_albums_method; emits ComposerSelected_SingleAlbum or _MultiAlbum. It leaves
 # MediaBrowser_order_selector as Composers stored it (MediaOrderSelector_Composer).
 ComposersController_SelectRow = { at = 0x082288a4, c = "int ComposersController_SelectRow(void *controller, int index, int reset_selection)" }
+# Selects the album row with LibraryBrowser_select_value_method, index -1 for All Songs, sets
+# the title and emits AlbumSelected, AlbumSelected_AllSongs or AlbumSelected_ShowArtwork.
+AlbumsController_SelectRow = { at = 0x0821bc7c, c = "int AlbumsController_SelectRow(void *controller, int index, int reset_selection)" }
+# Selects the genre row with LibraryBrowser_select_genre_method, index -1 for All Artists, and
+# sets the title. It emits no event.
+GenresController_SelectRow = { at = 0x0821d4d8, c = "int GenresController_SelectRow(void *controller, int index, int reset_selection)" }
+# Index -1 is the Genius row. Otherwise it takes MediaListSelection_GetPlaylist, so it reads the
+# model and the order of the shared selection. It stores the MediaList in the navigator property
+# "MediaListCntlr_PlaylistPtr", sets the title and emits PlaylistSelected,
+# GeniusPlaylistSelected or ShowTemporaryPlaylistInstructions (On-The-Go without songs). It
+# leaves the model's list as it is.
+PlaylistsController_SelectRow = { at = 0x08229144, c = "int PlaylistsController_SelectRow(void *controller, int index, int reset_selection)" }
+# Reads the current list of MediaListController_model. A folder row stores the child list and
+# emits NestedPlaylistSelected or GeniusPlaylistSelected. A song row plays with
+# MediaListController_PlayRow and emits GotoNowPlaying.
+NestedPlaylistsController_SelectRow = { at = 0x0822f82c, c = "int NestedPlaylistsController_SelectRow(void *controller, int index, int reset_selection)" }
+# With restoring 0 it makes the list of "MediaListCntlr_PlaylistPtr" current
+# (LibraryBrowser_select_list_method) and keeps it in NestedPlaylistsController_list_view; with
+# restoring it selects that view again. Without a list it calls Runtime_Abort.
+NestedPlaylistsController_LayoutShown = { at = 0x0822f690, c = "int NestedPlaylistsController_LayoutShown(void *controller, int restoring)" }
 # HandleViewAlbum and HandleViewArtist of the song lists and Now Playing: a heap NativeString
 # copy of the album or artist name goes into NavigatorProperties under "SelectAlbum" or
 # "SelectArtist" (NavigatorProperties_SetPointer), then Navigator_PopToMainScreenOnly. The song
@@ -151,6 +171,10 @@ TVEpisodesScreenController_vtable = { at = 0x089a5b4c, c = "void *const TVEpisod
 # The plain class vtables; each <X>ScreenController_vtable is its TSilverCntlrTransitionAddon<...>.
 AlbumsController_vtable = { at = 0x089a756c, c = "void *const AlbumsController_vtable[]" }
 ArtistsController_vtable = { at = 0x089a8130, c = "void *const ArtistsController_vtable[]" }
+SongsController_vtable = { at = 0x089a6eec, c = "void *const SongsController_vtable[]" }
+GenresController_vtable = { at = 0x089a7858, c = "void *const GenresController_vtable[]" }
+ComposersController_vtable = { at = 0x089a9428, c = "void *const ComposersController_vtable[]" }
+PlaylistsController_vtable = { at = 0x089a959c, c = "void *const PlaylistsController_vtable[]" }
 AudiobooksController_vtable = { at = 0x089a9dc4, c = "void *const AudiobooksController_vtable[]" }
 ITunesUEpisodesController_vtable = { at = 0x089aaeb8, c = "void *const ITunesUEpisodesController_vtable[]" }
 MoviesController_vtable = { at = 0x089a79cc, c = "void *const MoviesController_vtable[]" }
@@ -268,10 +292,20 @@ created_model = 0xb2
 show_context_menu_method = 0x148
 map_visible_row_method = 0x130
 model = 0xb4
-# Stored by MediaListController_InitList; the activation 0x08257210 passes category and
-# list_option to MediaListSelection_SetList.
+# Stored by MediaListController_InitList; MediaListController_LayoutShown passes category and
+# list_option to MediaListSelection_SetList. A nonzero list_option gives the list an All row.
 category = 0xc7
 list_option = 0xc8
+# Byte: the first row is Genius. ScreenController_activate_method of Playlists (0x08228ccc) sets it;
+# MediaListController_InitList clears it.
+genius_row = 0xc4
+# NativeString: the title of the list, stored by MediaListController_LayoutShown.
+title = 0xbc
+# (controller, restoring), for Notification_LayoutShown: MediaListController_LayoutShown or the
+# list's own function, which calls it.
+layout_shown_method = 0x104
+# (controller, index): MediaListController_GetVisibleRow.
+visible_row_method = 0x12c
 reset_selection = 0xc9
 # Called with the map_visible_row_method row by MediaListController_HandleSelect (row, changed),
 # MediaListController_HandleHilite, MediaListController_AddSelectionToOnTheGo and
@@ -296,6 +330,8 @@ screen_definition = 0xd8
 layout = 0x108
 
 [offsets.NestedPlaylistsController]
+# MediaListView of the list on screen, stored by NestedPlaylistsController_LayoutShown.
+list_view = 0xd4
 context_row = 0xe8
 
 [offsets.NestedPlaylistsScreenController]
@@ -429,6 +465,20 @@ MediaLists_iTunesU_WithEpisodeCount_Layout = 0x0dad07fb
 MediaLists_Rentals_Screen = 0x0dad0810
 MediaLists_Rentals_Screen_Default = 0x0dad0811
 MediaLists_Artists_Screen = 0x0dad07f0
+# Row texts of the media lists. The All rows and Genius are the first rows of their lists.
+MediaLists_Genius_String = 0x0dad06ca
+MediaLists_AllArtists_String = 0x0dad06cc
+MediaLists_AllAlbums_String = 0x0dad06cd
+MediaLists_AllSongs_String = 0x0dad06ce
+MediaLists_SongCount_String = 0x0dad06d4
+MediaLists_OneSong_String = 0x0dad06d5
+MediaLists_AlbumCount_String = 0x0dad06dd
+MediaLists_OneAlbum_String = 0x0dad06de
+MediaLists_ArtistCount_String = 0x0dad06df
+MediaLists_OneArtist_String = 0x0dad06e0
+MediaLists_UnknownArtist_String = 0x0dad06ee
+MediaLists_UnknownAlbum_String = 0x0dad06ef
+MediaLists_OnTheGo_String = 0x0dad06f6
 MediaLists_VariousArtists_String = 0x0dad06f4
 MediaLists_Artists_Screen_Default = 0x0dad07f1
 MediaLists_Genres_Screen = 0x0dad07f2
