@@ -404,6 +404,9 @@ GLTile_FillTriangle_Tiles = { at = 0x08238f78, kind = "label", in = "GLTile_Fill
 GLTile_FillTriangle_TilesDone = { at = 0x08238f88, kind = "label", in = "GLTile_FillTriangle+0xb30" }
 
 [offsets.GLContext]
+# Four int32 in 16.16: red, green, blue, alpha. glClearColorx stores its arguments here unclamped, and
+# glClearColor goes through the same setter (0x08244a4c). glClear reads them for GL_ColorBufferBit.
+clear_color = 0x8a4
 shader_cache = 0x918
 # The GLTile of every draw.
 tile = 0xa8c
