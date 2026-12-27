@@ -17,6 +17,15 @@ BitmapShowcaseView_LoadNext = { at = 0x081d124c, c = "void BitmapShowcaseView_Lo
 # Replaces the two BitmapShowcaseView_windows with two for the picture of
 # BitmapShowcaseView_next_window. Then destroys that window and sets BitmapShowcaseView_step to 0.
 BitmapShowcaseView_ShowNext = { at = 0x081d1838, c = "void BitmapShowcaseView_ShowNext(void *view)" }
+# A new RGB565 Bitmap of the size of source over BitmapShowcaseView_StepPixels[buffer]. Converts a
+# BGRA8888 or Indexed16 source to RGB565 first. Then mixes each pixel with the next one along the line
+# of BitmapShowcaseView_angle: blend 0 takes a quarter of the next pixel, blend 1 three quarters.
+# ShowcaseAngle_None mixes as ShowcaseAngle_Right with blend 0 and leaves the pixels alone with blend 1.
+# BitmapShowcaseView_ShowNext is the only caller. It makes buffer 0 and then buffer 1.
+BitmapShowcaseView_CreateStep = { at = 0x081d0f34, c = "void *BitmapShowcaseView_CreateStep(void *view, const void *source, uint32_t buffer, uint32_t blend)" }
+# Allocates both BitmapShowcaseView_StepPixels with allocate 1 and frees them with 0. Two buffers that
+# exist are kept.
+BitmapShowcaseView_SetStepPixels = { at = 0x081d1b98, c = "void BitmapShowcaseView_SetStepPixels(int allocate)" }
 # The spinner with twelve petals (TSilverDaisyView). ProgressBar_CreateFromResource builds it for
 # style 6.
 DaisyView_CreateFromDescriptor = { at = 0x081940ac }
@@ -316,6 +325,9 @@ MediaArtworkAlbumSourceRef_Assign = { at = 0x083958b0, c = "void *MediaArtworkAl
 MediaArtworkAlbumSourceRef_Release = { at = 0x0839387c, c = "void MediaArtworkAlbumSourceRef_Release(void *reference)" }
 
 [data]
+# Two buffers of 204800 bytes, each enough for 320 x 320 pixels in RGB565, or 0. Set by
+# BitmapShowcaseView_SetStepPixels.
+BitmapShowcaseView_StepPixels = { at = 0x08a12520, c = "uint16_t *BitmapShowcaseView_StepPixels[2]" }
 # TSilverCntlrTransitionAddon<TMediaNowPlayingCntlr_Music>, the controller of NowPlaying_Screen and
 # NowPlaying_Screen_Video_TVOut. It plays videos too: no screen uses TMediaNowPlayingCntlr_Video.
 MusicNowPlayingScreenController_vtable = { at = 0x089a2cec, c = "void *const MusicNowPlayingScreenController_vtable[]" }
@@ -387,6 +399,7 @@ MediaArtworkProvider_GetSlotArtwork_entry = { at = 0x081ac834, kind = "entry" }
 # FrameClient_before_method of the moving picture view beside the menus. Holds
 # BitmapShowcaseView_BeforeFrame_thunk.
 BitmapShowcaseView_BeforeFrame_slot = { at = 0x0899615c, kind = "slot" }
+BitmapShowcaseView_CreateStep_entry = { at = 0x081d0f34, kind = "entry" }
 # FrameClient_before_method of the spinner. r0 is DaisyView_frame_client. Holds
 # DaisyView_BeforeFrame_thunk.
 DaisyView_BeforeFrame_slot = { at = 0x08992c60, kind = "slot" }
@@ -489,6 +502,8 @@ bytes = 0xc8
 
 [offsets.BitmapShowcaseView]
 frame_client = 0xa4
+# The bitmaps of the two windows, from BitmapShowcaseView_CreateStep, or 0.
+step_bitmaps = 0x198
 # Two windows of the picture, or 0. One is hidden at any time.
 windows = 0x1a0
 # Two int32, the horizontal and the vertical movement in pixels, -1 to 1.
@@ -499,6 +514,10 @@ shown_window = 0x1b0
 next_bitmap = 0x1b4
 # The window of the next picture, behind the fading one, or 0 while none is loaded.
 next_window = 0x1b8
+# Two int32, the direction of the next picture. BitmapShowcaseView_ShowNext copies them to direction.
+next_direction = 0x1bc
+# uint8, a ShowcaseAngle. BitmapShowcaseView_LoadNext picks it.
+angle = 0x1c4
 # uint32, 0 to 100. From 90 on the picture fades, and BitmapShowcaseView_BeforeFrame loads the next one.
 step = 0x1e0
 # uint32, 0 or 1. The UI ticks since the last step.
@@ -594,6 +613,15 @@ bytes = 0x30
 
 [constants]
 MediaArtworkAlbumSource_SlotCount = 4
+# BitmapShowcaseView_angle, in steps of 30 degrees counter-clockwise. The angles between two of these
+# move the picture diagonally: 1 and 2 up and right, 4 and 5 up and left. 7 and 8 are down and left.
+# 10 and 11 are down and right.
+ShowcaseAngle_Right = 0
+ShowcaseAngle_Up = 3
+ShowcaseAngle_Left = 6
+ShowcaseAngle_Down = 9
+# No movement.
+ShowcaseAngle_None = 12
 
 [resources]
 # 128x128 RGB565 placeholder cover.
