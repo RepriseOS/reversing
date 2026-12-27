@@ -72,11 +72,13 @@ Runtime_OperatorNew = { at = 0x082a17e0, c = "void *Runtime_OperatorNew(uint32_t
 Runtime_OperatorDelete = { at = 0x082a1730, c = "void Runtime_OperatorDelete(void *allocation)" }
 # Runtime_OperatorNew; on null calls the runtime error hook FUN_0825d448(3) and returns null.
 Runtime_OperatorNewChecked = { at = 0x0825d5fc, c = "void *Runtime_OperatorNewChecked(uint32_t byte_count)" }
-# IRAM. Copies bytes from source to destination. Its exits return with mov pc, lr (moveq at
-# 0x220001d0), so a Thumb caller, or a tail chain that ends here, resumes in ARM state.
+# IRAM. Copies bytes from source to destination. ARM callers only: its exits return with mov pc, lr
+# (moveq at 0x220001d0). A Thumb caller, or a tail chain that ends here, resumes in ARM state and
+# runs garbage after a correct copy.
 Runtime_Memcpy = { at = 0x22000020, c = "void Runtime_Memcpy(void *destination, const void *source, uint32_t bytes)" }
 # A DRAM thunk (ldr pc) into Runtime_Memcpy with about 670 callers. NativeString_AssignUtf8, its
-# copy 0x0826ce6c and DateTime_GetCurrent tail-branch to it. 0x0802cef8 is a second one.
+# copy 0x0826ce6c and DateTime_GetCurrent tail-branch to it. 0x0802cef8 is a second one. ARM callers
+# only, as Runtime_Memcpy.
 Runtime_Memcpy_thunk = { at = 0x0802ced8, c = "void Runtime_Memcpy_thunk(void *destination, const void *source, uint32_t bytes)" }
 Mutex_Lock = { at = 0x08258b34, c = "int Mutex_Lock(void *mutex)" }
 Mutex_Unlock = { at = 0x08258b38, c = "int Mutex_Unlock(void *mutex)" }

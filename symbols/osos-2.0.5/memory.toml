@@ -31,11 +31,13 @@ HeapBuffer_Resize = { at = 0x080523c0, c = "int HeapBuffer_Resize(void *buffer, 
 HeapBuffer_Grow = { at = 0x08052334, c = "int HeapBuffer_Grow(void **buffer, int32_t delta)" }
 # Frees the data and the HeapBuffer through Heap_FreeWithTag(…, 4) when it has HeapBuffer_Magic.
 HeapBuffer_Destroy = { at = 0x08052178, c = "void HeapBuffer_Destroy(void *buffer)" }
+# Zeroes bytes from any address. Returns with bx lr, so Thumb code can call it.
 Memory_Zero = { at = 0x08052104, c = "void Memory_Zero(void *destination, int32_t bytes)" }
 # Zeroes bytes from a word-aligned destination: 32-byte stmia blocks, then 16, 8 and 4 bytes, then
-# up to 3 single bytes. Returns the end pointer.
+# up to 3 single bytes. Returns the end pointer. ARM callers only: it returns with mov pc, lr (moveq
+# at 0x220002bc), so a Thumb caller resumes in ARM state.
 Memory_ZeroAligned = { at = 0x2200027c, c = "void *Memory_ZeroAligned(void *destination, uint32_t bytes)" }
-# ldr pc thunk from flash to Memory_ZeroAligned in IRAM.
+# ldr pc thunk from flash to Memory_ZeroAligned in IRAM. ARM callers only.
 Memory_ZeroAligned_thunk = { at = 0x0802cee0, c = "void *Memory_ZeroAligned_thunk(void *destination, uint32_t bytes)" }
 # Writes first-level section entries for virtual_first..virtual_last (1 MiB steps) into
 # MMU_TRANSLATION_TABLE, mapping to physical upwards, with flags as the low bits.
