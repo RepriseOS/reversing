@@ -7,6 +7,9 @@
 # BitmapShowcaseView_direction. The picture fades from step 90, and step 100 shows the next.
 # It returns at once while PowerController_showcase_enabled is 0.
 BitmapShowcaseView_BeforeFrame = { at = 0x081d1a60, c = "void BitmapShowcaseView_BeforeFrame(void *view)" }
+# Subtracts 0xa4 from r0, which is BitmapShowcaseView_frame_client, and branches to
+# BitmapShowcaseView_BeforeFrame.
+BitmapShowcaseView_BeforeFrame_thunk = { at = 0x082a010c, c = "void BitmapShowcaseView_BeforeFrame_thunk(void *frame_client)" }
 # Takes the next picture from the model of the view, picks its start and direction and creates
 # BitmapShowcaseView_next_window for it. It can return without a picture, and
 # BitmapShowcaseView_next_window stays 0.
@@ -22,6 +25,8 @@ DaisyView_Construct = { at = 0x0819428c, c = "void *DaisyView_Construct(void *vi
 # DaisyView_position on by one of twelve and invalidates the view. It reads no clock. A turn is 60
 # ticks.
 DaisyView_BeforeFrame = { at = 0x0819411c, c = "void DaisyView_BeforeFrame(void *view)" }
+# Subtracts 0xa4 from r0, which is DaisyView_frame_client, and branches to DaisyView_BeforeFrame.
+DaisyView_BeforeFrame_thunk = { at = 0x082a00f4, c = "void DaisyView_BeforeFrame_thunk(void *frame_client)" }
 # View_draw_method of DaisyView_vtable: View_Draw, then twelve petals from DaisyView_petal_caches.
 DaisyView_Draw = { at = 0x0819415c, c = "void DaisyView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 # Vtable +0xa8, called when the view became visible or hidden. visible nonzero adds
@@ -379,11 +384,11 @@ GLAlbumArtView_UseOwnLayer_slot = { at = 0x089906c4, kind = "slot" }
 AlbumArt_RendererDraw_call = { at = 0x0815cd54, kind = "call", in = "GLAlbumArtAnimation_RenderCover+0x8", to = "ArtworkRenderer_Draw" }
 AlbumArt_EdgeLines_call = { at = 0x0815cd7c, kind = "call", in = "GLAlbumArtAnimation_RenderCover+0x30", to = "CoverFlowEdges_SmoothCenter" }
 MediaArtworkProvider_GetSlotArtwork_entry = { at = 0x081ac834, kind = "entry" }
-# FrameClient_before_method of the moving picture view beside the menus. It adjusts the object by
-# -0xa4 and branches to BitmapShowcaseView_BeforeFrame.
+# FrameClient_before_method of the moving picture view beside the menus. Holds
+# BitmapShowcaseView_BeforeFrame_thunk.
 BitmapShowcaseView_BeforeFrame_slot = { at = 0x0899615c, kind = "slot" }
-# FrameClient_before_method of the spinner. r0 is DaisyView_frame_client. The stock method 0x082a00f4
-# subtracts 0xa4 and branches to DaisyView_BeforeFrame.
+# FrameClient_before_method of the spinner. r0 is DaisyView_frame_client. Holds
+# DaisyView_BeforeFrame_thunk.
 DaisyView_BeforeFrame_slot = { at = 0x08992c60, kind = "slot" }
 MediaArtworkProvider_LoadShowcases_entry = { at = 0x081ad33c, kind = "entry" }
 MediaArtworkProvider_LoadShowcases_ExitDiskMode_call = { at = 0x0810b5ec, kind = "call", in = "App_ExitDiskMode+0xc", to = "MediaArtworkProvider_LoadShowcases" }

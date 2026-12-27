@@ -132,7 +132,14 @@ Battery_GetMillivolts = { at = 0x0825132c, c = "int Battery_GetMillivolts(void)"
 # value.
 Battery_ReadAdc = { at = 0x082b33c0, c = "int Battery_ReadAdc(uint32_t *out_raw)" }
 BatteryGauge_GetLevel = { at = 0x081dc03c, c = "uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop)" }
+# Adds event to PowerController_events under PowerController_events_lock. The handler runs later, in
+# PowerController_RunNextEvent.
 PowerController_PostEvent = { at = 0x081d41a0, c = "void PowerController_PostEvent(void *controller, uint32_t event)" }
+# Vtable +0x0. UI_RunMessageLoop calls it once per pass, after the queued messages and before the wait
+# for the tick. Takes events from PowerController_events until one has a row in
+# PowerController_Transitions for the current state. It enters the next state of that row, runs its
+# handler and returns, so further events wait for the next pass. Events without a row are dropped.
+PowerController_RunNextEvent = { at = 0x08139494, c = "void PowerController_RunNextEvent(void *controller)" }
 PowerController_NotifyGameStarted = { at = 0x0819ae98, c = "void PowerController_NotifyGameStarted(void *controller)" }
 PowerController_HandleGameStarted = { at = 0x0819c6fc, c = "void PowerController_HandleGameStarted(void *controller)" }
 PowerController_HandleIdleTimeout = { at = 0x0819c62c, c = "void PowerController_HandleIdleTimeout(void *controller)" }
@@ -692,6 +699,19 @@ volume_limit_screen = 0x748
 volume_limit_cancelled = 0x884
 
 [offsets.PowerController]
+# uint32, a PowerState_* value.
+state = 0x4
+# Queue of the posted uint32 events. PowerController_event_count is its length.
+events = 0x8
+event_count = 0x28
+# The lock PowerController_PostEvent and PowerController_RunNextEvent hold around the queue.
+events_lock = 0x34
+# The last event that had a row in the transition table. -1 from construction.
+last_event = 0x3c
+# Pointer to PowerController_Transitions.
+transitions = 0x40
+# Pointer to the handler table in RAM, 8 bytes per state.
+handlers = 0x44
 # uint8. While it is 0 BitmapShowcaseView_BeforeFrame, the only reader found, leaves the pictures
 # beside the menus where they are. The constructor, PowerController_HandleBacklightOn and the handler
 # of state 0x1e (0x0819bdcc) store 1. The other handlers that write it store 0, among them
