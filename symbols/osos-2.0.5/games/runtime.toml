@@ -592,6 +592,12 @@ file_service = 0x298
 completed_requests = 0x29c
 completed_tail = 0x2a0
 
+# What GameManifestParser_Init stores. Nothing reads or writes past the two words.
+[offsets.GameManifestParser]
+text = 0x0
+size = 0x4
+bytes = 0x8
+
 # What GameManifest_InitReader fills; a null signature_path skips verification.
 [offsets.GameManifestReader]
 manifest_path = 0x0

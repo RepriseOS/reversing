@@ -17,7 +17,18 @@ HoldSwitch_NotifyRawChange = { at = 0x080c75f8 }
 Event_Signal = { at = 0x0802cfa8, c = "void Event_Signal(uint32_t event)" }
 IRQ_RestoreState = { at = 0x083924d8, c = "void IRQ_RestoreState(uint32_t cpsr)" }
 IRQ_DisableSave = { at = 0x083924e0, c = "uint32_t IRQ_DisableSave(void)" }
-InputWheel_AccumulateMotion = { at = 0x08093718 }
+# Compares WheelState_touch with WheelState_previous_touch. A move of WheelState_threshold to 35
+# positions counts: it goes to WheelState_position, clears WheelState_motion and runs
+# WheelSpeed_RecordStep. A smaller move only goes to WheelState_motion. Once that is 4 or more in
+# either direction, threshold and motion become 0. The positions in motion are lost, and from then
+# on each position counts until the finger lifts.
+InputWheel_AccumulateMotion = { at = 0x08093718, c = "void InputWheel_AccumulateMotion(void)" }
+# Stores the microseconds since the last counted move in WheelSpeed_intervals.
+WheelSpeed_RecordStep = { at = 0x0807c964, c = "void WheelSpeed_RecordStep(void)" }
+# The mean of the 16 words in WheelSpeed_intervals. When the move recorded before the last call was
+# 1 s ago or longer, it clears them and returns 0. WheelEvent_DecodeMotion stores the result as the
+# speed WheelEvent_GetSpeed returns.
+WheelSpeed_GetMean = { at = 0x080b2ac4, c = "uint32_t WheelSpeed_GetMean(void)" }
 # WheelState_touch as GameInput_ReadWheel reports it: the angle in the low byte (right 0, up 64),
 # WheelTouch_Down while touched.
 InputWheel_ConvertPosition = { at = 0x080a7bec, c = "uint32_t InputWheel_ConvertPosition(uint32_t touch)" }
@@ -118,6 +129,11 @@ InputWheel_ConsumeMotionAndExtra_entry = { at = 0x080d1a78, kind = "entry" }
 GlobalController_Action_slot = { at = 0x0899ffc4, kind = "slot" }
 
 [data]
+# Four words: the time of the last counted move, the same time from the clock 0x22001edc, the copy of
+# it that WheelSpeed_GetMean compares, and the index of the next word in WheelSpeed_intervals.
+WheelSpeed_state = { at = 0x089d3528, c = "uint32_t WheelSpeed_state[4]" }
+# A ring of microseconds between counted moves.
+WheelSpeed_intervals = { at = 0x08a7dc54, c = "uint32_t WheelSpeed_intervals[16]" }
 # The configuration word of GPIO port 14 (0x3cf00000 + 14 x 0x20); Gpio_ReadPin reads its data
 # word at +4.
 GPIO_PCON14 = { at = 0x3cf001c0, c = "volatile uint32_t GPIO_PCON14" }

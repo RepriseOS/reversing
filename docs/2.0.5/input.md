@@ -22,7 +22,7 @@ The hold switch is not polled. When its GPIO changes, the GPIO handler reads the
 
 ## Wheel touch and injection
 
-`WheelState_touch` is the finger position (0 to `WheelPositions` - 1) OR `WheelTouch_Down`, and 0 when lifted. `WheelState_threshold`, `WheelState_motion`, `WheelState_position`, `WheelState_reported_position`, `WheelState_touch_count` and `WheelState_previous_touch` are the accumulator's working fields. `InputWheel_AccumulateMotion` counts a move when threshold ≤ |delta| < 36. Menu lists consume motion with threshold 5 and carry the remainder. `WheelState_notify_pending` marks a queued wheel notification. The UI updates `WheelState_reported_position` when it consumes motion. Lifting also updates it, discarding unconsumed motion.
+`WheelState_touch` is the finger position (0 to `WheelPositions` - 1) OR `WheelTouch_Down`, and 0 when lifted. `WheelState_threshold`, `WheelState_motion`, `WheelState_position`, `WheelState_reported_position`, `WheelState_touch_count` and `WheelState_previous_touch` are the accumulator's working fields. `InputWheel_AccumulateMotion` counts a move when threshold ≤ |delta| < 36. `ListView_HandleWheel` sets the list's own threshold, 4 or 6, and carries the remainder. `WheelState_notify_pending` marks a queued wheel notification. The UI updates `WheelState_reported_position` when it consumes motion. Lifting also updates it, discarding unconsumed motion.
 
 To inject input, do what `Wheel_HandleInterrupt` does:
 - buttons: write the mask to `WheelState_buttons`;
@@ -32,6 +32,14 @@ To inject input, do what `Wheel_HandleInterrupt` does:
 Then clear `WheelState_skip_packet` and call `Event_Signal(WheelEvent_Signal)`, which is safe from any task and from interrupts. The wheel task handles one step per wake, so pace steps one per request or timer tick. A loop on the UI task was seen starving the wheel task.
 
 Before lifting, wait for `WheelState_position` to advance, `WheelState_reported_position` to match it and `WheelState_notify_pending` to clear. A fixed delay can discard motion before the UI consumes it. Because of the carried remainder, one injected movement is not necessarily one list row.
+
+## Motion that lists ignore
+
+Each touch starts with a dead zone. A lift sets `WheelState_threshold` to 6. Moves below the threshold are summed in `WheelState_motion`. At a sum of 4 in either direction `InputWheel_AccumulateMotion` sets threshold and sum to 0. These first positions never reach the UI. Every later position counts until the next lift. A single move of 6 or more counts at once and leaves the threshold at 6, so the next small moves still go through the dead zone.
+
+A menu list ignores the wheel while it slides to another menu. `ListView_HandleWheel` returns early while `UI_IsListSliding` is 1. `UI_AnimateSharedInstance` sets `LayoutManager_list_sliding` at the start of the slide and `UI_FinishTransition` clears it.
+
+The list's acceleration depends on `WheelSpeed_GetMean`, the mean time between the last 16 counted moves. After a pause of 1 s it answers 0, and a list then moves one row per event at most.
 
 ## Wheel motion in games
 
