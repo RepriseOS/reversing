@@ -309,6 +309,7 @@ void BitmapCache_DrawOnBaseline(void *cache, void *context, const int32_t *point
 void BitmapCache_GetRect(int32_t *rect, void *cache);
 void *BitmapCache_Init(void *cache, void *service, uint32_t resource_id);
 void BitmapCache_Load(void *cache);
+void BitmapShowcaseView_BeforeFrame(void *view);
 void BitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void BitmapView_InvalidateBitmap(void *view);
 void BitmapView_LoadBitmap(void *view);
@@ -409,6 +410,7 @@ void *CppString_InitBytes(void *string, const void *data, uint32_t bytes, void *
 uint32_t CpuSpeed_Apply(void);
 uint32_t CpuSpeed_Apply_thunk(void);
 uint32_t CpuSpeed_Boost(uint32_t amount);
+uint32_t CpuSpeed_Boost_jump(uint32_t amount);
 uint32_t CpuSpeed_Boost_thunk(uint32_t amount);
 int CpuSpeed_SetBusDividers(uint32_t divider16, uint32_t divider8);
 void CpuSpeed_SetCoreVoltage(uint32_t millivolts);
@@ -532,6 +534,7 @@ int EULimitConfirmation_HandleEvent(void *controller, void *event);
 int EventManager_AddRouter(int (*router)(void **out_queue, const void *message));
 void *EventManager_AllocEvent(void);
 uint32_t EventManager_CountFreeEvents(void);
+int EventManager_ForwardMessage(void *source, void *destination, const void *message, int synchronous, int wait_for_node);
 void EventManager_FreeEvent(void *event);
 int EventManager_PostMessage(const void *message, int priority_queue);
 void EventMessage_ReceiveWait(void *queue, void *out, void **out_node);
@@ -3689,6 +3692,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BitmapCache_GetRect 0x0828fd74
 #define ADDR_BitmapCache_Init 0x08119d54
 #define ADDR_BitmapCache_Load 0x0828fdc0
+#define ADDR_BitmapShowcaseView_BeforeFrame 0x081d1a60
 #define ADDR_BitmapView_Draw 0x0810012c
 #define ADDR_BitmapView_InvalidateBitmap 0x081000bc
 #define ADDR_BitmapView_LoadBitmap 0x08100020
@@ -3798,6 +3802,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CpuSpeed_Apply 0x220029ac
 #define ADDR_CpuSpeed_Apply_thunk 0x0802d218
 #define ADDR_CpuSpeed_Boost 0x2200443c
+#define ADDR_CpuSpeed_Boost_jump 0x08083218
 #define ADDR_CpuSpeed_Boost_thunk 0x0802d060
 #define ADDR_CpuSpeed_RunGovernor 0x22002a58
 #define ADDR_CpuSpeed_SetBusDividers 0x08361724
@@ -7177,6 +7182,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_BacklightDriver_Enable_slot 0x08997d74
 #define SITE_BacklightDriver_SetLevel_slot 0x08997d6c
 #define SITE_Backlight_SetState_entry 0x0814ed14
+#define SITE_BitmapShowcaseView_BeforeFrame_slot 0x0899615c
 #define SITE_BitmapView_Blit_call 0x081002e4
 #define SITE_BitmapView_DrawColor_call 0x0810020c
 #define SITE_BitmapView_TileBlit_call 0x08100278
@@ -7237,6 +7243,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_EQ_TrackGuard_word 0x08173b74
 #define SITE_EQ_TrackPreset_call 0x08173b80
 #define SITE_EULimitConfirmation_ApplyChoice_call 0x08223380
+#define SITE_EventManager_ForwardMessage_entry 0x081213a4
 #define SITE_Extras_Action_slot 0x0899cc44
 #define SITE_FatVolume_Mount_slot 0x08994828
 #define SITE_FatVolume_Unmount_slot 0x0899482c
@@ -7806,8 +7813,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UI_RunMessageLoop_IsGameActive_call 0x08288c28
 #define SITE_UI_RunMessageLoop_SetPeriod_call 0x08288acc
 #define SITE_UI_RunMessageLoop_StartTimer_call 0x08288bd4
+#define SITE_UI_RunMessageLoop_WaitTick_call 0x08288bcc
 #define SITE_UI_SlideEaseExponent_word 0x082a5e98
 #define SITE_UI_TemplateEventsGet_call 0x081d6218
+#define SITE_UI_TransitionToLayout_Boost_call 0x0817524c
 #define SITE_USBHIDTransport_SendFramedBytes_slot 0x08996b64
 #define SITE_USBHID_Activate_slot 0x08996b38
 #define SITE_USBHID_Deactivate_slot 0x08996b3c
@@ -10942,6 +10951,8 @@ extern const uint8_t tt_driver_class[];
 #define ClockControl1_CpuDividerShift 0x18
 #define ClockRegister_Microseconds 0x3c7000b4
 #define ClockRegister_PowerGate0 0x3c500048
+#define CpuSpeedRequest_Backlight 0x20
+#define CpuSpeed_FullMHz 0xc0
 #define CxxVtable_prefix_bytes 0x8
 #define DISPLAY_PIPE_BASE 0x38900000
 #define DMA_ChannelCount 0x8
@@ -11509,6 +11520,8 @@ extern const uint8_t tt_driver_class[];
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
 #define PowerGate0_ATA 0x20
+#define PowerGate0_DisplayPipe 0x2080
+#define PowerGate0_LCD 0x2
 #define PowerGate0_MediaEngine 0x10
 #define PowerGate1_I2C0 0x10
 #define PowerGate1_UART 0x200
