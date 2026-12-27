@@ -132,6 +132,24 @@ Battery_GetMillivolts = { at = 0x0825132c, c = "int Battery_GetMillivolts(void)"
 # value.
 Battery_ReadAdc = { at = 0x082b33c0, c = "int Battery_ReadAdc(uint32_t *out_raw)" }
 BatteryGauge_GetLevel = { at = 0x081dc03c, c = "uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop)" }
+# Three calls into App_battery_gauge: BatteryGauge_level_method (BatteryGauge_GetLevel),
+# BatteryGauge_external_power_method (Power_IsExternalPowerConnected) and
+# BatteryGauge_charge_state_method (Power_GetChargeState).
+App_GetBatteryLevel = { at = 0x08106c94, c = "uint32_t App_GetBatteryLevel(void *app, int allow_drop)" }
+App_IsExternalPowerConnected = { at = 0x0810ac8c, c = "int App_IsExternalPowerConnected(void *app)" }
+App_GetChargeState = { at = 0x081098c0, c = "uint32_t App_GetChargeState(void *app)" }
+# Runs Model_Notify on the App for AppProperty_PowerStatus, AppProperty_BatteryRange, 0x6409, 0x640a,
+# 0x808e and 0x808f. App_EnterDiskMode and App_ExitDiskMode call it.
+# SystemUI_DispatchSystemEvent calls it for system events 0x63800020 and 0x63800021. The handlers of
+# 0x6380000c to 0x63800010 end in it (0x08107f94, 0x081099e0, 0x08106b38). Two timers of the sleep
+# service run it every 30,000 ms (0x0828051c) and 300,000 ms (0x0828055c).
+App_NotifyPowerStatus = { at = 0x0810b4a8, c = "void App_NotifyPowerStatus(void *app)" }
+# Property getter of the power controller's model. Answers Property_Bitmap for
+# PowerProperty_LockWhite and PowerProperty_LockBlack with StatusBarWhite_Lock_Image or
+# StatusBarBlack_Lock_Image and returns 1 while the hold switch is on (HoldSwitch_GetLogicalState).
+# Otherwise it returns 0 and leaves *out alone. PowerController_HandleEvent notifies both
+# properties for event 0x50006.
+StatusBarLock_GetBitmapProperty = { at = 0x0819b7f0, c = "int StatusBarLock_GetBitmapProperty(void *model, uint32_t type, uint32_t property, void **out)" }
 # Adds event to PowerController_events under PowerController_events_lock. The handler runs later, in
 # PowerController_RunNextEvent.
 PowerController_PostEvent = { at = 0x081d41a0, c = "void PowerController_PostEvent(void *controller, uint32_t event)" }
@@ -598,6 +616,7 @@ HardwareEvent_Dispatch_entry = { at = 0x081dc214, kind = "entry" }
 
 [data]
 BatteryGauge_State = { at = 0x089d8470, c = "uint8_t BatteryGauge_State[]" }
+BatteryGauge_vtable = { at = 0x08996c7c, c = "void *const BatteryGauge_vtable[]" }
 # Byte +0x27 of the flag block at 0x089d3590. FUN_081c9fcc sets it when
 # iPod_Control\Device\_battery_always_low exists. BatteryGauge_GetLevel answers 5 while it is set.
 BatteryGauge_LowOverride = { at = 0x089d35b7, c = "uint8_t BatteryGauge_LowOverride" }
@@ -672,6 +691,8 @@ sleep_timer_remaining = 0x49c
 disk_mode_requested = 0x4cc
 library_load_started = 0x4d2
 in_disk_mode = 0x4d3
+# Pointer to the object with BatteryGauge_vtable.
+battery_gauge = 0x430
 # Meaning unverified. Set by any DiskModeState_Requested request and cleared by any
 # DiskModeState_Reloading request, whether or not the state changes, and by Requested to Idle. When
 # clear on Entering to Active, or set on Reloading to Idle, App_SetDiskModeState calls FUN_0810be88
@@ -712,6 +733,8 @@ last_event = 0x3c
 transitions = 0x40
 # Pointer to the handler table in RAM, 8 bytes per state.
 handlers = 0x44
+# The embedded model whose property getter is StatusBarLock_GetBitmapProperty.
+model = 0x48
 # uint8. While it is 0 BitmapShowcaseView_BeforeFrame, the only reader found, leaves the pictures
 # beside the menus where they are. The constructor, PowerController_HandleBacklightOn and the handler
 # of state 0x1e (0x0819bdcc) store 1. The other handlers that write it store 0, among them
@@ -766,6 +789,14 @@ media = 0x4
 lock = 0x10
 
 [constants]
+# Property_Bitmap properties of the power controller's model: the lock picture of the black and the
+# white status bar.
+PowerProperty_LockBlack = 0x8c01
+PowerProperty_LockWhite = 0x8c02
+# App properties App_NotifyPowerStatus notifies. PowerStatus has type Notify_None and is the battery
+# view's property. BatteryRange is a Property_Control range: the level and its limits 0 and 22.
+AppProperty_BatteryRange = 0x6407
+AppProperty_PowerStatus = 0x6408
 # The client of UI_PreloadScreenGlyphs and the single-string glyph builds (PostEndAfter 3000).
 TaskMessageClient_GlyphBuild = 0x21
 HibernateHeader_Magic = 0x68696265
@@ -896,5 +927,9 @@ boost = 0xc
 queue_level = 0x10
 governor_level = 0x14
 
+# level is in BatteryGauge_State. The methods are in BatteryGauge_vtable.
 [offsets.BatteryGauge]
 level = 0x8
+external_power_method = 0xb4
+charge_state_method = 0xcc
+level_method = 0xd0
