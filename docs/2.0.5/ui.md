@@ -435,6 +435,16 @@ Menu previews and other templates have neither view. `GLAlbumArtView_Draw` uses 
 
 A view bound to a model (`View_model`, `View_property`) is refreshed through `View_refresh_method` when `View_HandleModelNotification` gets an `Event_ModelChange` for its property with the view's own type or `Notify_All`. Descriptor words +0x34 and +0x38 bind a second service and property of type `Property_Visible`, which shows or hides the view. A view whose service is not registered when the template is built stays unbound until a `VCvs` binding sets a source. The Settings service appears to be registered in time: no resource rebinds `RES_Settings_Brightness_Bar`, yet it follows the Settings model (inferred, not traced).
 
+### Coordinates, order and windows
+
+All views of a tree share one coordinate system. `View_bounds` of a nested view counts from the same origin as that of its parent. `View_GetWindowBounds` gives the rect inside the view's window.
+
+`CompositeView_DrawClipped` draws a container first and then its children in the order of `View_child_items`. A later child covers an earlier one.
+
+A view draws into the window of its nearest ancestor. `View_CreateWindow` gives it a window of its own. The container then skips the view, and `Window_Present` copies the window at its origin. `View_DeleteWindow` returns the view to the window of its ancestor and invalidates its bounds.
+
+Sliding lists use this. `UI_AnimateSharedInstance` draws both list windows once with `Window_RedrawAndHold` and clears `Window_transparent`. During the slide only the origins of the windows change. The windows are deleted when the slide ends.
+
 ### Edges and scaling
 
 Outside the GL covers, stock views draw pictures, filled rects and straight lines.
