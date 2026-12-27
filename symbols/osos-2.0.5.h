@@ -2248,7 +2248,10 @@ int RadioModel_IsTunerAttached(void *model);
 void RadioModel_SelectRegion(void *model, uint32_t row);
 int Receiver_Init(void *receiver, void *callback, void *context);
 void Rect_Intersect(int32_t *rect, const int32_t *other);
+int Rect_IsEmpty(const int32_t *rect);
 void Rect_Offset(int32_t *rect, int dx, int dy);
+void Rect_SetEmpty(int32_t *rect);
+void Rect_Union(int32_t *rect, const int32_t *other);
 void ResetSocAndWait(void);
 int ResistorAccessory_IsPresent(void);
 int ResistorAccessory_IsValidId(int id);
@@ -2741,6 +2744,7 @@ void View_BindGraphicsContext(void *view, void *context);
 void View_BindGraphicsContextToBounds(void *view, void *context);
 void View_CenterInParent(void *view);
 void *View_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
+void View_CreateWindow(void *view, uint32_t format, void *bitmap, uint32_t argument);
 void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint);
 void View_DeleteWindow(void *view);
 void View_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -2825,12 +2829,17 @@ void WindowManager_PrintDebugText(const char *format, ...);
 void WindowManager_SetDebugText(const char *text);
 void Window_ApplyDisplayLayer(void *window, uint32_t argument);
 void Window_AttachToLayer(void *window, uint32_t compositor_layer, uint32_t argument);
+void *Window_Construct(void *window, void *display, void *view, uint32_t format, uint32_t argument, uint8_t composited);
+void *Window_ConstructWithBitmap(void *window, void *display, void *bitmap, void *view, uint8_t composited);
 void Window_CreateBackBitmap(void *window);
 void Window_CreateBitmap(void *window);
 void *Window_CreateBitmapSurface(void *window, void *bitmap);
+void *Window_Destroy(void *window);
 void Window_InvalidateRect(void *window, const int32_t *rect);
 void Window_Present(void *window, void *target);
 void Window_Redraw(void *window, const int32_t *rect);
+void Window_RedrawAndHold(void *window);
+void Window_SetHidden(void *window, int hidden);
 void Window_SetOrigin(void *window, const int32_t *point);
 void Window_SwapBuffers(void *window);
 int Window_TakeDirtyRect(void *window, int32_t *out_rect);
@@ -5896,7 +5905,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_SelectRegion 0x08110f64
 #define ADDR_Receiver_Init 0x0803c7e0
 #define ADDR_Rect_Intersect 0x08262b54
+#define ADDR_Rect_IsEmpty 0x08298ce8
 #define ADDR_Rect_Offset 0x08262f00
+#define ADDR_Rect_SetEmpty 0x08262f34
+#define ADDR_Rect_Union 0x08262d64
 #define ADDR_ResetSocAndWait 0x0835e934
 #define ADDR_ResistorAccessoryTask_Run 0x080bed40
 #define ADDR_ResistorAccessory_IsPresent 0x080bb544
@@ -6569,12 +6581,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WindowManager_SetDebugText 0x0813e1b4
 #define ADDR_Window_ApplyDisplayLayer 0x08283b08
 #define ADDR_Window_AttachToLayer 0x082836c4
+#define ADDR_Window_Construct 0x08284dcc
+#define ADDR_Window_ConstructWithBitmap 0x082849cc
 #define ADDR_Window_CreateBackBitmap 0x08283644
 #define ADDR_Window_CreateBitmap 0x082830f8
 #define ADDR_Window_CreateBitmapSurface 0x08283e50
+#define ADDR_Window_Destroy 0x08284fa8
 #define ADDR_Window_InvalidateRect 0x082843ac
 #define ADDR_Window_Present 0x08284508
 #define ADDR_Window_Redraw 0x08284240
+#define ADDR_Window_RedrawAndHold 0x08283204
+#define ADDR_Window_SetHidden 0x08284798
 #define ADDR_Window_SetOrigin 0x08282ff8
 #define ADDR_Window_SwapBuffers 0x0828307c
 #define ADDR_Window_TakeDirtyRect 0x08282f70
@@ -7816,6 +7833,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UIEventMap_ReadStream_entry 0x082a191c
 #define SITE_UITask_StackShift_word 0x081391dc
 #define SITE_UI_AnimateSharedInstance_AnimateListClips_call 0x08176ffc
+#define SITE_UI_AnimateSharedInstance_HoldLinkedWindow_call 0x08176ee4
+#define SITE_UI_AnimateSharedInstance_HoldWindow_call 0x08176f48
 #define SITE_UI_AnimateViewEdge_CreateAnimation_call 0x081773b4
 #define SITE_UI_CompositeRoots_call 0x08288c18
 #define SITE_UI_ControllerEventsGet_call 0x081d634c
@@ -7838,6 +7857,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UI_SlideEaseExponent_word 0x082a5e98
 #define SITE_UI_TemplateEventsGet_call 0x081d6218
 #define SITE_UI_TransitionToLayout_Boost_call 0x0817524c
+#define SITE_UI_TransitionToLayout_entry 0x0817518c
 #define SITE_USBHIDTransport_SendFramedBytes_slot 0x08996b64
 #define SITE_USBHID_Activate_slot 0x08996b38
 #define SITE_USBHID_Deactivate_slot 0x08996b3c
@@ -7855,6 +7875,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Videos_Action_slot 0x089a9da8
 #define SITE_Videos_SecondaryAction_slot 0x089a59b4
 #define SITE_View_BackgroundFill_call 0x082636b4
+#define SITE_View_DeleteWindow_InvalidateRect_branch 0x082647a4
+#define SITE_View_DeleteWindow_entry 0x08264774
 #define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
@@ -10827,9 +10849,11 @@ extern const uint8_t tt_driver_class[];
 #define WheelState_touch_count 0x14
 #define WheelState_previous_touch 0x1c
 #define WheelState_touch 0x24
+#define Window_parent_window 0x0
 #define Window_bounds 0x20
+#define Window_hidden 0x3d
 #define Window_bitmap 0x54
-#define Window_parent 0x78
+#define Window_view 0x78
 #define Window_dirty_rect 0xdc
 #define Window_origin_x 0x30
 #define Window_origin_y 0x34
@@ -10841,6 +10865,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_clip 0xc4
 #define Window_dirty_lock 0xd4
 #define Window_force_present 0xec
+#define Window_transparent 0xee
 #define Window_display 0xf4
 #define Window_on_lcd 0xf8
 #define Window_layer 0xfc

@@ -490,6 +490,12 @@ BitmapCache_DrawOnBaseline = { at = 0x0828ffac, c = "void BitmapCache_DrawOnBase
 BitmapCache_Draw = { at = 0x0828fbb0, c = "void BitmapCache_Draw(void *cache, void *context, const int32_t *source_rect, const int32_t *rect, uint32_t alpha)" }
 # Rects are top, left, bottom, right.
 Rect_Offset = { at = 0x08262f00, c = "void Rect_Offset(int32_t *rect, int dx, int dy)" }
+# Sets all four words to 0.
+Rect_SetEmpty = { at = 0x08262f34, c = "void Rect_SetEmpty(int32_t *rect)" }
+# 1 when the width or the height is 0 or less.
+Rect_IsEmpty = { at = 0x08298ce8, c = "int Rect_IsEmpty(const int32_t *rect)" }
+# Grows rect to hold other too. An empty other changes nothing, an empty rect becomes other.
+Rect_Union = { at = 0x08262d64, c = "void Rect_Union(int32_t *rect, const int32_t *other)" }
 # In place; an empty result or operand clears rect to zero.
 Rect_Intersect = { at = 0x08262b54, c = "void Rect_Intersect(int32_t *rect, const int32_t *other)" }
 # Renders the artwork into the current GL target: GLQuadMesh_Draw of cover_mesh, then of
@@ -672,8 +678,8 @@ BMapFormat_BGRA8888 = 0x1888
 # swapped inner loop). Mask it off before comparing with the values above.
 BMapFormat_ByteSwapped = 0x2000
 # Set in the formats whose pixels carry alpha (BMapFormat_BGRA8888, 0x1444). Surface_CopyRect blends
-# a source with it. Window_Present clears it on both bitmaps for its copy while byte +0xee of the
-# window is 0, then stores BMapFormat_BGRA8888 in both. With Window_alpha 0xff that copy replaces the
+# a source with it. Window_Present clears it on both bitmaps for its copy while
+# Window_transparent is 0, then stores BMapFormat_BGRA8888 in both. With Window_alpha 0xff that copy replaces the
 # pixels.
 BMapFormat_HasAlpha = 0x1000
 # Horizontal text alignment taken by GraphicsContext_DrawUtf8InWidth,

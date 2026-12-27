@@ -834,6 +834,7 @@ AlarmsService_Trigger_slot = { at = 0x089888ec, kind = "slot" }
 # The TSilverCntlrTransitionAddon<TCAlarmPropertiesMenu> vtable +0xf0 (AlarmPropertiesScreen_Deactivate).
 AlarmPropertiesScreen_Deactivate_slot = { at = 0x089a0f94, kind = "slot" }
 # r0 is 2000. A layout change without a slide does not reach it.
+UI_TransitionToLayout_entry = { at = 0x0817518c, kind = "entry" }
 UI_TransitionToLayout_Boost_call = { at = 0x0817524c, kind = "call", in = "UI_TransitionToLayout+0xc0", to = "CpuSpeed_Boost_jump" }
 UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_TransitionToLayout+0x7c", to = "UI_DisplayPreparedLayout" }
 # The two broadcasts of Notification_LayoutChanged; r0 is the layout manager. The first runs when
@@ -869,6 +870,11 @@ UI_AnimateViewEdge_CreateAnimation_call = { at = 0x081773b4, kind = "call", in =
 # The only call, a blne. r1 is the container view of the linked list, r2 that of the list. Their
 # windows are the ones that slide.
 UI_AnimateSharedInstance_AnimateListClips_call = { at = 0x08176ffc, kind = "call", in = "UI_AnimateSharedInstance+0x4d4", to = "UI_AnimateListClips" }
+# The full redraw of both list windows before they slide. The first is the window of the linked view,
+# with the old rows. The second is that of the list, after MenuList_RestoreState selected the row of
+# the new screen. Window_transparent is cleared after each call.
+UI_AnimateSharedInstance_HoldLinkedWindow_call = { at = 0x08176ee4, kind = "call", in = "UI_AnimateSharedInstance+0x3bc", to = "Window_RedrawAndHold" }
+UI_AnimateSharedInstance_HoldWindow_call = { at = 0x08176f48, kind = "call", in = "UI_AnimateSharedInstance+0x420", to = "Window_RedrawAndHold" }
 # AnimationEndKind_ClearPane and ClearPaneWide: fills the window's right part with colour 0. r0 is a
 # context on the stack for the bitmap of AnimationEndAction_window, r1 the rect: Window_bounds with
 # the left edge moved right by 140 or 130.
