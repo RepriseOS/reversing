@@ -8768,6 +8768,7 @@ extern const uint8_t tt_driver_class[];
 #define GLAlbumArtView_own_layer_mode 0xb8
 #define GLAlbumArtView_own_layer_only 0xb9
 #define GLAlbumArtView_cover_loaded 0xba
+#define GLContext_clear_color 0x8a4
 #define GLContext_shader_cache 0x918
 #define GLContext_tile 0xa8c
 #define GLContext_textures 0xab8
