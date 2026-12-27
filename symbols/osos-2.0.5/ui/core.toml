@@ -890,6 +890,9 @@ UI_AnimateSharedInstance_AnimateListClips_call = { at = 0x08176ffc, kind = "call
 # the new screen. Window_transparent is cleared after each call.
 UI_AnimateSharedInstance_HoldLinkedWindow_call = { at = 0x08176ee4, kind = "call", in = "UI_AnimateSharedInstance+0x3bc", to = "Window_RedrawAndHold" }
 UI_AnimateSharedInstance_HoldWindow_call = { at = 0x08176f48, kind = "call", in = "UI_AnimateSharedInstance+0x420", to = "Window_RedrawAndHold" }
+# AnimationEndKind_DeleteWindow for a view with a View_window. r0 is the view, r1 its window. A list
+# that slid in loses its window here.
+AnimationEndAction_Run_DeleteWindow_call = { at = 0x081d3f24, kind = "call", in = "AnimationEndAction_Run+0x1c4", to = "View_DeleteWindow" }
 # AnimationEndKind_ClearPane and ClearPaneWide: fills the window's right part with colour 0. r0 is a
 # context on the stack for the bitmap of AnimationEndAction_window, r1 the rect: Window_bounds with
 # the left edge moved right by 140 or 130.

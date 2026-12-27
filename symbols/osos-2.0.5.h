@@ -7216,6 +7216,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AnimationEaseOut_Update_Power_call 0x0815d344
 #define SITE_AnimationEaseOut_Update_slot 0x0898fce8
 #define SITE_AnimationEndAction_Run_ClearPane_call 0x081d4068
+#define SITE_AnimationEndAction_Run_DeleteWindow_call 0x081d3f24
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_App_PollMusicLoading_GlyphsReady_call 0x0810a52c
 #define SITE_App_PrepareDiskMode_call 0x0810687c
