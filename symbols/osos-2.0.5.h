@@ -363,6 +363,10 @@ void Clock_ReadMicroseconds(uint32_t *out_microseconds);
 int ComposersController_SelectRow(void *controller, int index, int reset_selection);
 void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 void CompositeView_FitChildren(void *view);
+void CompositeView_HandleChildLayoutRequest(void *view);
+void CompositeView_Layout(void *view);
+void CompositeView_LayoutChildren(void *view, int invalidate);
+void CompositeView_SetBounds(void *view, const int32_t *rect, int invalidate);
 void CompositeView_UpdateVisibleBounds(void *view);
 void Compositor_PresentLayers(void *compositor, int present);
 int Compositor_TakeDirtyWindow(void *compositor, void **out_window, int32_t *out_rect);
@@ -2279,6 +2283,7 @@ void *ResourceService_GetResource(void *service, uint32_t type, uint32_t id);
 char *ResourceService_GetString(void *service, uint32_t id);
 void ResourceService_SetResource(void *service, uint32_t type, uint32_t id, const void *value, uint32_t bytes);
 void *RomResourceIndex_Find(void *index, uint32_t resource_type, uint32_t resource_id, uint32_t *out_length);
+void RootView_RunLayout(void *root);
 void Runtime_Abort(void);
 void Runtime_Free(void *allocation);
 void *Runtime_Malloc(uint32_t byte_count);
@@ -2542,6 +2547,7 @@ void TaskMessage_PostKind3(uint32_t client);
 void TaskMessage_PostKind4(void);
 void TaskMessage_PostKind5(void);
 void TaskMessage_PostKind6(void);
+void TemplateView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 int TemplateView_HandleInput(void *view, void *event);
 int TemplateView_HandleWheel(void *view, void *wheel_event);
 int TemplateView_ScrollParent(void *view, int delta);
@@ -2638,6 +2644,7 @@ void UI_FinishRunningAnimations(void *manager);
 void UI_FinishTransition(void *manager, uint32_t serial);
 void *UI_GetCompositorLayer(void *layers, uint32_t index);
 void *UI_GetControllerRegistry(void);
+void *UI_GetFirstChildList(void *container);
 void *UI_GetLayoutManager(void);
 void *UI_GetResourceBank(void);
 void *UI_GetResourceService(void);
@@ -2750,7 +2757,9 @@ void View_DeleteWindow(void *view);
 void View_Draw(void *view, void *draw_argument, const int32_t *clip);
 void View_DrawBackgroundAndBorder(void *view);
 void View_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
+void View_DrawFrame(void *view);
 void *View_FindViewById(void *view, uint32_t id);
+int View_GetFrameWidth(void *view);
 void View_GetLocalBounds(void *view, int32_t *rect);
 void View_GetLocalContentRect(void *view, int32_t *rect);
 void *View_GetWindow(void *view);
@@ -2759,6 +2768,7 @@ int View_HandleModelNotification(void *view, void *event);
 int View_HeightFollowsContent(void *view);
 void View_InitOptionsFromDescriptor(const void *descriptor, void *options);
 void View_InvalidateBounds(void *view);
+void View_InvalidateBounds_direct(void *view);
 void View_InvalidateRect(void *view, const int32_t *rect);
 int View_IsVisible(void *view);
 void View_Offset(void *view, int dx, int dy);
@@ -3769,6 +3779,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_CompositeView_DrawClipped 0x0814da34
 #define ADDR_CompositeView_FitChildren 0x0814d634
+#define ADDR_CompositeView_HandleChildLayoutRequest 0x0814d288
+#define ADDR_CompositeView_Layout 0x0814cdf0
+#define ADDR_CompositeView_LayoutChildren 0x0814d7a0
+#define ADDR_CompositeView_SetBounds 0x0814ddcc
 #define ADDR_CompositeView_UpdateVisibleBounds 0x0814d5a0
 #define ADDR_Compositor_BeginFrame 0x0826df0c
 #define ADDR_Compositor_PresentLayers 0x0826e0c0
@@ -5944,6 +5958,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ResourceService_SetResource 0x08268c28
 #define ADDR_RomResourceIndex_Find 0x0815135c
 #define ADDR_RootView_Composite 0x08113664
+#define ADDR_RootView_RunLayout 0x081134e0
 #define ADDR_RtcTimerMgrTask_Run 0x0838a3e4
 #define ADDR_Runtime_Abort 0x0802606c
 #define ADDR_Runtime_Free 0x08023ef0
@@ -6244,6 +6259,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TaskMessage_PostKind4 0x0803d0cc
 #define ADDR_TaskMessage_PostKind5 0x0803cf18
 #define ADDR_TaskMessage_PostKind6 0x0803cf74
+#define ADDR_TemplateView_DrawClipped 0x08123fe0
 #define ADDR_TemplateView_HandleInput 0x08123ff0
 #define ADDR_TemplateView_HandleWheel 0x08123e8c
 #define ADDR_TemplateView_ScrollParent 0x08123db4
@@ -6355,6 +6371,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_FinishTransition 0x081798ec
 #define ADDR_UI_GetCompositorLayer 0x0826dfec
 #define ADDR_UI_GetControllerRegistry 0x081d5950
+#define ADDR_UI_GetFirstChildList 0x080cda2c
 #define ADDR_UI_GetLayoutEventTable 0x081d63e0
 #define ADDR_UI_GetLayoutManager 0x081747ec
 #define ADDR_UI_GetResourceBank 0x0819579c
@@ -6492,7 +6509,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_Draw 0x0826576c
 #define ADDR_View_DrawBackgroundAndBorder 0x08263530
 #define ADDR_View_DrawClipped 0x08265388
+#define ADDR_View_DrawFrame 0x082642c0
 #define ADDR_View_FindViewById 0x08292580
+#define ADDR_View_GetFrameWidth 0x08298e78
 #define ADDR_View_GetLocalBounds 0x08298f04
 #define ADDR_View_GetLocalContentRect 0x08299014
 #define ADDR_View_GetWindow 0x08299080
@@ -6501,6 +6520,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_HeightFollowsContent 0x08298f6c
 #define ADDR_View_InitOptionsFromDescriptor 0x0829b090
 #define ADDR_View_InvalidateBounds 0x08264ccc
+#define ADDR_View_InvalidateBounds_direct 0x08265628
 #define ADDR_View_InvalidateRect 0x082655a0
 #define ADDR_View_IsVisible 0x082990d8
 #define ADDR_View_Offset 0x082656fc
@@ -7229,6 +7249,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_CalendarDayCell_TopMarkerBlit_call 0x081c0064
 #define SITE_CalendarView_DrawColor_call 0x081365e4
 #define SITE_Clicker_PlayClick_entry 0x0806364c
+#define SITE_CompositeView_HandleChildLayoutRequest_InvalidateBounds_call 0x0814d2a0
 #define SITE_ContextMenuModel_IndexedProperty_slot 0x08997664
 #define SITE_ContextMenuModel_Property_slot 0x08997648
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
@@ -7857,6 +7878,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_UI_SlideEaseExponent_word 0x082a5e98
 #define SITE_UI_TemplateEventsGet_call 0x081d6218
 #define SITE_UI_TransitionToLayout_Boost_call 0x0817524c
+#define SITE_UI_TransitionToLayout_FinishRunningAnimations_call 0x08175254
 #define SITE_UI_TransitionToLayout_entry 0x0817518c
 #define SITE_USBHIDTransport_SendFramedBytes_slot 0x08996b64
 #define SITE_USBHID_Activate_slot 0x08996b38
@@ -7878,6 +7900,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_View_DeleteWindow_InvalidateRect_branch 0x082647a4
 #define SITE_View_DeleteWindow_entry 0x08264774
 #define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
+#define SITE_View_RequestLayout_InvalidateRect_call 0x082644e0
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
@@ -7889,6 +7912,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_WAVParser_Open_ParseHeader_call 0x0828c280
 #define SITE_WAVParser_Open_slot 0x089af238
 #define SITE_Window_CreateBackBitmap_entry 0x08283644
+#define SITE_Window_InvalidateRect_entry 0x082843ac
 #define SITE_Window_Present_CopyChild_call 0x082845f4
 #define SITE_Window_Redraw_entry 0x08284240
 #define SITE_Window_SwapBuffers_CopyFrame_branch 0x082830f4
@@ -8291,6 +8315,8 @@ extern const uint8_t tt_driver_class[];
 #define CatalogRecord_name 0x210
 #define CatalogRecord_bytes 0x238
 #define CompositeView_visible_bounds 0xd0
+#define CompositeView_child_layout_method 0x128
+#define CompositeView_layout_children_method 0x154
 #define ContextMenuItem_item 0x0
 #define ContextMenuItem_action 0x4
 #define ContextMenuItem_flags 0x8
@@ -10710,6 +10736,7 @@ extern const uint8_t tt_driver_class[];
 #define UartStatus_autobaud_done 0x18
 #define UartStatus_bytes 0x1c
 #define View_fit_children_method 0x84
+#define View_layout_method 0x88
 #define View_parent 0x34
 #define View_model 0x38
 #define View_property_type 0x40
@@ -11881,9 +11908,12 @@ extern const uint8_t tt_driver_class[];
 #define ViewEdgeMode_Width 0x80000004
 #define ViewFlags_BackgroundStyle 0x38000
 #define ViewFlags_CenterInParent 0x100
+#define ViewFlags_ChildLayoutPending 0x40
 #define ViewFlags_Disabled 0x600
 #define ViewFlags_EnablePending 0x400
 #define ViewFlags_Enabled 0x200
+#define ViewFlags_FrameColor 0x1c0000
+#define ViewFlags_FrameStyle 0xe00000
 #define ViewFlags_Hidden 0x1800
 #define ViewFlags_Highlighted 0x8
 #define ViewFlags_LayoutPending 0x20

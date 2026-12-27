@@ -277,6 +277,10 @@ UI_StartPendingAnimations = { at = 0x081788ac, c = "void UI_StartPendingAnimatio
 # unverified) except in those two transitions. UI_TransitionToLayout passes 1 for
 # SettingsList_Template, 0 for the others.
 UI_AnimateSharedInstance = { at = 0x08176b28, c = "int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify)" }
+# The Interface_List of the first child of a container. NULL for a container without children and for
+# a first child without interface 0x1180. UI_AnimateSharedInstance gets the list of a list container
+# with it.
+UI_GetFirstChildList = { at = 0x080cda2c, c = "void *UI_GetFirstChildList(void *container)" }
 UI_InstanceEnterStyle = { at = 0x08179d04, c = "int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind)" }
 UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind)" }
 # Shows view. The layer starts 320 px right (from_left 0) or left and eases out over 270 ms. With
@@ -349,12 +353,16 @@ UI_SlideLayerFromPane = { at = 0x081790ec }
 # or NULL.
 UI_GetCompositorLayer = { at = 0x0826dfec, c = "void *UI_GetCompositorLayer(void *layers, uint32_t index)" }
 # The LCD root's composite method (RootView_Composite_slot). Sets RootView_compositing, runs
-# FUN_081134e0 and Compositor_BeginFrame. It takes each damaged window with
+# RootView_RunLayout and Compositor_BeginFrame. It takes each damaged window with
 # Compositor_TakeDirtyWindow and skips windows with byte +0x3d set. It redraws the rect with
 # Window_Redraw, clipped to the window's rect at +0xb4; an empty rect goes to thunk_FUN_080a7a90
 # instead. It ends in Compositor_PresentLayers, with present nonzero when a taken window without
 # byte +0xef was found, then clears RootView_compositing.
 RootView_Composite = { at = 0x08113664 }
+# Calls View_layout_method of the root while it has ViewFlags_ChildLayoutPending, then its vtable
+# +0x8c method, which updates CompositeView_visible_bounds. RootView_Composite runs it on every tick
+# before it looks for dirty windows.
+RootView_RunLayout = { at = 0x081134e0, c = "void RootView_RunLayout(void *root)" }
 # Increments the frame nesting count, word +0x54 of the object at +0x28 of the object the word at
 # 0x089d3944 points to. At the outer level it calls the +0x8 callback of each entry in that
 # object's list with (word +0x94, 1). Purpose unverified.
@@ -836,6 +844,8 @@ AlarmPropertiesScreen_Deactivate_slot = { at = 0x089a0f94, kind = "slot" }
 # r0 is 2000. A layout change without a slide does not reach it.
 UI_TransitionToLayout_entry = { at = 0x0817518c, kind = "entry" }
 UI_TransitionToLayout_Boost_call = { at = 0x0817524c, kind = "call", in = "UI_TransitionToLayout+0xc0", to = "CpuSpeed_Boost_jump" }
+# r0 is the layout manager.
+UI_TransitionToLayout_FinishRunningAnimations_call = { at = 0x08175254, kind = "call", in = "UI_TransitionToLayout+0xc8", to = "UI_FinishRunningAnimations" }
 UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_TransitionToLayout+0x7c", to = "UI_DisplayPreparedLayout" }
 # The two broadcasts of Notification_LayoutChanged; r0 is the layout manager. The first runs when
 # a transition's slides have ended or another transition ends them early. The second runs for a

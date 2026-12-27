@@ -334,7 +334,7 @@ An event table is a `UIEventMap` that owns its rows. `UI_LoadLayoutEventTables` 
 
 ### Drawing
 
-`View_DrawClipped` calls `View_draw_method` as `draw(view, draw_argument, clip)`, `clip` being the part to redraw. The base method, `View_Draw`, draws the view's shape layer, then `View_DrawBackgroundAndBorder(view)`. No graphics context is passed in. A draw method initialises `GraphicsContext_bytes` with `GraphicsContext_ConstructDefault`, then `View_BindGraphicsContext` attaches the window bitmap, puts the origin at the view's top-left and clips to the visible part. `View_GetLocalContentRect` gives the drawable area in those local coordinates. Rects are `{top, left, bottom, right}`. `View_bounds` is in screen coordinates for every view, not parent-relative; the window origin is subtracted only when drawing. The context needs no release (its destructor does nothing). A replacement draw method can call `View_Draw` first to keep the stock background.
+`View_DrawClipped` calls `View_draw_method` as `draw(view, draw_argument, clip)`, `clip` being the part to redraw. The base method, `View_Draw`, draws the frame of the view (`View_DrawFrame`), then `View_DrawBackgroundAndBorder(view)`. No graphics context is passed in. A draw method initialises `GraphicsContext_bytes` with `GraphicsContext_ConstructDefault`, then `View_BindGraphicsContext` attaches the window bitmap, puts the origin at the view's top-left and clips to the visible part. `View_GetLocalContentRect` gives the drawable area in those local coordinates. Rects are `{top, left, bottom, right}`. `View_bounds` is in screen coordinates for every view, not parent-relative; the window origin is subtracted only when drawing. The context needs no release (its destructor does nothing). A replacement draw method can call `View_Draw` first to keep the stock background.
 
 All text goes through `TextView_DrawString`, which draws one run with the view's graphics context (`TextView_context`) and UTF-8 text (`TextView_text` for plain text views). It calls `TextView_DrawTextWithColor` (site `TextView_DrawTextWithColor_call`) or, for wrapped text, `TextView_DrawTextLayout` (site `TextView_DrawTextLayout_call`). Both callees take later arguments on the stack, so hook site `TextView_DrawString_entry` instead. The context carries `GraphicsContext_color` and the clip `GraphicsContext_clip_top`, `GraphicsContext_clip_left`, `GraphicsContext_clip_bottom` and `GraphicsContext_clip_right` in screen coordinates. A view's children are at `View_children` (`View_child_count`, `View_child_items`). `Navigator_Get` returns the navigator, with the top controller at `Navigator_top_controller`.
 
@@ -434,6 +434,24 @@ Menu previews and other templates have neither view. `GLAlbumArtView_Draw` uses 
 `View_InvalidateRect` draws nothing. It takes a rect in `View_bounds` coordinates, clips it to the view and its parent and queues a window invalidation, only when the view is visible and drawing is enabled. It takes no lock, so call it from the UI task (an action handler or UI timer). A full redraw is `View_InvalidateRect(UI_GetRootView(), root + View_bounds)`.
 
 A view bound to a model (`View_model`, `View_property`) is refreshed through `View_refresh_method` when `View_HandleModelNotification` gets an `Event_ModelChange` for its property with the view's own type or `Notify_All`. Descriptor words +0x34 and +0x38 bind a second service and property of type `Property_Visible`, which shows or hides the view. A view whose service is not registered when the template is built stays unbound until a `VCvs` binding sets a source. The Settings service appears to be registered in time: no resource rebinds `RES_Settings_Brightness_Bar`, yet it follows the Settings model (inferred, not traced).
+
+### Layout requests
+
+`View_RequestLayout` marks a view for a new layout. It sets `ViewFlags_LayoutPending`, invalidates `View_bounds` and calls `CompositeView_HandleChildLayoutRequest` on the parent. The parent sets the same flag and invalidates its own bounds. Every container above it gets `ViewFlags_ChildLayoutPending`, and so does the root view.
+
+`RootView_RunLayout` does the layout. `RootView_Composite` calls it on every tick before it looks for dirty windows. The flags alone start the layout.
+
+The invalidation covers the pixels a layout changes:
+
+- `View_SetBounds` invalidates only when `View_CenterInParent` moved the view. Any other move or change of size invalidates nothing.
+- `View_InvalidateRect` clips to the current `View_bounds`. After a view shrinks or moves, the area it left lies outside that clip.
+- A layout can move siblings whose edges refer to the changed view. Only the invalidation of the container covers them.
+
+The bounds of the container cover all of this when the children lie inside it. This applies to a container without a background or frame too, because its children draw into the same window.
+
+The container needs the invalidation only when a layout changes bounds. A hook that skips it has to invalidate the old and the new rect of every view whose bounds change, through the parent. The layout changes bounds through `View_SetBounds`. `CompositeView_LayoutChildren` passes `invalidate` 0 to it inside a container that got new bounds. `View_OffsetBounds` and vtable +0x6c move views on other paths.
+
+`Window_InvalidateRect` adds the rect to `Window_dirty_rect`. `Window_TakeDirtyRect` hands it to `RootView_Composite`, which redraws that part with `Window_Redraw` and presents the frame. A tick without a dirty rect or `Window_force_present` in any window passes 0 as `present` to `Compositor_PresentLayers`.
 
 ### Coordinates, order and windows
 

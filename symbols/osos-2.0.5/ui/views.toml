@@ -11,6 +11,26 @@ CompositeView_UpdateVisibleBounds = { at = 0x0814d5a0, c = "void CompositeView_U
 # Draws the view, then its View_child_items from the first to the last, so a later child covers an
 # earlier one. Hidden children and children with a View_window are skipped.
 CompositeView_DrawClipped = { at = 0x0814da34, c = "void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
+# View_draw_clipped_method of TemplateView_vtable: one branch to CompositeView_DrawClipped.
+TemplateView_DrawClipped = { at = 0x08123fe0, c = "void TemplateView_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
+# CompositeView_child_layout_method, called on the parent by View_RequestLayout. Sets
+# ViewFlags_LayoutPending and invalidates View_bounds. With ViewFlags_SizeToContent it calls
+# View_RequestLayout on the view itself. It then sets ViewFlags_ChildLayoutPending on the view and up
+# the parents until one has it.
+CompositeView_HandleChildLayoutRequest = { at = 0x0814d288, c = "void CompositeView_HandleChildLayoutRequest(void *view)" }
+# View_layout_method of container views. Clears ViewFlags_ChildLayoutPending. With
+# ViewFlags_LayoutPending it calls CompositeView_layout_children_method with 1. Otherwise it calls
+# View_layout_method on the children that have ViewFlags_ChildLayoutPending.
+CompositeView_Layout = { at = 0x0814cdf0, c = "void CompositeView_Layout(void *view)" }
+# CompositeView_layout_children_method. Skips disabled children. For every other child:
+# View_ResolveBounds, then View_set_bounds_method(child, bounds, invalidate) when the bounds differ or
+# the child had ViewFlags_LayoutPending, then View_layout_method when it has
+# ViewFlags_ChildLayoutPending. A view with ViewFlags_SizeToContent then runs View_fit_children_method
+# and CompositeView_UpdateVisibleBounds. It ends by clearing ViewFlags_LayoutPending.
+CompositeView_LayoutChildren = { at = 0x0814d7a0, c = "void CompositeView_LayoutChildren(void *view, int invalidate)" }
+# View_set_bounds_method of container views: View_SetBounds, CompositeView_UpdateVisibleBounds, then
+# CompositeView_layout_children_method with invalidate 0.
+CompositeView_SetBounds = { at = 0x0814ddcc, c = "void CompositeView_SetBounds(void *view, const int32_t *rect, int invalidate)" }
 # View_refresh_method of TPowerStatusView. Runs FUN_08193b14 (updates every view in
 # PowerStatusView_Instances) while View_flags & 0x1800 is 0x800 or the word at 0x08a12544 is 0.
 # It then tail-calls View_InvalidateBounds.
@@ -31,14 +51,16 @@ View_SetEdgeConstraints = { at = 0x082641dc, c = "void View_SetEdgeConstraints(v
 View_UpdatePendingBounds = { at = 0x08263f98, c = "void View_UpdatePendingBounds(void *view)" }
 # The base View_set_bounds_method. Stores rect in View_bounds when it differs or
 # ViewFlags_SizeToContent is set, runs View_CenterInParent for ViewFlags_CenterInParent and ends in
-# vtable +0x60. With invalidate set, View_InvalidateRect over a rect 0x08262d64 builds from the old
-# bounds and rect runs only when View_bounds then differs from rect (compare at +0x74).
+# vtable +0x60. With invalidate set, View_InvalidateRect over the Rect_Union of the old bounds and
+# rect runs only when View_bounds then differs from rect (compare at +0x74), so only after
+# View_CenterInParent moved the view. Any other change of the bounds invalidates nothing here.
 View_SetBounds = { at = 0x08265b30, c = "void View_SetBounds(void *view, const int32_t *rect, int invalidate)" }
 # With ViewFlags_CenterInParent: a left edge with reference 0 whose mode has bit 6 moves the view
 # to the horizontal centre of the parent's View_bounds, a top edge with it to the vertical centre.
 View_CenterInParent = { at = 0x08263334, c = "void View_CenterInParent(void *view)" }
-# Sets ViewFlags_LayoutPending, invalidates View_bounds, calls the parent's +0x128 method when the byte
-# at +0xa0 is 0, and sets 0x40 in View_flags of the view that vtable +0x5c returns.
+# Sets ViewFlags_LayoutPending, invalidates View_bounds, calls CompositeView_child_layout_method of the
+# parent when the byte at +0xa0 is 0, and sets ViewFlags_ChildLayoutPending in the root view, which
+# vtable +0x5c returns.
 View_RequestLayout = { at = 0x082644c4, c = "void View_RequestLayout(void *view)" }
 # Set the width (height) through View_set_bounds_method(view, rect, 1); nothing happens when it
 # already matches. A right (bottom) edge in mode 0x80000001 gets offset = left (top) + size and one in
@@ -192,8 +214,8 @@ TextView_Refresh = { at = 0x08288054, c = "void TextView_Refresh(void *view)" }
 TextView_LoadText = { at = 0x082881f8, c = "void TextView_LoadText(void *view)" }
 BitmapView_LoadBitmap = { at = 0x08100020, c = "void BitmapView_LoadBitmap(void *view)" }
 # BitmapView_size_to_bitmap_method of BitmapView_vtable: View_SetHeight and View_SetWidth to the
-# bounds of the bitmap at BitmapView_context plus twice an inset of 0 to 2 that View_flags bits 18 to
-# 23 select, each when View_HeightFollowsContent or View_WidthFollowsContent answers 1.
+# bounds of the bitmap at BitmapView_context plus twice View_GetFrameWidth,
+# each when View_HeightFollowsContent or View_WidthFollowsContent answers 1.
 BitmapView_SizeToBitmap = { at = 0x080fff4c, c = "void BitmapView_SizeToBitmap(void *view)" }
 # View_refresh_method of BitmapView_vtable: drops the cached context at BitmapView_context so the
 # next BitmapView_LoadBitmap reloads it from View_model and View_property; a visible view with
@@ -218,6 +240,18 @@ TemplateView_SetShown = { at = 0x081dfae8, c = "void TemplateView_SetShown(void 
 View_SetEnabled = { at = 0x08265630, c = "void View_SetEnabled(void *view, int enabled)" }
 # The base View_refresh_method: View_InvalidateRect over View_bounds.
 View_InvalidateBounds = { at = 0x08264ccc, c = "void View_InvalidateBounds(void *view)" }
+# The same two instructions as View_InvalidateBounds. CompositeView_HandleChildLayoutRequest and
+# Window_SetHidden call this one.
+View_InvalidateBounds_direct = { at = 0x08265628, c = "void View_InvalidateBounds_direct(void *view)" }
+# The first step of View_Draw. Draws nothing while ViewFlags_FrameStyle and ViewFlags_FrameColor are
+# both 0. The frame lies inside View_bounds. A style draws lines in Palette_White and
+# Palette_DarkGray, one colour at the top and left and the other at the bottom and right. Style
+# 0xa00000 draws both colours on every side. Style 0 draws an outline in the colour of
+# ViewFlags_FrameColor.
+View_DrawFrame = { at = 0x082642c0, c = "void View_DrawFrame(void *view)" }
+# The width of that frame: 2 for the styles 0x600000, 0x800000 and 0xa00000, 1 for 0x200000, 0x400000
+# and an outline, 0 without a frame.
+View_GetFrameWidth = { at = 0x08298e78, c = "int View_GetFrameWidth(void *view)" }
 # View_vtable +0x90: Rect_Offset of View_bounds by (dx, dy). With adjust_offsets set it also adds
 # dy to the top offset and dx to the left offset in View_constraints (+0x58, +0x64). It then calls
 # the parent's vtable +0x134.
@@ -406,6 +440,12 @@ MPScrollBarView_vtable = { at = 0x08993fd0, c = "void *const MPScrollBarView_vta
 MPScrollBarView_Images = { at = 0x08a124c4, c = "void *MPScrollBarView_Images[3]" }
 
 [sites]
+# r0 is the window, r1 the rect in window coordinates.
+Window_InvalidateRect_entry = { at = 0x082843ac, kind = "entry" }
+# r0 is the view, r1 its View_bounds.
+View_RequestLayout_InvalidateRect_call = { at = 0x082644e0, kind = "call", in = "View_RequestLayout+0x1c", to = "View_InvalidateRect" }
+# r0 is the container. ViewFlags_LayoutPending is already set.
+CompositeView_HandleChildLayoutRequest_InvalidateBounds_call = { at = 0x0814d2a0, kind = "call", in = "CompositeView_HandleChildLayoutRequest+0x18", to = "View_InvalidateBounds_direct" }
 View_DeleteWindow_entry = { at = 0x08264774, kind = "entry" }
 # The end of View_DeleteWindow. r0 is the view, r1 its View_bounds.
 View_DeleteWindow_InvalidateRect_branch = { at = 0x082647a4, kind = "branch", in = "View_DeleteWindow+0x30", to = "View_InvalidateRect" }
@@ -510,9 +550,17 @@ bytes = 0x580
 # children (vtable +0x6c, 0x0814d2e4). That method moves the children first, so theirs are cut with
 # the old rect of the parent.
 visible_bounds = 0xd0
+# (view): a child asked for a layout. CompositeView_HandleChildLayoutRequest.
+child_layout_method = 0x128
+# (view, invalidate): CompositeView_LayoutChildren. ListView_vtable has its own, 0x0827e324, which
+# calls it first.
+layout_children_method = 0x154
 
 [offsets.View]
 fit_children_method = 0x84
+# (view): resolves the pending layout of the view. The base method 0x08263edc clears
+# ViewFlags_ChildLayoutPending. Container views have CompositeView_Layout.
+layout_method = 0x88
 # The containing view, set when the view attaches to its parent.
 parent = 0x34
 model = 0x38
@@ -929,6 +977,9 @@ ViewFlags_Highlighted = 0x8
 ViewFlags_SizeToContent = 0x10
 # Set by View_RequestLayout, cleared by View_ResolveBounds.
 ViewFlags_LayoutPending = 0x20
+# In the root view and in every container above a view that asked for a layout. RootView_RunLayout
+# repeats the layout while the root has it.
+ViewFlags_ChildLayoutPending = 0x40
 # Set by an edge mode with bit 6 (AnchorMode_CenterX, AnchorMode_CenterY); see View_CenterInParent.
 ViewFlags_CenterInParent = 0x100
 # View_flags & ViewFlags_Hidden is the View_SetShown state. View_IsVisible is 1 only for Visible.
@@ -944,6 +995,13 @@ ViewFlags_Disabled = 0x600
 # Bits 15 to 17 of View_flags choose the background View_DrawBackgroundAndBorder fills: none, a
 # Palette grey, or the view's own or model colour.
 ViewFlags_BackgroundStyle = 0x38000
+# Bits 18 to 20 of View_flags choose the colour of the outline View_DrawFrame draws: 0 none, 0x40000
+# Palette_Black, 0x80000 Palette_White, 0xc0000 Palette_DarkGray, 0x100000 Palette_LightGray,
+# 0x1c0000 View_background_color. A ViewFlags_FrameStyle takes precedence.
+ViewFlags_FrameColor = 0x1c0000
+# Bits 21 to 23 of View_flags choose the two-colour frame View_DrawFrame draws: 0 none, 0x200000 to
+# 0xa00000 five styles.
+ViewFlags_FrameStyle = 0xe00000
 # In TextView_text_flags. Unless the view is ViewFlags_Highlighted, TextView_DrawString first draws
 # the text in #dddddd one pixel lower (draw mode 0x21), then the text itself in TextView_color.
 # Wrapped text (View_flags 0x8000000) draws both passes at the same position.
