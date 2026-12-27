@@ -628,6 +628,9 @@ GL_Viewport = 0xba2
 # For glGetFixedv: the 16 values of the current projection matrix.
 GL_ProjectionMatrix = 0xba7
 GL_ArrayBuffer = 0x8892
+# The mask bits of glClear.
+GL_DepthBufferBit = 0x100
+GL_ColorBufferBit = 0x4000
 # Font_style bits. The scalable font sets Bold for FreeType style flag 0x2 and Italic for 0x1.
 FontStyle_Bold = 0x1
 FontStyle_Italic = 0x2

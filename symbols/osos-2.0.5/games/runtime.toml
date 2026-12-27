@@ -475,6 +475,13 @@ mipmaps = 0x80
 
 # What the cover functions get, on the stack of the fill function.
 [offsets.GLTileCoverageInput]
+# 1/w at the center of the tile's first pixel, and its change to the next tile on the right and to the
+# next tile down. The fill function multiplies each varying by w (GLFixed_Invert of this word).
+inverse_w = 0x0
+inverse_w_tile_step_x = 0x4
+inverse_w_tile_step_y = 0x8
+# GLTile_varying_count records of GLTileInputVarying.
+varyings = 0x20
 # At the tile's first pixel, 16 times the value in the depth buffer.
 depth = 0x10
 # Change per pixel to the right and per row down.
@@ -483,6 +490,16 @@ depth_step_y = 0x18
 # The tile's first pixel in the target. The stock cover functions read only x.
 x = 0xb0
 y = 0xb4
+
+# One interpolated value divided by w, at the center of the tile's first pixel. The steps go to the
+# next tile on the right and to the next tile down. row_step holds the same number as tile_step_y;
+# the fill function adds it once per row of tiles.
+[offsets.GLTileInputVarying]
+value = 0x0
+tile_step_x = 0x4
+tile_step_y = 0x8
+row_step = 0xc
+bytes = 0x10
 
 # What the draw function gets: one GLTileVarying after the other. s and t have these places when the
 # four color entries are the only ones before them. GLTile_DrawNearest and GLTile_DrawBilinear always

@@ -344,6 +344,9 @@ CoverFlowModel_SelectAlbum_BuildMergedAlbums_call = { at = 0x08274edc, kind = "c
 # in state 1 or 3, with CoverFlowCover_place in r1.
 CoverFlowCover_Draw_SmoothCenter_call = { at = 0x08148030, kind = "call", in = "CoverFlowCover_Draw+0xf4", to = "CoverFlowEdges_SmoothCenter" }
 CoverFlowCover_Draw_SmoothSide_call = { at = 0x08148054, kind = "call", in = "CoverFlowCover_Draw+0x118", to = "CoverFlowEdges_SmoothSide" }
+# The two glClear calls at the start of a frame, with GL_ColorBufferBit and then GL_DepthBufferBit.
+CoverFlowView_RenderFrame_ClearColor_call = { at = 0x081380b8, kind = "call", in = "CoverFlowView_RenderFrame+0x18", to = "glClear" }
+CoverFlowView_RenderFrame_ClearDepth_call = { at = 0x081380c0, kind = "call", in = "CoverFlowView_RenderFrame+0x20", to = "glClear" }
 CoverFlowView_DrawList_call = { at = 0x081380fc, kind = "call", in = "CoverFlowView_RenderFrame+0x5c", to = "CoverFlowList_Draw" }
 CoverFlow_ClearColor_call = { at = 0x08138304, kind = "call", in = "CoverFlowView_UpdateActiveState+0x178", to = "glClearColorx" }
 AlbumArt_ClearColor_call = { at = 0x08164230, kind = "call", in = "GLAlbumArtView_UpdateActiveState+0x78", to = "glClearColorx" }
