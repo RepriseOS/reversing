@@ -310,6 +310,8 @@ void BitmapCache_GetRect(int32_t *rect, void *cache);
 void *BitmapCache_Init(void *cache, void *service, uint32_t resource_id);
 void BitmapCache_Load(void *cache);
 void BitmapShowcaseView_BeforeFrame(void *view);
+void BitmapShowcaseView_LoadNext(void *view);
+void BitmapShowcaseView_ShowNext(void *view);
 void BitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void BitmapView_InvalidateBitmap(void *view);
 void BitmapView_LoadBitmap(void *view);
@@ -426,6 +428,10 @@ void CpuSpeed_StepSlower(void);
 int DMA_ConfigureChannel(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_ConfigureChannel_thunk(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_WaitChannel(uint32_t controller, int32_t channel);
+void DaisyView_BeforeFrame(void *view);
+void *DaisyView_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
+void DaisyView_Draw(void *view, void *draw_argument, const int32_t *clip);
+void DaisyView_HandleVisibleChange(void *view, int visible);
 void DataCache_CleanLine(void *address);
 void DataCache_CleanRange(const void *address, uint32_t bytes);
 int DateTimeScreen_Activate(void *controller, uint32_t entering);
@@ -3102,6 +3108,7 @@ extern const uint32_t DMA_DestinationWidthBits[3];
 extern const uint32_t DMA_PeripheralAddresses[29];
 extern const uint32_t DMA_SourceBurstBits[13];
 extern const uint32_t DMA_SourceWidthBits[3];
+extern void *const DaisyView_vtable[];
 extern uint8_t DebugOptions[];
 extern uint8_t DiskClient[];
 extern void *const DiskClient_vtable[];
@@ -3494,6 +3501,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AnimationScheduler_Finish 0x0816387c
 #define ADDR_AnimationScheduler_Get 0x0816384c
 #define ADDR_AnimationScheduler_ReapFinished 0x08163944
+#define ADDR_AnimationTimer_Start 0x0815609c
+#define ADDR_AnimationTimer_Update 0x08155f6c
 #define ADDR_App_ApplyPreferences 0x0810c0f4
 #define ADDR_App_ApplyVolume 0x0810c398
 #define ADDR_App_BeginMusicLoading 0x08107eec
@@ -3721,6 +3730,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BitmapCache_Init 0x08119d54
 #define ADDR_BitmapCache_Load 0x0828fdc0
 #define ADDR_BitmapShowcaseView_BeforeFrame 0x081d1a60
+#define ADDR_BitmapShowcaseView_LoadNext 0x081d124c
+#define ADDR_BitmapShowcaseView_ShowNext 0x081d1838
 #define ADDR_BitmapView_Draw 0x0810012c
 #define ADDR_BitmapView_InvalidateBitmap 0x081000bc
 #define ADDR_BitmapView_LoadBitmap 0x08100020
@@ -3849,6 +3860,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_HandleInterrupt 0x220027cc
 #define ADDR_DMA_PrepareTransfer 0x2200491c
 #define ADDR_DMA_WaitChannel 0x22008734
+#define ADDR_DaisyView_BeforeFrame 0x0819411c
+#define ADDR_DaisyView_Construct 0x0819428c
+#define ADDR_DaisyView_CreateFromDescriptor 0x081940ac
+#define ADDR_DaisyView_Draw 0x0819415c
+#define ADDR_DaisyView_HandleVisibleChange 0x0819425c
 #define ADDR_DataCache_CleanLine 0x0802cdf0
 #define ADDR_DataCache_CleanRange 0x08039d70
 #define ADDR_DateFormat_AddGlyphs 0x08290ee8
@@ -6863,6 +6879,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_PeripheralAddresses 0x22008b98
 #define ADDR_DMA_SourceBurstBits 0x22008b30
 #define ADDR_DMA_SourceWidthBits 0x22008b18
+#define ADDR_DaisyView_vtable 0x08992b3c
 #define ADDR_DebugOptions 0x089d3590
 #define ADDR_DiskClient 0x08a7e920
 #define ADDR_DiskClient_vtable 0x08996b78
@@ -7262,6 +7279,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_CoverFlowView_RenderFrame_ClearColor_call 0x081380b8
 #define SITE_CoverFlowView_RenderFrame_ClearDepth_call 0x081380c0
 #define SITE_CoverFlow_ClearColor_call 0x08138304
+#define SITE_DaisyView_BeforeFrame_slot 0x08992c60
 #define SITE_DigitalAudio_ChooseRate_slot 0x089af758
 #define SITE_DiskClient_Yield_slot 0x08996ba0
 #define SITE_DiskModeController_Activate_MediaArtworkProvider_Stop_call 0x0814e5a4
@@ -7363,6 +7381,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GlobalController_Action_slot 0x0899ffc4
 #define SITE_GlyphCache_Build_entry 0x081041a4
 #define SITE_GlyphCache_FreeStrike_entry 0x08104bfc
+#define SITE_GraniteLayerManager_Update_Commit_call 0x081ceae4
 #define SITE_GraniteLayerManager_Update_RequestFrame_call 0x081cebf4
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
@@ -8245,6 +8264,15 @@ extern const uint8_t tt_driver_class[];
 #define BitmapCache_bitmap 0xc
 #define BitmapCache_context 0xc4
 #define BitmapCache_bytes 0xc8
+#define BitmapShowcaseView_frame_client 0xa4
+#define BitmapShowcaseView_windows 0x1a0
+#define BitmapShowcaseView_direction 0x1a8
+#define BitmapShowcaseView_shown_window 0x1b0
+#define BitmapShowcaseView_next_bitmap 0x1b4
+#define BitmapShowcaseView_next_window 0x1b8
+#define BitmapShowcaseView_step 0x1e0
+#define BitmapShowcaseView_ticks 0x1e4
+#define BitmapShowcaseView_stopped 0x1ed
 #define BitmapView_size_to_bitmap_method 0x118
 #define BitmapView_load_bitmap_method 0x120
 #define BitmapView_context 0x15c
@@ -8348,6 +8376,11 @@ extern const uint8_t tt_driver_class[];
 #define CpuSpeedState_boost 0xc
 #define CpuSpeedState_queue_level 0x10
 #define CpuSpeedState_governor_level 0x14
+#define DaisyView_frame_client 0xa4
+#define DaisyView_petal_caches 0xa8
+#define DaisyView_position 0xc0
+#define DaisyView_ticks_left 0xc4
+#define DaisyView_bytes 0xc8
 #define DateTime_second 0x0
 #define DateTime_minute 0x1
 #define DateTime_hour 0x2
@@ -10094,6 +10127,7 @@ extern const uint8_t tt_driver_class[];
 #define PodcastRow_new_episodes 0xc
 #define PodcastRow_video 0xd
 #define PodcastRow_bytes 0x10
+#define PowerController_showcase_enabled 0x68
 #define PowerController_clicks_enabled 0x69
 #define PowerController_awake 0x6a
 #define PowerController_backlight_timer 0x6c
@@ -11087,6 +11121,8 @@ extern const uint8_t tt_driver_class[];
 #define EQ_SettingsId_Last 0x79
 #define EQ_SettingsId_Off 0x0
 #define EventManager_EventCount 0x64
+#define EventMessage_KeyDown 0x6b44776e
+#define EventMessage_KeyUp 0x6b557020
 #define EventMessage_SendEvent 0x4d736753
 #define EventMessage_Timer 0x74696d65
 #define EventMessage_Wheel 0x5765656c

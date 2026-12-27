@@ -471,7 +471,7 @@ Outside the GL covers, stock views draw pictures, filled rects and straight line
 - `GraphicsContext_DrawLine` draws without anti-aliasing. `View_DrawBackgroundAndBorder` uses it for horizontal and vertical borders.
 - `ListView_DrawRow` draws a small triangle at the right end of the highlighted row when `View_flags` of the list has 0x40000000. It is made of horizontal lines, so its sloped edges have steps of one pixel. No stock list sets the flag, so no stock screen draws the triangle. `ListView_CreateFromDescriptor` gives a list 0x24000001 and the common bits of `View_InitOptionsFromDescriptor`, up to 0xa01. It sets 0x1000000 and clears 0x5 when the descriptor byte at +0x60 is 0. The view classes registered at `0x0813de1c` can also build a list from an option block of type 0x1700, 0x1800, 0x3a00 or 0x6300, and the image contains no such block. `BitmapView_CreateFromDescriptor` sets the same bit on bitmap views, where it selects how the picture is scaled.
 - The hands of the analog clock are pictures with smooth edges, one per 3 degrees (`AnalogClockView_DrawHand`). Quarter turns and flips give the other angles.
-- The moving pictures beside the menus (`TBitmapShowcaseView`) are windows. They move by whole pixels with `Window_SetOrigin` and fade with the window alpha. `BitmapShowcaseView_BeforeFrame` counts UI ticks and reads no clock. A picture moves one pixel every 4 ticks, fades from tick 180 and gives way to the next at tick 200. At 33 ms per tick that is 6.6 seconds. A longer tick slows the movement down.
+- The moving pictures beside the menus (`TBitmapShowcaseView`) are windows. They move by whole pixels with `Window_SetOrigin` and fade with the window alpha. `BitmapShowcaseView_BeforeFrame` counts UI ticks and reads no clock. A picture moves one pixel every 4 ticks, fades from tick 180 and gives way to the next at tick 200. At 33 ms per tick that is 6.6 seconds. A longer tick slows the movement down. The pictures stand still in `PowerState_BacklightOff` (`PowerController_showcase_enabled`).
 
 Photos are scaled by the display controller. The transition converts the picture to YUV 4:2:0, shows it on layer 5 and changes the size with `DisplayLayer_SetRects`. The [video window](display.md#video-window) filters it. `0x0814bac4` starts a slideshow transition on the LCD:
 
@@ -516,7 +516,7 @@ Settings > Brightness is the slider prototype. Its controller class is `TCSettin
 | 9 | as 8 | as 8 | `RES_TVOut_Duration_Scrub_Image` |
 | 10 | `RES_DiskModeImage_Progress_Empty_LeftCap`, `_RightCap`, `_Fill` | `RES_DiskModeImage_Progress_Full_LeftCap`, `_RightCap`, `_Fill` | none |
 
-Style 3 alone has alternate bitmaps, all three `RES_NowPlaying_ProgressBar_Active_Fill_Orange_Image`. Style 6 is a spinner with twelve positions, a view of its own. Styles 8 and 9 are drawn by `ProgressBarStyle8_Draw`, the others by `ProgressBar_Draw`. The thumb is drawn at `ProgressBar_Draw_Thumb_call` and `ProgressBarStyle8_Draw_Thumb_call`, before the markers.
+Style 3 alone has alternate bitmaps, all three `RES_NowPlaying_ProgressBar_Active_Fill_Orange_Image`. Style 6 is a spinner with twelve petals, a view of its own (`DaisyView`, the firmware's `TSilverDaisyView`). `DaisyView_BeforeFrame` moves it on every fifth UI tick, so a turn takes 60 ticks. Styles 8 and 9 are drawn by `ProgressBarStyle8_Draw`, the others by `ProgressBar_Draw`. The thumb is drawn at `ProgressBar_Draw_Thumb_call` and `ProgressBarStyle8_Draw_Thumb_call`, before the markers.
 
 A bar whose style picks a marker bitmap (`ProgressBar_marker_resource`, the chapter mark for styles 2 to 4) also draws markers. `ProgressBar_RefreshFromModel` stores the `VMax` count of the bar's property in `ProgressBar_marker_count`, and both draw methods end by calling `ProgressBar_draw_markers_method` (`ProgressBar_DrawMarkers_slot`, `ProgressBarStyle8_DrawMarkers_slot`). `ProgressBar_DrawMarkers` asks the model for `Interface_ResourceService`, then for each index from 1 to count − 1 reads a `Ui32` with `ResourceService_GetIndexedResource`, converts it to a horizontal offset with `ProgressBar_FillWidthForValue` and blits the marker bitmap with its left edge at that offset, cached in a `BitmapCache` at `ProgressBar_marker_cache`, through `BitmapCache_Draw` at `ProgressBar_MarkerBlit_call`, clipped to the bar.
 
@@ -769,7 +769,7 @@ The timer is armed before the frame work, so the period runs from start to start
 
 The loop does not look at the backlight. While `Lcd_powered_off` is nonzero it skips the animation clock, the frame clients, compositing and the display commits, and keeps ticking.
 
-`AnimationManager_Update` updates every linked `AnimationNode`. Views and layers that slide are in the scheduler `AnimationScheduler_Get` returns.
+`AnimationManager_Update` updates every linked `AnimationNode`. The first of `AnimationManager_lists` holds the running timers. Timers without a repeat mode leave it when they end. The nodes that depend on them are in the deeper lists and stay linked at rest. Views and layers that slide are in the scheduler `AnimationScheduler_Get` returns.
 
 ## Media-list status icons
 

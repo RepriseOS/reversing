@@ -2,12 +2,32 @@
 
 [functions]
 # Moves the picture beside the menus (TBitmapShowcaseView), once per UI tick. It reads no clock.
-# Every second call is a step, counted at view +0x1e0. Each step swaps between two windows that
-# hold two versions of the picture. Every second step moves both windows by the direction at
-# +0x1a8 and +0x1ac, -1 to 1 pixels. The picture fades from step 90, and step 100 shows the next.
-# It does nothing while the byte at PowerController +0x68 is 0 (meaning unverified).
+# Every second call is a step, counted in BitmapShowcaseView_step. Each step swaps between the two
+# BitmapShowcaseView_windows, which hold two versions of the picture. Every second step moves both by
+# BitmapShowcaseView_direction. The picture fades from step 90, and step 100 shows the next.
+# It returns at once while PowerController_showcase_enabled is 0.
 BitmapShowcaseView_BeforeFrame = { at = 0x081d1a60, c = "void BitmapShowcaseView_BeforeFrame(void *view)" }
-# Style 6 builds another view (0x081940ac), a spinner with twelve positions. Every other style
+# Takes the next picture from the model of the view, picks its start and direction and creates
+# BitmapShowcaseView_next_window for it. It can return without a picture, and
+# BitmapShowcaseView_next_window stays 0.
+BitmapShowcaseView_LoadNext = { at = 0x081d124c, c = "void BitmapShowcaseView_LoadNext(void *view)" }
+# Replaces the two BitmapShowcaseView_windows with two for the picture of
+# BitmapShowcaseView_next_window. Then destroys that window and sets BitmapShowcaseView_step to 0.
+BitmapShowcaseView_ShowNext = { at = 0x081d1838, c = "void BitmapShowcaseView_ShowNext(void *view)" }
+# The spinner with twelve petals (TSilverDaisyView). ProgressBar_CreateFromResource builds it for
+# style 6.
+DaisyView_CreateFromDescriptor = { at = 0x081940ac }
+DaisyView_Construct = { at = 0x0819428c, c = "void *DaisyView_Construct(void *view, void *model, void *parent, void *event_target, const void *options)" }
+# Counts DaisyView_ticks_left down once per UI tick. At 0 it sets it to 5 again, moves
+# DaisyView_position on by one of twelve and invalidates the view. It reads no clock. A turn is 60
+# ticks.
+DaisyView_BeforeFrame = { at = 0x0819411c, c = "void DaisyView_BeforeFrame(void *view)" }
+# View_draw_method of DaisyView_vtable: View_Draw, then twelve petals from DaisyView_petal_caches.
+DaisyView_Draw = { at = 0x0819415c, c = "void DaisyView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# Vtable +0xa8, called when the view became visible or hidden. visible nonzero adds
+# DaisyView_frame_client and restarts at position 0. visible 0 removes it.
+DaisyView_HandleVisibleChange = { at = 0x0819425c, c = "void DaisyView_HandleVisibleChange(void *view, int visible)" }
+# Style 6 builds a DaisyView (DaisyView_CreateFromDescriptor). Every other style
 # fills an options block with ProgressBar_InitOptionsFromDescriptor, then runs
 # ProgressBarStyle8_Construct for styles 8 and 9 and ProgressBar_Construct for the rest.
 ProgressBar_CreateFromResource = { at = 0x081d5fac }
@@ -302,6 +322,8 @@ CoverFlow_CenterEaseExponent = { at = 0x08a81e38, c = "uint8_t CoverFlow_CenterE
 ProgressBar_vtable = { at = 0x0899a3dc, c = "void *const ProgressBar_vtable[]" }
 # Same methods as ProgressBar_vtable except View_draw_method.
 ProgressBarStyle8_vtable = { at = 0x0899ab84, c = "void *const ProgressBarStyle8_vtable[]" }
+# TSilverDaisyView. The vtable of DaisyView_frame_client follows at +0x124.
+DaisyView_vtable = { at = 0x08992b3c, c = "void *const DaisyView_vtable[]" }
 GLAlbumArtView_vtable = { at = 0x08990618, c = "void *const GLAlbumArtView_vtable[]" }
 MediaArtworkProvider = { at = 0x089d4c74, c = "void *MediaArtworkProvider" }
 # Four words each, one per showcase slot. AlbumsPerBlock (2, 2, 2, 3): the window size per block.
@@ -360,6 +382,9 @@ MediaArtworkProvider_GetSlotArtwork_entry = { at = 0x081ac834, kind = "entry" }
 # FrameClient_before_method of the moving picture view beside the menus. It adjusts the object by
 # -0xa4 and branches to BitmapShowcaseView_BeforeFrame.
 BitmapShowcaseView_BeforeFrame_slot = { at = 0x0899615c, kind = "slot" }
+# FrameClient_before_method of the spinner. r0 is DaisyView_frame_client. The stock method 0x082a00f4
+# subtracts 0xa4 and branches to DaisyView_BeforeFrame.
+DaisyView_BeforeFrame_slot = { at = 0x08992c60, kind = "slot" }
 MediaArtworkProvider_LoadShowcases_entry = { at = 0x081ad33c, kind = "entry" }
 MediaArtworkProvider_LoadShowcases_ExitDiskMode_call = { at = 0x0810b5ec, kind = "call", in = "App_ExitDiskMode+0xc", to = "MediaArtworkProvider_LoadShowcases" }
 
@@ -446,6 +471,36 @@ place = 0x130
 next = 0x134
 previous = 0x138
 bytes = 0x274
+
+[offsets.DaisyView]
+frame_client = 0xa4
+# Six BitmapCaches, BigDaisyPetal0 to BigDaisyPetal5.
+petal_caches = 0xa8
+# uint32, 0 to 11.
+position = 0xc0
+# uint32, UI ticks until the next position.
+ticks_left = 0xc4
+bytes = 0xc8
+
+[offsets.BitmapShowcaseView]
+frame_client = 0xa4
+# Two windows of the picture, or 0. One is hidden at any time.
+windows = 0x1a0
+# Two int32, the horizontal and the vertical movement in pixels, -1 to 1.
+direction = 0x1a8
+# uint32, the index in windows of the one on screen.
+shown_window = 0x1b0
+# The bitmap of next_window.
+next_bitmap = 0x1b4
+# The window of the next picture, behind the fading one, or 0 while none is loaded.
+next_window = 0x1b8
+# uint32, 0 to 100. From 90 on the picture fades, and BitmapShowcaseView_BeforeFrame loads the next one.
+step = 0x1e0
+# uint32, 0 or 1. The UI ticks since the last step.
+ticks = 0x1e4
+# uint8. BitmapShowcaseView_BeforeFrame returns at once while it is set. It sets it at step 90 when
+# the word at +0x1dc is 1, and the picture stays. Refreshing the view (0x081d1a84) clears it.
+stopped = 0x1ed
 
 [offsets.GLAlbumArtView]
 # A FrameClient with two empty methods.

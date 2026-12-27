@@ -692,6 +692,11 @@ volume_limit_screen = 0x748
 volume_limit_cancelled = 0x884
 
 [offsets.PowerController]
+# uint8. While it is 0 BitmapShowcaseView_BeforeFrame, the only reader found, leaves the pictures
+# beside the menus where they are. The constructor, PowerController_HandleBacklightOn and the handler
+# of state 0x1e (0x0819bdcc) store 1. The other handlers that write it store 0, among them
+# PowerController_HandleBacklightOff and PowerController_HandleGameStarted.
+showcase_enabled = 0x68
 # uint8, stored on entry by the PowerController state handlers, among them 0 in
 # PowerController_HandleEnteringSleep, PowerController_HandleIdleSleep and
 # PowerController_HandleRequestedSleep, and 1 in PowerController_HandleBacklightOn,
