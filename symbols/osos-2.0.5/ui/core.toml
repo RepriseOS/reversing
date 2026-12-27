@@ -1633,8 +1633,9 @@ TemplateKind_List = 2
 # then interface(service, Interface_Model) for the Now Playing model.
 Interface_Model = 5
 Property_DateTime = 0x4474546d
-# Resource_Draw properties of the Now Playing model: the play-state icon (play, pause, forward,
-# rewind) of the white status bar templates, of the black one and of TV out.
+# Property_Bitmap properties of the Now Playing model: the play-state icon (play, pause, forward,
+# rewind) of the white status bar templates, of the black one and of TV out. Their Model_Notify type
+# is Property_Drawable.
 Property_PlayStateWhite = 0x7f0c
 Property_PlayStateBlack = 0x7f0d
 Property_PlayStateTVOut = 0x7f0e
@@ -1781,6 +1782,10 @@ StatusBarWhite_Text = 0x0dad01a6
 # The 'imag' view behind the bar's text and icons. NowPlaying_StatusBarWhite_Template has a view with
 # the same id.
 StatusBarWhite_Background_View = 0x0dad01a2
+StatusBarWhite_PlayState_View = 0x0dad01a4
+StatusBarWhite_Lock_View = 0x0dad01a5
+# The COLR of StatusBarWhite_Text, black.
+StatusBarWhite_Text_Color = 0x0dad00ce
 # StatusBarWhite_Template's SsinInstance_layout_events_id values (VLyt and TEVT ids), under Apple's
 # names. The VLyt sets the right edge of StatusBarWhite_Background_View: 0 for FullWidth, -160 for
 # HalfWidth.

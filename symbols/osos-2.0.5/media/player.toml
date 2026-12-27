@@ -117,6 +117,12 @@ NowPlayingModel_RefreshCurrentItem = { at = 0x081ef48c, c = "int NowPlayingModel
 # notifies both through Model_Notify when the player's shuffle or repeat state changes.
 NowPlayingModel_GetProperty = { at = 0x081eda2c, c = "int NowPlayingModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
 NowPlayingModel_HandleEvent = { at = 0x081efe74 }
+# Runs for MediaPlayerEvent_PlayStateChanged. Notifies Property_PlayStateWhite,
+# Property_PlayStateBlack and Property_PlayStateTVOut on every call and restarts
+# NowPlayingModel_idle_timer while music plays and NowPlayingModel_screen_open is clear.
+NowPlayingModel_HandlePlayState = { at = 0x081ef0f0, c = "void NowPlayingModel_HandlePlayState(void *model)" }
+# Only the three notifications. The radio code calls it, among others.
+NowPlayingModel_NotifyPlayStateImages = { at = 0x081ef424, c = "void NowPlayingModel_NotifyPlayStateImages(void *model)" }
 MediaPlayer_CreatePlaybackList = { at = 0x081719d4, c = "int MediaPlayer_CreatePlaybackList(void *player, void *browse_context, void **out_list)" }
 # Heap_Free unless order is null.
 MediaOrder_Free = { at = 0x0803e4b0, c = "void MediaOrder_Free(void *order)" }
@@ -476,7 +482,7 @@ mutex = 0xa4c
 [offsets.NowPlayingModel]
 # Heap EventTimer of the jump to Now Playing, 10000 ms (NowPlayingModel_RestartIdleTimer). Restarted
 # on MediaPlayerEvent_PlayStateChanged while MediaPlayer_play_state is 1 and
-# NowPlayingModel_screen_open is clear (FUN_081ef0f0), and by NowPlayingModel_AllowIdleJump.
+# NowPlayingModel_screen_open is clear (NowPlayingModel_HandlePlayState), and by NowPlayingModel_AllowIdleJump.
 idle_timer = 0xc0
 # uint8. The activate method of TMediaNowPlayingCntlr (0x081ed484) sets it through 0x081efd6c when
 # entering is nonzero. That controller then opens the controller for the current item. Only
@@ -584,8 +590,8 @@ MediaPlayerEvent_ItemChanged = 0x80009
 # MediaPlayer_PlayIndex, MediaPlayer_Stop, MediaPlayer_Pause and MediaPlayer_Resume post it after
 # they write MediaPlayer_play_state; MediaPlayer_vtable +0xf4 and +0xf8 post it after setting byte
 # +0x93e to 1 and 2, +0xfc after clearing it. SystemUI_HandleEvent runs App_HandlePlayStateChanged
-# for it; NowPlayingModel_HandleEvent runs FUN_081ef0f0, which restarts NowPlayingModel_idle_timer
-# while MediaPlayer_play_state is 1 and NowPlayingModel_screen_open is clear.
+# for it; NowPlayingModel_HandleEvent runs NowPlayingModel_HandlePlayState, which restarts
+# NowPlayingModel_idle_timer while MediaPlayer_play_state is 1 and NowPlayingModel_screen_open is clear.
 MediaPlayerEvent_PlayStateChanged = 0x8000c
 # Posted by MediaPlayer_SetPlaybackOrder. NowPlayingModel_HandleEvent notifies 0x7f14,
 # Property_ShuffleImage and Property_RepeatImage for it and for MediaPlayerEvent_RepeatModeChanged.

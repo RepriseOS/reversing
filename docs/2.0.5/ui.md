@@ -438,7 +438,7 @@ A settled screen draws the cover again only when something in that window change
 
 While Now Playing slides in, the cover is copied into its window with `GLAlbumArtView_composite_copy`. After the slide `GLAlbumArtView_UseOwnLayer` runs, and the cover is drawn and handed over in the same tick (seen).
 
-The Now Playing model serves the status bar's play-state icon as `Resource_Draw` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`; `Model_Notify` redraws them.
+The Now Playing model serves the status bar's play-state icon as `Property_Bitmap` properties `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut`. `Model_Notify` with type `Property_Drawable` redraws them. See [Title bar](#title-bar).
 
 Cover Flow draws a frame in `CoverFlowView_RenderFrame` while `CoverFlowView_redraw` is set. It clears the picture and the depth buffer, calls `CoverFlowList_Draw` (`CoverFlowView_DrawList_call`) and presents with `eglSwapBuffers`. A replacement of that call can draw before the covers. Whether the covers use the depth test is unverified. Covers at rest get no new frames. The list draws the middle cover first, then the left side and the right side, each from the middle outwards. `CoverFlowCover_place` is 0 for the middle cover and negative on the left, and `CoverFlowCover_next` leads to the right.
 
@@ -751,6 +751,64 @@ Stock tables, by the other layout's kind (-1 entries left out):
 | `RES_Settings_Legal_Template`, `RES_CoverFlow_Backside_Template` | | | |
 
 A kind-8 screen pushed with `Transition_Standard` from a kind-4 list animates fully. From a kind-3 or kind-5 list its content template has no entry, so it appears in place while the list slides out.
+
+### Title bar
+
+`RES_StatusBarWhite_Template` is the title bar of the menus. The table gives its views in screen pixels under `RES_StatusBarWhite_Template_FullWidth`. The right and bottom edges are exclusive.
+
+| View | Left | Top | Right | Bottom | Anchored to |
+|---|---|---|---|---|---|
+| `RES_StatusBarWhite_Background_View` | 0 | 0 | 320 | 20 | the screen; the height is that of `RES_StatusBarWhite_Background_Image` |
+| `RES_StatusBarWhite_Battery` | 289 | 3 | 315 | 16 | 5 left of the background's right edge |
+| `RES_StatusBarWhite_PlayState_View` | 270 | 2 | 284 | 18 | 5 left of the battery |
+| `RES_StatusBarWhite_Lock_View` | 252 | 2 | 265 | 18 | 5 left of the play state |
+| `RES_StatusBarWhite_Text` | 6 | 2 | 246 | 20 | 6 left of the lock |
+
+Under `RES_StatusBarWhite_Template_HalfWidth` every right edge is 160 less. The left edges of the battery, play state and lock are 160 less too. A view without a picture is 0 wide and keeps its gap. The title then ends at 259 with only the play state, at 260 with only the lock and at 273 with neither. The forward and rewind pictures are 15 wide. Play and pause are 14 wide.
+
+The title uses `RES_Font_BoldSmall` and `RES_StatusBarWhite_Text_Color`. `TextViewDescriptor_align` is 1 (left) in this template and in `RES_NowPlaying_StatusBarWhite_Template`. It is 3 (centred) in `RES_StatusBar_Template`, the black bar, and in template 0x0dad0757. The black bar's title runs from x = 55 to 265 and starts at y = 4.
+
+The layouts use the bars this often:
+
+| Title bar | Layouts | Title |
+|---|---|---|
+| `RES_StatusBarWhite_Template_HalfWidth` | 126 | left |
+| `RES_StatusBar_Template` | 83 | centred |
+| `RES_StatusBarWhite_Template_FullWidth` | 74 | left |
+| `RES_NowPlaying_StatusBarWhite_Template` | 39 | left |
+| 0x0dad0757 | 2 | centred |
+
+**Battery.** The battery view has 31 children of 26 × 13 pixels at the same place and shows two of them. `PowerStatusView_GetLevelChild` picks the battery. `PowerStatusView_GetStateChild` picks the bolt or plug on top of it.
+
+| Child | Picture (`RES_StatusBarWhite_...`) | Shown |
+|---|---|---|
+| 0 to `PowerStatusChild_LevelMax` | `Battery_Image_0` to `Battery_Image_22` | the level from `App_GetBatteryLevel`; 22 with external power |
+| `PowerStatusChild_Charge` | `Battery_Image_Charge` | external power, charge state below 3 |
+| `PowerStatusChild_ChargeDisk`, `PowerStatusChild_ChargeDiskAlt` | `Battery_Image_Charge` | the same in disk mode |
+| 0x1a | `Battery_Image_Charge` | no code found that picks it |
+| `PowerStatusChild_ChargeGauge` | `Battery_Image_Charge` | external power and vtable +0xbc of `App_battery_gauge` answers nonzero (meaning unverified) |
+| `PowerStatusChild_Plug` | `Battery_Image_Plug` | external power, charge state 3 |
+| `PowerStatusChild_Voltage` | `Battery_Image_Charge` | `DebugOptions_show_voltage` is set, on battery |
+| `PowerStatusChild_None` | none | no external power, or no level |
+
+The black bar has the same children with the `RES_StatusBarBlack_...` pictures.
+
+The battery view refreshes on `Model_Notify` for the App with `Notify_None` and `AppProperty_PowerStatus`. An observer of the App gets the same notification as an `Event_ModelChange`. `App_NotifyPowerStatus` sends it for power events and from timers every 30 and 300 seconds. 0x0810a444 sends it around disk mode.
+
+**Play state.** `NowPlayingModel_GetProperty` with `Property_Bitmap` and `Property_PlayStateWhite` returns 1 and the bitmap, or 0 for no picture. It works without a view. The first match wins:
+
+| State | White | Black |
+|---|---|---|
+| seeking | `RES_NowPlaying_White_FF_Image`, `RES_NowPlaying_White_Rew_Image` | `RES_NowPlaying_Black_FF_Image`, `RES_NowPlaying_Black_Rew_Image` |
+| playing | `RES_NowPlaying_White_Play_Image` | `RES_NowPlaying_Black_Play_Image` |
+| paused | `RES_NowPlaying_White_Pause_Image` | `RES_NowPlaying_Black_Pause_Image` |
+| stopped, UI service 0x8700 active (unverified: voice recording) | `RES_NowPlaying_Black_Record_Image`, or the pause picture when its vtable +0xe4 answers nonzero | the same choice |
+| stopped, radio byte +0x2c is 0 | `RES_Radio_Signal_Indicator_Light_Image` | 0x0dad0aa1 |
+| stopped, radio byte +0x2c is 1 | the pause picture | the pause picture |
+
+`NowPlayingModel_HandlePlayState` and `NowPlayingModel_NotifyPlayStateImages` notify the model's `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut` with type `Property_Drawable`.
+
+**Lock.** The lock shows the hold switch. `StatusBarLock_GetBitmapProperty` on `PowerController_model` answers `Property_Bitmap` for `PowerProperty_LockWhite` or `PowerProperty_LockBlack` while hold is on. `PowerController_HandleEvent` notifies both with type `Property_Drawable` for event 0x50006.
 
 ### Split and full-width layouts
 

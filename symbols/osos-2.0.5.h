@@ -113,11 +113,15 @@ void App_EnterDiskMode(void *app);
 void App_ExitDiskMode(void *app);
 int App_FinishLibraryLoad(void *app);
 void App_FinishVolumeLimitEdit(void *app);
+uint32_t App_GetBatteryLevel(void *app, int allow_drop);
+uint32_t App_GetChargeState(void *app);
 void App_HandleDiskGranted(void *app);
 void App_HandleDiskModeRequest(void *app);
 void App_HandlePlayStateChanged(void *app);
 void App_HandleReloadTimer(void *app);
+int App_IsExternalPowerConnected(void *app);
 int App_IsVolumeLimitOff(void *app);
+void App_NotifyPowerStatus(void *app);
 void App_PollDiskModeEntry(void *app);
 void App_PollMusicLoading(void *app);
 void App_PrepareDiskMode(void *app);
@@ -2079,6 +2083,8 @@ void NowPlayingModel_BlockIdleJump(void *model);
 void *NowPlayingModel_Get(void);
 int NowPlayingModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out);
 void NowPlayingModel_HandleIdleTimer(void *model, int flag);
+void NowPlayingModel_HandlePlayState(void *model);
+void NowPlayingModel_NotifyPlayStateImages(void *model);
 int NowPlayingModel_RefreshCurrentItem(void *model);
 void NowPlayingModel_RestartIdleTimer(void *model);
 int NowPlaying_CommitShuffleSlider(void *controller);
@@ -2182,7 +2188,11 @@ void PowerController_RestartIdleTimer(void *controller, uint32_t milliseconds);
 void PowerController_RunNextEvent(void *controller);
 void PowerController_SetSleepAfterWake(void *controller);
 void PowerController_WaitAwake(void);
+int PowerStatusView_GetLevelChild(void *view);
+int PowerStatusView_GetStateChild(void *view);
 void PowerStatusView_Refresh(void *view);
+void PowerStatusView_ShowChildren(void *view, int first, int second);
+void PowerStatusView_UpdateAll(void *view);
 uint32_t Power_EnterLightSleep(int mode);
 uint32_t Power_GetChargeState(void);
 uint8_t Power_IsExternalPowerConnected(void);
@@ -2511,6 +2521,7 @@ uint32_t SongText_GetWeight(const void *weights, int character, uint32_t level);
 void *Source_LoadDescriptors(uint32_t resource_id);
 void StarView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void StarView_InitOptionsFromDescriptor(const void *descriptor, void *options);
+int StatusBarLock_GetBitmapProperty(void *model, uint32_t type, uint32_t property, void **out);
 void StorageArbiter_Activate(void *arbiter, void *owner);
 void *StorageArbiter_Get(void);
 void StorageArbiter_Release(void *arbiter, void *client);
@@ -3113,6 +3124,7 @@ extern uint8_t Backlight_state;
 extern void *const BankResourceService_vtable[];
 extern uint8_t BatteryGauge_LowOverride;
 extern uint8_t BatteryGauge_State[];
+extern void *const BatteryGauge_vtable[];
 extern uint16_t *BitmapShowcaseView_StepPixels[2];
 extern void *const BitmapView_vtable[];
 extern void *const Bitmap_vtable[];
@@ -3542,11 +3554,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_App_ExitDiskMode 0x0810b5e0
 #define ADDR_App_FinishLibraryLoad 0x08109bac
 #define ADDR_App_FinishVolumeLimitEdit 0x0810bf38
+#define ADDR_App_GetBatteryLevel 0x08106c94
+#define ADDR_App_GetChargeState 0x081098c0
 #define ADDR_App_HandleDiskGranted 0x08108bf0
 #define ADDR_App_HandleDiskModeRequest 0x0810b6e8
 #define ADDR_App_HandlePlayStateChanged 0x08108150
 #define ADDR_App_HandleReloadTimer 0x081084d0
+#define ADDR_App_IsExternalPowerConnected 0x0810ac8c
 #define ADDR_App_IsVolumeLimitOff 0x08108114
+#define ADDR_App_NotifyPowerStatus 0x0810b4a8
 #define ADDR_App_PollDiskModeEntry 0x081089ec
 #define ADDR_App_PollMusicLoading 0x0810a514
 #define ADDR_App_PrepareDiskMode 0x0810a3c0
@@ -5751,6 +5767,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NowPlayingModel_GetProperty 0x081eda2c
 #define ADDR_NowPlayingModel_HandleEvent 0x081efe74
 #define ADDR_NowPlayingModel_HandleIdleTimer 0x081eedf4
+#define ADDR_NowPlayingModel_HandlePlayState 0x081ef0f0
+#define ADDR_NowPlayingModel_NotifyPlayStateImages 0x081ef424
 #define ADDR_NowPlayingModel_ObserveInput 0x081ed870
 #define ADDR_NowPlayingModel_RefreshCurrentItem 0x081ef48c
 #define ADDR_NowPlayingModel_RestartIdleTimer 0x081ed9f0
@@ -5875,7 +5893,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_RunNextEvent 0x08139494
 #define ADDR_PowerController_SetSleepAfterWake 0x0819bc44
 #define ADDR_PowerController_WaitAwake 0x080bd4d0
+#define ADDR_PowerStatusView_GetLevelChild 0x08193cbc
+#define ADDR_PowerStatusView_GetStateChild 0x08193c1c
 #define ADDR_PowerStatusView_Refresh 0x08193be4
+#define ADDR_PowerStatusView_ShowChildren 0x08193b74
+#define ADDR_PowerStatusView_UpdateAll 0x08193b14
 #define ADDR_Power_ArmSleepWake 0x080d8590
 #define ADDR_Power_EnterLightSleep 0x0805d0c0
 #define ADDR_Power_GetChargeState 0x080498b8
@@ -6253,6 +6275,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StarView_Draw 0x0817b96c
 #define ADDR_StarView_InitOptionsFromDescriptor 0x082677ec
 #define ADDR_Startup_CopyImageToRuntimeRegions 0x22004700
+#define ADDR_StatusBarLock_GetBitmapProperty 0x0819b7f0
 #define ADDR_StorageArbiter_Activate 0x0815dde4
 #define ADDR_StorageArbiter_Get 0x0807bf3c
 #define ADDR_StorageArbiter_Release 0x0815dc58
@@ -6910,6 +6933,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BankResourceService_vtable 0x08992a88
 #define ADDR_BatteryGauge_LowOverride 0x089d35b7
 #define ADDR_BatteryGauge_State 0x089d8470
+#define ADDR_BatteryGauge_vtable 0x08996c7c
 #define ADDR_BitmapShowcaseView_StepPixels 0x08a12520
 #define ADDR_BitmapView_vtable 0x08988900
 #define ADDR_Bitmap_vtable 0x08989298
@@ -8079,6 +8103,7 @@ extern const uint8_t tt_driver_class[];
 #define App_disk_mode_requested 0x4cc
 #define App_library_load_started 0x4d2
 #define App_in_disk_mode 0x4d3
+#define App_battery_gauge 0x430
 #define App_disk_mode_flag 0x8c8
 #define App_disk_mode_state 0x8c9
 #define App_volume 0x88c
@@ -8306,6 +8331,9 @@ extern const uint8_t tt_driver_class[];
 #define BankResourceService_select_method 0x74
 #define BankResourceService_register_method 0x7c
 #define BatteryGauge_level 0x8
+#define BatteryGauge_external_power_method 0xb4
+#define BatteryGauge_charge_state_method 0xcc
+#define BatteryGauge_level_method 0xd0
 #define BitSet_capacity 0x0
 #define BitSet_count 0x4
 #define BitSet_bits 0x8
@@ -8457,6 +8485,7 @@ extern const uint8_t tt_driver_class[];
 #define DateTimeSettings_preferences 0x44
 #define DebugOptions_locked 0x0
 #define DebugOptions_enable_options 0x1
+#define DebugOptions_show_voltage 0x7
 #define DebugOptions_usb_swap_configs 0x1c
 #define DebugOptions_power_prints 0x35
 #define DirectoryIterator_bytes 0x44
@@ -10207,6 +10236,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerController_last_event 0x3c
 #define PowerController_transitions 0x40
 #define PowerController_handlers 0x44
+#define PowerController_model 0x48
 #define PowerController_showcase_enabled 0x68
 #define PowerController_clicks_enabled 0x69
 #define PowerController_awake 0x6a
@@ -10636,6 +10666,7 @@ extern const uint8_t tt_driver_class[];
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
 #define TextViewDescriptor_color 0x70
+#define TextViewDescriptor_align 0x78
 #define ThreadRecord_kernel_thread 0x0
 #define ThreadRecord_entry 0x4
 #define ThreadRecord_context 0x8
@@ -11073,6 +11104,8 @@ extern const uint8_t tt_driver_class[];
 #define AppMessage_HeadphonesDisconnected 0x63800016
 #define AppMessage_HoldOff 0x63800014
 #define AppMessage_HoldOn 0x63800013
+#define AppProperty_BatteryRange 0x6407
+#define AppProperty_PowerStatus 0x6408
 #define ArtworkCategory_Albums 0x3
 #define ArtworkCategory_Podcasts 0xd
 #define ArtworkFormatId_1009 0x3f1
@@ -11734,11 +11767,21 @@ extern const uint8_t tt_driver_class[];
 #define PowerGate0_MediaEngine 0x10
 #define PowerGate1_I2C0 0x10
 #define PowerGate1_UART 0x200
+#define PowerProperty_LockBlack 0x8c01
+#define PowerProperty_LockWhite 0x8c02
 #define PowerState_BacklightOff 0x1
 #define PowerState_BacklightOn 0x0
 #define PowerState_EnteringSleep 0xa
 #define PowerState_IdleSleep 0xb
 #define PowerState_RequestedSleep 0xc
+#define PowerStatusChild_Charge 0x19
+#define PowerStatusChild_ChargeDisk 0x18
+#define PowerStatusChild_ChargeDiskAlt 0x17
+#define PowerStatusChild_ChargeGauge 0x1c
+#define PowerStatusChild_LevelMax 0x16
+#define PowerStatusChild_None 0x1e
+#define PowerStatusChild_Plug 0x1b
+#define PowerStatusChild_Voltage 0x1d
 #define PreferenceType_Uint32 0x55693332
 #define Preference_60BC 0x60bc
 #define Preference_AudiobookFaster 0x6048
@@ -13111,11 +13154,14 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarWhite_Battery_Image_Charge 0x0dad015b
 #define RES_StatusBarWhite_Battery_Image_Plug 0x0dad015a
 #define RES_StatusBarWhite_Lock_Image 0x0dad0142
+#define RES_StatusBarWhite_Lock_View 0x0dad01a5
+#define RES_StatusBarWhite_PlayState_View 0x0dad01a4
 #define RES_StatusBarWhite_PlayStatus_Image 0x0dad012b
 #define RES_StatusBarWhite_Template 0x0dad01a1
 #define RES_StatusBarWhite_Template_FullWidth 0x0dad01a7
 #define RES_StatusBarWhite_Template_HalfWidth 0x0dad01a8
 #define RES_StatusBarWhite_Text 0x0dad01a6
+#define RES_StatusBarWhite_Text_Color 0x0dad00ce
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
 #define RES_Stopwatch_Caps_Image 0x0dad0cdb

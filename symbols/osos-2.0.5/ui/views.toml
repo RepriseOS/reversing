@@ -31,9 +31,24 @@ CompositeView_LayoutChildren = { at = 0x0814d7a0, c = "void CompositeView_Layout
 # View_set_bounds_method of container views: View_SetBounds, CompositeView_UpdateVisibleBounds, then
 # CompositeView_layout_children_method with invalidate 0.
 CompositeView_SetBounds = { at = 0x0814ddcc, c = "void CompositeView_SetBounds(void *view, const int32_t *rect, int invalidate)" }
-# View_refresh_method of TPowerStatusView. Runs FUN_08193b14 (updates every view in
-# PowerStatusView_Instances) while View_flags & 0x1800 is 0x800 or the word at 0x08a12544 is 0.
-# It then tail-calls View_InvalidateBounds.
+# Shows two children of every view in PowerStatusView_Instances: the ones
+# PowerStatusView_GetStateChild and PowerStatusView_GetLevelChild answer for view.
+PowerStatusView_UpdateAll = { at = 0x08193b14, c = "void PowerStatusView_UpdateAll(void *view)" }
+# Shows the children with the indices first and second and hides the others.
+PowerStatusView_ShowChildren = { at = 0x08193b74, c = "void PowerStatusView_ShowChildren(void *view, int first, int second)" }
+# The PowerStatusChild_* drawn on top of the battery. PowerStatusChild_None without external power.
+# With it: PowerStatusChild_ChargeGauge while the gauge's vtable +0xbc answers nonzero, else
+# PowerStatusChild_Plug for Power_GetChargeState 3, else PowerStatusChild_Charge.
+# PowerStatusChild_ChargeDisk or _ChargeDiskAlt replace _Charge while App_in_disk_mode is set, by App
+# byte +0x71c. With external power it also runs App_GetBatteryLevel with allow_drop 1.
+PowerStatusView_GetStateChild = { at = 0x08193c1c, c = "int PowerStatusView_GetStateChild(void *view)" }
+# The child for the battery itself. PowerStatusChild_LevelMax with external power,
+# PowerStatusChild_Voltage while DebugOptions_show_voltage is set, else App_GetBatteryLevel with
+# allow_drop 0. PowerStatusChild_None for a level above PowerStatusChild_LevelMax.
+PowerStatusView_GetLevelChild = { at = 0x08193cbc, c = "int PowerStatusView_GetLevelChild(void *view)" }
+# View_refresh_method of TPowerStatusView. Runs PowerStatusView_UpdateAll while View_flags & 0x1800
+# is 0x800 or the word at 0x08a12544 is 0. It then tail-calls View_InvalidateBounds. The view is bound
+# to AppProperty_PowerStatus of the App. Model_Notify for that property reaches it.
 PowerStatusView_Refresh = { at = 0x08193be4, c = "void PowerStatusView_Refresh(void *view)" }
 View_InitOptionsFromDescriptor = { at = 0x0829b090, c = "void View_InitOptionsFromDescriptor(const void *descriptor, void *options)" }
 View_ResolveBounds = { at = 0x08264f9c, c = "void View_ResolveBounds(void *view, int32_t *bounds)" }
@@ -800,6 +815,8 @@ options_bytes = 0x5c
 source = 0x64
 font = 0x68
 color = 0x70
+# uint32: 1 left, 2 right, 3 centred. TextView_align gets the matching TextAlign_*.
+align = 0x78
 
 # An 'imag' view's SORC id; its entry names the BMap (Service_String, the bitmap id).
 [offsets.ImageViewDescriptor]
@@ -923,6 +940,17 @@ scroll = 0x68
 bytes = 0x6c
 
 [constants]
+# Child indices of a TPowerStatusView. 0 to PowerStatusChild_LevelMax show
+# StatusBarWhite_Battery_Image_0 to _22 or the StatusBarBlack_ set. Plug shows _Battery_Image_Plug.
+# None has no picture. The others show _Battery_Image_Charge.
+PowerStatusChild_LevelMax = 0x16
+PowerStatusChild_ChargeDiskAlt = 0x17
+PowerStatusChild_ChargeDisk = 0x18
+PowerStatusChild_Charge = 0x19
+PowerStatusChild_Plug = 0x1b
+PowerStatusChild_ChargeGauge = 0x1c
+PowerStatusChild_Voltage = 0x1d
+PowerStatusChild_None = 0x1e
 ScrollBarStyle_Images = 2
 # MarqueeTextView_SetText drops text after the fifth line.
 MarqueeTextView_MaxLines = 5
