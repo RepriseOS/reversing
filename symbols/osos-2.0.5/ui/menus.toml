@@ -411,6 +411,13 @@ preview_kind = 0xb0
 library_cache_valid = 0xb1
 library_cache_result = 0xc0
 
+[offsets.MainMenuController]
+# uint8. MainMenu_Activate sets it to 1 right before it emits GotoFirstBoot, GotoNotesApp or GotoLockApp.
+# The next activation that emits no event clears it. It keeps the 1 while the other screen is open, when
+# the event is lost, and when the next activation emits MusicSelected for a pending SelectArtist,
+# SelectAlbum, SelectCompilation or StartGenius.
+opens_other_screen = 0xc7
+
 [constants]
 GamesProperty_CountText = 0x6613
 GamesProperty_SelectedName = 0x6612

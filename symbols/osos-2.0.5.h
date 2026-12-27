@@ -3414,6 +3414,7 @@ extern const uint32_t UIMessageHandlers[][3];
 extern uint8_t UI_FrameClients[];
 extern uint8_t UI_GL[];
 extern uint8_t UI_SlideEaseExponent[];
+extern int32_t UI_WaitingControllerEvents;
 extern uint8_t UI_finishing_animations;
 extern uint32_t UI_transition_counter;
 extern uint8_t USBAudioState[];
@@ -7210,6 +7211,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_FrameClients 0x08adb2c0
 #define ADDR_UI_GL 0x089d8790
 #define ADDR_UI_SlideEaseExponent 0x08a819c4
+#define ADDR_UI_WaitingControllerEvents 0x089d4e48
 #define ADDR_UI_finishing_animations 0x089d4c98
 #define ADDR_UI_transition_counter 0x089d4c9c
 #define ADDR_USBAudioState 0x089d8bac
@@ -8453,6 +8455,7 @@ extern const uint8_t tt_driver_class[];
 #define DateTimeSettings_date 0x1a
 #define DateTimeSettings_zone_row 0x24
 #define DateTimeSettings_preferences 0x44
+#define DebugOptions_locked 0x0
 #define DebugOptions_enable_options 0x1
 #define DebugOptions_usb_swap_configs 0x1c
 #define DebugOptions_power_prints 0x35
@@ -9525,6 +9528,7 @@ extern const uint8_t tt_driver_class[];
 #define MainMediaMenu_library_cache_result 0xc0
 #define MainMediaMenuScreenController_screen_definition 0xc8
 #define MainMediaMenuScreenController_bytes 0x104
+#define MainMenuController_opens_other_screen 0xc7
 #define MarqueeLine_text 0x0
 #define MarqueeLine_cache 0xc
 #define MarqueeLine_cache_bounds 0x50

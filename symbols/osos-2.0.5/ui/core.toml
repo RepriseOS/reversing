@@ -383,12 +383,13 @@ Compositor_TakeDirtyWindow = { at = 0x0826df20, c = "int Compositor_TakeDirtyWin
 # then calls WindowManager_DrawDebugText and decrements the nesting count. At 0 it calls each listed
 # entry's +0xc callback with 0.
 Compositor_PresentLayers = { at = 0x0826e0c0, c = "void Compositor_PresentLayers(void *compositor, int present)" }
-# Raises the count of waiting events at 0x089d4e48 and posts Notification_ControllerEvent to the
-# controller with no_wait 1. The controller handles it when its task takes it off the queue.
+# Raises UI_WaitingControllerEvents and posts Notification_ControllerEvent to the controller with
+# no_wait 1. The controller handles it when its task takes it off the queue. Returns 1 even when
+# EventRecipient_PostEvent has no free node. The event is lost then, and the count stays raised.
 UI_EmitControllerEvent = { at = 0x0812a150, c = "int UI_EmitControllerEvent(void *controller, void *event_name)" }
 # ScreenController_controller_event_method of every vtable that holds
 # ScreenController_DispatchNamedEvent.
-# Lowers the count at 0x089d4e48. Returns 0 without looking for a binding when controller is not
+# Lowers UI_WaitingControllerEvents. Returns 0 without looking for a binding when controller is not
 # Navigator_top_controller at that moment. Otherwise it passes the event name to
 # Controller_DispatchResourceEvent and returns its result.
 Controller_DispatchNamedEvent = { at = 0x0812a31c, c = "int Controller_DispatchNamedEvent(void *controller, void *event)" }
@@ -777,6 +778,8 @@ ScreenLockService_LoadLockFile = { at = 0x082764d8, c = "void ScreenLockService_
 VolumeLimitLockScreen_HandleSelect = { at = 0x082049d8 }
 
 [data]
+# int32. The controller events of all controllers that are posted and wait to be handled.
+UI_WaitingControllerEvents = { at = 0x089d4e48, c = "int32_t UI_WaitingControllerEvents" }
 # AnimationManager_Get and UI_InitGL create it.
 AnimationManager_Instance = { at = 0x089d4e38, c = "void *AnimationManager_Instance" }
 LayoutManager_Instance = { at = 0x089d4ca0, c = "void *LayoutManager_Instance" }
