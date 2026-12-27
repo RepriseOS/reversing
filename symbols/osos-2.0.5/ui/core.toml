@@ -460,9 +460,18 @@ Navigator_Push = { at = 0x0810514c, c = "void Navigator_Push(void *navigator, vo
 # flag replaces after_first for the next step. The loop repeats while the new top has
 # ScreenController_pass_through set and is not Navigator_count_stop (vtable +0x68). Then it clears
 # Navigator_popping, runs a deferred push through Navigator_vtable +0x0 and calls
-# Navigator_changed_callback. The PopToScreen helper 0x08105098 calls it with after_first 0, then
-# 1.
+# Navigator_changed_callback. Navigator_PopUntilScreen calls it with after_first 0, then 1.
 Navigator_PopControllers = { at = 0x08104e18, c = "void Navigator_PopControllers(void *navigator, int after_first, uint32_t stop_key, uint32_t stop_screen_id)" }
+# Navigator_vtable +0x50. With count 0 it calls Navigator_vtable +0x90 until
+# ScreenController_screen_id_method of the top controller answers screen_id. Without that screen on
+# the stack it pops every controller. With another count it pops while Navigator_CountAboveScreen
+# (through vtable +0x94) answers more than count. Navigator_PopToScreen, Navigator_PopToMainScreen
+# and Navigator_PopToPixoMainScreen reach it with count 0 through their shared part 0x082895e0, when
+# another screen is on top.
+Navigator_PopUntilScreen = { at = 0x08105098, c = "void Navigator_PopUntilScreen(void *navigator, uint32_t screen_id, int count)" }
+# Navigator_vtable +0x94. Counts the controllers above the first one with screen_id, or all of them
+# without one. It skips controllers with ScreenController_pass_through set.
+Navigator_CountAboveScreen = { at = 0x08104dc4, c = "int Navigator_CountAboveScreen(void *navigator, uint32_t screen_id)" }
 # The vtable +0x78 method of about 258 controller vtables. Sets byte +0x40 while it runs. A
 # returning controller whose word +0x5c is not -1 first gets vtable +0xf4, and +0x5c becomes -1. It
 # calls ScreenController_activate_method with entering = ScreenController_first_enter (1 when
@@ -804,7 +813,8 @@ Navigator = { at = 0x08a822cc, c = "uint8_t Navigator[]" }
 # TSilverBridgeView, the LCD root (UI_GetRootView). Its destructor 0x08113814 installs it.
 RootView_vtable = { at = 0x0898a99c, c = "void *const RootView_vtable[]" }
 # +0x0 Navigator_Push, +0x4 Navigator_Push with flags 0, +0x8 Navigator_PopControllers(navigator,
-# 0, 0, 0), +0x90 Navigator_PopControllers. The constructor 0x081052dc installs it.
+# 0, 0, 0), +0x50 Navigator_PopUntilScreen, +0x90 Navigator_PopControllers, +0x94
+# Navigator_CountAboveScreen. The constructor 0x081052dc installs it.
 Navigator_vtable = { at = 0x089892c4, c = "void *const Navigator_vtable[]" }
 # Five words, the display layer of compositor layers 0 to 4: 0, 1, 2, 3 and 5.
 CompositorLayer_DisplayLayers = { at = 0x083ee818, c = "const uint32_t CompositorLayer_DisplayLayers[]" }
@@ -910,6 +920,11 @@ UI_RunMessageLoop_IsGameActive_call = { at = 0x08288c28, kind = "call", in = "UI
 # The UI task's display commits; r0 is the LCD, then TV out.
 UI_RunMessageLoop_CommitLcd_call = { at = 0x08288c3c, kind = "call", in = "UI_RunMessageLoop+0x1a8", to = "GraniteLayerManager_Update" }
 UI_RunMessageLoop_CommitTv_call = { at = 0x08288c48, kind = "call", in = "UI_RunMessageLoop+0x1b4", to = "GraniteLayerManager_Update" }
+# Navigator_vtable +0x0, holds Navigator_Push. Navigator_vtable +0x4 ends here with flags 0. A push
+# made while Navigator_popping is set comes through twice, the second time when the pop ends.
+Navigator_Push_slot = { at = 0x089892c4, kind = "slot" }
+# Navigator_vtable +0x50, holds Navigator_PopUntilScreen.
+Navigator_PopUntilScreen_slot = { at = 0x08989314, kind = "slot" }
 # blx through vtable +0x7c of the old top (r0).
 Navigator_Push_Cover_call = { at = 0x081051b0, kind = "call", in = "Navigator_Push+0x64", to = "ScreenController_Cover" }
 # blx through vtable +0x78 of the new top (r0).

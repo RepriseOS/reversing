@@ -2045,6 +2045,7 @@ int NavigatorProperties_Remove(void *properties, void *key);
 void NavigatorProperties_SetInteger(void *properties, void *key, const uint32_t *value);
 void NavigatorProperties_SetPointer(void *properties, void *key, void *value);
 void *NavigatorProperties_SetString(void *properties, void *key, void *value);
+int Navigator_CountAboveScreen(void *navigator, uint32_t screen_id);
 int Navigator_CountControllers(void *navigator);
 void *Navigator_Get(void);
 void Navigator_PopControllers(void *navigator, int after_first, uint32_t stop_key, uint32_t stop_screen_id);
@@ -2053,6 +2054,7 @@ void Navigator_PopToMainScreenOnly(void);
 void Navigator_PopToPixoMainScreen(void);
 void Navigator_PopToScreen(uint32_t screen_id, uint32_t push_history, uint32_t skip_history);
 void Navigator_PopTop(uint32_t flags);
+void Navigator_PopUntilScreen(void *navigator, uint32_t screen_id, int count);
 void Navigator_Push(void *navigator, void *controller, uint32_t flags);
 int NestedPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
 int NestedPlaylists_MapVisibleRow(void *controller, int row);
@@ -5688,6 +5690,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NavigatorProperties_SetInteger 0x080f6f2c
 #define ADDR_NavigatorProperties_SetPointer 0x080f7174
 #define ADDR_NavigatorProperties_SetString 0x080f6f80
+#define ADDR_Navigator_CountAboveScreen 0x08104dc4
 #define ADDR_Navigator_CountControllers 0x08104d60
 #define ADDR_Navigator_Get 0x08104d00
 #define ADDR_Navigator_PopControllers 0x08104e18
@@ -5696,6 +5699,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Navigator_PopToPixoMainScreen 0x08289768
 #define ADDR_Navigator_PopToScreen 0x08289728
 #define ADDR_Navigator_PopTop 0x082896b8
+#define ADDR_Navigator_PopUntilScreen 0x08105098
 #define ADDR_Navigator_Push 0x0810514c
 #define ADDR_NestedPlaylists_BuildAndShowContextualMenu 0x0822fdb4
 #define ADDR_NestedPlaylists_DispatchAction 0x0822ea1c
@@ -7615,8 +7619,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_NavigatorAction_PopToScreen_call 0x08129bc4
 #define SITE_Navigator_PopControllers_Enter_call 0x08104fd0
 #define SITE_Navigator_PopControllers_Leave_call 0x08104eac
+#define SITE_Navigator_PopUntilScreen_slot 0x08989314
 #define SITE_Navigator_Push_Cover_call 0x081051b0
 #define SITE_Navigator_Push_Enter_call 0x08105214
+#define SITE_Navigator_Push_slot 0x089892c4
 #define SITE_NestedPlaylists_CancelAppend_call 0x0822ffb8
 #define SITE_NestedPlaylists_DispatchAction_entry 0x0822ea1c
 #define SITE_NestedVideoPlaylists_Action_slot 0x089a6d10
@@ -12474,8 +12480,12 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_Artists_Screen_Default 0x0dad07f1
 #define RES_MediaLists_Audiobooks_Screen 0x0dad07e1
 #define RES_MediaLists_Audiobooks_WithAuthorName_Layout 0x0dad07e2
+#define RES_MediaLists_Composers_Screen 0x0dad07f4
+#define RES_MediaLists_Composers_Screen_Default 0x0dad07f5
 #define RES_MediaLists_GeniusPlaylist_Screen 0x0dad0848
 #define RES_MediaLists_Genius_Screen 0x0dad0844
+#define RES_MediaLists_Genres_Screen 0x0dad07f2
+#define RES_MediaLists_Genres_Screen_Default 0x0dad07f3
 #define RES_MediaLists_MixedVideoTracks_Screen 0x0dad0812
 #define RES_MediaLists_MixedVideoTracks_WithSubInfo_Layout 0x0dad0813
 #define RES_MediaLists_Movies_Screen 0x0dad0804

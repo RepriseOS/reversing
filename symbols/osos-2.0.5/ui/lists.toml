@@ -409,9 +409,14 @@ MediaLists_GeniusPlaylist_Screen = 0x0dad0848
 MediaLists_Artists_Screen = 0x0dad07f0
 MediaLists_VariousArtists_String = 0x0dad06f4
 MediaLists_Artists_Screen_Default = 0x0dad07f1
+MediaLists_Genres_Screen = 0x0dad07f2
+MediaLists_Genres_Screen_Default = 0x0dad07f3
+MediaLists_Composers_Screen = 0x0dad07f4
+MediaLists_Composers_Screen_Default = 0x0dad07f5
 MediaLists_Albums_Screen = 0x0dad07ed
 # The stock menus, All Albums of an artist and a composer with several albums open Albums with
-# WithArtistName. An artist with several albums and GotoAlbums open it with WithTrackCount.
+# WithArtistName. The Compilations rows open this same screen and layout. An artist with several
+# albums and GotoAlbums open it with WithTrackCount.
 MediaLists_Albums_WithTrackCount_Layout = 0x0dad07ee
 MediaLists_Albums_WithArtistName_Layout = 0x0dad07ef
 MediaLists_TVShows_Screen = 0x0dad07fe
