@@ -475,6 +475,8 @@ LibraryGrouping_Artists = 4
 LibraryGrouping_Albums = 5
 LibraryGrouping_Genres = 6
 LibraryGrouping_Composers = 7
+# The Compilations rows. Runs MediaBrowser_SelectCompilations, then MediaBrowser_BuildAlbums.
+LibraryGrouping_Compilations = 10
 LibrarySort_Title = 1
 LibrarySort_Artist = 2
 LibrarySort_Album = 3

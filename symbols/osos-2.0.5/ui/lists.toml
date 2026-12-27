@@ -403,9 +403,31 @@ MediaLists_Songs_Plain_Layout = 0x0dad07ea
 MediaLists_Songs_WithArtist_Layout = 0x0dad07eb
 # Songs list with artwork, pushed for one-album artists and music videos; no press-and-hold binding.
 MediaLists_Songs_WithArtistAndArtwork_Layout = 0x0dad07ec
+# TSilverMediaListCntlr_Playlists, the list of all playlists. The Playlists rows of the Main and the
+# Music menu open it.
+MediaLists_Playlists_Screen = 0x0dad0806
+MediaLists_Playlists_Screen_Default = 0x0dad0807
+# TSilverMediaListCntlr_NestedPlaylists, the contents of one playlist or one folder. A row of the
+# Playlists screen opens it, and so does a playlist or folder inside a folder.
 MediaLists_NestedPlaylists_Screen = 0x0dad0808
+MediaLists_NestedPlaylists_Screen_Default = 0x0dad080c
+# The question before the On-The-Go playlist is cleared.
+MediaLists_NestedPlaylists_Screen_OTGDialog = 0x0dad080d
+MediaLists_VideoPlaylists_Screen = 0x0dad080e
+MediaLists_VideoPlaylists_Screen_Default = 0x0dad080f
 MediaLists_Genius_Screen = 0x0dad0844
+MediaLists_Genius_Screen_Default = 0x0dad0845
+# The contents of a Genius playlist, also of class TSilverMediaListCntlr_NestedPlaylists.
 MediaLists_GeniusPlaylist_Screen = 0x0dad0848
+MediaLists_GeniusPlaylist_Screen_Default = 0x0dad0849
+MediaLists_GeniusMixes_Screen = 0x0dad07e6
+MediaLists_GeniusMixes_Screen_Default = 0x0dad07e7
+# The layout for a library with one Genius Mix.
+MediaLists_GeniusMixes_SingleMix_Layout = 0x0dad07e8
+MediaLists_iTunesU_Screen = 0x0dad07fa
+MediaLists_iTunesU_WithEpisodeCount_Layout = 0x0dad07fb
+MediaLists_Rentals_Screen = 0x0dad0810
+MediaLists_Rentals_Screen_Default = 0x0dad0811
 MediaLists_Artists_Screen = 0x0dad07f0
 MediaLists_VariousArtists_String = 0x0dad06f4
 MediaLists_Artists_Screen_Default = 0x0dad07f1
