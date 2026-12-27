@@ -219,6 +219,10 @@ transmit_high = 0x1f
 transmit_low = 0x20
 
 [constants]
+# The headphone device plays Audio_OutputBuffer0 and Audio_OutputBuffer1 in turn, each with this many
+# stereo frames. MeCCAIOTask_Run and AudioOutputDevice_Start hold both numbers in their code.
+AudioOutput_BufferFrames = 0x400
+AudioOutput_BufferCount = 2
 DMA_Interrupt1 = 16
 DMA_Interrupt2 = 17
 DMA_Controller1 = 0x38200000

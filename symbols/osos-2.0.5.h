@@ -10975,6 +10975,8 @@ extern const uint8_t tt_driver_class[];
 #define AudioDecoder_WaitTimeout 0xbb8
 #define AudioMixer_FullMusicLevel 0x7fff
 #define AudioMixer_VoiceCount 0x8
+#define AudioOutput_BufferCount 0x2
+#define AudioOutput_BufferFrames 0x400
 #define AudioPCMFlags_End 0x2
 #define AudioPCMFlags_First 0x1
 #define AudioProperty_EQPreset 0x2

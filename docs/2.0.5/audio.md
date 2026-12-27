@@ -10,6 +10,14 @@ The chain is reconfigured per stream, not per track. `Audio_AssignDecodedStream`
 
 Submission is two calls. `AudioOutputQueue_Get` returns `AudioOutputQueue`, allocating its 128 KiB ring on first use. `AudioOutputQueue_ring_bytes` is the part in use: 0x8000 bytes below 22050 Hz, 0x10000 below 32000 Hz and 0x20000 from there up. The mixer keeps the rate in `AudioMixer_output_rate`. `AudioOutputQueue_Write` copies the frames in, or fails without copying when the ring is full. `AudioOutputQueue_Get_call` is the last point with the buffer and frame count in registers (r6 and r4, context in r9), so an extension that processes the final PCM hooks there. The context gives the format in `AudioEffectsContext_output_rate`, `AudioEffectsContext_output_bits` and `AudioEffectsContext_output_channels`. A hook checks for 16-bit stereo before touching samples.
 
+## Output delay
+
+The headphone output plays two buffers of `AudioOutput_BufferFrames` frames in turn. While one plays, `MeCCAIOTask_Run` fills the other with `Audio_FillOutputBuffer`, sets it as the next DMA transfer and waits for the end of the current one. The task wakes when a buffer ends, so each fill happens right after the start of the buffer before it.
+
+The first frame `AudioOutputQueue_Read` takes is therefore played `AudioOutput_BufferFrames` frames later. That is 23.2 ms at 44100 Hz, 21.3 ms at 48000 Hz and 46.4 ms at 22050 Hz. Right after a read, the output is at the frame two buffers before the read position of the queue. It then moves on with the sample rate until the next read.
+
+Both numbers are fixed. A new sample rate stops and restarts the output with the same buffers. Game sounds are mixed into the buffer during the same fill, so they have the same delay. The delay of the codec itself is unknown. The other output routes were not examined.
+
 ## Output underruns
 
 `Audio_FillOutputBuffer` runs from IRAM whenever the output needs a buffer. While audio is active it reads from `AudioOutputQueue` through `AudioOutputQueue_Read`. An empty queue fills the whole buffer with silence (site `AudioOutputQueue_SilenceFill_call`) and increments `AudioOutputQueue_underruns` and `AudioOutputQueue_underruns_since_reset`. A queue holding less than a buffer is copied without silence and not counted. Both counters were seen constant during steady playback.
