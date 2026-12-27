@@ -31,7 +31,7 @@ The LCD root window and the windows of TV-out views get a back bitmap. A window 
 - The closed caption view fills its caption rects with transparent black when an erase code arrives. It then invalidates its bounds.
 - `UI_TransitionToLayout` copies compositor layer 0 into the transition window.
 - The end of some `UI_SlideLayerFromPane` slides clears the right part of the LCD root window.
-- `Window_CreateBitmap`, `UI_MoveViewToLayer`, Cover Flow and one other view (0x081d1838) fill the bitmap of a window while they create it.
+- `Window_CreateBitmap`, `UI_MoveViewToLayer`, Cover Flow and `BitmapShowcaseView_ShowNext` fill the bitmap of a window while they create it.
 
 The OpenGL ES window surface draws into its own two buffers on display layer 1. `DisplayLayer_SetSurface` only stores the surface. `GraniteLayerManager_Update` commits it at the end of the UI tick, together with the windows of that tick. `DisplaySurface_released` is 0 while the display holds a surface.
 

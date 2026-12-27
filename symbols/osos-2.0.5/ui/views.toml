@@ -167,8 +167,8 @@ Window_SetOrigin = { at = 0x08282ff8, c = "void Window_SetOrigin(void *window, c
 # layer, then Window_ApplyDisplayLayer. Does nothing without Window_bitmap.
 Window_AttachToLayer = { at = 0x082836c4, c = "void Window_AttachToLayer(void *window, uint32_t compositor_layer, uint32_t argument)" }
 # Programs the window's display layer; the format comes from Window_draw_bitmap. Compositor layer
-# 4 converts the pixels once into heap buffers at +0x104 to +0x10c (sizes n, n/4, n/4; YUV
-# unverified) and hands them over with FUN_08114fe0. Other layers end with
+# 4 converts the pixels once to YUV 4:2:0 (RGB565_ToYuv420, BGRA8888_ToYuv420, Indexed16_ToYuv420) in
+# heap buffers at +0x104 to +0x10c and hands them over with FUN_08114fe0. Other layers end with
 # DisplayLayer_SetSurface. The position is Window_origin_x/_y, clipped to 320 x 240 (LCD) or 720 x
 # 576 (TV), and the alpha Window_alpha. argument is not read.
 Window_ApplyDisplayLayer = { at = 0x08283b08, c = "void Window_ApplyDisplayLayer(void *window, uint32_t argument)" }

@@ -471,6 +471,35 @@ Surface_FillRect = { at = 0x08069a5c, c = "void Surface_FillRect(void *surface, 
 # caller is Surface_FillRect.
 Surface_FillRows = { at = 0x080e6384, c = "void Surface_FillRows(const void *fill)" }
 RGB565_BlendFixed = { at = 0x0826a9a8, c = "uint32_t RGB565_BlendFixed(uint32_t first, uint32_t second, int weight)" }
+# The eight RGB565_Blend functions with a direction write a copy of source in which every pixel is
+# mixed with a neighbour. Quarter gives the second pixel a weight of 1/4, ThreeQuarters 3/4. source and
+# target can be the same buffer. The rows have no padding. BitmapShowcaseView_CreateStep is the only
+# caller.
+# (x, y) with (x + 1, y). The last column is copied.
+RGB565_BlendRight_Quarter = { at = 0x080cdde0, c = "void RGB565_BlendRight_Quarter(const uint16_t *source, uint16_t *target, int width, int height)" }
+RGB565_BlendRight_ThreeQuarters = { at = 0x080cfe7c, c = "void RGB565_BlendRight_ThreeQuarters(const uint16_t *source, uint16_t *target, int width, int height)" }
+# (x, y) with (x, y + 1). The last row repeats the row above it.
+RGB565_BlendDown_Quarter = { at = 0x080c76cc, c = "void RGB565_BlendDown_Quarter(const uint16_t *source, uint16_t *target, int width, int height)" }
+RGB565_BlendDown_ThreeQuarters = { at = 0x080cc0dc, c = "void RGB565_BlendDown_ThreeQuarters(const uint16_t *source, uint16_t *target, int width, int height)" }
+# (x, y) with (x + 1, y + 1). The last column is mixed half and half with the pixel below. The last row
+# repeats the row above it.
+RGB565_BlendDownRight_Quarter = { at = 0x080c7624, c = "void RGB565_BlendDownRight_Quarter(const uint16_t *source, uint16_t *target, int width, int height)" }
+RGB565_BlendDownRight_ThreeQuarters = { at = 0x080cc034, c = "void RGB565_BlendDownRight_ThreeQuarters(const uint16_t *source, uint16_t *target, int width, int height)" }
+# (x + 1, y) with (x, y + 1). The last column and the last row are as in RGB565_BlendDownRight_Quarter.
+RGB565_BlendDownLeft_Quarter = { at = 0x080d89dc, c = "void RGB565_BlendDownLeft_Quarter(const uint16_t *source, uint16_t *target, int width, int height)" }
+RGB565_BlendDownLeft_ThreeQuarters = { at = 0x080d942c, c = "void RGB565_BlendDownLeft_ThreeQuarters(const uint16_t *source, uint16_t *target, int width, int height)" }
+# The rows of source and target have no padding.
+BGRA8888_ToRgb565 = { at = 0x080bf388, c = "void BGRA8888_ToRgb565(const void *source, uint16_t *target, int width, int height)" }
+# source starts with the number of colors and the BGRA8888 colors. The 16-bit indices follow.
+Indexed16_ToRgb565 = { at = 0x080cd2d4, c = "void Indexed16_ToRgb565(const void *source, uint16_t *target, int width, int height)" }
+# Converts to planar YUV 4:2:0 in BT.601 limited range. u gets Cb and v Cr. The rows of pixels have no
+# padding. A row of y takes width rounded up to 4 bytes. A row of u or v takes width / 2 rounded up to 4.
+# The chroma comes from one pixel of each 2 x 2 block, without an average.
+RGB565_ToYuv420 = { at = 0x080d95f0, c = "void RGB565_ToYuv420(int width, int height, const void *pixels, uint8_t *y, uint8_t *u, uint8_t *v)" }
+# As RGB565_ToYuv420. Ignores alpha.
+BGRA8888_ToYuv420 = { at = 0x080dae84, c = "void BGRA8888_ToYuv420(int width, int height, const void *pixels, uint8_t *y, uint8_t *u, uint8_t *v)" }
+# As RGB565_ToYuv420. pixels has the layout of the source of Indexed16_ToRgb565.
+Indexed16_ToYuv420 = { at = 0x080db9b0, c = "void Indexed16_ToYuv420(int width, int height, const void *pixels, uint8_t *y, uint8_t *u, uint8_t *v)" }
 # (reflection, cover), both PixelBuffer. Copies the cover from its bottom row upwards. Row 0 is the one
 # at the cover's edge. The weight of a row is (0.6 * (1 - row / height)) ^ 1.4 in 16.16, height being
 # that of the reflection, half the cover. With ArtworkReflection_FadeToWhite set a pixel is
@@ -533,6 +562,8 @@ GameGraphics_ConstructWindowSurface = { at = 0x0824d2c4 }
 GameGraphics_PresentAndSwapSurface = { at = 0x0824cf04 }
 
 [sites]
+RGB565_ToYuv420_entry = { at = 0x080d95f0, kind = "entry" }
+BGRA8888_ToYuv420_entry = { at = 0x080dae84, kind = "entry" }
 # The cover. r0 is ArtworkRenderer + ArtworkRenderer_cover_mesh. Its points are 4 entries of 3
 # components on the stack of ArtworkRenderer_Draw.
 ArtworkRenderer_Draw_Cover_call = { at = 0x0827224c, kind = "call", in = "ArtworkRenderer_Draw+0x2ac", to = "GLQuadMesh_Draw" }
