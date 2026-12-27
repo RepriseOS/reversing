@@ -8,7 +8,7 @@
 
 The chain is reconfigured per stream, not per track. `Audio_AssignDecodedStream` calls `Audio_SetSourceFormat` and `Audio_SetInputFrames` for each new decoded stream, and only the converter changes. `Audio_SetOutputFormat` calls every effect's `set_sample_rate_method`; the EQ reloads coefficients and resets histories only when the rate changed.
 
-Submission is two calls. `AudioOutputQueue_Get` returns `AudioOutputQueue`, allocating its 128 KiB ring on first use, and `AudioOutputQueue_Write` copies the frames in, or fails without copying when the ring is full. `AudioOutputQueue_Get_call` is the last point with the buffer and frame count in registers (r6 and r4, context in r9), so an extension that processes the final PCM hooks there. The context gives the format in `AudioEffectsContext_output_rate`, `AudioEffectsContext_output_bits` and `AudioEffectsContext_output_channels`. A hook checks for 16-bit stereo before touching samples.
+Submission is two calls. `AudioOutputQueue_Get` returns `AudioOutputQueue`, allocating its 128 KiB ring on first use. `AudioOutputQueue_ring_bytes` is the part in use: 0x8000 bytes below 22050 Hz, 0x10000 below 32000 Hz and 0x20000 from there up. The mixer keeps the rate in `AudioMixer_output_rate`. `AudioOutputQueue_Write` copies the frames in, or fails without copying when the ring is full. `AudioOutputQueue_Get_call` is the last point with the buffer and frame count in registers (r6 and r4, context in r9), so an extension that processes the final PCM hooks there. The context gives the format in `AudioEffectsContext_output_rate`, `AudioEffectsContext_output_bits` and `AudioEffectsContext_output_channels`. A hook checks for 16-bit stereo before touching samples.
 
 ## Output underruns
 

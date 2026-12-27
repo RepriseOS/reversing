@@ -855,6 +855,8 @@ int GameList_RemoveEntry(void *list, void *entry);
 int GameLoader_LoadVerifiedManifest(void *loader);
 int GameLoader_ReadVerifyAndDecryptExecutable(void *loader, const char *identifier, uint32_t capacity, void *buffer, uint32_t *out_bytes);
 int GameLoader_ResolveImportsAndEntryPoints(void *image, uint32_t image_bytes, uint32_t *out_entries);
+void GameLocalizedNames_Construct(void *names);
+void *GameLocalizedNames_Destroy(void *names);
 void *GameManifestFile_Destroy(void *file);
 void GameManifestFile_Init(void *file, const char *path, uint8_t volume, uint32_t max_bytes);
 int GameManifestFile_Read(void *file, const void **out_data, uint32_t *out_bytes);
@@ -4309,6 +4311,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameLoader_LoadVerifiedManifest 0x080f9374
 #define ADDR_GameLoader_ReadVerifyAndDecryptExecutable 0x080f971c
 #define ADDR_GameLoader_ResolveImportsAndEntryPoints 0x080e91f8
+#define ADDR_GameLocalizedNames_Construct 0x083da764
+#define ADDR_GameLocalizedNames_Destroy 0x083da778
 #define ADDR_GameManifestFile_Destroy 0x0825e12c
 #define ADDR_GameManifestFile_Init 0x0825e10c
 #define ADDR_GameManifestFile_Read 0x0825dff4
@@ -8820,8 +8824,13 @@ extern const uint8_t tt_driver_class[];
 #define GameListEntry_storage 0x28
 #define GameListEntry_version 0x2c
 #define GameListEntry_user_data_path 0x34
+#define GameListEntry_localized_names 0x3c
 #define GameListEntry_name_string_id 0x48
 #define GameListEntry_bytes 0x50
+#define GameLocalizedNames_begin 0x0
+#define GameLocalizedNames_end 0x4
+#define GameLocalizedNames_capacity_end 0x8
+#define GameLocalizedNames_bytes 0xc
 #define GameManifest_heap_kb 0x10
 #define GameManifest_bytes 0x50
 #define GameManifestFile_path 0x0

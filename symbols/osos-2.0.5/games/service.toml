@@ -26,8 +26,15 @@ GamesService_Init = { at = 0x080f62b0, c = "int GamesService_Init(void *service)
 GamesService_HandleEvent = { at = 0x080f6a18, c = "int GamesService_HandleEvent(void *service, void *event)" }
 # Construct fills and Destroy tears down one GameListEntry in place; the list frees the block.
 # Construct sets name_is_string to 1 and returns the entry; ScanRoot passes an empty path as empty_path.
+# It copies every string and all of localized_names, so the caller destroys its own objects. An
+# empty GameLocalizedNames is valid.
 GameListEntry_Construct = { at = 0x08120ea0, c = "void *GameListEntry_Construct(void *entry, struct NativeString *name, struct NativePath *empty_path, struct NativeString *identifier, struct NativePath *artwork_path, struct NativeString *version, struct NativeString *user_data_path, void *localized_names, uint8_t storage)" }
 GameListEntry_Destroy = { at = 0x08120fa8, c = "void *GameListEntry_Destroy(void *entry)" }
+# The LocalizedNames of a manifest, a vector of string pairs (GameLocalizedNames). Construct empties
+# it and allocates nothing. It ignores the second argument ScanRoot passes. Destroy destroys the
+# strings, frees the array and returns names.
+GameLocalizedNames_Construct = { at = 0x083da764, c = "void GameLocalizedNames_Construct(void *names)" }
+GameLocalizedNames_Destroy = { at = 0x083da778, c = "void *GameLocalizedNames_Destroy(void *names)" }
 # Methods of the games list (GameList_vtable). RemoveEntry finds an entry that compares equal by
 # display name (binary search when sorted, linear scan otherwise), so with duplicate names it can
 # remove another entry, and calls RemoveAt; RemoveAt destroys and frees the entry when
@@ -219,8 +226,17 @@ artwork_path = 0x20
 storage = 0x28
 version = 0x2c
 user_data_path = 0x34
+localized_names = 0x3c
 name_string_id = 0x48
 bytes = 0x50
+
+# begin, end and capacity_end point into an array of pairs of two NativeStrings, 16 bytes each. All
+# three are 0 when empty. A pair is a locale key and a name; which comes first is unverified.
+[offsets.GameLocalizedNames]
+begin = 0x0
+end = 0x4
+capacity_end = 0x8
+bytes = 0xc
 
 # The games list, embedded in the service: an owning array of GameListEntry pointers, kept sorted
 # by display name. storage holds count pointers and has room for capacity; realloc and free work on
