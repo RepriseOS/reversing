@@ -3764,6 +3764,7 @@ UIMessageHandlers = 0x083e4980;
 UI_FrameClients = 0x08adb2c0;
 UI_GL = 0x089d8790;
 UI_SlideEaseExponent = 0x08a819c4;
+UI_WaitingControllerEvents = 0x089d4e48;
 UI_finishing_animations = 0x089d4c98;
 UI_transition_counter = 0x089d4c9c;
 USBAudioState = 0x089d8bac;

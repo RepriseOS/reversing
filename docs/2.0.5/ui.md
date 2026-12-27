@@ -587,6 +587,16 @@ The stock menu screens are `TListView` (`ListView_vtable`, the class of `ListVie
 
 At boot the main menu is the first layout shown: with no previous layout, `UI_TransitionToLayout` displays `MainMenus_Main_Layout` directly through `UI_DisplayPreparedLayout` (site `UI_DisplayPreparedLayout_call`). On a first boot the Language screen is pushed afterwards. That site also runs for every later transition without animation, so a first-show hook checks `LayoutManager_layout` and runs once (seen).
 
+`MainMenu_Activate` opens three other screens by itself. The first match wins:
+
+| Condition | Event | Opens |
+|---|---|---|
+| no language chosen yet | `GotoFirstBoot` | the Language screen |
+| the `NotesOnly` preference is set | `GotoNotesApp` | `TCNotesDispatcher`, which pushes a Notes screen |
+| `DebugOptions_locked` is set and byte +0xcc of the power controller is 0 (meaning unverified) | `GotoLockApp` | `TCLockChosenDispatcher`, which pushes a lock screen |
+
+The event waits in the queue of the UI task, and `MainMenuController_opens_other_screen` is 1 from then on. `Controller_DispatchNamedEvent` drops the event when another controller is on top by then. The byte keeps its 1 in that case. The next activation of the main menu checks the conditions again. `UI_WaitingControllerEvents` is above 0 until the event is handled, so the byte and the count together mean that a screen is about to open.
+
 `Navigator_Get` returns the navigator. Its stack is a list: `Navigator_top_controller` is the top, and each controller's `ScreenController_below` is the one under it. `Navigator_Push` links a controller on top and activates it. `ScreenController_push_method` on any controller reaches the same navigator through the shared `ScreenController_selection_model`, so the new controller always lands on top (seen); the pushing controller only lends its result slot.
 
 ### Which screen is on top
