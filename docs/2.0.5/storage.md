@@ -26,6 +26,28 @@ The FAT path can suppress a directory-entry update failure and leave metadata di
 
 These paths take filesystem and device locks, so panic-time writes are unsafe when the interrupted task may hold them. Write reports after a controlled restart, and keep the pending recovery record until a later boot confirms the report and settings.
 
+## The drive's write cache
+
+A drive can report a write as done while the data is in its own cache. `FileVolume_Flush` writes the file system's sectors and sends no flush command, on FAT and on HFS+.
+
+`DiskDevice_FlushCache(DiskDevice_Get(FileVolume_Disk))` sends the flush. It holds `DiskDevice_lock` until the drive has answered. Every read, write and power change takes the same lock, so it is safe while music streams. A read of another task waits until the flush is done.
+
+- The call hides an error of the drive. `DiskMedia_ExecuteCommand` drops the answer of `Disk_FlushCache`.
+- It leaves a disk without power as it is. `ATA_Standby` was sent before the power went off.
+- `TaskMessage_PostKind5` runs the same flush on the disk task and waits for it. The disk then powers down when no client holds it.
+
+`Disk_FlushCache`, `ATA_FlushCache` and `ATA_SendCommand` take no lock. Two tasks that write the drive's registers at once break both commands. With `reopen` nonzero `ATA_FlushCache` sends nothing to an open drive and returns 0xe.
+
+### Playback before a restart
+
+`System_PrepareDiskMode` stops playback with `MediaPlayer_stop_method` (`MediaPlayer_Stop`) before `System_SaveAll`. The player is the only argument.
+
+`MediaPlayer_Stop` waits for the audio worker in `AudioWorker_WaitUntilIdle`, without a timeout. It must run on a task other than the audio worker. It clears the playback list.
+
+The position is stored for an item that `MediaItem_RemembersPosition` accepts, such as an audiobook. `MediaTrack_RecordStop` puts it in the track's record and marks the play counts dirty. `System_SaveAll` then writes it with `PlayCounts_Write`. The position in any other song is not stored. `System_SaveAll` needs a disk hold, and its stock callers use client 3 (`TaskMessage_PostBegin`).
+
+The order for a restart is `MediaPlayer_Stop`, `System_SaveAll`, `FileVolume_Flush`, `DiskDevice_FlushCache`. This order was read in the code and is unverified on an iPod.
+
 ## When files can be read
 
 | Site | Disk reads |
