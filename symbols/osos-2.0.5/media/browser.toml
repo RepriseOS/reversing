@@ -268,6 +268,35 @@ LibraryBrowser_SelectPodcastValue = { at = 0x08131b48, c = "void LibraryBrowser_
 LibraryBrowser_GetPodcastEpisodeCount = { at = 0x081336cc, c = "int LibraryBrowser_GetPodcastEpisodeCount(void *model, int index, uint32_t *out)" }
 LibraryBrowser_GetPodcastHasNewEpisodes = { at = 0x08133558, c = "int LibraryBrowser_GetPodcastHasNewEpisodes(void *model, int index, uint8_t *out)" }
 LibraryBrowser_GetPodcastHasVideo = { at = 0x0813332c, c = "int LibraryBrowser_GetPodcastHasVideo(void *model, int index, uint8_t *out)" }
+# The row text methods of the groups: empty text for an index outside the rows. They read rows
+# the build methods made and build nothing themselves.
+LibraryBrowser_CopyArtistName = { at = 0x08132718, c = "void LibraryBrowser_CopyArtistName(void *model, int index, struct NativeString *out)" }
+LibraryBrowser_CopyGenreName = { at = 0x08132570, c = "void LibraryBrowser_CopyGenreName(void *model, int index, struct NativeString *out)" }
+LibraryBrowser_CopyComposerName = { at = 0x08132b30, c = "void LibraryBrowser_CopyComposerName(void *model, int index, struct NativeString *out)" }
+LibraryBrowser_CopySongTitle = { at = 0x081325dc, c = "void LibraryBrowser_CopySongTitle(void *model, int index, struct NativeString *out)" }
+# AlbumGroup_tracks, ArtistGroup_albums, GenreRow_albums and GenreRow_artists of row index. The
+# artist and genre methods store 0 outside the rows; the album method leaves out as it was.
+LibraryBrowser_GetAlbumTrackCount = { at = 0x081331f4, c = "void LibraryBrowser_GetAlbumTrackCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetArtistAlbumCount = { at = 0x08133398, c = "void LibraryBrowser_GetArtistAlbumCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetGenreAlbumCount = { at = 0x081332e4, c = "void LibraryBrowser_GetGenreAlbumCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetGenreArtistCount = { at = 0x081333e4, c = "void LibraryBrowser_GetGenreArtistCount(void *model, int index, uint32_t *out)" }
+# A BrowserValue of row index: its name and the index, for the matching select method.
+LibraryBrowser_GetArtistValue = { at = 0x08131388, c = "void LibraryBrowser_GetArtistValue(void *value, void *model, int index)" }
+LibraryBrowser_GetGenreValue = { at = 0x08130ea8, c = "void LibraryBrowser_GetGenreValue(void *value, void *model, int index)" }
+LibraryBrowser_GetComposerValue = { at = 0x08131fec, c = "void LibraryBrowser_GetComposerValue(void *value, void *model, int index)" }
+# AlbumGroup_artwork of row index of the model's own rows, 0 outside them.
+LibraryBrowser_GetAlbumArtworkId = { at = 0x0813305c, c = "uint32_t LibraryBrowser_GetAlbumArtworkId(void *model, uint32_t index)" }
+# The top-level playlists: the library lists after list 0 without MediaList_parent, in library
+# order. The count method runs Library_CollectTopLevelPlaylists. The other one stores a
+# 16-byte list value; MediaListView_InitFromValue makes a view of it.
+LibraryBrowser_GetPlaylistCount = { at = 0x0813338c, c = "uint32_t LibraryBrowser_GetPlaylistCount(void *model)" }
+LibraryBrowser_GetPlaylistValue = { at = 0x08133918, c = "void LibraryBrowser_GetPlaylistValue(void *value, void *model, uint32_t index)" }
+# Makes the view's list current with MediaBrowser_SelectListIndex, or 0x0805bb38 for a list of
+# MediaBrowser_filtered_playlists. It looks for the persistent id, and when that is 0 for equal
+# 0x0829cdd0 and Genius seed answers too. No match selects nothing.
+LibraryBrowser_SelectList = { at = 0x08132240, c = "void LibraryBrowser_SelectList(void *model, void *list_view)" }
+# Assigns a view of MediaBrowser_GetCurrentList to list_view, an initialized MediaListView.
+LibraryBrowser_GetCurrentList = { at = 0x08132f10, c = "void LibraryBrowser_GetCurrentList(void *model, void *list_view)" }
 LibraryModelRef_Init = { at = 0x0839576c, c = "void *LibraryModelRef_Init(void *reference, void *model, int synchronized)" }
 LibraryModelRef_InitCopy = { at = 0x083957d4, c = "void *LibraryModelRef_InitCopy(void *reference, const void *source)" }
 LibraryModelRef_Assign = { at = 0x08395818, c = "void *LibraryModelRef_Assign(void *destination, void *source)" }
@@ -459,6 +488,8 @@ album_count = 0xe88
 # MediaBrowser_BuildGroupedValues on MediaField_Genre and MediaField_Composer;
 # MediaBrowser_ClearGenres and MediaBrowser_ClearComposers free them (ClearGenres leaves
 # genre_count). MediaBrowser_ReadGenreName reads its own rows at +0xe58, not genre_tokens.
+# Row vector of GenreRow_bytes rows.
+genre_rows = 0xe58
 genre_tokens = 0xe40
 genre_jump = 0xe44
 genre_count = 0xe48
@@ -555,6 +586,32 @@ podcast_video_method = 0x25c
 podcast_new_episodes_method = 0x260
 order_flag_method = 0x100
 build_artists_method = 0x10c
+# Row methods of the artist, genre, composer and song lists: LibraryBrowser_Copy*Name and
+# LibraryBrowser_CopySongTitle, LibraryBrowser_Get*Count, LibraryBrowser_Get*Value.
+artist_name_method = 0x168
+genre_name_method = 0x178
+composer_name_method = 0x184
+song_title_method = 0x164
+album_tracks_method = 0x174
+artist_albums_method = 0x248
+genre_albums_method = 0x17c
+genre_artists_method = 0x180
+artist_value_method = 0x138
+genre_value_method = 0x148
+composer_value_method = 0x14c
+# LibraryBrowser_GetAlbumArtworkId.
+album_artwork_id_method = 0x144
+# LibraryBrowser_ReadSongItem.
+song_item_method = 0x22c
+# Playlists: LibraryBrowser_GetPlaylistCount, LibraryBrowser_GetPlaylistValue,
+# LibraryBrowser_SelectList and LibraryBrowser_GetCurrentList.
+playlist_count_method = 0x1bc
+playlist_value_method = 0x1c0
+select_list_method = 0x1ec
+current_list_method = 0x1f4
+# (model): the number of lists, list 0 included. (list_view, model, index): one of them.
+list_count_method = 0x1b4
+list_method = 0x288
 build_albums_method = 0x110
 album_value_method = 0x13c
 album_name_method = 0x16c
@@ -590,6 +647,13 @@ artwork = 0x8
 artwork_count = 0xc
 albums = 0x10
 bytes = 0x14
+
+# Rows of MediaBrowser_genre_rows.
+[offsets.GenreRow]
+token = 0x0
+albums = 0x4
+artists = 0x8
+bytes = 0xc
 
 # Rows of the MediaBrowser_albums {begin, end} vector, built by MediaBrowser_BuildAlbums.
 [offsets.AlbumGroup]

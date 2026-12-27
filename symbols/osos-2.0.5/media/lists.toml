@@ -95,6 +95,20 @@ MediaListView_IsOnTheGo = { at = 0x0829cff4, c = "int MediaListView_IsOnTheGo(vo
 # MediaListView_generation (TrackData +0x18 of that browser's MediaBrowser_track_data), the last two
 # 0 for a null list, and flags at +0x10. Returns list_view, a 0x14-byte object. FUN_0827ab80,
 # MediaListView_vtable +0x3c, is an empty function.
+# value is the 16-byte list value LibraryBrowser_GetPlaylistValue stores.
+MediaListView_InitFromValue = { at = 0x0827ab10, c = "void *MediaListView_InitFromValue(void *list_view, const void *value, uint8_t flags)" }
+# The child lists of a folder, restricted by MediaBrowser_include_kinds and
+# MediaBrowser_exclude_kinds and cached for the last list asked; 0 for a playlist.
+MediaListView_GetChildCount = { at = 0x0829cb08, c = "uint32_t MediaListView_GetChildCount(void *list_view)" }
+# out is a new view of child index, without a list outside the count.
+MediaListView_GetChild = { at = 0x0829ccd4, c = "void MediaListView_GetChild(void *out, void *list_view, uint32_t index)" }
+# MediaList_GetMusicTrackCount and MediaList_GetVideoTrackCount with force 0.
+MediaListView_GetMusicCount = { at = 0x0829ca50, c = "uint32_t MediaListView_GetMusicCount(void *list_view)" }
+MediaListView_GetVideoCount = { at = 0x0829ca1c, c = "uint32_t MediaListView_GetVideoCount(void *list_view)" }
+# 1 for a saved Genius playlist (MediaList_genius_seed set).
+MediaListView_IsGenius = { at = 0x0829d100, c = "int MediaListView_IsGenius(void *list_view)" }
+# MediaListKindFlags_Smart of MediaList_kind_flags.
+MediaListView_IsSmart = { at = 0x0829d0d0, c = "int MediaListView_IsSmart(void *list_view)" }
 MediaListView_Init = { at = 0x0827aae0, c = "void *MediaListView_Init(void *list_view, struct MediaList *list, uint8_t flags)" }
 # MediaListView_vtable +0x7c: for a view that passes MediaListView_IsValid (vtable +0xc), runs
 # FUN_0803d328 on MediaListView_list, then MediaList_NotifyChanged when that returns 0; returns 1,
@@ -281,6 +295,19 @@ MediaListController_InitList = { at = 0x082573dc, c = "void *MediaListController
 MediaListController_HandleSelect = { at = 0x0820f788, c = "int MediaListController_HandleSelect(void *controller)" }
 MediaListController_HandleHilite = { at = 0x0820f738, c = "int MediaListController_HandleHilite(void *controller)" }
 MediaListController_HandlePlayPause = { at = 0x0820fc04, c = "int MediaListController_HandlePlayPause(void *controller)" }
+# MediaListController_layout_shown_method of the media lists, run for Notification_LayoutShown
+# after ScreenController_activate_method. It gives the model, MediaListController_category,
+# MediaListController_list_option and MediaListController_genius_row to
+# MediaListSelection_SetList. With restoring 0 it copies MediaListSelection_title to
+# MediaListController_title, otherwise it copies it back.
+MediaListController_LayoutShown = { at = 0x08257210, c = "int MediaListController_LayoutShown(void *controller, int restoring)" }
+# The end of every media list select: with reset_selection it stores a navigator property for the
+# next list. Returns 1.
+MediaListController_SelectRow = { at = 0x08210438, c = "int MediaListController_SelectRow(void *controller, int index, int reset_selection)" }
+# The inverse of MediaListController_MapVisibleRow: the visible row of the model's index.
+MediaListController_GetVisibleRow = { at = 0x082573c0, c = "int MediaListController_GetVisibleRow(void *controller, int index)" }
+# MediaListSelection_MapVisibleRow, minus 2 for the On-The-Go list and 1 for a Genius playlist.
+# Their first rows are the actions, so it can return a negative index.
 NestedPlaylists_MapVisibleRow = { at = 0x0822fa4c, c = "int NestedPlaylists_MapVisibleRow(void *controller, int row)" }
 MediaListSelection_SelectArtworkSource = { at = 0x08169c98, c = "uint32_t MediaListSelection_SelectArtworkSource(void *selection, uint32_t category)" }
 # Retains model_reference (a LibraryModelRef) at MediaListSelection_model. Category 1 becomes 2
@@ -291,6 +318,18 @@ MediaListSelection_SetList = { at = 0x08169db4, c = "void MediaListSelection_Set
 MediaListSelection_GetInstance = { at = 0x08169178, c = "void *MediaListSelection_GetInstance(void)" }
 # Status-bar title of the next pushed media list; the Albums list sets the album name before pushing Songs.
 MediaListSelection_SetTitle = { at = 0x08169c7c, c = "void *MediaListSelection_SetTitle(void *selection, const struct NativeString *title)" }
+# Fills MediaListSelection_playlist_order from the model's LibraryBrowser_playlist_value_method
+# lists: Genius playlists by name, folders, smart playlists, then the others. Each of the last
+# three groups keeps library order.
+MediaListSelection_BuildPlaylistOrder = { at = 0x0816cf34, c = "void MediaListSelection_BuildPlaylistOrder(void *selection)" }
+# A view of the playlist at index of the shown order, without a list for -1. It builds the order
+# again when the number of playlists changed. Until MediaListSelection_playlist_order_built is
+# set, index counts in library order.
+MediaListSelection_GetPlaylist = { at = 0x081691a8, c = "void MediaListSelection_GetPlaylist(void *out, void *selection, int index)" }
+# MediaListSelection_title.
+MediaListSelection_GetTitle = { at = 0x08169c28, c = "struct NativeString *MediaListSelection_GetTitle(void *selection)" }
+# MediaListSelection_SetTitle with string string_id of the service (0x80).
+MediaListSelection_SetTitleResource = { at = 0x08169c30, c = "void MediaListSelection_SetTitleResource(void *selection, uint32_t service, uint32_t string_id)" }
 MediaListSelection_GetIndexedProperty = { at = 0x0816a04c, c = "int MediaListSelection_GetIndexedProperty(void *selection, uint32_t type, uint32_t property, int row, uintptr_t *out)" }
 # MediaListSelection_Property_slot. Answers Property_Count, Property_Minimum (0),
 # Property_LayoutSet and type 0x426f514e for most 0x78xx properties through methods of
@@ -520,6 +559,12 @@ category = 0x24
 # The extra byte MediaListSelection_SetList stores, from controller +0xc4.
 extra = 0x26
 status_icon = 0x258
+# NativeString. The select methods store the name of the chosen row here (Property 0x7801).
+title = 0x1c
+# U32 vector of indices into the LibraryBrowser_playlist_value_method order, and a byte set by
+# MediaListSelection_BuildPlaylistOrder.
+playlist_order = 0x840
+playlist_order_built = 0x84c
 selected_status_icon = 0x310
 artwork_category = 0x83f
 
@@ -654,6 +699,7 @@ MediaKind_ITunesU = 0x200000
 # MediaList_kind_flags bits from the mhyp: Podcasts from +0x2a; GeniusMix when the byte +0x52 is
 # 0x20, Kind22 when it is 0x22 (purpose unverified). Library_LoadDatabases keeps the Genius Mix
 # lists in MediaBrowser_genius_mixes and the Kind22 list at MediaBrowser +0xf48.
+MediaListKindFlags_Smart = 0x1
 MediaListKindFlags_Podcasts = 0x10
 MediaListKindFlags_Kind22 = 0x20
 MediaListKindFlags_GeniusMix = 0x40
