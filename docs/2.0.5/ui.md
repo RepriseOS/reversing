@@ -622,6 +622,17 @@ A binding may carry both a handler and an action. Pops reach a screen through se
 
 `UI_CreateScreenController` reads the class name from the screen's `SCST` and calls the registered factory. `ScreenController_CreateNamed` builds the resource screen (`TSilverCntlrTransitionAddon<TSilverCntlr>`, `ResourceScreenController_bytes`, vtable `ResourceScreenController_vtable`) and stores the controller name. The Settings list controller is `SettingsMenuListScreenController_bytes` with vtable `SettingsMenuListScreenController_vtable`. Both vtables are `ResourceScreenController_vtable_bytes` long, preceded by `CxxVtable_prefix_bytes` of offset-to-top and type info.
 
+### Jump to Now Playing
+
+While music plays, `NowPlayingModel_idle_timer` opens Now Playing after 10 seconds without input. `NowPlayingModel_HandleIdleTimer` returns at once while one of two flags is set:
+
+- `NowPlayingModel_screen_opening`: set when `TMediaNowPlayingCntlr` is pushed. This controller opens the one for the current item.
+- `NowPlayingModel_screen_open`: set by `NowPlayingModel_BlockIdleJump` when that second controller is pushed.
+
+`NowPlayingModel_AllowIdleJump` clears both when the second controller is popped, and it starts the timer again while music plays. It is the only code that clears `NowPlayingModel_screen_opening`. A screen that replaces the second controller has to call it on closing, or the jump stays off.
+
+`NowPlayingModel_AllowIdleJump` also releases the loaded cover and the lyrics text. `NowPlayingModel_lyrics_loaded` stays set, so the lyrics stay empty until the item changes. A screen that shows lyrics can clear that flag after the call.
+
 ### Instance styles
 
 `UI_AnimateInstanceIn` runs for each new-layout instance the old one lacks, `UI_AnimateInstanceOut` for each old instance the new one lacks, and `UI_AnimateSharedInstance` for each shared instance. The style comes from, in order:

@@ -2068,6 +2068,8 @@ int Notifier_AddReceiver(void *notifier, void *receiver);
 int Notifier_Init(void *notifier);
 void Notifier_Post(void *notifier, uint32_t code, void *a, void *b, void *c);
 int NowPlayingModel_AdjustRating(void *model, int delta);
+void NowPlayingModel_AllowIdleJump(void *model);
+void NowPlayingModel_BlockIdleJump(void *model);
 void *NowPlayingModel_Get(void);
 int NowPlayingModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out);
 void NowPlayingModel_HandleIdleTimer(void *model, int flag);
@@ -5717,6 +5719,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Notifier_Init 0x0803c834
 #define ADDR_Notifier_Post 0x0805bd1c
 #define ADDR_NowPlayingModel_AdjustRating 0x081ef200
+#define ADDR_NowPlayingModel_AllowIdleJump 0x081ed98c
+#define ADDR_NowPlayingModel_BlockIdleJump 0x081eda1c
 #define ADDR_NowPlayingModel_Get 0x081ed74c
 #define ADDR_NowPlayingModel_GetProperty 0x081eda2c
 #define ADDR_NowPlayingModel_HandleEvent 0x081efe74
@@ -10111,6 +10115,13 @@ extern const uint8_t tt_driver_class[];
 #define Notification_code 0x4
 #define Notification_data 0xc
 #define NowPlayingModel_idle_timer 0xc0
+#define NowPlayingModel_screen_opening 0xbc
+#define NowPlayingModel_screen_open 0xbd
+#define NowPlayingModel_lyrics 0xac
+#define NowPlayingModel_lyrics_loaded 0xc5
+#define NowPlayingModel_cover_image 0xcc
+#define NowPlayingModel_cover_bitmap 0x18c
+#define NowPlayingModel_cover_artwork_id 0x3b4
 #define NowPlayingModel_current_item 0x1c
 #define OptionBarSegment_model 0x0
 #define OptionBarSegment_string 0x4

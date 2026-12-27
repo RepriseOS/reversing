@@ -132,13 +132,27 @@ MediaPlayer_IsPlaying = { at = 0x08172554, c = "int MediaPlayer_IsPlaying(void *
 MediaPlayer_IsPaused = { at = 0x08172460, c = "int MediaPlayer_IsPaused(void *player)" }
 # The Now Playing jump: Timer_Start on NowPlayingModel_idle_timer with 10000 ms.
 NowPlayingModel_RestartIdleTimer = { at = 0x081ed9f0, c = "void NowPlayingModel_RestartIdleTimer(void *model)" }
+# Sets NowPlayingModel_screen_open and stops NowPlayingModel_idle_timer. Called only at 0x0820d1dc, by
+# the activate method of TMediaNowPlayingCntlr_Base when entering is nonzero.
+NowPlayingModel_BlockIdleJump = { at = 0x081eda1c, c = "void NowPlayingModel_BlockIdleJump(void *model)" }
+# Clears NowPlayingModel_screen_opening and NowPlayingModel_screen_open. Then releases
+# NowPlayingModel_cover_image, sets NowPlayingModel_cover_artwork_id to 0 and empties
+# NowPlayingModel_lyrics. While MediaPlayer_IsPlaying answers nonzero it ends with
+# NowPlayingModel_RestartIdleTimer. Called only at 0x0820d2d0, by the deactivate method of
+# TMediaNowPlayingCntlr_Base when leaving is nonzero. The constructor sets every field it uses, so a
+# call is safe before the first TMediaNowPlayingCntlr. NowPlayingModel_cover_bitmap can point at the
+# released pixels until the next request for property 0x7f05 fills it again.
+# NowPlayingModel_lyrics_loaded stays set, so the lyrics property 0x7f1b answers the empty text until
+# the item changes.
+NowPlayingModel_AllowIdleJump = { at = 0x081ed98c, c = "void NowPlayingModel_AllowIdleJump(void *model)" }
 # Input observer of the model: button and wheel events (kinds 6, 7, 0xd, 0x15) restart idle_timer
 # with NowPlayingModel_RestartIdleTimer, only while Timer_IsRunning says it runs.
 NowPlayingModel_ObserveInput = { at = 0x081ed870 }
-# NowPlayingModel_HandleEvent runs it when idle_timer fires. Returns while byte +0xbc or +0xbd is
-# set or while MediaPlayer_IsPlaying answers 0 (item-interface vtable +0x10c). When the top
-# controller's vtable +0xa4 answers nonzero it pushes a TMediaNowPlayingCntlr; otherwise it
-# restarts idle_timer. Also called by FUN_08171d68 and FUN_081c54a8.
+# NowPlayingModel_HandleEvent runs it when idle_timer fires. Returns while
+# NowPlayingModel_screen_opening or NowPlayingModel_screen_open is set or while
+# MediaPlayer_IsPlaying answers 0 (item-interface vtable +0x10c). When the top controller's vtable
+# +0xa4 answers nonzero it pushes a TMediaNowPlayingCntlr; otherwise it restarts idle_timer. Also
+# called by FUN_08171d68 and FUN_081c54a8.
 NowPlayingModel_HandleIdleTimer = { at = 0x081eedf4, c = "void NowPlayingModel_HandleIdleTimer(void *model, int flag)" }
 # The Now Playing rating wheel: adds delta to the model's rating at +0x78, clamped to +0x7c..+0x80.
 # When its whole stars (value / 20) x 20 differ from MediaItem_rating_method of
@@ -461,9 +475,26 @@ mutex = 0xa4c
 
 [offsets.NowPlayingModel]
 # Heap EventTimer of the jump to Now Playing, 10000 ms (NowPlayingModel_RestartIdleTimer). Restarted
-# on MediaPlayerEvent_PlayStateChanged while MediaPlayer_play_state is 1 and byte +0xbd is clear
-# (FUN_081ef0f0), and by FUN_081ed98c.
+# on MediaPlayerEvent_PlayStateChanged while MediaPlayer_play_state is 1 and
+# NowPlayingModel_screen_open is clear (FUN_081ef0f0), and by NowPlayingModel_AllowIdleJump.
 idle_timer = 0xc0
+# uint8. The activate method of TMediaNowPlayingCntlr (0x081ed484) sets it through 0x081efd6c when
+# entering is nonzero. That controller then opens the controller for the current item. Only
+# NowPlayingModel_AllowIdleJump clears it.
+screen_opening = 0xbc
+# uint8, set by NowPlayingModel_BlockIdleJump and cleared by NowPlayingModel_AllowIdleJump.
+screen_open = 0xbd
+# NativeString, the lyrics of the current item for property 0x7f1b.
+lyrics = 0xac
+# uint8. The lyrics fetch stores its result here. The text is fetched only while this is 0.
+# NowPlayingModel_RefreshCurrentItem clears it.
+lyrics_loaded = 0xc5
+# Counted reference to the image 0x081eefc0 loaded for NowPlayingModel_cover_bitmap, or null.
+cover_image = 0xcc
+# A Bitmap, the answer to property 0x7f05.
+cover_bitmap = 0x18c
+# The artwork id of cover_image. 0 makes each request for property 0x7f05 load the cover again.
+cover_artwork_id = 0x3b4
 # A heap MediaItem, or null.
 current_item = 0x1c
 
@@ -554,7 +585,7 @@ MediaPlayerEvent_ItemChanged = 0x80009
 # they write MediaPlayer_play_state; MediaPlayer_vtable +0xf4 and +0xf8 post it after setting byte
 # +0x93e to 1 and 2, +0xfc after clearing it. SystemUI_HandleEvent runs App_HandlePlayStateChanged
 # for it; NowPlayingModel_HandleEvent runs FUN_081ef0f0, which restarts NowPlayingModel_idle_timer
-# while MediaPlayer_play_state is 1 and NowPlayingModel byte +0xbd is clear.
+# while MediaPlayer_play_state is 1 and NowPlayingModel_screen_open is clear.
 MediaPlayerEvent_PlayStateChanged = 0x8000c
 # Posted by MediaPlayer_SetPlaybackOrder. NowPlayingModel_HandleEvent notifies 0x7f14,
 # Property_ShuffleImage and Property_RepeatImage for it and for MediaPlayerEvent_RepeatModeChanged.
