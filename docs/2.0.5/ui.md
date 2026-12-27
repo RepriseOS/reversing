@@ -755,13 +755,14 @@ Layer positions come from the emulator's display trace (`DISPTRACE=1`); emulator
 `UI_RunMessageLoop` runs one pass per tick of its own timer. The period is 33 ms and is set once, at `UI_RunMessageLoop_SetPeriod_call`. Each pass does the following:
 
 1. Runs all queued messages (`UI_ProcessMessage`).
-2. Waits for the timer.
-3. Arms the timer again (`UI_RunMessageLoop_StartTimer_call`).
-4. Updates animations. Sliding windows move here.
-5. Calls the frame clients (`UI_RunMessageLoop_BeforeComposite_call`).
-6. Composites (`UI_CompositeRoots_call`).
-7. Calls the frame clients again (`UI_RunMessageLoop_AfterComposite_call`).
-8. Commits the displays (`UI_RunMessageLoop_CommitLcd_call`).
+2. Runs one queued event of the power controller (`PowerController_RunNextEvent`).
+3. Waits for the timer.
+4. Arms the timer again (`UI_RunMessageLoop_StartTimer_call`).
+5. Updates animations. Sliding windows move here.
+6. Calls the frame clients (`UI_RunMessageLoop_BeforeComposite_call`).
+7. Composites (`UI_CompositeRoots_call`).
+8. Calls the frame clients again (`UI_RunMessageLoop_AfterComposite_call`).
+9. Commits the displays (`UI_RunMessageLoop_CommitLcd_call`).
 
 A frame client is an object with a table of two methods, `FrameClient_before_method` and `FrameClient_after_method`. `UI_AddFrameClient` adds one and `UI_RemoveFrameClient` removes it. An extension can get a call per tick this way without a hook.
 

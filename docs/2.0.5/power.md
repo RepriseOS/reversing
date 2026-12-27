@@ -9,6 +9,8 @@
 | `PowerController_HandleIdleSleep` (`PowerState_IdleSleep`) | 0 | `PowerEvent_Sleep` |
 | `PowerController_HandleRequestedSleep` (`PowerState_RequestedSleep`) | 1 | `PowerEvent_SleepAgain`, from `PowerState_IdleSleep` only |
 
+`PowerController_PostEvent` only queues an event. The UI loop runs one event per pass through `PowerController_RunNextEvent`, so two posted events take two passes. `PowerController_event_count` is the number of waiting events.
+
 After an idle-sleep wake, `PowerController_HandleIdleSleep` posts `PowerEvent_SleepAgain` when `PowerController_sleep_after_wake` is set; it posts `PowerEvent_Sleep` after a wake with the hold switch on and after some other wakes, and otherwise restores the UI. Only `PowerController_SetSleepAfterWake` sets the flag, on hardware message 0x11 (sender unknown). No button, timer or setting leads to mode 1 directly. The mode 1 wake calls the display object's vtable +8 method, which reloads the identity gamma ramp (see [Display pipe](display.md#gamma)). To reach mode 1 in the emulator, set the flag by hand before an idle sleep.
 
 Light sleep was seen only on battery or USB power. On the power adapter the iPod stays awake, so sleep hooks (site `Sleep_Idle_call` or `Sleep_Request_call`) never run there. TODO: confirm on hardware.

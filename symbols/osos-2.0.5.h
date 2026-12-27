@@ -310,6 +310,7 @@ void BitmapCache_GetRect(int32_t *rect, void *cache);
 void *BitmapCache_Init(void *cache, void *service, uint32_t resource_id);
 void BitmapCache_Load(void *cache);
 void BitmapShowcaseView_BeforeFrame(void *view);
+void BitmapShowcaseView_BeforeFrame_thunk(void *frame_client);
 void BitmapShowcaseView_LoadNext(void *view);
 void BitmapShowcaseView_ShowNext(void *view);
 void BitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -429,6 +430,7 @@ int DMA_ConfigureChannel(uint32_t source, uint32_t source_width, uint32_t source
 int DMA_ConfigureChannel_thunk(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_WaitChannel(uint32_t controller, int32_t channel);
 void DaisyView_BeforeFrame(void *view);
+void DaisyView_BeforeFrame_thunk(void *frame_client);
 void *DaisyView_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
 void DaisyView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void DaisyView_HandleVisibleChange(void *view, int visible);
@@ -2169,6 +2171,7 @@ void PowerController_NotifyGameStarted(void *controller);
 void PowerController_PostEvent(void *controller, uint32_t event);
 void PowerController_PostSleepEvent(void *controller);
 void PowerController_RestartIdleTimer(void *controller, uint32_t milliseconds);
+void PowerController_RunNextEvent(void *controller);
 void PowerController_SetSleepAfterWake(void *controller);
 void PowerController_WaitAwake(void);
 void PowerStatusView_Refresh(void *view);
@@ -3732,6 +3735,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BitmapCache_Init 0x08119d54
 #define ADDR_BitmapCache_Load 0x0828fdc0
 #define ADDR_BitmapShowcaseView_BeforeFrame 0x081d1a60
+#define ADDR_BitmapShowcaseView_BeforeFrame_thunk 0x082a010c
 #define ADDR_BitmapShowcaseView_LoadNext 0x081d124c
 #define ADDR_BitmapShowcaseView_ShowNext 0x081d1838
 #define ADDR_BitmapView_Draw 0x0810012c
@@ -3863,6 +3867,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_PrepareTransfer 0x2200491c
 #define ADDR_DMA_WaitChannel 0x22008734
 #define ADDR_DaisyView_BeforeFrame 0x0819411c
+#define ADDR_DaisyView_BeforeFrame_thunk 0x082a00f4
 #define ADDR_DaisyView_Construct 0x0819428c
 #define ADDR_DaisyView_CreateFromDescriptor 0x081940ac
 #define ADDR_DaisyView_Draw 0x0819415c
@@ -5837,6 +5842,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_PostEvent 0x081d41a0
 #define ADDR_PowerController_PostSleepEvent 0x0819b414
 #define ADDR_PowerController_RestartIdleTimer 0x0819bd54
+#define ADDR_PowerController_RunNextEvent 0x08139494
 #define ADDR_PowerController_SetSleepAfterWake 0x0819bc44
 #define ADDR_PowerController_WaitAwake 0x080bd4d0
 #define ADDR_PowerStatusView_Refresh 0x08193be4
@@ -10135,6 +10141,13 @@ extern const uint8_t tt_driver_class[];
 #define PodcastRow_new_episodes 0xc
 #define PodcastRow_video 0xd
 #define PodcastRow_bytes 0x10
+#define PowerController_state 0x4
+#define PowerController_events 0x8
+#define PowerController_event_count 0x28
+#define PowerController_events_lock 0x34
+#define PowerController_last_event 0x3c
+#define PowerController_transitions 0x40
+#define PowerController_handlers 0x44
 #define PowerController_showcase_enabled 0x68
 #define PowerController_clicks_enabled 0x69
 #define PowerController_awake 0x6a
