@@ -45,7 +45,10 @@ EventManager_PostMessage = { at = 0x08121764, c = "int EventManager_PostMessage(
 # Copies a message into an event from the event manager's pool and posts it to a task. With the pool
 # empty it drops the message, and for EventMessage_Wheel consumes the motion first through
 # InputWheel_ConsumeMotionAndExtra, so that motion is lost.
-EventManager_ForwardMessage = { at = 0x081213a4 }
+# source is the queue the node comes from and destination the receiver's queue. synchronous and
+# wait_for_node are as in MessageQueue_Send. drop_when_pending is set only for a 'mMov' message sent
+# with synchronous 0. Returns 1 when sent, else 0.
+EventManager_ForwardMessage = { at = 0x081213a4, c = "int EventManager_ForwardMessage(void *source, void *destination, const void *message, int synchronous, int wait_for_node)" }
 # Sets up EventManager with EventManager_EventCount events of EventManagerEvent_bytes on the free
 # list and starts the EventManager and TimerEventManager tasks.
 EventManager_Init = { at = 0x0812113c }
@@ -103,6 +106,8 @@ InputEvent_BuildName = { at = 0x0826c1b8 }
 GlobalController_HandleAction = { at = 0x081c3a1c, c = "int GlobalController_HandleAction(void *controller, const char *action, uint32_t argument)" }
 
 [sites]
+# r0 to r3 are source, destination, message and synchronous; [sp] is wait_for_node.
+EventManager_ForwardMessage_entry = { at = 0x081213a4, kind = "entry" }
 HoldSwitch_NotifyRawChange_call = { at = 0x08055b44, kind = "call", in = "HardwareEvent_HandleChanges+0x168", to = "HoldSwitch_NotifyRawChange" }
 Input_HandleButton_Filter_call = { at = 0x0805698c, kind = "call", in = "Input_HandleButton+0x8c", to = "Input_FilterButton" }
 InputWheel_ConsumeMotionAndExtra_entry = { at = 0x080d1a78, kind = "entry" }

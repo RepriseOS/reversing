@@ -831,6 +831,8 @@ AlarmsService_ToggleSelectedAlarm_slot = { at = 0x089888e4, kind = "slot" }
 AlarmsService_Trigger_slot = { at = 0x089888ec, kind = "slot" }
 # The TSilverCntlrTransitionAddon<TCAlarmPropertiesMenu> vtable +0xf0 (AlarmPropertiesScreen_Deactivate).
 AlarmPropertiesScreen_Deactivate_slot = { at = 0x089a0f94, kind = "slot" }
+# r0 is 2000. A layout change without a slide does not reach it.
+UI_TransitionToLayout_Boost_call = { at = 0x0817524c, kind = "call", in = "UI_TransitionToLayout+0xc0", to = "CpuSpeed_Boost_jump" }
 UI_DisplayPreparedLayout_call = { at = 0x08175208, kind = "call", in = "UI_TransitionToLayout+0x7c", to = "UI_DisplayPreparedLayout" }
 # The two broadcasts of Notification_LayoutChanged; r0 is the layout manager. The first runs when
 # a transition's slides have ended or another transition ends them early. The second runs for a
@@ -854,6 +856,10 @@ Controller_DispatchNamedEvent_TopController_word = { at = 0x0812a348, kind = "wo
 UITask_StackShift_word = { at = 0x081391dc, kind = "word", in = "UITask_Create+0x24" }
 # r0 is the loop's own EventTimer on its stack, r1 the tick period: 33 ms.
 UI_RunMessageLoop_SetPeriod_call = { at = 0x08288acc, kind = "call", in = "UI_RunMessageLoop+0x38", to = "Timer_SetPeriod" }
+# Blocks until the loop's timer ends. r0 is a queue with one node that only this timer posts to. The
+# UI messages come from another queue, which UI_ProcessMessage empties before this call. A message
+# that arrives during the wait is handled after the tick.
+UI_RunMessageLoop_WaitTick_call = { at = 0x08288bcc, kind = "call", in = "UI_RunMessageLoop+0x138", to = "EventMessage_ReceiveWait" }
 # Arms the next tick, before the frame work of the current one. r0 is the timer.
 UI_RunMessageLoop_StartTimer_call = { at = 0x08288bd4, kind = "call", in = "UI_RunMessageLoop+0x140", to = "Timer_Start" }
 # r0 to r3 are manager, view, NULL and the duration; [sp] is the delay and [sp+4] is 1.

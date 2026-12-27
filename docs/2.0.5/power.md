@@ -36,6 +36,15 @@ Idle sleep (mode 0) does not call `Platform_InitMicrosecondCounter`. It gates mo
 
 `CpuSpeed_level` runs from 0 (fastest) to 3. `CpuSpeed_Apply` picks it from the request bits, the boost and the governor's level. `CpuSpeed_dividers` holds the clock dividers of each level. The core voltage is 1200 mV at level 0 and 1100 mV at the others.
 
+| Level | CPU clock | Bus dividers |
+|---|---|---|
+| 0 | 192 MHz | 2, 4 |
+| 1 | 96 MHz | 4, 8 |
+| 2 | 32 MHz | 12, 24 |
+| 3 | 16 MHz | 24, 24 |
+
+The CPU clocks are the figures the firmware prints in its power log. If the buses divide the same 192 MHz, they run at 96 and 48 MHz at level 0 (unverified).
+
 A boost holds level 0. It is a counter: `CpuSpeed_RunGovernor` subtracts 50 per pass and waits 100 ticks between passes. TODO: measure the clock of each level on hardware.
 
 ## Saving state
