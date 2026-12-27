@@ -165,6 +165,52 @@ Each `*_Action_slot` is the `ScreenController_action_method` entry of a controll
 
 Sites `MainMenu_Index_call` and `MusicMenu_Index_call` are `BLX r1` through the selection model; a replacement must call the original through r1.
 
+### Lists the menu rows open
+
+The rows of the Main and the Music menu open their lists through `navigator.PushScreen` bindings in the menus' `SEVT` tables. Every layout of both menus has the same bindings.
+
+| Row | Screen | Layout |
+|---|---|---|
+| Playlists | `RES_MediaLists_Playlists_Screen` | `RES_MediaLists_Playlists_Screen_Default` |
+| Artists | `RES_MediaLists_Artists_Screen` | `RES_MediaLists_Artists_Screen_Default` |
+| Albums, Compilations | `RES_MediaLists_Albums_Screen` | `RES_MediaLists_Albums_WithArtistName_Layout` |
+| Songs | `RES_MediaLists_Songs_Screen` | `RES_MediaLists_Songs_WithArtist_Layout` |
+| Genres | `RES_MediaLists_Genres_Screen` | `RES_MediaLists_Genres_Screen_Default` |
+| Composers | `RES_MediaLists_Composers_Screen` | `RES_MediaLists_Composers_Screen_Default` |
+| Audiobooks | `RES_MediaLists_Audiobooks_Screen` | `RES_MediaLists_Audiobooks_WithAuthorName_Layout` |
+| Genius Mixes | `RES_MediaLists_GeniusMixes_Screen` | `RES_MediaLists_GeniusMixes_Screen_Default`, `RES_MediaLists_GeniusMixes_SingleMix_Layout` for one mix |
+
+The Main menu can also show rows for Music Videos, Movies, TV Shows, Rentals, Video Playlists, Podcasts and iTunes U. Music Videos opens the Artists screen and layout. The others have screens of their own.
+
+Some of these screens open from other places too:
+
+| Screen | Also opened by |
+|---|---|
+| Artists | Music Videos (Main and Videos menu), a genre |
+| Albums | an artist, a composer, Search |
+| Songs | an album, an artist or composer with one album, Search |
+
+The screen id is the same in all of these cases. The browser the list reads tells them apart:
+
+- Compilations: `MediaBrowser_compilation_albums` is 1.
+- Music Videos: `MediaBrowser_include_kinds` is `MediaKind_MusicVideo` alone. The Music menu rows store `MediaKind_Music | MediaKind_MusicVideo`.
+- A genre, an artist or a composer: `MediaBrowser_selected_genre`, `MediaBrowser_selected_artist` or `MediaBrowser_selected_composer` holds its index. It is -1 for the menu rows.
+
+A context menu's View Artist, View Album and View Compilation go through the Main menu, the Music menu and the Artists or Albums screen. `SelectArtist`, `SelectAlbum` or `SelectCompilation` is set in the navigator properties on that way, and the Artists or Albums screen takes it and opens the next list at once (`AlbumsController_ApplyRequestedAlbum`, `ArtistsController_ApplyRequestedArtist`).
+
+A row of the Playlists screen opens one of these:
+
+| Row | Opens |
+|---|---|
+| Playlist or folder | `RES_MediaLists_NestedPlaylists_Screen` |
+| Saved Genius playlist | `RES_MediaLists_GeniusPlaylist_Screen` |
+| Genius | `RES_MediaLists_Genius_Screen` or the Genius introduction |
+| On-The-Go without songs | the On-The-Go instructions |
+
+A playlist or folder inside a folder opens `RES_MediaLists_NestedPlaylists_Screen` again.
+
+Three bindings run `navigator.PopToScreen` with `RES_MediaLists_Playlists_Screen`: saving the On-The-Go playlist, clearing it (`RES_MediaLists_NestedPlaylists_Screen_OTGDialog`) and saving a Genius playlist. The action pops every screen and the iPod panics when that id is missing from the stack (see [Navigation](#navigation)). A screen that replaces the Playlists screen above Apple's inner lists has to answer the same id.
+
 ## Resource blocks
 
 UI resources are a 32-bit count followed by blocks of `{bytes, kind, data}`, each padded to 4 bytes. `ResourceBlockList_Load` passes the kind word to `ResourceBlockList_AppendBorrowedBlock` as metadata.
