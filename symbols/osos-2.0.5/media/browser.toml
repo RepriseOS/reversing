@@ -280,6 +280,19 @@ LibraryBrowser_GetAlbumTrackCount = { at = 0x081331f4, c = "void LibraryBrowser_
 LibraryBrowser_GetArtistAlbumCount = { at = 0x08133398, c = "void LibraryBrowser_GetArtistAlbumCount(void *model, int index, uint32_t *out)" }
 LibraryBrowser_GetGenreAlbumCount = { at = 0x081332e4, c = "void LibraryBrowser_GetGenreAlbumCount(void *model, int index, uint32_t *out)" }
 LibraryBrowser_GetGenreArtistCount = { at = 0x081333e4, c = "void LibraryBrowser_GetGenreArtistCount(void *model, int index, uint32_t *out)" }
+# BrowserValue_InitEmpty sets the vtable, an empty text and index -1 and returns value.
+# BrowserValue_Destroy frees the text.
+BrowserValue_InitEmpty = { at = 0x0824f5e4, c = "void *BrowserValue_InitEmpty(void *value)" }
+BrowserValue_Destroy = { at = 0x0824f60c, c = "void *BrowserValue_Destroy(void *value)" }
+# The select methods of artists, genres and composers. An index above 0 selects that row when its
+# name equals the value's text. Otherwise an empty text selects -1, any other text the first row
+# whose name equals it, and no match selects nothing. Index 0 always goes by the text, so a first
+# row without a name selects -1.
+LibraryBrowser_SelectArtistValue = { at = 0x081314e8, c = "void LibraryBrowser_SelectArtistValue(void *model, const void *value)" }
+LibraryBrowser_SelectGenreValue = { at = 0x0813119c, c = "void LibraryBrowser_SelectGenreValue(void *model, const void *value)" }
+LibraryBrowser_SelectComposerValue = { at = 0x08132090, c = "void LibraryBrowser_SelectComposerValue(void *model, const void *value)" }
+# LibraryBrowser_get_order_flag_method: MediaBrowser_GetOrderFlag as 0 or 1.
+LibraryBrowser_GetOrderFlag = { at = 0x08291b14, c = "int LibraryBrowser_GetOrderFlag(void *model)" }
 # A BrowserValue of row index: its name and the index, for the matching select method.
 LibraryBrowser_GetArtistValue = { at = 0x08131388, c = "void LibraryBrowser_GetArtistValue(void *value, void *model, int index)" }
 LibraryBrowser_GetGenreValue = { at = 0x08130ea8, c = "void LibraryBrowser_GetGenreValue(void *value, void *model, int index)" }
@@ -585,6 +598,7 @@ podcast_episode_count_method = 0x258
 podcast_video_method = 0x25c
 podcast_new_episodes_method = 0x260
 order_flag_method = 0x100
+get_order_flag_method = 0x104
 build_artists_method = 0x10c
 # Row methods of the artist, genre, composer and song lists: LibraryBrowser_Copy*Name and
 # LibraryBrowser_CopySongTitle, LibraryBrowser_Get*Count, LibraryBrowser_Get*Value.
@@ -626,6 +640,14 @@ item_flags = 0x44
 # A LibraryBrowserOwnership byte.
 ownership = 0x45
 bytes = 0x48
+
+# A row of a group: its name as a NativeString and its index, -1 for none. The value methods fill
+# one and the select methods take one.
+[offsets.BrowserValue]
+vtable = 0x0
+text = 0x4
+index = 0xc
+bytes = 0x10
 
 # A LibraryModelRef is one word pointing to this block; LibraryModelRef_Release deletes the model
 # when count drops to 0. lock is set only for synchronized references.

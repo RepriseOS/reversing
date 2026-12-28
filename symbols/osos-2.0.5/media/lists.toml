@@ -283,7 +283,7 @@ MediaListController_HandleShowContextualMenu = { at = 0x082102b0, c = "void Medi
 MediaListController_MapVisibleRow = { at = 0x082573a8, c = "int MediaListController_MapVisibleRow(void *controller, int row)" }
 # The base initializer 0x082106cc over model_reference, then MediaListController_category,
 # MediaListController_list_option, MediaListController_reset_selection and argument (+0xcc); it
-# clears +0xc4 and +0xc5 and sets +0xc6 to 1. With a null model and no
+# clears MediaListController_genius_row and MediaListController_order_flag and sets +0xc6 to 1. With a null model and no
 # "MediaListCntlr_LibraryToUse" navigator property the base creates a LibraryBrowser of
 # LibraryBrowserOwnership_Main over App_browser.
 MediaListController_InitList = { at = 0x082573dc, c = "void *MediaListController_InitList(void *controller, void *model_reference, uint32_t category, uint32_t list_option, uint32_t reset_selection, uint32_t argument)" }
@@ -554,7 +554,7 @@ kind = 0x198
 model = 0x18
 # The list_option byte MediaListSelection_SetList stores.
 all_row = 0x25
-# The category MediaListSelection_SetList stores (ArtworkCategory_Podcasts for the Podcasts root).
+# The MediaListCategory value MediaListSelection_SetList stores.
 category = 0x24
 # The extra byte MediaListSelection_SetList stores, from controller +0xc4.
 extra = 0x26
@@ -641,6 +641,8 @@ bytes = 0xa
 list = 0x4
 browser = 0x8
 generation = 0xc
+flags = 0x10
+bytes = 0x14
 
 [offsets.SongModel]
 get_item_method = 0x22c
