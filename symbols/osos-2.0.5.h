@@ -101,6 +101,10 @@ int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
 int AlbumsController_SelectRow(void *controller, int index, int reset_selection);
 void AnalogClockView_Draw(void *view);
 void AnalogClockView_DrawHand(void *view, void *context, const int32_t *rect, void *const *pictures, int angle, const uint8_t *color, const int32_t *offset, int full_quarter);
+void AnimationBlend_Bind(void *blend, void *progress, void *start, void *end);
+void AnimationBlend_SetProgress(void *blend, void *progress);
+void AnimationBlend_Update(void *blend);
+void AnimationEaseIn_Bind(void *ease, void *input, void *exponent);
 void AnimationEaseIn_Update(void *ease);
 void AnimationEaseOut_Bind(void *ease, void *input, void *exponent);
 void AnimationEaseOut_Update(void *ease);
@@ -112,6 +116,8 @@ void *AnimationManager_Get(void);
 void AnimationManager_Link(void *manager, void *node);
 void AnimationManager_Unlink(void *manager, void *node);
 void AnimationManager_Update(void *manager, uint32_t now_ms);
+void AnimationScale_Bind(void *scale, void *input, int32_t factor);
+void AnimationScale_Update(void *scale);
 void AnimationScheduler_Add(void *scheduler, void *animation);
 void AnimationScheduler_Finish(void *scheduler, uint32_t animation_id);
 void *AnimationScheduler_Get(void);
@@ -398,6 +404,7 @@ int ClockGate_IsOn(uint32_t gate0, uint32_t gate1, uint32_t *out);
 int ClockGate_Set(uint32_t gate0, uint32_t gate1, int clear);
 int ClockGate_Set_thunk(uint32_t gate0, uint32_t gate1, int clear);
 uint32_t Clock_GetMicroseconds(void);
+uint32_t Clock_GetMilliseconds(void);
 void Clock_ReadMicroseconds(uint32_t *out_microseconds);
 int ComposersController_SelectRow(void *controller, int index, int reset_selection);
 void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
@@ -436,10 +443,13 @@ void CoverFlowController_Scroll(void *controller, int delta);
 int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
 void CoverFlowCover_Draw(void *cover);
 void CoverFlowCover_InitializeAnimation(void *cover, uint32_t start_ms, int place, uint32_t row);
+void CoverFlowCover_InitializeBeside(void *cover, void *neighbour, int places);
 void CoverFlowCover_MoveBackToNowPlaying(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size);
 void CoverFlowCover_MoveOut(void *cover, uint32_t start_ms);
 void CoverFlowCover_MoveToNowPlaying(void *cover, uint32_t start_ms);
 void CoverFlowCover_Retarget(void *cover, uint32_t start_ms, int delta);
+void CoverFlowCover_SetEndFromPlace(void *cover);
+void CoverFlowCover_StartFromCurrent(void *cover);
 void CoverFlowCover_TurnToBack(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size);
 void CoverFlowCover_TurnToFront(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size);
 void CoverFlowEdges_SmoothCenter(const void *buffer);
@@ -3678,6 +3688,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumsController_ShowContextMenu 0x0821bfc4
 #define ADDR_AnalogClockView_Draw 0x0818e86c
 #define ADDR_AnalogClockView_DrawHand 0x0818e698
+#define ADDR_AnimationBlend_Bind 0x0815c32c
+#define ADDR_AnimationBlend_SetProgress 0x0815c418
+#define ADDR_AnimationBlend_Update 0x0815c3dc
+#define ADDR_AnimationEaseIn_Bind 0x0818d0d4
 #define ADDR_AnimationEaseIn_Update 0x0818d14c
 #define ADDR_AnimationEaseOut_Bind 0x0815d26c
 #define ADDR_AnimationEaseOut_Update 0x0815d2e4
@@ -3689,6 +3703,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AnimationManager_Link 0x0826a290
 #define ADDR_AnimationManager_Unlink 0x0826a2d8
 #define ADDR_AnimationManager_Update 0x0826a338
+#define ADDR_AnimationScale_Bind 0x080f3780
+#define ADDR_AnimationScale_Update 0x080f37dc
 #define ADDR_AnimationScheduler_Add 0x0816390c
 #define ADDR_AnimationScheduler_Finish 0x0816387c
 #define ADDR_AnimationScheduler_Get 0x0816384c
@@ -4000,6 +4016,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ClockGate_Set 0x22000318
 #define ADDR_ClockGate_Set_thunk 0x0802cf10
 #define ADDR_Clock_GetMicroseconds 0x0804b7ac
+#define ADDR_Clock_GetMilliseconds 0x08262f74
 #define ADDR_Clock_ReadMicroseconds 0x0807bffc
 #define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_CompositeView_DrawClipped 0x0814da34
@@ -4041,10 +4058,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CoverFlowController_TransitionEnded 0x081632b4
 #define ADDR_CoverFlowCover_Draw 0x08147f3c
 #define ADDR_CoverFlowCover_InitializeAnimation 0x08147c44
+#define ADDR_CoverFlowCover_InitializeBeside 0x0814828c
 #define ADDR_CoverFlowCover_MoveBackToNowPlaying 0x081484bc
 #define ADDR_CoverFlowCover_MoveOut 0x08147db0
 #define ADDR_CoverFlowCover_MoveToNowPlaying 0x081486d0
 #define ADDR_CoverFlowCover_Retarget 0x08148060
+#define ADDR_CoverFlowCover_SetEndFromPlace 0x081483c0
+#define ADDR_CoverFlowCover_StartFromCurrent 0x08147b00
 #define ADDR_CoverFlowCover_TurnToBack 0x08148198
 #define ADDR_CoverFlowCover_TurnToFront 0x08148344
 #define ADDR_CoverFlowEdges_SmoothCenter 0x0826a44c
@@ -7629,8 +7649,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_CoverFlowController_HandleWheel_ConsumeMotion_call 0x08162f78
 #define SITE_CoverFlowCover_Draw_SmoothCenter_call 0x08148030
 #define SITE_CoverFlowCover_Draw_SmoothSide_call 0x08148054
+#define SITE_CoverFlowCover_InitializeBeside_entry 0x0814828c
 #define SITE_CoverFlowEdges_SmoothCenter_entry 0x0826a44c
 #define SITE_CoverFlowEdges_SmoothSide_entry 0x0826a4d0
+#define SITE_CoverFlowList_Scroll_Retarget_call 0x080ec944
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
 #define SITE_CoverFlowView_DrawList_call 0x081380fc
 #define SITE_CoverFlowView_RenderFrame_ClearColor_call 0x081380b8
@@ -8409,6 +8431,16 @@ extern const uint8_t tt_driver_class[];
 #define AnimationNode_next 0x10
 #define AnimationNode_flags 0x14
 #define AnimationNode_bytes 0x18
+#define AnimationScale_factor 0x18
+#define AnimationScale_input 0x1c
+#define AnimationScale_bytes 0x20
+#define AnimationTimer_repeat_mode 0x18
+#define AnimationTimer_start_ms 0x1c
+#define AnimationTimer_duration_ms 0x20
+#define AnimationTimer_callback 0x24
+#define AnimationTimer_callback_context 0x28
+#define AnimationTimer_finished 0x2c
+#define AnimationTimer_bytes 0x34
 #define App_music_loading_timer 0x82c
 #define App_browser 0x30
 #define App_current_item 0x38
@@ -8775,11 +8807,18 @@ extern const uint8_t tt_driver_class[];
 #define ControlRange_maximum 0x8
 #define ControlRange_bytes 0xc
 #define CoverFlowController_view 0xb0
+#define CoverFlowCover_state 0x4
+#define CoverFlowCover_start_nodes 0x8
+#define CoverFlowCover_end_nodes 0x98
 #define CoverFlowCover_renderer 0x128
 #define CoverFlowCover_row 0x12c
 #define CoverFlowCover_place 0x130
 #define CoverFlowCover_next 0x134
 #define CoverFlowCover_previous 0x138
+#define CoverFlowCover_blends 0x13c
+#define CoverFlowCover_ease_out 0x214
+#define CoverFlowCover_ease_in 0x234
+#define CoverFlowCover_angle_progress 0x254
 #define CoverFlowCover_bytes 0x274
 #define CoverFlowList_first 0x0
 #define CoverFlowList_last 0x4
@@ -11622,6 +11661,13 @@ extern const uint8_t tt_driver_class[];
 #define ClockControl1_CpuDividerShift 0x18
 #define ClockRegister_Microseconds 0x3c7000b4
 #define ClockRegister_PowerGate0 0x3c500048
+#define CoverFlowCoverState_BackToNowPlaying 0x7
+#define CoverFlowCoverState_Initialized 0x1
+#define CoverFlowCoverState_MoveOut 0x2
+#define CoverFlowCoverState_Retarget 0x3
+#define CoverFlowCoverState_ToNowPlaying 0x6
+#define CoverFlowCoverState_TurnToBack 0x4
+#define CoverFlowCoverState_TurnToFront 0x5
 #define CpuSpeedRequest_Backlight 0x20
 #define CpuSpeed_FullMHz 0xc0
 #define CxxVtable_prefix_bytes 0x8

@@ -439,6 +439,10 @@ Scheduler_YieldOrDelay = { at = 0x0804ba3c, c = "void Scheduler_YieldOrDelay(uin
 IRQ_Entry = { at = 0x22003080 }
 IRQ_Dispatch = { at = 0x22008150, c = "void *IRQ_Dispatch(uint32_t *frame)" }
 Clock_GetMicroseconds = { at = 0x0804b7ac, c = "uint32_t Clock_GetMicroseconds(void)" }
+# Clock_GetMicroseconds / 1000, so it returns to 0 after 4294967 ms, about 71 minutes. The start times
+# of animations come from it. UI_RunMessageLoop reads the same clock once per tick for
+# AnimationManager_Update.
+Clock_GetMilliseconds = { at = 0x08262f74, c = "uint32_t Clock_GetMilliseconds(void)" }
 # The RTC keeps local time: changing the zone or DST shifts the stored time. RTC_ReadDateTime fills
 # second to year and the weekday and returns 1; GameSystem_GetDateTime wraps it. RTC_GetZoneOffsets
 # gives the offsets the stored time includes: zone minutes east of UTC (kept in quarter hours) and

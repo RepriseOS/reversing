@@ -347,6 +347,20 @@ UI_AnimateListClips = { at = 0x08179af0, c = "void UI_AnimateListClips(void *man
 # an input strictly between 0 and 1, else copies the input. The node is laid out as in
 # AnimationEaseOut_Update.
 AnimationEaseIn_Update = { at = 0x0818d14c, c = "void AnimationEaseIn_Update(void *ease)" }
+# AnimationEaseOut_Bind for an ease-in node.
+AnimationEaseIn_Bind = { at = 0x0818d0d4, c = "void AnimationEaseIn_Bind(void *ease, void *input, void *exponent)" }
+# AnimationNode_update_method of an AnimationBlend: start + (end - start) * progress.
+AnimationBlend_Update = { at = 0x0815c3dc, c = "void AnimationBlend_Update(void *blend)" }
+# Sets the three fields and links the blend one deeper than the deepest of the three nodes.
+# AnimationNode_value keeps its old value until the next update.
+AnimationBlend_Bind = { at = 0x0815c32c, c = "void AnimationBlend_Bind(void *blend, void *progress, void *start, void *end)" }
+# Sets AnimationBlend_progress alone and links the blend again. The depth can only grow.
+AnimationBlend_SetProgress = { at = 0x0815c418, c = "void AnimationBlend_SetProgress(void *blend, void *progress)" }
+# AnimationNode_update_method of an AnimationScale: input * factor, limited to 0 to 1.0.
+AnimationScale_Update = { at = 0x080f37dc, c = "void AnimationScale_Update(void *scale)" }
+# Sets both fields and links the node one deeper than input. All three calls are in the Cover Flow
+# covers.
+AnimationScale_Bind = { at = 0x080f3780, c = "void AnimationScale_Bind(void *scale, void *input, int32_t factor)" }
 # AnimationNode_update_method of the ease-out node (vtable 0x0898fce0). Only the vtable reaches it.
 # Sets the value to 1 - (1 - input)^exponent in 16.16 fixed point (Fixed16_Power) for an input
 # strictly between 0 and 1, else copies the input. ease is an AnimationEase.
@@ -1184,11 +1198,24 @@ next = 0x10
 flags = 0x14
 bytes = 0x18
 
-# An AnimationNode that moves between two others. Its update method (0x0815c3dc) sets
+# An AnimationNode that runs from 0 to 1.0 in duration_ms. Before start_ms the value is 0.
+[offsets.AnimationTimer]
+# 0 runs once.
+repeat_mode = 0x18
+# On the clock of Clock_GetMilliseconds. AnimationTimer_Update handles the wrap of that clock.
+start_ms = 0x1c
+duration_ms = 0x20
+callback = 0x24
+# The timer itself when the argument is 0.
+callback_context = 0x28
+# uint8, 0 from AnimationTimer_Start, 1 once a timer without a repeat mode is over.
+finished = 0x2c
+bytes = 0x34
+
+# An AnimationNode that moves between two others. AnimationBlend_Update sets
 # AnimationNode_value to start + (end - start) * progress. The three fields point to
 # AnimationNodes, and each AnimationNode_value is 16.16. For the covers of Cover Flow progress runs
-# from 0 to 0x10000. 0x0815c32c sets all three and links the node one deeper than the deepest of
-# them.
+# from 0 to 0x10000. AnimationBlend_Bind sets all three.
 [offsets.AnimationBlend]
 start = 0x18
 end = 0x1c
@@ -1198,6 +1225,14 @@ bytes = 0x24
 # The node of AnimationEaseIn_Update and AnimationEaseOut_Update. Both fields point to AnimationNodes.
 [offsets.AnimationEase]
 exponent = 0x18
+input = 0x1c
+bytes = 0x20
+
+# The node of AnimationScale_Update.
+[offsets.AnimationScale]
+# int32, 16.16.
+factor = 0x18
+# An AnimationNode.
 input = 0x1c
 bytes = 0x20
 
