@@ -100,7 +100,8 @@ PowerController_HandleBacklightOn = { at = 0x0819b44c, c = "void PowerController
 # BacklightTimer_AlwaysOn. Unless byte 0x089d359d is set it starts PowerController_idle_timer with
 # 120000 ms, 10 ms under BacklightTimer_AlwaysOn.
 PowerController_HandleBacklightOff = { at = 0x0819af1c, c = "void PowerController_HandleBacklightOff(void *controller)" }
-# State PowerState_PlayingBacklightOff. Turns the backlight off. On battery it starts
+# State PowerState_PlayingBacklightOff. Under BacklightTimer_AlwaysOn it returns before it changes
+# the backlight or starts a timer. Otherwise it turns the backlight off. On battery it then starts
 # PowerController_backlight_timer with 60000 ms, 200 ms while byte 0x089d35c8 is 1, whose
 # PowerEvent_BacklightTimeout leads to PowerState_IdleClock.
 PowerController_HandlePlayingBacklightOff = { at = 0x0819bc50, c = "void PowerController_HandlePlayingBacklightOff(void *controller)" }
@@ -237,6 +238,8 @@ TaskMessage_PostBeginFlagged = { at = 0x0803d188, c = "void TaskMessage_PostBegi
 # holds the disk, and client then holds it; else 0 without a hold. Callers: MediaPlayer_HandlePlaybackEvent
 # (client 3), GameSaveTable_FlushAll and GameCatalog_ReadManifestMetadata.
 TaskMessage_PostBeginIfPowered = { at = 0x0803ceb4, c = "int TaskMessage_PostBeginIfPowered(uint32_t client)" }
+# Does not wait for PowerController_awake. It stores milliseconds + 1 in the record, so 0 ends the
+# hold after 1 ms and -1 at once.
 TaskMessage_PostEndAfter = { at = 0x0803d064, c = "void TaskMessage_PostEndAfter(uint32_t client, int milliseconds)" }
 # Order: PlayCounts_Write while Preferences_GetPlayCountsDirty (then
 # Preferences_ClearPlayCountsDirty), OnTheGo_WritePlaylistInfo while
@@ -309,7 +312,8 @@ Disk_Standby = { at = 0x082b3874, c = "int Disk_Standby(int reopen)" }
 # Mailbox 1's task: tracks disk holds for client ids 0..0x3c. Records (kind byte +0x10, client
 # +0x14, milliseconds +0x18): kind 0 holds until the client's end (TaskMessage_PostBegin); kind 1
 # holds the same way when the disk is powered at that moment, else does nothing; kind 2 ends the
-# hold after the milliseconds, 0 at once (TaskMessage_PostEndAfter); kind 3 names a client that is
+# hold after the milliseconds, 0 at once (TaskMessage_PostEndAfter stores one more than its
+# argument); kind 3 names a client that is
 # held once the disk is powered; kinds 4, 5 and 6 forward DiskPowerTask_Run commands 2, 3 and 4. It
 # sleeps until the next record or the shortest pending end. After every record except kind 4 and
 # after every expired end it sends DiskPowerTask_Run command 1 (power up) while any client holds
@@ -317,6 +321,11 @@ Disk_Standby = { at = 0x082b3874, c = "int Disk_Standby(int reopen)" }
 # last client's end delay sets the standby time. Kind 1 writes 1 (held) or 0 to the record's word
 # +0x1c. A record whose word +0x20 is set gets the power command through Kernel_SendMessageWait.
 DiskHoldTask_Run = { at = 0x08389b1c }
+# 1 while any client holds the disk, else 0. It reads DiskHoldTask_held without a lock. Callers: the
+# sleep check 0x0819ae30, and 0x08280248 for a 120000 ms timer of SleepService_HandleTimer. That
+# timer starts again while a client holds the disk. Without a hold it copies the byte 0x089d359e,
+# which is 0 and has no traced writer.
+DiskHold_IsAnyHeld = { at = 0x0803cfd0, c = "int DiskHold_IsAnyHeld(void)" }
 # Mailbox 4's task: command byte +0x10 of each record. 1 powers the disk device up (its vtable
 # +0x18), 2 powers it down (its vtable +0x1c; the disk power method 0x0827a34c then posts
 # ScsiDiskMedia_HandlePowerEvent event 2, which reaches ATA_Standby). 0, 3 and 4 run 0x08071854,
@@ -560,8 +569,9 @@ Backlight_SetLevel = { at = 0x08148b40, c = "int Backlight_SetLevel(void *backli
 Backlight_Get = { at = 0x08148a74, c = "void *Backlight_Get(void)" }
 # State 1 stores 1 in Backlight_state and calls the vtable +0x20 method of the
 # LcdDevice_Get device with 0 (backlight off through PMU_SetBacklightEnabled); state 4 stores 4
-# and calls it with 1; other states do nothing. PowerController_ApplyBacklight and the code at
-# 0x0815c69c and 0x08251314 jump to it.
+# and calls it with 1; other states do nothing. PowerController_ApplyBacklight jumps to it on the UI
+# task and HardwareTest_SetBacklight on the CIapIncomingProcessThread task. 0x0815c690 jumps to it
+# too. That one sits at slot +0x64 of two vtables (0x0898fb8c, 0x08996c7c) and has no traced caller.
 Backlight_SetState = { at = 0x0814ed14, c = "void Backlight_SetState(uint32_t state)" }
 # Answers Backlight_state, a BacklightState_* value.
 Backlight_GetState = { at = 0x0814ed04, c = "uint8_t Backlight_GetState(void)" }
@@ -689,6 +699,8 @@ BatteryGauge_LowOverride = { at = 0x089d35b7, c = "uint8_t BatteryGauge_LowOverr
 # DiskHoldTask_Run's words: +0 a pending client id it marks held (no end) and clears; +4 1 while
 # any of the 61 client hold bytes at 0x08a1a5a8 is set, else 0.
 DiskHoldTask_status = { at = 0x089d2bc4, c = "volatile uint32_t DiskHoldTask_status[2]" }
+# One byte per client id, 1 while the client holds the disk. Only DiskHoldTask_Run writes it.
+DiskHoldTask_held = { at = 0x08a1a5a8, c = "volatile uint8_t DiskHoldTask_held[61]" }
 DiskReader_instance = { at = 0x08a12650, c = "void *DiskReader_instance" }
 # Pointer to the counted lock {resource handle, 0, hold count} (0xc heap bytes) that
 # DiskDevice_Get allocates on first use and passes to every unit as DiskDevice_lock.
@@ -874,6 +886,10 @@ AppProperty_PowerStatus = 0x6408
 # The client of UI_PreloadScreenGlyphs and the single-string glyph builds (PostEndAfter 3000), and of
 # the glyph steps of CalendarService_Load, NotesService_Load and ContactsModel_Load (1001).
 TaskMessageClient_GlyphBuild = 0x21
+# A client id no firmware code uses. The ids without a user are 0, 2, 4, 5, 7, 0xa, 0xf, 0x11, 0x13
+# to 0x16, 0x18, 0x1e, 0x25, 0x29 to 0x2b, 0x31 and 0x32. TaskMessage_PostKind3 ignores id 0. Id
+# 0x34 belongs to IRAM code that calls through the thunks at 0x22003580 and 0x220035b0.
+TaskMessageClient_Unused = 0x29
 HibernateHeader_Magic = 0x68696265
 # App_disk_mode_state values and who sets them: Requested App_HandleDiskModeRequest, Waiting
 # App_HandleDiskModeRequest and App_PollDiskModeEntry, Entering and Active App_PollDiskModeEntry

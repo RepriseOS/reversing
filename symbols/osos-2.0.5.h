@@ -597,6 +597,7 @@ int DiskDevice_PowerDown(void *device);
 int DiskDevice_PowerUp(void *device);
 int DiskDevice_ReadSectors(void *device, uint32_t lba, void *buffer, int count);
 int DiskDevice_WriteSectors(void *device, uint32_t lba, const void *buffer, int count, uint32_t flags);
+int DiskHold_IsAnyHeld(void);
 void DiskMedia_ExecuteCommand(void *media);
 void *DiskModeController_Construct(void *memory, const char *name);
 void *DiskModeController_CreateNamed(const char *name);
@@ -3648,6 +3649,7 @@ extern uint8_t DebugOptions[];
 extern uint8_t DiskClient[];
 extern void *const DiskClient_vtable[];
 extern void *DiskDevice_shared_lock;
+extern volatile uint8_t DiskHoldTask_held[61];
 extern volatile uint32_t DiskHoldTask_status[2];
 extern void *DiskModeController_Instance;
 extern void *const DiskModeController_vtable[];
@@ -4608,6 +4610,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskDevice_ReadSectors 0x08143710
 #define ADDR_DiskDevice_WriteSectors 0x08143820
 #define ADDR_DiskHoldTask_Run 0x08389b1c
+#define ADDR_DiskHold_IsAnyHeld 0x0803cfd0
 #define ADDR_DiskMedia_ExecuteCommand 0x08279fac
 #define ADDR_DiskModeController_Activate 0x0814e58c
 #define ADDR_DiskModeController_Construct 0x0814e894
@@ -7992,6 +7995,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskClient 0x08a7e920
 #define ADDR_DiskClient_vtable 0x08996b78
 #define ADDR_DiskDevice_shared_lock 0x089d8a08
+#define ADDR_DiskHoldTask_held 0x08a1a5a8
 #define ADDR_DiskHoldTask_status 0x089d2bc4
 #define ADDR_DiskModeController_Instance 0x089d4dec
 #define ADDR_DiskModeController_vtable 0x0898ed9c
@@ -13768,6 +13772,7 @@ extern const uint8_t tt_driver_class[];
 #define StringInputStream_DestroyComplete 0x2
 #define StringInputStream_ResourceMode 0xc
 #define TaskMessageClient_GlyphBuild 0x21
+#define TaskMessageClient_Unused 0x29
 #define TemplateKind_List 0x2
 #define TemplateKind_Standard 0x1
 #define TextAlign_Center 0x1
