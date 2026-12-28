@@ -571,9 +571,14 @@ A Cover Flow cover moves with an ease-out node (`AnimationEaseOut_Update`):
 |---|---|---|---|
 | Cover Flow opens | `CoverFlowCover_InitializeAnimation` | 1000 ms, later by 100 ms per place | `CoverFlow_EaseExponent`, 5.0 |
 | scroll step | `CoverFlowCover_Retarget` | 1000 ms | `CoverFlow_EaseExponent` |
+| cover added at an end of the list | `CoverFlowCover_InitializeBeside` | 1000 ms from the start of its neighbour | `CoverFlow_EaseExponent` |
 | turn to the back | `CoverFlowCover_TurnToBack` | 500 ms | `CoverFlow_EaseExponent` |
 | turn to the front | `CoverFlowCover_TurnToFront` | 1000 ms | `CoverFlow_EaseExponent` |
 | middle cover to Now Playing | `CoverFlowCover_MoveBackToNowPlaying`, `CoverFlowCover_MoveToNowPlaying` | 500 ms | `CoverFlow_CenterEaseExponent`, 2.0 |
+
+A cover holds three sets of six nodes: `CoverFlowCover_start_nodes`, `CoverFlowCover_end_nodes` and `CoverFlowCover_blends`. `CoverFlowList_Scroll` calls `CoverFlowCover_Retarget` for every cover (`CoverFlowList_Scroll_Retarget_call`). It copies the current values to the start nodes, sets the end nodes for the new place and starts the timer again. The cover stays where it is at that moment and starts a new ease-out curve, which is fastest at its beginning.
+
+In a scroll step the three angles follow `CoverFlowCover_angle_progress`. Its factor is 1.33 for the middle cover, so that cover has turned fully once the ease-out value reaches about 0.75. The position follows `CoverFlowCover_ease_out`. `CoverFlowCover_InitializeBeside` leaves the angles of a new cover on `CoverFlowCover_ease_out`. Its timer runs 1000 ms, whatever `AnimationTimer_duration_ms` of the neighbour is. A replacement that changes the time or the curve of a scroll step has to set both for new covers too. `CoverFlowCover_InitializeBeside_entry` and `CoverFlowList_Scroll_Retarget_call` are the two places.
 
 Screen slides and photo transitions use the same node type and pass `AnimationEaseOut_Update_Power_call` too. A photo slideshow node also has the exponent 5.0. A replacement recognises Cover Flow by the address in `AnimationEase_exponent`. A replacement of `AnimationEaseOut_Update_slot` gets the node in r0.
 

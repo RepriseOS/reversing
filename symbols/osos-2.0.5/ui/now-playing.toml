@@ -112,6 +112,19 @@ CoverFlowCover_InitializeAnimation = { at = 0x08147c44, c = "void CoverFlowCover
 # Adds delta to CoverFlowCover_place and moves the cover there from where it is, in 1000 ms with
 # CoverFlow_EaseExponent. A scroll step calls it for every cover.
 CoverFlowCover_Retarget = { at = 0x08148060, c = "void CoverFlowCover_Retarget(void *cover, uint32_t start_ms, int delta)" }
+# Sets up an unused cover next to neighbour, the cover at one end of the list. The place and the row
+# are those of neighbour plus places, which is negative on the left. Runs
+# CoverFlowCover_InitializeAnimation, so the state is CoverFlowCoverState_Initialized. Then the timer
+# starts again at the start_ms of neighbour, for 1000 ms. The start nodes and the values of the blends
+# are copies of those of neighbour, with x moved by 15.0 per place. All four calls are in the two
+# functions that add covers at the left (0x080ec9ec) and the right end (0x080ecbb8) of the list.
+CoverFlowCover_InitializeBeside = { at = 0x0814828c, c = "void CoverFlowCover_InitializeBeside(void *cover, void *neighbour, int places)" }
+# Copies the values of the six nodes the renderer reads into the start nodes. The next movement then
+# begins where the cover is.
+CoverFlowCover_StartFromCurrent = { at = 0x08147b00, c = "void CoverFlowCover_StartFromCurrent(void *cover)" }
+# Sets the six end nodes for CoverFlowCover_place. Also sets the AnimationScale_factor of
+# angle_progress: 1.33 for the middle cover, 1.0 for the others.
+CoverFlowCover_SetEndFromPlace = { at = 0x081483c0, c = "void CoverFlowCover_SetEndFromPlace(void *cover)" }
 # Turns the middle cover to its back in 500 ms with CoverFlow_EaseExponent. pixels and size go to
 # ArtworkRenderer_SetBackTexture.
 CoverFlowCover_TurnToBack = { at = 0x08148198, c = "void CoverFlowCover_TurnToBack(void *cover, uint32_t start_ms, const uint16_t *pixels, uint32_t size)" }
@@ -400,7 +413,7 @@ CoverFlowModel_SelectAlbum_BuildMergedAlbums_call = { at = 0x08274edc, kind = "c
 # r0 is the accumulator, r1 the motion, r2 the speed (0), r4 the wheel event and r5 the controller.
 CoverFlowController_HandleWheel_ConsumeMotion_call = { at = 0x08162f78, kind = "call", in = "CoverFlowController_HandleWheel+0x68", to = "WheelAccumulator_ConsumeMotion" }
 # Both are bleq: they run only with the Z flag set. r0 is a PixelBuffer of 320 by 240 on the stack.
-# SmoothCenter runs for the middle cover in state (cover byte +0x4) 6 or 7, SmoothSide for the others
+# SmoothCenter runs for the middle cover in CoverFlowCover_state 6 or 7, SmoothSide for the others
 # in state 1 or 3, with CoverFlowCover_place in r1.
 CoverFlowCover_Draw_SmoothCenter_call = { at = 0x08148030, kind = "call", in = "CoverFlowCover_Draw+0xf4", to = "CoverFlowEdges_SmoothCenter" }
 CoverFlowCover_Draw_SmoothSide_call = { at = 0x08148054, kind = "call", in = "CoverFlowCover_Draw+0x118", to = "CoverFlowEdges_SmoothSide" }
@@ -408,6 +421,10 @@ CoverFlowCover_Draw_SmoothSide_call = { at = 0x08148054, kind = "call", in = "Co
 CoverFlowView_RenderFrame_ClearColor_call = { at = 0x081380b8, kind = "call", in = "CoverFlowView_RenderFrame+0x18", to = "glClear" }
 CoverFlowView_RenderFrame_ClearDepth_call = { at = 0x081380c0, kind = "call", in = "CoverFlowView_RenderFrame+0x20", to = "glClear" }
 CoverFlowView_DrawList_call = { at = 0x081380fc, kind = "call", in = "CoverFlowView_RenderFrame+0x5c", to = "CoverFlowList_Draw" }
+# Runs once per cover of the list, from the left. r0 is the cover, r1 start_ms and r2 the negative of
+# the limited distance.
+CoverFlowList_Scroll_Retarget_call = { at = 0x080ec944, kind = "call", in = "CoverFlowList_Scroll+0x58", to = "CoverFlowCover_Retarget" }
+CoverFlowCover_InitializeBeside_entry = { at = 0x0814828c, kind = "entry" }
 CoverFlow_ClearColor_call = { at = 0x08138304, kind = "call", in = "CoverFlowView_UpdateActiveState+0x178", to = "glClearColorx" }
 AlbumArt_ClearColor_call = { at = 0x08164230, kind = "call", in = "GLAlbumArtView_UpdateActiveState+0x78", to = "glClearColorx" }
 NowPlaying_CancelAppend_call = { at = 0x0821526c, kind = "call", in = "NowPlaying_BuildAndShowContextualMenu+0x210", to = "ContextMenuItems_Append" }
@@ -506,8 +523,15 @@ free = 0x8
 album_count = 0x10
 selected_row = 0x14
 
+# start_nodes, end_nodes and blends hold six nodes each, in the order x, y, z, angle_x, angle_y,
+# angle_z of ArtworkRenderer.
 [offsets.CoverFlowCover]
-# An ArtworkRenderer.
+# uint8, a CoverFlowCoverState.
+state = 0x4
+# AnimationNodes, AnimationNode_bytes apart, with constant values.
+start_nodes = 0x8
+end_nodes = 0x98
+# An ArtworkRenderer. It begins with the AnimationTimer of the cover.
 renderer = 0x128
 # uint32, the row in the Cover Flow model.
 row = 0x12c
@@ -517,6 +541,14 @@ place = 0x130
 # The cover to the right and the one to the left, or null.
 next = 0x134
 previous = 0x138
+# AnimationBlends, AnimationBlend_bytes apart, from start_nodes to end_nodes. The renderer reads them.
+blends = 0x13c
+# The ease-out node of the timer, an AnimationEase, and the ease-in node of CoverFlowCover_MoveOut.
+ease_out = 0x214
+ease_in = 0x234
+# An AnimationScale of the ease node. CoverFlowCover_Retarget gives it to the three angle blends as
+# their progress. x, y and z follow ease_out itself.
+angle_progress = 0x254
 bytes = 0x274
 
 [offsets.DaisyView]
@@ -651,6 +683,18 @@ ShowcaseAngle_Left = 6
 ShowcaseAngle_Down = 9
 # No movement.
 ShowcaseAngle_None = 12
+# CoverFlowCover_state: the last movement given to the cover. The value stays when the movement ends.
+# CoverFlowCover_InitializeAnimation and CoverFlowCover_InitializeBeside.
+CoverFlowCoverState_Initialized = 1
+CoverFlowCoverState_MoveOut = 2
+# CoverFlowCover_Retarget, a scroll step.
+CoverFlowCoverState_Retarget = 3
+CoverFlowCoverState_TurnToBack = 4
+# The next movement frees the back textures (0x08272444).
+CoverFlowCoverState_TurnToFront = 5
+# CoverFlowCover_MoveToNowPlaying and CoverFlowCover_MoveBackToNowPlaying.
+CoverFlowCoverState_ToNowPlaying = 6
+CoverFlowCoverState_BackToNowPlaying = 7
 
 [resources]
 # 128x128 RGB565 placeholder cover.
