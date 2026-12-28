@@ -857,7 +857,8 @@ PowerProperty_LockWhite = 0x8c02
 # view's property. BatteryRange is a Property_Control range: the level and its limits 0 and 22.
 AppProperty_BatteryRange = 0x6407
 AppProperty_PowerStatus = 0x6408
-# The client of UI_PreloadScreenGlyphs and the single-string glyph builds (PostEndAfter 3000).
+# The client of UI_PreloadScreenGlyphs and the single-string glyph builds (PostEndAfter 3000), and of
+# the glyph steps of CalendarService_Load, NotesService_Load and ContactsModel_Load (1001).
 TaskMessageClient_GlyphBuild = 0x21
 HibernateHeader_Magic = 0x68696265
 # App_disk_mode_state values and who sets them: Requested App_HandleDiskModeRequest, Waiting

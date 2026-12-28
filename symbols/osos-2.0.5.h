@@ -130,6 +130,11 @@ void *AnimationTimer_Construct(void *memory, uint32_t start_ms, uint32_t duratio
 void Animation_AddNode(void *animation, void *node);
 void Animation_AddProperty(void *animation, uint32_t property, void *node, int argument);
 void *Animation_Construct(void *memory, void *view, void *window, void *input);
+void AppDataLoader_LoadService(void *task, uint32_t service_id, uint32_t argument);
+void AppDataLoader_StartAll(void);
+void AppDataLoader_StartService(uint32_t service_id);
+void AppDataService_BuildFontGlyphs(void *service, uint32_t kind);
+void AppDataService_PreloadScreenGlyphs(void *service, uint32_t screen);
 void App_ApplyPreferences(void *app);
 void App_ApplyVolume(void *app, uint32_t level);
 void App_BeginMusicLoading(void *app);
@@ -398,6 +403,7 @@ void *BrowserValue_InitEmpty(void *value);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 uint32_t ButtonEvent_GetUIKeyCode(void *event);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
+void CalendarService_Load(void *service, void *task);
 void CalendarView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 void *CatalogRecord_Destroy(void *record);
 void *CatalogRecord_Init(void *record);
@@ -427,6 +433,7 @@ void Condition_Signal(void *condition, int from_interrupt);
 int Condition_WaitTimeout(void *condition, uint32_t timeout);
 int Condition_WaitTimeoutCore(void *condition, uint32_t timeout);
 void ContactsModel_ApplySortPreference(void *model);
+void ContactsModel_Load(void *model, void *task);
 int ContextMenuController_DispatchAction(void *controller, const char *action, uint32_t argument);
 void ContextMenuItems_Append(void *items, uint32_t item_id, const char *action, uint32_t flags);
 void *ContextMenuItems_Destroy(void *items);
@@ -2213,6 +2220,8 @@ int MruCache_Find(uint32_t key, void *cache, void **out_value);
 int MruCache_FindOrReplace(uint32_t key, void *cache, void **out_value);
 void MruCache_MoveToFront(void *cache, void *entry);
 void MruCache_Set(void *cache, uint32_t key, const void *value);
+void MultiAppDataLoader_LoadAll(void *task);
+int MultiAppDataLoader_Run(void *task);
 void *MusicLoadingTask_Create(void *memory);
 int MusicLoadingTask_Run(void *task);
 int MusicMenu_Activate(void *controller, int entering);
@@ -2263,6 +2272,7 @@ int NestedPlaylistsController_SelectRow(void *controller, int index, int reset_s
 int NestedPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
 int NestedPlaylists_MapVisibleRow(void *controller, int row);
 int NestedVideoPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
+void NotesService_Load(void *service, void *task);
 int NotificationCenter_Broadcast(void *center, uint32_t topic, uint32_t arg, const void *data, uint32_t bytes);
 void *NotificationCenter_Get(void);
 void NotificationCenter_Post(uint32_t topic, uint32_t arg, const void *data, uint32_t bytes);
@@ -2545,10 +2555,12 @@ void SCSI_RequestMedium(void *context);
 int SbitFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count);
 int SbitFont_BuildStrike(void *font, void *glyph_indices, uint32_t kind);
 uint32_t SbitFont_GetBuiltGlyph(void *font, uint32_t character);
+void *SbitFont_GetGlyphSet(void *font);
 int ScalableFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count);
 uint32_t ScalableFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
 int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
+void *ScalableFont_GetGlyphSet(void *font);
 int ScalableFont_Init(void *font, void *entry);
 int ScalableFont_RenderGlyph(void *font, uint32_t unused, uint32_t index, uint8_t *dest, uint32_t stride);
 void Scheduler_YieldOrDelay(uint32_t delay);
@@ -2702,6 +2714,7 @@ void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
 void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller);
 int SilverGlobalController_HandleNext(void *controller);
 int SilverGlobalController_HandlePrevious(void *controller);
+int SingleAppDataLoader_Run(void *task);
 void SlideshowModel_OpenScreen(void *model, int from_question);
 uint32_t SocTimer_ReadCounter_thunk(void);
 void SocTimer_SetHandler(uint32_t timer, uint32_t kind, void (*handler)(void));
@@ -3336,6 +3349,7 @@ extern void *const AlbumsController_vtable[];
 extern void *const AlbumsScreenController_vtable[];
 extern void *AnimationManager_Instance;
 extern void *App;
+extern const uint32_t AppDataLoader_ServiceIds[6];
 extern void *const AppleKeyboardLayoutView_vtable[];
 extern void *const AppleKeyboardView_vtable[];
 extern void *const ArtistsController_vtable[];
@@ -3840,6 +3854,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Animation_AddNode 0x08173cc8
 #define ADDR_Animation_AddProperty 0x08173c20
 #define ADDR_Animation_Construct 0x08173d98
+#define ADDR_AppDataLoader_LoadService 0x081f8798
+#define ADDR_AppDataLoader_StartAll 0x0814aff8
+#define ADDR_AppDataLoader_StartService 0x0814b104
+#define ADDR_AppDataService_BuildFontGlyphs 0x08122948
+#define ADDR_AppDataService_PreloadScreenGlyphs 0x08122adc
 #define ADDR_App_ApplyPreferences 0x0810c0f4
 #define ADDR_App_ApplyVolume 0x0810c398
 #define ADDR_App_BeginMusicLoading 0x08107eec
@@ -4128,6 +4147,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
 #define ADDR_CalendarDayCell_Draw 0x081bff58
+#define ADDR_CalendarService_Load 0x0811b920
 #define ADDR_CalendarView_DrawClipped 0x081363fc
 #define ADDR_CapacityView_CreateFromDescriptor 0x081d587c
 #define ADDR_CapacityView_Draw 0x08137738
@@ -4161,6 +4181,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Condition_WaitTimeout 0x080cde64
 #define ADDR_Condition_WaitTimeoutCore 0x08074870
 #define ADDR_ContactsModel_ApplySortPreference 0x081a756c
+#define ADDR_ContactsModel_Load 0x081a6e1c
 #define ADDR_ContextMenuController_DispatchAction 0x081de6f8
 #define ADDR_ContextMenuController_ForwardAction 0x081dea30
 #define ADDR_ContextMenuItems_Append 0x08162390
@@ -6167,6 +6188,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MruCache_FindOrReplace 0x08062abc
 #define ADDR_MruCache_MoveToFront 0x0804dcb0
 #define ADDR_MruCache_Set 0x0804e260
+#define ADDR_MultiAppDataLoader_LoadAll 0x081d4ae8
+#define ADDR_MultiAppDataLoader_Run 0x081d4b4c
 #define ADDR_MusicLoadingTask_Create 0x081aec48
 #define ADDR_MusicLoadingTask_Run 0x081aec04
 #define ADDR_MusicMenuSettings_HandleSelection 0x081dd6c8
@@ -6219,6 +6242,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NestedPlaylists_DispatchAction 0x0822ea1c
 #define ADDR_NestedPlaylists_MapVisibleRow 0x0822fa4c
 #define ADDR_NestedVideoPlaylists_DispatchAction 0x08254c00
+#define ADDR_NotesService_Load 0x08280ba4
 #define ADDR_NotificationCenter_Broadcast 0x0824e35c
 #define ADDR_NotificationCenter_Get 0x0824e32c
 #define ADDR_NotificationCenter_Post 0x0824e4ec
@@ -6542,6 +6566,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SbitFont_BuildGlyphs 0x0829d560
 #define ADDR_SbitFont_BuildStrike 0x0829d49c
 #define ADDR_SbitFont_GetBuiltGlyph 0x0829d848
+#define ADDR_SbitFont_GetGlyphSet 0x0829d810
 #define ADDR_ScalableFont_BuildGlyphs 0x08291240
 #define ADDR_ScalableFont_Close 0x08123670
 #define ADDR_ScalableFont_GetBuiltGlyph 0x082914d4
@@ -6720,6 +6745,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SilverGlobalController_HandleMikeyCenterTripleClick 0x081c6348
 #define ADDR_SilverGlobalController_HandleNext 0x081c39b8
 #define ADDR_SilverGlobalController_HandlePrevious 0x081c4f68
+#define ADDR_SingleAppDataLoader_Run 0x081e40e8
 #define ADDR_SleepService_Get 0x08280088
 #define ADDR_SleepService_HandleTimer 0x0828049c
 #define ADDR_SlideshowModel_OpenScreen 0x080f877c
@@ -7417,6 +7443,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumsScreenController_vtable 0x089a3514
 #define ADDR_AnimationManager_Instance 0x089d4e38
 #define ADDR_App 0x089d2cb4
+#define ADDR_AppDataLoader_ServiceIds 0x083f872c
 #define ADDR_AppleKeyboardLayoutView_vtable 0x0899a034
 #define ADDR_AppleKeyboardView_vtable 0x08994b14
 #define ADDR_ArtistsController_vtable 0x089a8130
@@ -8076,6 +8103,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_KeyboardView_DrawColor_call 0x08203f2c
 #define SITE_KeyboardView_Draw_Well_call 0x082041a8
 #define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
+#define SITE_Layout_PreloadGlyphs_entry 0x081d6624
 #define SITE_LcdDevice_UpdateRect_SendRect_call 0x081e99d4
 #define SITE_LibraryBrowser_BuildAlbums_slot 0x0898cb94
 #define SITE_LibraryBrowser_BuildArtists_slot 0x0898cb90
@@ -8338,10 +8366,12 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Runtime_ReportUncaughtException_slot 0x08a18260
 #define SITE_SCSI_RequestMedium_call 0x08156610
 #define SITE_SbitFont_BuildGlyphs_slot 0x089af034
+#define SITE_SbitFont_GetGlyphSet_slot 0x089af040
 #define SITE_ScalableFont_BuildGlyphs_slot 0x0898bb08
 #define SITE_ScalableFont_Close_entry 0x08123670
 #define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
 #define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
+#define SITE_ScalableFont_GetGlyphSet_slot 0x0898bb14
 #define SITE_ScalableFont_Init_entry 0x0812380c
 #define SITE_ScalableFont_Open_entry 0x081235d4
 #define SITE_ScalableFont_RenderGlyph_slot 0x0898bb28
@@ -8707,6 +8737,7 @@ extern const uint8_t tt_driver_class[];
 #define App_volume_limit_ceiling 0x744
 #define App_volume_limit_screen 0x748
 #define App_volume_limit_cancelled 0x884
+#define AppDataService_load_method 0xa0
 #define Array_element_bytes_method 0x18
 #define Array_copy_element_method 0xa4
 #define Array_count 0x4
@@ -11193,6 +11224,7 @@ extern const uint8_t tt_driver_class[];
 #define RootView_compositor 0xe8
 #define RootView_compositing 0x100
 #define RootView_invalidate_suspended 0x101
+#define SbitFont_glyph_set 0xa0
 #define ScalableFont_path 0x58
 #define ScalableFont_loaded_glyph 0x60
 #define ScalableFont_open 0x62
@@ -12365,6 +12397,7 @@ extern const uint8_t tt_driver_class[];
 #define InstanceStyle_StatusBarFromAbove 0x5
 #define InstanceStyle_StillLayer1 0xd
 #define InstanceStyle_StillLayer2 0xc
+#define Interface_AppDataService 0x2480
 #define Interface_List 0x1700
 #define Interface_Model 0x5
 #define Interface_OptionBar 0x9080
@@ -12811,12 +12844,15 @@ extern const uint8_t tt_driver_class[];
 #define SerialRing_EscapedOverrun 0x2
 #define Serial_LogicalPort 0x1
 #define Service_Alarms 0x6200
+#define Service_Calendar 0x3680
+#define Service_Contacts 0x6d00
 #define Service_ContextMenu 0x8180
 #define Service_CoverFlow 0x7a00
 #define Service_DiskMode 0x8c80
 #define Service_Games 0x6600
 #define Service_MediaArtwork 0x7f80
 #define Service_MediaListSelection 0x7800
+#define Service_Notes 0x4180
 #define Service_NowPlaying 0x7f00
 #define Service_PhotoBrowse 0x8480
 #define Service_Preferences 0x6000

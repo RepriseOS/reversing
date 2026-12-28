@@ -65,6 +65,17 @@ GraphicsContext_Destroy = { at = 0x0825b038, c = "void GraphicsContext_Destroy(v
 UI_PreloadScreenGlyphs = { at = 0x081af324 }
 Layout_PreloadGlyphs = { at = 0x081d6624 }
 TextView_PreloadGlyphs = { at = 0x0817b3c0 }
+# The glyph steps of CalendarService_Load, NotesService_Load and ContactsModel_Load, which run on an
+# AppDataLoader task between TaskMessage_PostBegin(TaskMessageClient_GlyphBuild, 0) and an end record
+# of 1001 ms. PreloadScreenGlyphs makes a temporary definition of screen and runs
+# Layout_PreloadGlyphs on each of its layouts. BuildFontGlyphs opens each scaled font, runs
+# Font_build_glyphs_method(kind) when that succeeds, then FontCache_BuildAllGlyphs(kind). Both leave
+# service unread. Neither takes a lock, and neither do the get and build methods of the two font
+# classes. UI_PreloadScreenGlyphs uses the same sets on the UI task. A build that deletes a set while
+# another task is in its loop over that set leaves the loop with a freed set, then with NULL.
+# BitSet_Contains reads BitSet_bits through it.
+AppDataService_PreloadScreenGlyphs = { at = 0x08122adc, c = "void AppDataService_PreloadScreenGlyphs(void *service, uint32_t screen)" }
+AppDataService_BuildFontGlyphs = { at = 0x08122948, c = "void AppDataService_BuildFontGlyphs(void *service, uint32_t kind)" }
 BitSet_Contains = { at = 0x0829b908, c = "int BitSet_Contains(const void *set, uint32_t word, uint32_t bit)" }
 # Writes a borrowed handle: word 0 the font object, bit 0 set for style bit 0x4; word 1 0 for
 # scaled fonts, the built-in table entry's +8 for built-in fonts.
@@ -226,7 +237,9 @@ ScalableFont_Close = { at = 0x08123670 }
 ScalableFont_Open = { at = 0x081235d4 }
 # Font_glyph_set_method of the scalable font: a BitSet of capacity 0xffff made on demand at font
 # +0x8c; Font_build_glyphs_method deletes it, so get it again before each add.
-ScalableFont_GetGlyphSet = { at = 0x0829149c }
+ScalableFont_GetGlyphSet = { at = 0x0829149c, c = "void *ScalableFont_GetGlyphSet(void *font)" }
+# The same for the sbit font, at SbitFont_glyph_set. SbitFont_BuildGlyphs deletes it.
+SbitFont_GetGlyphSet = { at = 0x0829d810, c = "void *SbitFont_GetGlyphSet(void *font)" }
 # Font files share three reference-counted slots: Open returns the slot, or -1 when the file cannot
 # be opened or all three slots hold other files; Release frees a slot at zero. An open font holds
 # its slot. Open matches a slot by FontFile_path, the font's ScalableFont_path. Construct opens the
@@ -618,6 +631,10 @@ ScalableFont_RenderGlyph_slot = { at = 0x0898bb28, kind = "slot" }
 # ScalableFont_vtable and SbitFont_vtable + Font_build_glyphs_method.
 ScalableFont_BuildGlyphs_slot = { at = 0x0898bb08, kind = "slot" }
 SbitFont_BuildGlyphs_slot = { at = 0x089af034, kind = "slot" }
+# ScalableFont_vtable and SbitFont_vtable + Font_glyph_set_method.
+ScalableFont_GetGlyphSet_slot = { at = 0x0898bb14, kind = "slot" }
+SbitFont_GetGlyphSet_slot = { at = 0x089af040, kind = "slot" }
+Layout_PreloadGlyphs_entry = { at = 0x081d6624, kind = "entry" }
 # The boot pass's permanent build (r1 = 3) and the later passes' normal build (r1 = 0).
 UI_PreloadScreenGlyphs_BuildPermanent_call = { at = 0x081af3d0, kind = "call", in = "UI_PreloadScreenGlyphs+0xac", to = "UI_BuildFontGlyphs" }
 UI_PreloadScreenGlyphs_BuildNormal_call = { at = 0x081af48c, kind = "call", in = "UI_PreloadScreenGlyphs+0x168", to = "UI_BuildFontGlyphs" }
@@ -826,6 +843,10 @@ hres = 0x84
 vres = 0x88
 glyph_set = 0x8c
 bytes = 0x90
+
+# The wanted characters of the sbit font, NULL until SbitFont_GetGlyphSet makes the BitSet.
+[offsets.SbitFont]
+glyph_set = 0xa0
 
 # Filled by Font_glyph_metrics_method. advance, left and top are int16. The scalable font fills
 # width and height with the bitmap's pixel width and rows, advance with the rounded horizontal
