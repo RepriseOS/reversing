@@ -748,6 +748,27 @@ AlarmsService_SyncFile = { at = 0x080ffb18, c = "int AlarmsService_SyncFile(void
 # AlarmsService_SyncFile(service, 0), adds the calendar event alarms (FUN_080fe944) and clears
 # +0xcd.
 AlarmsService_Load = { at = 0x080fde5c, c = "void AlarmsService_Load(void *service)" }
+# Tasks that load the data of services away from the UI task. StartAll starts "Multi App Data Loader"
+# (Process_Spawn priority 0). Its Run goes through LoadAll: the six ids at AppDataLoader_ServiceIds
+# in order. StartService starts "Single App Data Loader" (priority 24) for one id, unless that
+# service is loading or loaded. Only 0x08280e6c calls it, for Service_Notes. Both tasks have a stack
+# of 0xc000 bytes. LoadService returns at once unless the service's state byte is 0. It sets the byte
+# to 1, calls AppDataService_load_method with the task and argument, and sets it to 2. A lock covers
+# the state bytes. It is free during the load.
+AppDataLoader_StartAll = { at = 0x0814aff8, c = "void AppDataLoader_StartAll(void)" }
+AppDataLoader_StartService = { at = 0x0814b104, c = "void AppDataLoader_StartService(uint32_t service_id)" }
+AppDataLoader_LoadService = { at = 0x081f8798, c = "void AppDataLoader_LoadService(void *task, uint32_t service_id, uint32_t argument)" }
+MultiAppDataLoader_Run = { at = 0x081d4b4c, c = "int MultiAppDataLoader_Run(void *task)" }
+MultiAppDataLoader_LoadAll = { at = 0x081d4ae8, c = "void MultiAppDataLoader_LoadAll(void *task)" }
+SingleAppDataLoader_Run = { at = 0x081e40e8, c = "int SingleAppDataLoader_Run(void *task)" }
+# AppDataService_load_method of three services. Each loads its data, then preloads the glyphs of its
+# screens with AppDataService_PreloadScreenGlyphs and builds normal strikes with
+# AppDataService_BuildFontGlyphs. Calendar: Calendar_Menu, Monthly, Day and Event, TODOS_Menu and
+# ToDo_Item. Notes: Notes_List and Notes_Contents. Contacts: AddressViewer_Main and
+# AddressViewer_ContactDetails.
+CalendarService_Load = { at = 0x0811b920, c = "void CalendarService_Load(void *service, void *task)" }
+NotesService_Load = { at = 0x08280ba4, c = "void NotesService_Load(void *service, void *task)" }
+ContactsModel_Load = { at = 0x081a6e1c, c = "void ContactsModel_Load(void *model, void *task)" }
 # Removes every alarm with Alarm_user 0 through AlarmsService_RemoveAlarm and frees the calendar
 # event list at +0x6c.
 AlarmsService_RemoveCalendarAlarms = { at = 0x080fedb0, c = "void AlarmsService_RemoveCalendarAlarms(void *service)" }
@@ -863,6 +884,9 @@ VolumeLockRecord = { at = 0x08a7f76c, c = "uint8_t VolumeLockRecord[0x20]" }
 # Installed by the AlarmsService constructor 0x080ffd1c, which registers the service as
 # Service_Alarms.
 AlarmsService_vtable = { at = 0x08988804, c = "void *const AlarmsService_vtable[]" }
+# Service ids in load order: 0x6380, Service_WorldClock, Service_Contacts, Service_Calendar,
+# Service_Notes and 0x8700.
+AppDataLoader_ServiceIds = { at = 0x083f872c, c = "const uint32_t AppDataLoader_ServiceIds[6]" }
 # UI_transition_counter is the serial of the newest transition: UI_TransitionToLayout and
 # UI_DisplayPreparedLayout raise it. UI_finishing_animations is 1 while UI_FinishRunningAnimations
 # ends the animations; UI_RemovePendingAnimation does nothing then.
@@ -1029,6 +1053,10 @@ AnimationEaseOut_Update_slot = { at = 0x0898fce8, kind = "slot" }
 # mov r1,#0x20000 before the 0x08147a40 call that builds UI_SlideEaseExponent. Ghidra has no
 # function here.
 UI_SlideEaseExponent_word = { at = 0x082a5e98, kind = "word" }
+
+# void (service, task, argument), argument 0 from the multi loader.
+[offsets.AppDataService]
+load_method = 0xa0
 
 [offsets.Model]
 notify_method = 0x58
@@ -1690,6 +1718,12 @@ Service_WorldClock = 0x6180
 WorldClockProperty_Time = 0x6181
 WorldClockProperty_Date = 0x6185
 Service_Alarms = 0x6200
+# These three have an AppDataService_load_method that also builds glyphs.
+Service_Calendar = 0x3680
+Service_Notes = 0x4180
+Service_Contacts = 0x6d00
+# The interface AppDataLoader_LoadService asks a service for.
+Interface_AppDataService = 0x2480
 Service_PhotoBrowse = 0x8480
 # Property_Count is AlarmsService_alarm_count + 2. Indexed Property_String gives the Create Alarm
 # string for row 0, the Sleep Timer string for row 1, and for row n the AlarmLabels title of alarm
