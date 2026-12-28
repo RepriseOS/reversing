@@ -52,7 +52,7 @@ GameList_Destroy = { at = 0x08392af8, c = "void *GameList_Destroy(void *list)" }
 # GamesProperty_PlayedText (the play-count caption from the three GamesMenu_*Played* strings).
 GamesService_GetIndexedProperty = { at = 0x080f63b8, c = "int GamesService_GetIndexedProperty(void *service, uint32_t type, uint32_t property, uint32_t index, void **out)" }
 GamesService_RequestSelectedGameLaunch = { at = 0x080f6708, c = "void GamesService_RequestSelectedGameLaunch(void *service)" }
-# The Games screen's artwork source (FUN_0812ca44, FUN_0812c8fc) asks the service per artwork id,
+# The Games screen's artwork source (GameArtworkProvider_*) asks the service per artwork id,
 # which is the list row + 1. GetArtworkId answers row + 1 for an existing row; GetArtworkPath
 # copies GameListEntry_artwork_path and GetArtworkStorage answers GameListEntry_storage (nonzero
 # becomes source flag 4) for the row at id - 1. The shared artwork session keeps decoded images

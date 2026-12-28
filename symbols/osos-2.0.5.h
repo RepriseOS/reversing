@@ -700,6 +700,7 @@ int FileVolume_WriteSectors(void *volume, uint32_t sector, uint32_t count, const
 int File_CloseLegacyHandle(void *handle);
 int File_DeleteLegacyPath(void *path);
 int File_DiscardBytes(void *file, int bytes);
+int File_GetLegacyHandlePosition(void *handle, uint32_t *out_position);
 int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes);
 int File_GetStat(void *path, void *stat, uint16_t *out);
 int File_MapStatus(int status);
@@ -763,6 +764,10 @@ uint32_t GLTile_TestDepth(void *tile, void *coverage_input, uint8_t *coverage);
 uint32_t GLTile_TestDepthSpans(void *tile, void *coverage_input, const uint16_t *spans, uint8_t *coverage);
 void GLVertexArray_SetPoints(void *array, const int32_t *data, uint32_t count, uint32_t components);
 void GLVertexArray_UploadTextureCoordinates(void *array, const int32_t *values, uint32_t count, uint32_t components);
+void *GameArtworkProvider_Create(uint32_t source_kind, uint32_t selector);
+uint32_t GameArtworkProvider_GetArtworkId(void *provider, uint32_t index);
+uint32_t GameArtworkProvider_GetCount(void *provider);
+int GameArtworkProvider_GetImageLocation(void *provider, uint32_t artwork_id, int format_id, struct NativePath *out_path, uint32_t *out_offset, uint32_t *out_bytes, uint8_t *out_flags);
 void *GameAudio_AddFile(void *browser, void *path, uint32_t unused, uint32_t length_ms);
 void GameAudio_AppendMediaSelection(const char *path, void *record, uint8_t use_record, uint32_t duration_ms);
 void GameAudio_ApplyClearPlaybackList(void *bridge);
@@ -841,6 +846,8 @@ int GameDebug_OpenFile(uint32_t directory_kind, const char *relative_path, int r
 void GameDebug_Printf(const char *format, ...);
 int GameDebug_ReadFile(void *handle, void *buffer, uint32_t byte_count, uint32_t *out_count);
 int GameDebug_WriteFile(void *handle, const void *buffer, uint32_t byte_count, uint32_t *out_count);
+void *GameDirectoryEntry_Construct(void *entry, struct NativeString *name, uint8_t is_directory, void *next);
+void *GameDirectoryList_Destroy(void *list);
 void *GameDirectory_BuildList(void *out_result, void *request);
 int GameDirectory_GetStatus(int list_handle);
 int GameDirectory_QueueList(uint32_t directory_kind, const char *relative_path, uint32_t create, struct GameFileRequest *request);
@@ -2002,6 +2009,7 @@ int MediaPlayer_SkipBackward(void *player, uint32_t mode);
 int MediaPlayer_SkipForward(void *player, uint32_t mode);
 void MediaPlayer_Stop(void *player);
 void MediaPlayer_TogglePlayback(void *player);
+int MediaRecordPath_Set(const void *legacy_path, char *out_path, int in_music);
 void *MediaStreamRef_Construct(void *ref, void *engine, uint32_t id);
 void *MediaStreamRef_Destroy(void *ref);
 void *MediaStreamRef_GetStream(void *ref);
@@ -3245,6 +3253,7 @@ extern const uint8_t GameAPI_OpenGLES_Module[];
 extern const uint8_t GameAPI_Settings_Module[];
 extern const uint8_t GameAPI_SoundEffect_Module[];
 extern const uint8_t GameAPI_Users_Module[];
+extern void *const GameArtworkProvider_vtable[];
 extern uint8_t GameBacklight[];
 extern const char GameImport_EndOfListName[];
 extern void *const GameList_vtable[];
@@ -4260,6 +4269,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_File_CloseLegacyHandle 0x0804f6e4
 #define ADDR_File_DeleteLegacyPath 0x0804f99c
 #define ADDR_File_DiscardBytes 0x080929e4
+#define ADDR_File_GetLegacyHandlePosition 0x0829bdac
 #define ADDR_File_GetLegacyHandleSize 0x0829be28
 #define ADDR_File_GetStat 0x0804fa34
 #define ADDR_File_MapStatus 0x08092c04
@@ -4341,6 +4351,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLVertexArray_SetPoints 0x083ca558
 #define ADDR_GLVertexArray_UploadTextureCoordinates 0x083ca638
 #define ADDR_GameAPI_FindModuleByName 0x0809d99c
+#define ADDR_GameArtworkProvider_Create 0x0812cab0
+#define ADDR_GameArtworkProvider_GetArtworkId 0x0812ca44
+#define ADDR_GameArtworkProvider_GetCount 0x0812c894
+#define ADDR_GameArtworkProvider_GetImageLocation 0x0812c8fc
 #define ADDR_GameAudio_AddFile 0x08031070
 #define ADDR_GameAudio_AppendMediaSelection 0x082bd4a4
 #define ADDR_GameAudio_ApplyClearPlaybackList 0x0817f14c
@@ -4420,6 +4434,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameDebug_Printf 0x082c0e60
 #define ADDR_GameDebug_ReadFile 0x082bdc20
 #define ADDR_GameDebug_WriteFile 0x082bdc6c
+#define ADDR_GameDirectoryEntry_Construct 0x081e4678
+#define ADDR_GameDirectoryList_Destroy 0x081e4850
 #define ADDR_GameDirectory_BuildList 0x081e46a0
 #define ADDR_GameDirectory_GetStatus 0x082bd9f4
 #define ADDR_GameDirectory_QueueList 0x082bda44
@@ -5716,6 +5732,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_SkipForward 0x08171dd8
 #define ADDR_MediaPlayer_Stop 0x081721a0
 #define ADDR_MediaPlayer_TogglePlayback 0x08170304
+#define ADDR_MediaRecordPath_Set 0x0804fe08
 #define ADDR_MediaStreamRef_Construct 0x081be228
 #define ADDR_MediaStreamRef_Destroy 0x081be270
 #define ADDR_MediaStreamRef_GetStream 0x08294734
@@ -7101,6 +7118,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameAPI_Settings_Module 0x08a1844c
 #define ADDR_GameAPI_SoundEffect_Module 0x08a1851c
 #define ADDR_GameAPI_Users_Module 0x08a18cf8
+#define ADDR_GameArtworkProvider_vtable 0x0898c814
 #define ADDR_GameBacklight 0x089d2970
 #define ADDR_GameImport_EndOfListName 0x089b10a0
 #define ADDR_GameList_vtable 0x08989c54
@@ -7527,6 +7545,12 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GLTile_FillTriangle_Tiles_branch 0x08238c50
 #define SITE_GLTile_TestDepthSpans_entry 0x0802d5b4
 #define SITE_GLTile_TestDepth_entry 0x0802d410
+#define SITE_GameArtworkProvider_GetImageLocation_entry 0x0812c8fc
+#define SITE_GameArtworkProvider_GetImageLocation_slot 0x0898c834
+#define SITE_GameFileService_PerformList_BuildList_call 0x081e5370
+#define SITE_GameFileService_PerformOpen_Open_call 0x081e4ee4
+#define SITE_GameFileService_PerformOpen_StoreSize_call 0x081e4f24
+#define SITE_GameFileService_PerformSeek_Seek_call 0x081e4fb8
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
 #define SITE_GameLoader_ReadVerifyAndDecryptExecutable_call 0x0828d44c
@@ -7723,6 +7747,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_MediaBrowser_SeriesNameFilterEmptyBranch_word 0x080d7e58
 #define SITE_MediaBrowser_SeriesNameFilter_field 0x080d7e4c
 #define SITE_MediaBrowser_SeriesNameFilter_state 0x080d7e38
+#define SITE_MediaFile_GetPosition_GetPosition_call 0x081eb144
+#define SITE_MediaFile_GetSize_GetSize_call 0x081eb0a8
+#define SITE_MediaFile_Open_Open_call 0x081eb1ac
+#define SITE_MediaFile_Seek_Seek_call 0x081eb2d8
 #define SITE_MediaListController_AddSelectionToOnTheGo_MapVisibleRow_call 0x0820f908
 #define SITE_MediaListController_DispatchAction_entry 0x0820f5a4
 #define SITE_MediaListController_HandleHilite_MapVisibleRow_call 0x0820f76c
@@ -8042,6 +8070,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TrackCount_0816ebc4_word 0x0816ebc4
 #define SITE_TrackCount_0829c884_word 0x0829c884
 #define SITE_TrackData_ArtworkId_word 0x0808a868
+#define SITE_TrackData_CreateFileRecord_GetStat_call 0x0805f7b8
 #define SITE_TrackData_DestroyStorage_call 0x0803e650
 #define SITE_TrackLoader_OpenUpcoming_OpenStream_call 0x081f7a28
 #define SITE_UART_ServiceInterrupts_BadCount_call 0x08364a08
@@ -8881,8 +8910,17 @@ extern const uint8_t tt_driver_class[];
 #define FileHandle_descriptor 0x18
 #define FileHandle_status 0x1c
 #define FileHandle_size 0x20
+#define FileHandle_buffer 0x28
+#define FileHandle_buffer_bytes 0x2c
+#define FileHandle_buffer_count 0x30
 #define FileHandle_position 0x34
 #define FileHandle_buffered 0x38
+#define FileHandle_bytes 0x54
+#define FileStat_is_folder 0x0
+#define FileStat_is_root 0x1
+#define FileStat_modified 0x8
+#define FileStat_size 0x18
+#define FileStat_bytes 0x48
 #define FileVolume_device 0x4
 #define FileVolume_file_system 0x8
 #define FileVolume_draining 0x19
@@ -9041,6 +9079,9 @@ extern const uint8_t tt_driver_class[];
 #define GameAPIModule_function_count 0x24
 #define GameAPIModule_next 0x28
 #define GameAPIModule_functions 0x2c
+#define GameArtworkProvider_games_service 0x4
+#define GameArtworkProvider_bytes 0x8
+#define GameArtworkProvider_get_image_location_method 0x20
 #define GameAudioBridge_player 0x0
 #define GameAudioBridge_playback_changed 0xd
 #define GameBacklight_level 0x0
@@ -9053,6 +9094,14 @@ extern const uint8_t tt_driver_class[];
 #define GameDateTime_month 0x10
 #define GameDateTime_year 0x14
 #define GameDateTime_bytes 0x18
+#define GameDirectoryEntry_name 0x0
+#define GameDirectoryEntry_is_directory 0x8
+#define GameDirectoryEntry_next 0xc
+#define GameDirectoryEntry_bytes 0x10
+#define GameDirectoryList_first 0x0
+#define GameDirectoryList_cursor 0x4
+#define GameDirectoryList_status 0x8
+#define GameDirectoryList_bytes 0xc
 #define GameFileQueueEntry_request 0x0
 #define GameFileQueueEntry_path 0x4
 #define GameFileQueueEntry_volume 0xc
@@ -11395,6 +11444,7 @@ extern const uint8_t tt_driver_class[];
 #define FileSeek_Start 0x0
 #define FileStatus_BadHandle 0x4
 #define FileStatus_BadRequestType 0x21
+#define FileStatus_EndOfFile 0x5
 #define FileStatus_ListTruncated 0x14
 #define FileStatus_NoSlot 0x19
 #define FileStatus_NotFound 0x7
@@ -11483,6 +11533,10 @@ extern const uint8_t tt_driver_class[];
 #define GameAPI_Users_Id1 0x78aae6d4
 #define GameAPI_Users_Id2 0xc413a6df
 #define GameAPI_Users_Id3 0xaf8cccef
+#define GameArtworkFlag_BuiltIn 0x4
+#define GameArtwork_FormatId 0x425
+#define GameArtwork_HeaderBytes 0x10
+#define GameArtwork_Selector 0x2718
 #define GameAudio_GainMax 0x7fff
 #define GameAudio_SpeedMax 0x7d0
 #define GameAudio_SpeedMin 0x1f4
@@ -11829,6 +11883,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecordFlags8F_Podcast 0x1
 #define MediaRecordFlags8F_RemembersPosition 0x4
 #define MediaRecordFlags8F_Unplayable 0x40
+#define MediaRecordPath_MaxChars 0x23
 #define MediaRepeat_All 0x1
 #define MediaRepeat_One 0x2
 #define MediaStreamOpen_Failed 0x1

@@ -466,6 +466,7 @@ MediaFile_Read = { at = 0x081eb1e4, c = "uint32_t MediaFile_Read(void *file, voi
 MediaFile_Seek = { at = 0x081eb2ac, c = "int MediaFile_Seek(void *file, uint32_t unused, int64_t offset, uint32_t whence)" }
 # MediaFile_size_method: File_GetLegacyHandleSize, 0 without a handle.
 MediaFile_GetSize = { at = 0x081eb094, c = "uint32_t MediaFile_GetSize(void *file)" }
+# MediaFile_position_method: File_GetLegacyHandlePosition, 0 without a handle.
 MediaFile_GetPosition = { at = 0x081eb130, c = "uint32_t MediaFile_GetPosition(void *file)" }
 
 [data]
@@ -492,6 +493,11 @@ StreamCache_wake_semaphore = { at = 0x08a123d0, c = "void *StreamCache_wake_sema
 # MeCCADecoder_DecodeFrame, Audio_StartStream, Audio_RepositionDecoder and MeCCADecoder_Close
 # call the thunk.
 StreamController_GetIramThunk_literal = { at = 0x2200379c, kind = "literal" }
+# The read-only open, seek, size and position of a MediaFile.
+MediaFile_Open_Open_call = { at = 0x081eb1ac, kind = "call", in = "MediaFile_Open+0x5c", to = "FileHandle_Open" }
+MediaFile_Seek_Seek_call = { at = 0x081eb2d8, kind = "call", in = "MediaFile_Seek+0x2c", to = "File_SeekLegacyHandle64" }
+MediaFile_GetSize_GetSize_call = { at = 0x081eb0a8, kind = "call", in = "MediaFile_GetSize+0x14", to = "File_GetLegacyHandleSize" }
+MediaFile_GetPosition_GetPosition_call = { at = 0x081eb144, kind = "call", in = "MediaFile_GetPosition+0x14", to = "File_GetLegacyHandlePosition" }
 # MediaStream_vtable + MediaStream_seek_method.
 MediaStream_Seek_slot = { at = 0x08996c00, kind = "slot" }
 # The one MediaParserFactory_Create call that runs on this model.

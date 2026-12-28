@@ -52,10 +52,28 @@ ArtworkSession_GetImage = { at = 0x082168f0, c = "int ArtworkSession_GetImage(vo
 ArtworkSession_FillImage = { at = 0x08222098, c = "int ArtworkSession_FillImage(void *session, void *entry, void *out_image, uint8_t *out_available)" }
 ArtworkSource_CreateProvider = { at = 0x08138b84 }
 AlbumArtworkProvider_Create = { at = 0x08140030, c = "void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
+# The Games list's artwork source, made for ArtworkSource_SelectorKind and GameArtwork_Selector. It
+# asks GamesService_Get's object. The class name is ours.
+GameArtworkProvider_Create = { at = 0x0812cab0, c = "void *GameArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
+GameArtworkProvider_GetCount = { at = 0x0812c894, c = "uint32_t GameArtworkProvider_GetCount(void *provider)" }
+# GamesService_GetArtworkId, or 0 when the row does not exist.
+GameArtworkProvider_GetArtworkId = { at = 0x0812ca44, c = "uint32_t GameArtworkProvider_GetArtworkId(void *provider, uint32_t index)" }
+# Where the pixels of an artwork id lie: the file, the byte offset (GameArtwork_HeaderBytes) and
+# the byte count of one image (GameImageFormat_height x GameImageFormat_row_bytes). out_flags is
+# GameArtworkFlag_BuiltIn for a built-in game, else 0. Returns 1. Returns 0 for another format_id
+# than GameArtwork_FormatId or an unknown id, with offset and bytes 0 and out_flags untouched.
+GameArtworkProvider_GetImageLocation = { at = 0x0812c8fc, c = "int GameArtworkProvider_GetImageLocation(void *provider, uint32_t artwork_id, int format_id, struct NativePath *out_path, uint32_t *out_offset, uint32_t *out_bytes, uint8_t *out_flags)" }
 # Deletes the list artwork session at 0x089d3834.
 ListArtworkSession_Destroy = { at = 0x082006fc, c = "void ListArtworkSession_Destroy(void)" }
 
+[data]
+# The word at +0 is 0; the methods start at +4.
+GameArtworkProvider_vtable = { at = 0x0898c814, c = "void *const GameArtworkProvider_vtable[]" }
+
 [sites]
+GameArtworkProvider_GetImageLocation_entry = { at = 0x0812c8fc, kind = "entry" }
+# GameArtworkProvider_vtable + GameArtworkProvider_get_image_location_method.
+GameArtworkProvider_GetImageLocation_slot = { at = 0x0898c834, kind = "slot" }
 AlbumArtworkProvider_Create_call = { at = 0x08138c34, kind = "call", in = "ArtworkSource_CreateProvider+0xb0", to = "AlbumArtworkProvider_Create" }
 
 # Made by AlbumArtworkProvider_Create; for ArtworkSource_SelectorKind, model is a LibraryBrowser
@@ -66,6 +84,11 @@ source_kind = 0x8
 model = 0xc
 artwork_model = 0x10
 bytes = 0x1c
+
+[offsets.GameArtworkProvider]
+games_service = 0x4
+bytes = 0x8
+get_image_location_method = 0x20
 
 [offsets.ArtworkSession]
 worker = 0x14
@@ -112,6 +135,13 @@ bytes = 0x28
 # ArtworkCategory_Albums.
 ArtworkSource_SelectorKind = 2
 AlbumArtwork_Selector = 0x2711
+GameArtwork_Selector = 0x2718
+# The one format GameArtworkProvider answers, the id of ArtworkFormat_Cover55, and the bytes before
+# the pixels in a game's artwork file.
+GameArtwork_FormatId = 0x425
+GameArtwork_HeaderBytes = 0x10
+# In out_flags of GameArtworkProvider_GetImageLocation.
+GameArtworkFlag_BuiltIn = 0x4
 ArtworkCategory_Albums = 3
 # The category of the Podcasts root (MediaListController_InitList from 0x08227c38);
 # MediaListSelection_SelectArtworkSource picks PodcastArtwork_Selector for it.
