@@ -152,7 +152,7 @@ Battery_GetChargeFraction = { at = 0x08046624, c = "uint32_t Battery_GetChargeFr
 # raw x 2000 / 1023 + 2250: the battery voltage in mV for a Battery_ReadAdc value.
 Battery_AdcToMillivolts = { at = 0x082dbf80, c = "uint16_t Battery_AdcToMillivolts(uint32_t raw)" }
 # Battery_ReadAdc converted as Battery_AdcToMillivolts does; 2250 when no read succeeds. Held in
-# the vtable slot at 0x089afc74 (class unverified).
+# vtable slot +0x40 of the HardwareTest_Get object.
 Battery_GetMillivolts = { at = 0x0825132c, c = "int Battery_GetMillivolts(void)" }
 # Reads the 10-bit battery ADC value into out_raw through PMU_ReadAdc kind 2 (FUN_08363c94
 # channel 1), one more time than the count in the word at 0x089d30fc, calling FUN_08362560 after
@@ -356,8 +356,8 @@ DiskReader_Get = { at = 0x08148924, c = "void *DiskReader_Get(void)" }
 # Start posts the semaphore while the stop byte is 1; Stop sets it to 1. Both run under the mutex.
 DiskReader_Start = { at = 0x081489a4, c = "void DiskReader_Start(void *reader)" }
 DiskReader_Stop = { at = 0x08148980, c = "void DiskReader_Stop(void *reader)" }
-# The slot at 0x089afc5c in the table that also holds Battery_GetMillivolts (0x089afc74) (class
-# unverified): DiskReader_Start for running nonzero, else DiskReader_Stop. No caller was found.
+# Vtable +0x28 of the HardwareTest_Get object: DiskReader_Start for running nonzero, else
+# DiskReader_Stop. Called for IAPHardwareTestCommand_SetDiskReader.
 DiskReader_SetRunning = { at = 0x08251364, c = "void DiskReader_SetRunning(void *self, int running)" }
 ScsiDiskClient_Create = { at = 0x08130648, c = "void *ScsiDiskClient_Create(void *memory, void *scsi_context)" }
 ScsiDiskClient_Request = { at = 0x08130620, c = "void ScsiDiskClient_Request(void *client)" }
