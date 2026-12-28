@@ -61,10 +61,14 @@ IAP_SetAccessoryAuthState = { at = 0x08185e18 }
 # The accessory id the packet names, used to index IAP_AuthRecords: the object at packet +0, its
 # field +8; 0 when packet +0 is null.
 IAP_GetPacketAccessoryId = { at = 0x080ebd1c, c = "uint32_t IAP_GetPacketAccessoryId(void *packet)" }
-# The payload length: the halfword at packet +0x18, or 0 when it is 0xffff.
-IAP_GetPacketPayloadLength = { at = 0x080ec040, c = "uint16_t IAP_GetPacketPayloadLength(void *packet)" }
-# The payload pointer: the word at packet +0x14, or NULL when the length halfword at +0x18 is 0xffff.
-IAP_GetPacketPayload = { at = 0x080ebd34, c = "void *IAP_GetPacketPayload(void *packet)" }
+# IAPPacket_frame_length, or 0 when it is 0xffff.
+IAP_GetPacketFrameLength = { at = 0x080ec040, c = "uint16_t IAP_GetPacketFrameLength(void *packet)" }
+# IAPPacket_frame, or NULL when IAPPacket_frame_length is 0xffff. The transports send it. A received
+# packet has its content at IAPPacket_payload and a NULL frame.
+IAP_GetPacketFrame = { at = 0x080ebd34, c = "void *IAP_GetPacketFrame(void *packet)" }
+# Encodes an outgoing packet into a new IAPPacket_frame: start byte 0x55, length, lingo, command,
+# payload and checksum. The outgoing task calls it before the transport sends.
+IAP_BuildPacketFrame = { at = 0x080ebc38, c = "int IAP_BuildPacketFrame(void *packet)" }
 
 # Digital Audio lingo (0x0a) command handler. On the accessory's sample rate list (command 3) that
 # holds 32000, 44100 and 48000 and no rate outside IAPDigitalAudio_IsRateSupported's, it sets
@@ -134,7 +138,11 @@ IAPGeneral_HandleEvent = { at = 0x08184080, c = "int IAPGeneral_HandleEvent(void
 IAPMicrophone_HandleCommand = { at = 0x081cd2bc, c = "int IAPMicrophone_HandleCommand(void *lingo, void *packet)" }
 # Sends command 6 with a mode on a recording or playback change (IAPLingoEvent_PlayState).
 IAPMicrophone_HandleEvent = { at = 0x081cd4b4, c = "int IAPMicrophone_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
-# Commands 0, 2, 3 and 4 are button bit masks of up to 4 bytes. Another payload length is refused.
+# Commands 0, 2, 3 and 4 are button bit masks of 1 to 4 bytes. Another payload length is refused.
+# 0x081e932c compares a mask with the last one of that command and port. It posts topic 2 for each
+# changed bit. A mask of 0 releases the held buttons and does nothing when none is held. Command 8
+# is a 4-byte code of one held button, 0 for none. Command 9 extends the hold. Command 10 is a kind
+# byte and a mask of 1 to 4 bytes.
 IAPSimpleRemote_HandleCommand = { at = 0x081e875c, c = "int IAPSimpleRemote_HandleCommand(void *lingo, void *packet)" }
 # Releases the held buttons when the accessory leaves or its button messages stop.
 IAPSimpleRemote_HandleEvent = { at = 0x081e8cfc, c = "int IAPSimpleRemote_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
@@ -185,9 +193,15 @@ HardwareTest_SetBacklight = { at = 0x08251308, c = "void HardwareTest_SetBacklig
 IAPStorage_HandleCommand = { at = 0x0818ade0, c = "int IAPStorage_HandleCommand(void *lingo, void *packet)" }
 IAPStorage_HandleEvent = { at = 0x0818b6fc, c = "int IAPStorage_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
 # Opens path for command 3. Bit 0 of mode is cleared for reading (inferred). Bit 1 asks for writing,
-# which needs IAPStorage_MinFreeBytes on the disk. 0, or 3 without space or a free handle.
+# which needs IAPStorage_MinFreeBytes on the disk. 0, or 3 without space or a free handle. When the
+# open fails it returns 3 and leaks the FileHandle with its volume reference. The next
+# FileVolume_DrainAndFlush of the disk then waits forever.
 IAPStorage_OpenFile = { at = 0x0818bd90, c = "int IAPStorage_OpenFile(void *lingo, uint32_t port, uint32_t mode, const char *path, uint8_t *out_handle)" }
+# Status 3 with less than 0x12c000 bytes free. FileVolume_GetFreeKilobytes answers 0 while the
+# volume drains, so writes get status 3 then. The write loop ignores errors and repeats until count
+# bytes are written.
 IAPStorage_WriteFile = { at = 0x0818bea8, c = "int IAPStorage_WriteFile(void *lingo, uint32_t port, uint32_t handle, uint32_t offset, uint32_t count, const uint8_t *data)" }
+# Also called by IAPStorage_HandleEvent for every open file of a port that detaches.
 IAPStorage_CloseFile = { at = 0x0818bce0, c = "int IAPStorage_CloseFile(void *lingo, uint32_t port, uint32_t handle)" }
 # Command 0x12. Payload byte 0 is a type. Only the single byte IAPFeatureFile_RadioTag opens a file;
 # any other payload gives status 4.
@@ -226,6 +240,10 @@ IAPIncomingThread_vtable = { at = 0x08995cdc, c = "void *const IAPIncomingThread
 # 12 bytes per hardware version: a mask of transports (bit 1 dock serial, bit 2 USB), a mask of
 # lingoes, 0. IAPManager_Create reads the entry of the running model.
 IAPModelLingoes = { at = 0x083ea5e0, c = "const uint32_t IAPModelLingoes[][3]" }
+# The files of lingo 12, by port and handle, each IAPStorageFile_bytes long. Only the
+# CIapIncomingProcessThread task opens them. An open one keeps disk mode from starting
+# (FileVolume_DrainAndFlush).
+IAPStorage_files = { at = 0x08ad2a7c, c = "uint8_t IAPStorage_files[3][16][0x210]" }
 IAPDigitalAudioState = { at = 0x089d5084, c = "uint8_t IAPDigitalAudioState[]" }
 # The three per-accessory authentication records IAP_HandleDeviceAuthenticationSignature indexes by
 # the packet's accessory id, stride IAPAuthRecord_bytes. IAP_SetAccessoryAuthState bounds the id to
@@ -244,10 +262,52 @@ sample_rate = 0x14
 # A mutex. It guards free_slots.
 queue_lock = 0x130
 manager = 0x150
-# 30 at start. IAPIncoming_Post takes one, IAPIncoming_HandleMessage gives one back. Lingo timers
+# IAPIncoming_QueueSlots at start. IAPIncoming_Post takes one. IAPIncoming_HandleMessage gives one
+# back after it handled a kind 0 message, so the message in progress counts as queued. Lingo timers
 # leave it alone.
 free_slots = 0x23c
 bytes = 0x240
+
+# A message of MessageThread_Run, made by 0x0824e298 (kind 0) or 0x0824e268 (kind 1).
+[offsets.ThreadMessage]
+# uint8, a ThreadMessageKind value.
+kind = 0x4
+# The ThreadMessageBody, or the timer for ThreadMessageKind_Timer.
+body = 0x8
+bytes = 0xc
+
+[offsets.ThreadMessageBody]
+# uint32. IAPIncomingMessage_Packet or IAPIncomingMessage_Data on the incoming iAP task.
+id = 0x4
+payload_bytes = 0x8
+# A copy of the sender's bytes. For the two ids above it holds one pointer, the packet or the data.
+payload = 0xc
+bytes = 0x10
+
+# An iAP packet, made by 0x080ec63c. 0x080ec18c fills it from received bytes and 0x080ec580 for
+# sending.
+[offsets.IAPPacket]
+transport = 0x0
+payload = 0x8
+# uint16.
+payload_length = 0xc
+# int8, an IAPLingoId value.
+lingo = 0xe
+# uint16.
+command = 0x10
+# The encoded bytes of an outgoing packet, NULL before IAP_BuildPacketFrame.
+frame = 0x14
+# uint16.
+frame_length = 0x18
+bytes = 0x24
+
+# An entry of IAPStorage_files.
+[offsets.IAPStorageFile]
+# The FileHandle, NULL while the entry is free.
+file = 0x0
+# uint8, 0 or an IAPFeatureFile value.
+feature = 0x8
+bytes = 0x210
 
 [offsets.IAPAuthRecord]
 # Signed byte. IAP_SetAccessoryAuthState writes it; 6 is authenticated.
@@ -261,6 +321,10 @@ bytes = 0x24
 IAPIncomingMessage_Packet = 0x500
 IAPIncomingMessage_Data = 0x501
 IAPIncoming_QueueFull = 0x21
+# The start value of IAPIncomingThread_free_slots.
+IAPIncoming_QueueSlots = 30
+ThreadMessageKind_Body = 0
+ThreadMessageKind_Timer = 1
 IAPLingoId_General = 0
 IAPLingoId_Microphone = 1
 IAPLingoId_SimpleRemote = 2
@@ -282,6 +346,12 @@ IAPLingoEvent_Attached = 0x4
 IAPLingoEvent_Detached = 0x8
 IAPLingoEvent_Timer = 0x20
 IAPLingoEvent_Authentication = 0x40
+
+# The commands of the accessory that carry button masks. The names of 2, 3 and 4 are inferred.
+IAPSimpleRemoteCommand_ContextButtons = 0
+IAPSimpleRemoteCommand_ImageButtons = 2
+IAPSimpleRemoteCommand_VideoButtons = 3
+IAPSimpleRemoteCommand_AudioButtons = 4
 
 IAPEqualizerCommand_Ack = 0
 IAPEqualizerCommand_GetCurrentPreset = 1
