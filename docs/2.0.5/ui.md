@@ -928,9 +928,10 @@ The title uses `RES_Font_BoldSmall` and `RES_StatusBarWhite_Text_Color`. `TextVi
 
 **Time in Title.** A text view with `TextViewDescriptorFlags_TitleClock` gets a `TitleClock` as its `View_model`. The clock keeps the model of the title in `TitleClock_model`.
 - After 2 seconds without input the clock sets `TitleClock_showing_time` and invalidates the view. With the setting on, the view then reads the time in place of the title.
-- Every 10 seconds the view draws again with the current time.
+- Every 10 seconds the clock invalidates the view again, for the current time.
 - A key press, a touch of the wheel or its release brings the title back and starts the 2 seconds again.
 - `View_SetModel` on such a view changes the title's model and keeps the clock.
+- The clock only invalidates the view. A plain text view reads its model on every draw. A marquee text view (`SelectedRowTextView_vtable`), as in the black bar, draws from `TextView_cached_text`. It shows the time only after `TextView_Refresh` or a write of 0 to `TextView_cached_text_valid` (seen).
 
 A text view that is built without this flag, or without `TextView_CreateFromDescriptor`, has no clock.
 

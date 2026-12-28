@@ -258,11 +258,19 @@ TextView_SizeToText = { at = 0x08287a64, c = "void TextView_SizeToText(void *vie
 # View_refresh_method of TextView_vtable and the vtable at 0x0898d8b0; SelectedRowTextView_vtable
 # reaches it through the branch at 0x081a8d48. Runs TextView_size_to_text_method and invalidates the
 # view. TextView_text_changed is set here only when TextView_LoadText runs and finds another text
-# pointer. The marquee's text_width and measured_for stay.
+# pointer. The marquee's text_width and measured_for stay. When TextView_caches_text_method answers
+# nonzero it first clears TextView_cached_text_valid and empties TextView_cached_text.
 TextView_Refresh = { at = 0x08288054, c = "void TextView_Refresh(void *view)" }
 # While TextView_no_property is 0 and TextFlags_KeepText is clear, reads the text and its
 # style from the source again. Sets TextView_text_changed when the text pointer differs.
 TextView_LoadText = { at = 0x082881f8, c = "void TextView_LoadText(void *view)" }
+# The text TextView_LoadText stores in TextView_text for a Property_String view. When
+# TextView_caches_text_method answers nonzero it runs TextView_UpdateCachedText and returns
+# TextView_cached_text. Otherwise it asks View_model on every call.
+TextView_GetModelText = { at = 0x08287d54, c = "const char *TextView_GetModelText(void *view)" }
+# While TextView_cached_text_valid is 0: copies the text of View_model to TextView_cached_text and
+# sets the byte.
+TextView_UpdateCachedText = { at = 0x08287fdc, c = "void TextView_UpdateCachedText(void *view)" }
 BitmapView_LoadBitmap = { at = 0x08100020, c = "void BitmapView_LoadBitmap(void *view)" }
 # BitmapView_size_to_bitmap_method of BitmapView_vtable: View_SetHeight and View_SetWidth to the
 # bounds of the bitmap at BitmapView_context plus twice View_GetFrameWidth,
@@ -984,6 +992,14 @@ wrapped_lines = 0x1e0
 # text out from the start and clears it.
 text_changed = 0x1f0
 size_to_text_method = 0x11c
+# NativeString, the copy of the model's text in a view that caches it.
+cached_text = 0x10c
+# uint8, 1 while cached_text holds the text of the model. TextView_Refresh clears it. A change of the
+# model's text without a refresh, as a TitleClock makes it, stays unseen until then.
+cached_text_valid = 0x1f1
+# (view): 1 when the view draws from cached_text. TextView_vtable and the vtable at 0x0898d8b0 answer
+# 0, SelectedRowTextView_vtable answers 1.
+caches_text_method = 0x120
 
 # The marquee text view (SelectedRowTextView_vtable). text is the full text, text_width its measured
 # width plus padding. lines holds line_count MarqueeLine records.
