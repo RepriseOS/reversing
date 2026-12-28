@@ -1687,6 +1687,10 @@ void *LibraryModelRef_InitCopy(void *reference, const void *source);
 void LibraryModelRef_Release(void *reference);
 int Library_AddList(void *browser, struct MediaList *list);
 int Library_BuildFilteredPlaylists(void *browser);
+uint64_t Library_GetAudioBytes(void *browser);
+uint64_t Library_GetMusicVideoBytes(void *browser);
+uint64_t Library_GetPhotoBytes(void *browser);
+uint64_t Library_GetVideoBytes(void *browser);
 int Library_LoadArtworkDatabase(void *browser);
 int Library_LoadPhotoDatabase(void *browser, uint32_t kind, const char *path);
 int Library_MountBuiltInVolume(void);
@@ -2772,6 +2776,7 @@ void SettingsModel_AdjustVolumeLimit(void *model, int delta);
 void SettingsModel_ApplyLanguage(void *model, uint32_t preference);
 void *SettingsModel_ApplyMainMenuPreferences(void *model);
 void *SettingsModel_ApplyMusicMenuPreferences(void *model);
+const char *SettingsModel_FormatBytes(void *model, uint64_t bytes);
 void *SettingsModel_GetBacklightPreviewBitmap(void *model, uint32_t index);
 void *SettingsModel_GetBacklightPreviewText(void *model, uint32_t index);
 void *SettingsModel_GetEQPresetName(void *model, uint32_t menu_index);
@@ -5729,6 +5734,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Library_AddList 0x08031254
 #define ADDR_Library_BuildFilteredPlaylists 0x080bf8b4
 #define ADDR_Library_CollectTopLevelPlaylists 0x08133800
+#define ADDR_Library_GetAudioBytes 0x080470f0
+#define ADDR_Library_GetMusicVideoBytes 0x08047118
+#define ADDR_Library_GetPhotoBytes 0x08047134
+#define ADDR_Library_GetVideoBytes 0x08047168
 #define ADDR_Library_LoadArtworkDatabase 0x0804d384
 #define ADDR_Library_LoadDatabases 0x0805d6c8
 #define ADDR_Library_LoadPhotoDatabase 0x0804d848
@@ -6938,6 +6947,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_ApplyMainMenuPreferences 0x081e2a50
 #define ADDR_SettingsModel_ApplyMusicMenuPreferences 0x081e2e48
 #define ADDR_SettingsModel_Construct 0x081e4010
+#define ADDR_SettingsModel_FormatBytes 0x081e35c0
 #define ADDR_SettingsModel_GetBacklightPreviewBitmap 0x081e3074
 #define ADDR_SettingsModel_GetBacklightPreviewText 0x081e358c
 #define ADDR_SettingsModel_GetEQPresetName 0x081e0fc0
@@ -13560,6 +13570,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Calendar_Empty_Layout 0x0dad0397
 #define RES_Calendar_Empty_Template 0x0dad0372
 #define RES_Calendar_Empty_Text 0x0dad0374
+#define RES_Calendar_Event_Heading_Font 0x0dad000a
 #define RES_Calendar_Flag 0x0dad0368
 #define RES_Calendar_Hilite_Cell 0x0dad036b
 #define RES_Calendar_Inactive_Cell 0x0dad036a
@@ -13900,8 +13911,15 @@ extern const uint8_t tt_driver_class[];
 #define RES_Games_Menu_Screen 0x0dad065c
 #define RES_Games_Proxy_Image 0x0dad0650
 #define RES_GeniusMixes_Background_Image 0x0dad073d
+#define RES_GeniusMixes_Intro_Screen 0x0dad083b
+#define RES_GeniusMixes_Intro_Screen_Default 0x0dad083c
 #define RES_GeniusSlider_Slider_View 0x0dad08fe
 #define RES_GeniusSlider_Text 0x0dad08fd
+#define RES_Genius_Error_Screen 0x0dad020a
+#define RES_Genius_Error_Screen_NoGenius 0x0dad020b
+#define RES_Genius_Error_Screen_NoGeniusInfoForTrack 0x0dad020f
+#define RES_Genius_Intro_Screen 0x0dad0842
+#define RES_Genius_Intro_Screen_Default 0x0dad0843
 #define RES_Genius_Slider_Endcap_Image 0x0dad08c1
 #define RES_Genius_Slider_Fill_Image 0x0dad08c2
 #define RES_Genius_Slider_Icon_Image 0x0dad08c3
@@ -14147,6 +14165,17 @@ extern const uint8_t tt_driver_class[];
 #define RES_NikePlusBackground_Template 0x0dad01f9
 #define RES_NikePlus_Apple_Icon_Template 0x0dad079f
 #define RES_NikePlus_Swoosh_Icon_Template 0x0dad079d
+#define RES_NoContent_Screen 0x0dad0763
+#define RES_NoContent_Screen_NoAudiobooks 0x0dad0767
+#define RES_NoContent_Screen_NoMovies 0x0dad0769
+#define RES_NoContent_Screen_NoMusic 0x0dad0764
+#define RES_NoContent_Screen_NoMusicVideos 0x0dad076a
+#define RES_NoContent_Screen_NoPhotos 0x0dad076b
+#define RES_NoContent_Screen_NoPlaylists 0x0dad076c
+#define RES_NoContent_Screen_NoPodcasts 0x0dad0766
+#define RES_NoContent_Screen_NoRentals 0x0dad076d
+#define RES_NoContent_Screen_NoTVShows 0x0dad0768
+#define RES_NoContent_Screen_NoVideos 0x0dad0765
 #define RES_NoPhotosMenu_Items 0x0000003b
 #define RES_No_Content_Albums_Small_Image 0x0dad012f
 #define RES_No_Content_AudioBooks_Small_Image 0x0dad0130
@@ -14168,6 +14197,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_No_Content_iTunesU_Small_Image 0x0dad0133
 #define RES_No_Photos_Screen 0x0dad0a44
 #define RES_No_Photos_Screen_Default 0x0dad0a45
+#define RES_Notes_Instructions_Screen 0x0dad0a03
+#define RES_Notes_Instructions_Screen_Default 0x0dad0a04
 #define RES_Notes_List_Screen 0x0dad09f8
 #define RES_Notes_List_Screen_Alt 0x0dad09fa
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
@@ -14302,6 +14333,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_White_Volume_Low_Image 0x0dad088a
 #define RES_NowPlaying_White_Volume_ProgressView 0x0dad0914
 #define RES_NowPlaying_White_Volume_Template 0x0dad0912
+#define RES_OnTheGo_Instructions_Screen 0x0dad0814
+#define RES_OnTheGo_Instructions_Screen_Default 0x0dad0815
 #define RES_OptionBar_Black_Thumb_Center_Image 0x0dad018b
 #define RES_OptionBar_Black_Thumb_LeftCap_Image 0x0dad018a
 #define RES_OptionBar_Black_Thumb_RightCap_Image 0x0dad018c
@@ -14407,7 +14440,14 @@ extern const uint8_t tt_driver_class[];
 #define RES_SettingsList_Template_HalfWidth 0x0dad01b7
 #define RES_SettingsList_Template_PartialWidth 0x0dad01b8
 #define RES_SettingsList_View 0x0dad01b3
+#define RES_SettingsMenu_AboutWithAccessory_Screen_Accessory_Layout 0x0dad0b74
+#define RES_SettingsMenu_AboutWithAccessory_Screen_Basic_Layout 0x0dad0b73
+#define RES_SettingsMenu_AboutWithAccessory_Screen_Capacity_Layout 0x0dad0b71
+#define RES_SettingsMenu_AboutWithAccessory_Screen_Count_Layout 0x0dad0b72
 #define RES_SettingsMenu_About_Item 0x0dad0c6b
+#define RES_SettingsMenu_About_Screen_Basic_Layout 0x0dad0b6f
+#define RES_SettingsMenu_About_Screen_Capacity_Layout 0x0dad0b6d
+#define RES_SettingsMenu_About_Screen_Count_Layout 0x0dad0b6e
 #define RES_SettingsMenu_Audiobooks_Item 0x0dad0c73
 #define RES_SettingsMenu_Backlight_Item 0x0dad0c71
 #define RES_SettingsMenu_Brightness_Item 0x0dad0c72
@@ -14512,6 +14552,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_Icon_View 0x0dad0c30
 #define RES_Settings_InfoDetail_View 0x0dad0c31
 #define RES_Settings_Language_Image 0x0dad0c07
+#define RES_Settings_LargeFont 0x0dad001e
 #define RES_Settings_Legal_Image 0x0dad0c05
 #define RES_Settings_Legal_Layout 0x0dad0cb4
 #define RES_Settings_Legal_Screen 0x0dad0cb3
@@ -14537,6 +14578,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_Reset_Image 0x0dad0c06
 #define RES_Settings_ShuffleOff_Image 0x0dad0bf6
 #define RES_Settings_ShuffleSongs_Image 0x0dad0bf7
+#define RES_Settings_SmallFontBold 0x0dad0021
 #define RES_Settings_SortByFirstInfo_String 0x0dad0b98
 #define RES_Settings_SortByLastInfo_String 0x0dad0b99
 #define RES_Settings_SortBy_Image 0x0dad0bfc
@@ -14733,6 +14775,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_TVOut_Rew_Image 0x0dad08b0
 #define RES_TVOut_Volume_Full_Image 0x0dad08bb
 #define RES_TVOut_Volume_Off_Image 0x0dad08ba
+#define RES_ToDo_Instructions_Screen 0x0dad039f
+#define RES_ToDo_Instructions_Screen_Default 0x0dad03a0
 #define RES_Unsupported_Screen 0x0dad0ade
 #define RES_Unsupported_Screen_Default 0x0dad0adf
 #define RES_Video_Settings_Screen 0x0dad0825
