@@ -42,6 +42,15 @@ void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, 
 int ATA_Standby(int reopen);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
 int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
+int AVSManager_Drain(void *manager);
+void *AVSManager_Get(void);
+int AVSManager_QueueFrame(void *manager, void *surface);
+void AVSManager_ReleaseFrame(void *manager);
+int AVSManager_RunFrames(void *manager);
+void AVSManager_SetOutput(void *manager, uint32_t output);
+void AVSManager_ShowFrame(void *manager, void *surface);
+void AVSManager_TakeFrame(void *manager, void **out_surface);
+int AVSManager_UpdateClock(void *manager);
 int Accessory_SetPowerMode(int mode);
 uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering);
 uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
@@ -85,6 +94,7 @@ int AlarmsService_SyncFile(void *service, int save);
 int AlarmsService_ToggleSelectedAlarm(void *service);
 int AlarmsService_Trigger(void *service, uint32_t reason);
 void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector);
+int AlbumArtworkProvider_GetImageLocation(void *provider, uint32_t artwork_id, int format_id, struct NativePath *out_path, uint32_t *out_offset, uint32_t *out_bytes, uint8_t *out_flags);
 void AlbumGroupVector_Append(void *vector, const void *row);
 void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
@@ -167,11 +177,15 @@ void ArtworkFormat_DescribeIndex(struct GameImageFormat *out, int index);
 int ArtworkFormat_IdForIndex(int index);
 void *ArtworkImageData_Construct(void *data, void *thumb, int16_t format_id, uint8_t mode);
 void ArtworkImageData_Load(void *data, void *pool);
-void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t dimensions);
+void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t time);
+void *ArtworkImage_FindThumb(void *image, uint32_t format);
+void *ArtworkImage_FindThumbAtTime(void *image, uint32_t format, uint32_t time);
 int ArtworkImage_IsValid(const void *image);
 void *ArtworkLibrary_Construct(void *library, uint8_t mode);
 void *ArtworkLibrary_Create(void);
 void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, int16_t format_id);
+int ArtworkLibrary_GetImageLocation(void *library, uint32_t artwork_id, uint32_t format, void *out_path, uint32_t *out_offset, uint32_t *out_bytes);
+int ArtworkLibrary_GetImageSize(void *library, uint32_t artwork_id, uint32_t format, int32_t *out_width, int32_t *out_height);
 void *ArtworkLibrary_GetTrackArtwork(void *library, uint32_t unused, uint64_t track_dbid);
 void ArtworkReflection_GenerateRGB565(const void *reflection, const void *cover);
 void ArtworkRenderer_Draw(void *renderer);
@@ -1380,6 +1394,7 @@ void InputWheel_ConsumeMotionAndExtra(int32_t *out_delta, uint32_t *out_flags, u
 uint32_t InputWheel_ConvertPosition(uint32_t touch);
 uint32_t Input_FilterButton(uint32_t key, uint32_t pressed);
 void Input_HandleButton(uint32_t button, uint32_t pressed);
+void Input_PostKey(uint32_t key, int down, int priority_queue);
 void Input_ReleaseAllKeys(void);
 void InterruptController_ClearHandler(void *controller, uint32_t number);
 void InterruptController_ClearHandler_thunk(void *controller, uint32_t number);
@@ -1431,6 +1446,9 @@ void Kernel_TerminateTask(uint32_t task);
 void Kernel_TerminateTask_thunk(uint32_t task);
 int Kernel_UnlockResource(uint32_t resource);
 int Kernel_UnlockResource_thunk(uint32_t resource);
+void KeyRepeatTask_Run(void);
+void KeyRepeat_HandleMessage(const void *message);
+void KeyRepeat_Init(void);
 void KeyboardView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void KeyboardView_DrawKey(void *view, void *context, int key, const int32_t *rect, int selected);
 void KeyboardView_DrawKeyRow(void *view, void *context, const int32_t *rect);
@@ -2159,6 +2177,7 @@ void NowPlayingModel_HandlePlayState(void *model);
 void NowPlayingModel_NotifyPlayStateImages(void *model);
 int NowPlayingModel_RefreshCurrentItem(void *model);
 void NowPlayingModel_RestartIdleTimer(void *model);
+int NowPlaying_BuildAndShowContextualMenu(void *controller, uint32_t argument);
 int NowPlaying_CommitShuffleSlider(void *controller);
 int NowPlaying_HandleNextTrack(void *controller);
 int NowPlaying_HandlePreviousTrack(void *controller);
@@ -3170,6 +3189,7 @@ int tt_size_init(void *size);
 extern void *const AIFFParser_vtable[];
 extern void *const ATA_DriverTable[13];
 extern uint16_t ATA_Identify[256];
+extern uint32_t AVSManager_frame_counters[3];
 extern uint32_t AlarmFrequencies[];
 extern uint32_t AlarmLabels[];
 extern void *const AlarmsService_vtable[];
@@ -3320,6 +3340,8 @@ extern uint32_t Kernel_task_count;
 extern uint8_t Kernel_tasks[][0x34];
 extern volatile uint32_t Kernel_tick_count;
 extern const uint32_t Kernel_ticks_per_step;
+extern uint8_t KeyRepeat[];
+extern uint8_t KeyRepeat_modes[0x7f];
 extern const uint8_t LanguageBankImages[];
 extern void *LanguageBanks_Instance;
 extern void *const LanguageResourceService_vtable[];
@@ -3568,7 +3590,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ATA_Standby 0x083637d8
 #define ADDR_ATA_WaitNotBusy 0x080ccd48
 #define ADDR_ATA_WriteSectors 0x083638ec
+#define ADDR_AVSManager_Drain 0x080ead6c
+#define ADDR_AVSManager_Get 0x080ea744
+#define ADDR_AVSManager_QueueFrame 0x080ea804
+#define ADDR_AVSManager_ReleaseFrame 0x080eacd8
+#define ADDR_AVSManager_RunFrames 0x080eab00
+#define ADDR_AVSManager_SetOutput 0x080ea7a4
+#define ADDR_AVSManager_ShowFrame 0x080ea9d4
 #define ADDR_AVSManager_StartWorker 0x080eae14
+#define ADDR_AVSManager_TakeFrame 0x080ea94c
+#define ADDR_AVSManager_UpdateClock 0x080eab9c
 #define ADDR_AVSManager_WorkerMain 0x080ea710
 #define ADDR_Accessory_SetPowerMode 0x080d7714
 #define ADDR_AlarmPropertiesScreen_Activate 0x0839edd4
@@ -3616,6 +3647,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlarmsService_ToggleSelectedAlarm 0x080fee1c
 #define ADDR_AlarmsService_Trigger 0x080fed28
 #define ADDR_AlbumArtworkProvider_Create 0x08140030
+#define ADDR_AlbumArtworkProvider_GetImageLocation 0x0813fdb8
 #define ADDR_AlbumGroupVector_Append 0x083d8b74
 #define ADDR_AlbumGroupVector_InsertRange 0x083d8954
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
@@ -3705,10 +3737,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkImageData_Construct 0x080f36e0
 #define ADDR_ArtworkImageData_Load 0x080f33a4
 #define ADDR_ArtworkImage_AddThumb 0x08053234
+#define ADDR_ArtworkImage_FindThumb 0x08045824
+#define ADDR_ArtworkImage_FindThumbAtTime 0x080464d8
 #define ADDR_ArtworkImage_IsValid 0x0804cd30
 #define ADDR_ArtworkLibrary_Construct 0x0815e378
 #define ADDR_ArtworkLibrary_Create 0x0825099c
 #define ADDR_ArtworkLibrary_DescribeFormat 0x08134004
+#define ADDR_ArtworkLibrary_GetImageLocation 0x08133ec4
+#define ADDR_ArtworkLibrary_GetImageSize 0x08133e64
 #define ADDR_ArtworkLibrary_GetTrackArtwork 0x0815e318
 #define ADDR_ArtworkReflection_GenerateRGB565 0x0826a7c0
 #define ADDR_ArtworkRenderer_Draw 0x08271fa0
@@ -5075,6 +5111,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_InputWheel_PostNotification 0x08056a10
 #define ADDR_Input_FilterButton 0x0809fb80
 #define ADDR_Input_HandleButton 0x08056900
+#define ADDR_Input_PostKey 0x08192538
 #define ADDR_Input_ReleaseAllKeys 0x081923cc
 #define ADDR_InterruptController_ClearHandler 0x22004d6c
 #define ADDR_InterruptController_ClearHandler_thunk 0x0802d1d0
@@ -5138,6 +5175,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Kernel_TerminateTask_thunk 0x0802d0a8
 #define ADDR_Kernel_UnlockResource 0x220042d4
 #define ADDR_Kernel_UnlockResource_thunk 0x0802cf38
+#define ADDR_KeyRepeatTask_Run 0x081921a0
+#define ADDR_KeyRepeat_HandleMessage 0x08192448
+#define ADDR_KeyRepeat_Init 0x08191ffc
 #define ADDR_KeyboardView_Draw 0x08204170
 #define ADDR_KeyboardView_DrawKey 0x08203e8c
 #define ADDR_KeyboardView_DrawKeyRow 0x08203f6c
@@ -7073,6 +7113,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AIFFParser_vtable 0x08987cb8
 #define ADDR_ATA_DriverTable 0x089d313c
 #define ADDR_ATA_Identify 0x08ae087c
+#define ADDR_AVSManager_frame_counters 0x08a12394
 #define ADDR_AlarmFrequencies 0x089d39b0
 #define ADDR_AlarmLabels 0x089d39e8
 #define ADDR_AlarmsService_vtable 0x08988804
@@ -7223,6 +7264,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Kernel_tasks 0x08a2cbc8
 #define ADDR_Kernel_tick_count 0x2200adbc
 #define ADDR_Kernel_ticks_per_step 0x083e4cc4
+#define ADDR_KeyRepeat 0x089d38f4
+#define ADDR_KeyRepeat_modes 0x08a800e7
 #define ADDR_LanguageBankImages 0x08833a00
 #define ADDR_LanguageBanks_Instance 0x089d87e0
 #define ADDR_LanguageResourceService_vtable 0x0898ba50
@@ -8228,6 +8271,18 @@ extern const uint8_t tt_driver_class[];
 #define ATADrive_registers 0x3c
 #define ATADrive_open 0x44
 #define ATARegisters_status 0x1c
+#define AVSManager_paused 0x2
+#define AVSManager_queue_mask 0x10
+#define AVSManager_read_index 0x14
+#define AVSManager_write_index 0x18
+#define AVSManager_queued_count 0x20
+#define AVSManager_clock 0x2c
+#define AVSManager_start_frames 0x30
+#define AVSManager_frames 0x38
+#define AVSManager_current_frame 0x3c
+#define AVSManager_layer 0x40
+#define AVSManager_lock 0x44
+#define AVSManager_output 0x9c
 #define Alarm_label 0x4
 #define Alarm_fire_time 0x8
 #define Alarm_event_time 0xc
@@ -8344,7 +8399,10 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkDatabase_image_pool 0x2c
 #define ArtworkDatabase_thumb_pool 0x30
 #define ArtworkDatabase_base_path 0x7c4
+#define ArtworkDatabase_ids_lock 0x9d0
+#define ArtworkDatabase_ids_sorted 0x9d4
 #define ArtworkImage_next 0x0
+#define ArtworkImage_database 0x8
 #define ArtworkImage_id 0xc
 #define ArtworkImage_dbid 0x10
 #define ArtworkImage_thumb_count 0x22
@@ -8390,7 +8448,7 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkThumb_next 0x0
 #define ArtworkThumb_image 0x4
 #define ArtworkThumb_format 0x8
-#define ArtworkThumb_dimensions 0xc
+#define ArtworkThumb_time 0xc
 #define ArtworkThumb_padding 0x10
 #define ArtworkThumb_height 0x14
 #define ArtworkThumb_width 0x16
@@ -9541,6 +9599,10 @@ extern const uint8_t tt_driver_class[];
 #define KernelTask_thread 0x2c
 #define KernelTask_run_ticks 0x30
 #define KernelTask_bytes 0x34
+#define KeyRepeat_held_key 0x2
+#define KeyRepeat_repeat_delay 0xc
+#define KeyRepeat_repeat_period 0x10
+#define KeyRepeat_hold_time 0x1c
 #define KeyboardView_context 0xc4
 #define KeyboardView_well_left_cache 0x1f4
 #define KeyboardView_well_center_cache 0x1f8
@@ -11534,6 +11596,9 @@ extern const uint8_t tt_driver_class[];
 #define EQ_SettingsId_Off 0x0
 #define EventManager_EventCount 0x64
 #define EventMessage_KeyDown 0x6b44776e
+#define EventMessage_KeyLongPressAndHold 0x6b512648
+#define EventMessage_KeyPressAndHold 0x6b502648
+#define EventMessage_KeyRepeat 0x6b417574
 #define EventMessage_KeyUp 0x6b557020
 #define EventMessage_SendEvent 0x4d736753
 #define EventMessage_Timer 0x74696d65
@@ -12809,6 +12874,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_ExtrasMenu_Clocks_Layout 0x0dad01f0
 #define RES_ExtrasMenu_Contacts_Item 0x0dad01cf
 #define RES_ExtrasMenu_Contacts_Layout 0x0dad01dd
+#define RES_ExtrasMenu_Debug_Item 0x0dad01d5
 #define RES_ExtrasMenu_Games_Item 0x0dad01d1
 #define RES_ExtrasMenu_Games_Layout 0x0dad01dc
 #define RES_ExtrasMenu_Items 0x00000002
@@ -12909,6 +12975,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MainMenu_Artists_Item 0x0dad0773
 #define RES_MainMenu_Audiobooks_Item 0x0dad0779
 #define RES_MainMenu_Backlight_Image 0x0dad071c
+#define RES_MainMenu_Backlight_Item 0x0dad0795
 #define RES_MainMenu_Calendars_Item 0x0dad0789
 #define RES_MainMenu_Clocks_Item 0x0dad0787
 #define RES_MainMenu_Compilations_Item 0x0dad0775
@@ -12923,7 +12990,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_MainMenu_Movies_Item 0x0dad077d
 #define RES_MainMenu_MusicVideos_Item 0x0dad077f
 #define RES_MainMenu_Music_Item 0x0dad076f
+#define RES_MainMenu_NikePlus_Item 0x0dad078f
 #define RES_MainMenu_Notes_Item 0x0dad078c
+#define RES_MainMenu_NowPlaying_Item 0x0dad0797
 #define RES_MainMenu_Photos_Item 0x0dad0781
 #define RES_MainMenu_Playlists_Item 0x0dad0772
 #define RES_MainMenu_Podcasts_Item 0x0dad0784
@@ -12931,15 +13000,18 @@ extern const uint8_t tt_driver_class[];
 #define RES_MainMenu_Rentals_Item 0x0dad0780
 #define RES_MainMenu_ScreenLock_Item 0x0dad078d
 #define RES_MainMenu_Search_Item 0x0dad077a
+#define RES_MainMenu_Settings_Item 0x0dad0793
 #define RES_MainMenu_ShuffleSongs_Item 0x0dad0794
 #define RES_MainMenu_Shuffle_Image 0x0dad071b
 #define RES_MainMenu_Sleep_Image 0x0dad071d
 #define RES_MainMenu_Sleep_Item 0x0dad0796
 #define RES_MainMenu_Songs_Item 0x0dad0776
+#define RES_MainMenu_Speakers_Item 0x0dad0791
 #define RES_MainMenu_Stopwatch_Item 0x0dad078e
 #define RES_MainMenu_TVShows_Item 0x0dad077e
 #define RES_MainMenu_VideoPlaylists_Item 0x0dad077c
 #define RES_MainMenu_Videos_Item 0x0dad077b
+#define RES_MainMenu_VoiceMemos_Item 0x0dad0790
 #define RES_MainMenu_iTunesU_Item 0x0dad0785
 #define RES_MainMenus_Main_Layout 0x0dad0798
 #define RES_MainMenus_Main_Radio_Layout 0x0dad0799
@@ -13262,6 +13334,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_PhotosMenu_Screen 0x0dad0a3f
 #define RES_PhotosMenu_Settings_Item 0x0dad0a42
 #define RES_PhotosSettings_Screen 0x0dad0a46
+#define RES_Photos_SettingsMenu 0x0dad0a47
 #define RES_Photos_Slideshow_Top_Strip 0x0dad0a36
 #define RES_Playlist_Folder_Icon 0x0dad073c
 #define RES_Playlist_Genius_Icon 0x0dad0737
@@ -13657,6 +13730,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_TVOut_Rew_Image 0x0dad08b0
 #define RES_TVOut_Volume_Full_Image 0x0dad08bb
 #define RES_TVOut_Volume_Off_Image 0x0dad08ba
+#define RES_Video_Settings_Screen 0x0dad0825
+#define RES_Video_Settings_Screen_Default 0x0dad0826
 #define RES_VideosMenu_Items 0x00000033
 #define RES_VideosMenu_Layout 0x0dad081d
 #define RES_VideosMenu_Movies_Item 0x0dad0817

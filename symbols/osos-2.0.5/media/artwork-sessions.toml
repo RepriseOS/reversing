@@ -52,6 +52,9 @@ ArtworkSession_GetImage = { at = 0x082168f0, c = "int ArtworkSession_GetImage(vo
 ArtworkSession_FillImage = { at = 0x08222098, c = "int ArtworkSession_FillImage(void *session, void *entry, void *out_image, uint8_t *out_available)" }
 ArtworkSource_CreateProvider = { at = 0x08138b84 }
 AlbumArtworkProvider_Create = { at = 0x08140030, c = "void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
+# Vtable +0x20, with the arguments of GameArtworkProvider_GetImageLocation. Clears *out_flags. Source
+# kind 2 goes to ArtworkLibrary_GetImageLocation with artwork_model, kinds 0 and 1 to 0x080fc06c.
+AlbumArtworkProvider_GetImageLocation = { at = 0x0813fdb8, c = "int AlbumArtworkProvider_GetImageLocation(void *provider, uint32_t artwork_id, int format_id, struct NativePath *out_path, uint32_t *out_offset, uint32_t *out_bytes, uint8_t *out_flags)" }
 # The Games list's artwork source, made for ArtworkSource_SelectorKind and GameArtwork_Selector. It
 # asks GamesService_Get's object. The class name is ours.
 GameArtworkProvider_Create = { at = 0x0812cab0, c = "void *GameArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }

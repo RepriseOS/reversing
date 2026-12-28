@@ -7,9 +7,35 @@
 # spawn fails, 0 otherwise.
 AVSManager_StartWorker = { at = 0x080eae14 }
 # Sets its own priority to 8 (Kernel_SetCurrentPriority), parses argv[1] (the "%d" manager address
-# AVSManager_StartWorker formats at +0x50) and, when nonzero, returns the worker loop 0x080eab00
-# run on it; -1 otherwise.
+# AVSManager_StartWorker formats at +0x50) and, when nonzero, returns AVSManager_RunFrames of it; -1
+# otherwise.
 AVSManager_WorkerMain = { at = 0x080ea710 }
+AVSManager_Get = { at = 0x080ea744, c = "void *AVSManager_Get(void)" }
+# The video frame loop: takes a queued frame, shows it and waits until it is released. Returns 0 when
+# byte +1 or +3 is set.
+AVSManager_RunFrames = { at = 0x080eab00, c = "int AVSManager_RunFrames(void *manager)" }
+# Queues a decoded frame. It waits while the queue is full. It drops and counts a frame whose time
+# (surface +0x88) is before AVSManager_clock. The start frames, frames with bit 1 or 3 at surface
+# +0x5c and all frames while byte +5 is set are exempt. A drop calls CpuSpeed_SetRequest(1, 0x10), a
+# queue of 4 or more frames CpuSpeed_SetRequest(0, 0x10). Returns 0, or -7 without a frame.
+AVSManager_QueueFrame = { at = 0x080ea804, c = "int AVSManager_QueueFrame(void *manager, void *surface)" }
+# Takes the oldest queued frame. With fewer than 4 left it calls CpuSpeed_SetRequest(1, 0x10).
+AVSManager_TakeFrame = { at = 0x080ea94c, c = "void AVSManager_TakeFrame(void *manager, void **out_surface)" }
+# Shows a frame on AVSManager_layer (DisplayLayer_SetSurface) and commits the layers of
+# AVSManager_output. It drops a frame more than 33 time units (0x21) behind AVSManager_clock. The start
+# frames, frames with bit 3 at surface +0x5c and all frames while byte +5 is set are exempt. A frame
+# with bit 1 there is released unseen. While paused the layer keeps its frame.
+AVSManager_ShowFrame = { at = 0x080ea9d4, c = "void AVSManager_ShowFrame(void *manager, void *surface)" }
+# Reads AVSManager_clock and releases the current frame when its time has passed. What calls its
+# entry 0x080eab90 is unverified.
+AVSManager_UpdateClock = { at = 0x080eab9c, c = "int AVSManager_UpdateClock(void *manager)" }
+# Releases AVSManager_current_frame and counts it.
+AVSManager_ReleaseFrame = { at = 0x080eacd8, c = "void AVSManager_ReleaseFrame(void *manager)" }
+# Waits until every counted frame is released, then clears the first two counters, the clock and
+# paused and sets start_frames to 300.
+AVSManager_Drain = { at = 0x080ead6c, c = "int AVSManager_Drain(void *manager)" }
+# output: 0 LCD, 1 TV out, 2 none. For 0 and 1 it takes layer 5 of GraniteLayerManager_Get(output).
+AVSManager_SetOutput = { at = 0x080ea7a4, c = "void AVSManager_SetOutput(void *manager, uint32_t output)" }
 # Called from Audio_StartStream (its only caller) with the AudioDecodeFormat. It calls the current
 # decoder's close_method when AudioDecoderSlot_selected is 1. It then calls the decoder's
 # slot_34_method whatever selected holds, so *slot must hold a live decoder. It picks
@@ -291,6 +317,8 @@ Audio_ReleasePCMReadBuffer = { at = 0x082026a0, c = "void Audio_ReleasePCMReadBu
 Audio_BindPCMDoubleBuffers = { at = 0x0820264c }
 
 [data]
+# Three words: frames decoded, released and dropped. 0x08088768 counts the first.
+AVSManager_frame_counters = { at = 0x08a12394, c = "uint32_t AVSManager_frame_counters[3]" }
 MeCCADecoder_instance = { at = 0x220106dc, c = "uint8_t MeCCADecoder_instance[]" }
 # 0x4000 bytes each: 4096 stereo 16-bit frames. Audio_BindPCMDoubleBuffers sets Buffer1 to
 # Buffer0 + 0x4000.
@@ -340,6 +368,25 @@ MeCCA_FrameDoneSemaphore = { at = 0x22008d74, c = "void *MeCCA_FrameDoneSemaphor
 MeCCADecoder_MuteFrames = { at = 0x22008da4, c = "int32_t MeCCADecoder_MuteFrames" }
 MeCCADecoder_vtable = { at = 0x22008ab4, c = "void *const MeCCADecoder_vtable[]" }
 PCMDecoder_vtable = { at = 0x089932e0, c = "void *const PCMDecoder_vtable[]" }
+
+[offsets.AVSManager]
+# uint8.
+paused = 0x2
+# The ring of queued frames at frames: queue_mask is its length less 1.
+queue_mask = 0x10
+read_index = 0x14
+write_index = 0x18
+queued_count = 0x20
+# The playback time frames are compared with.
+clock = 0x2c
+# Counted down by AVSManager_QueueFrame; late frames are kept while it is above 0.
+start_frames = 0x30
+frames = 0x38
+current_frame = 0x3c
+layer = 0x40
+lock = 0x44
+# uint8, set by AVSManager_SetOutput.
+output = 0x9c
 
 # The methods both decoders provide (+0x00 to +0x3c; +0x04, +0x24 and +0x28 are null). Apple reaches
 # a decoder only through these. Callers: pause and resume through AudioDecoderSlot_Pause and _Resume
@@ -441,7 +488,7 @@ video_ended = 0x4
 audio_ended = 0x5
 # The AudioDecoderSlot (MeCCA_DecoderSlotRef).
 decoder_slot = 0x10
-# The AVSManager singleton (0x080ea744, worker task "AVSManager_WorkerThread"). Its byte +5 is read
+# The AVSManager singleton (AVSManager_Get, worker task "AVSManager_WorkerThread"). Its byte +5 is read
 # as the video end in MeCCA_HandleEndOfStream and MeCCA_HandlePlayedOut.
 av_sync = 0x1c
 played_out_callback = 0x1b0

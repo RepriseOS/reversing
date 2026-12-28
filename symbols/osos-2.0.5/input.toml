@@ -64,8 +64,8 @@ EventManager_ForwardMessage = { at = 0x081213a4, c = "int EventManager_ForwardMe
 # list and starts the EventManager and TimerEventManager tasks.
 EventManager_Init = { at = 0x0812113c }
 # The "EventManager" task: reads 0x1c-byte messages from the ring at EventManager_queue, the
-# priority_queue ring first. EventMessage_KeyDown and EventMessage_KeyUp first go to 0x08192448, which starts or
-# stops a timer (purpose unverified). It stamps EventMessage_time_us, clears the word at +8 and
+# priority_queue ring first. EventMessage_KeyDown and EventMessage_KeyUp first go to
+# KeyRepeat_HandleMessage. It stamps EventMessage_time_us, clears the word at +8 and
 # runs the routers in EventManager_handlers.
 EventManager_Run = { at = 0x081217ec }
 # Appends router to EventManager_handlers; returns 1 when full.
@@ -73,6 +73,20 @@ EventManager_AddRouter = { at = 0x0812187c, c = "int EventManager_AddRouter(int 
 # Creates WindowManager's 100-entry queue, starts the "WindowManager" task and adds
 # WindowManager_RouteMessage.
 WindowManager_Init = { at = 0x0813e10c }
+# Zeroes KeyRepeat, fills KeyRepeat_modes and starts the "KeyRepeatTimer" task (KeyRepeatTask_Run).
+KeyRepeat_Init = { at = 0x08191ffc, c = "void KeyRepeat_Init(void)" }
+# EventMessage_KeyDown stores the key at KeyRepeat_held_key and arms the timer: hold_time for a key
+# with a nonzero mode, repeat_delay for mode 0. Keys 0x71 to 0x77 are skipped. Any other message for
+# the held key stops the timer.
+KeyRepeat_HandleMessage = { at = 0x08192448, c = "void KeyRepeat_HandleMessage(const void *message)" }
+# Waits for the timer. For the held key it posts EventMessage_KeyPressAndHold, then
+# EventMessage_KeyLongPressAndHold 1000 ms later. A mode 0 key gets EventMessage_KeyRepeat every
+# repeat_period.
+KeyRepeatTask_Run = { at = 0x081921a0, c = "void KeyRepeatTask_Run(void)" }
+# Posts EventMessage_KeyDown or EventMessage_KeyUp for a UIKey_ code through EventManager_PostMessage;
+# a state the key already has is dropped. The EventMessage_KeyUp of a mode 2 key is dropped after
+# EventMessage_KeyPressAndHold.
+Input_PostKey = { at = 0x08192538, c = "void Input_PostKey(uint32_t key, int down, int priority_queue)" }
 # The only EventManager router: claims every message for the WindowManager queue.
 WindowManager_RouteMessage = { at = 0x0813e460 }
 # Forwards EventMessage_KeyDown, EventMessage_KeyUp, 'kD&H', 'kP&H', 'kQ&H', 'kDbl', 'kTpl', 'kAut',
@@ -111,7 +125,7 @@ InputEvent_BuildName = { at = 0x0826c1b8 }
 # HandleRemoteMute Volume_toggle_mute_method on Volume_Get, HandleRemoteOn
 # PowerController_RestartIdleTimer on PowerController_Get with 120000, HandleRemoteBacklight posts
 # power event 0x29, HandleRemoteBacklightOff 0x2a, and HandleRemotePlayPausePressAndHold and
-# HandleRemoteOff 0x2b; the Remote Menu, Select, UpArrow and DownArrow names go to FUN_08192538 with
+# HandleRemoteOff 0x2b; the Remote Menu, Select, UpArrow and DownArrow names go to Input_PostKey with
 # key 0x6e, 0x6f, 0x57 or 0x58, 1 for Down and 0 for Up. Answers 1 for a known action
 # (HandleRemoteEvent and the Video frame and caption names do nothing) and 0 for any other; with
 # argument ActionSupportQuery it answers 1 without acting.
@@ -146,6 +160,10 @@ WindowManager_debug_text = { at = 0x08a80374, c = "char WindowManager_debug_text
 # The first word is ScreenBitmap, +0x10 the object UI_GetRootOwner returns.
 WindowManager = { at = 0x089d3944, c = "uint8_t WindowManager[]" }
 EventManager = { at = 0x089d38c0, c = "uint8_t EventManager[]" }
+KeyRepeat = { at = 0x089d38f4, c = "uint8_t KeyRepeat[]" }
+# One byte per UIKey_ code: 0 repeats while held (UIKey_UpArrow, UIKey_DownArrow, 0x79 to 0x7d), 2
+# raises press and hold (every other key after KeyRepeat_Init).
+KeyRepeat_modes = { at = 0x08a800e7, c = "uint8_t KeyRepeat_modes[0x7f]" }
 WheelController = { at = 0x3c200000, c = "volatile uint32_t WheelController[]" }
 WheelState = { at = 0x089d2b8c, c = "uint8_t WheelState[]" }
 ButtonKeyCodes = { at = 0x089d2ec5, c = "const uint8_t ButtonKeyCodes[5]" }
@@ -164,6 +182,15 @@ InputEventNameWords = { at = 0x089d2e48, c = "const char *const InputEventNameWo
 code = 0x0
 name = 0x4
 bytes = 0x8
+
+[offsets.KeyRepeat]
+# uint8, the UIKey_ code of the held key, 0 for none.
+held_key = 0x2
+# Milliseconds. 0x080e585c sets the delay to 500 and the period to 200 at start.
+repeat_delay = 0xc
+repeat_period = 0x10
+# Milliseconds until EventMessage_KeyPressAndHold. KeyRepeat_Init sets 2000, UITask_Main 500.
+hold_time = 0x1c
 
 [offsets.WheelState]
 notify_pending = 0x0
@@ -305,6 +332,11 @@ EventMessage_Wheel = 0x5765656c
 # 'kDwn' and 'kUp ', a key goes down or up. WindowManager_Run forwards them to the UI queue.
 EventMessage_KeyDown = 0x6b44776e
 EventMessage_KeyUp = 0x6b557020
+# 'kP&H', 'kQ&H' and 'kAut', posted by KeyRepeatTask_Run. The first two become
+# InputEvent_ButtonPressAndHold and InputEvent_ButtonLongPressAndHold, the third event kind 7.
+EventMessage_KeyPressAndHold = 0x6b502648
+EventMessage_KeyLongPressAndHold = 0x6b512648
+EventMessage_KeyRepeat = 0x6b417574
 EventManager_EventCount = 100
 
 [offsets.InputEvent]
