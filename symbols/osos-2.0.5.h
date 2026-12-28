@@ -2571,6 +2571,7 @@ uint32_t PreferencesService_GetBrightness(void *service);
 void PreferencesService_GetRadioRecord(void *out, void *service);
 int PreferencesService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 uint32_t PreferencesService_GetSortBy(void *service);
+int PreferencesService_GetTimeInTitle(void *service);
 int PreferencesService_IsMenuItemVisible(void *service, uint32_t preference);
 int PreferencesService_IsMusicMenuItemVisible(void *service, uint32_t preference);
 void PreferencesService_ReconcileTimeZone(void *service);
@@ -3063,6 +3064,15 @@ void Timer_PostExpiry(void *timer);
 void Timer_SetPeriod(void *timer, uint32_t milliseconds);
 void Timer_Start(void *timer);
 void Timer_Stop(void *timer);
+void *TitleClock_Construct(void *memory, void *view);
+int TitleClock_GetResource(void *clock, uint32_t type, uint32_t property, void **out);
+int TitleClock_HandleEvent(void *clock, void *event);
+int TitleClock_ObserveInput(void *clock, void *event);
+void TitleClock_RefreshTime(void *clock);
+void TitleClock_RestartTitleTimer(void *clock);
+int TitleClock_SetModel(void *clock, void *model);
+void TitleClock_ShowTime(void *clock);
+void TitleClock_ShowTitle(void *clock);
 void TopPlugTask_Run(void);
 void TrackData_AcquireStringCaches(void *track_data);
 int TrackData_BuildRecordIndex(void *track_data);
@@ -3275,6 +3285,7 @@ void View_SetBounds(void *view, const int32_t *rect, int invalidate);
 void View_SetEdgeConstraints(void *view, const int32_t *constraints, int relayout);
 void View_SetEnabled(void *view, int enabled);
 void View_SetHeight(void *view, int height);
+void View_SetModel(void *view, void *model);
 void View_SetShown(void *view, int shown);
 void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
@@ -3916,6 +3927,7 @@ extern const uint8_t TimeZoneOffsets[];
 extern uint8_t TimeZone_sorted[];
 extern uint8_t *TimeZone_sorted_records;
 extern const uint8_t TimeZones[];
+extern void *const TitleClock_vtable[];
 extern void *const TrackLoader_vtable[];
 extern const uint8_t UIKeyNames_Audio[];
 extern const uint8_t UIKeyNames_Button[];
@@ -6782,6 +6794,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PreferencesService_GetRadioRecord 0x08167320
 #define ADDR_PreferencesService_GetResource 0x08165198
 #define ADDR_PreferencesService_GetSortBy 0x081684fc
+#define ADDR_PreferencesService_GetTimeInTitle 0x0816833c
 #define ADDR_PreferencesService_IsMenuItemVisible 0x08167e80
 #define ADDR_PreferencesService_IsMusicMenuItemVisible 0x0816804c
 #define ADDR_PreferencesService_ReconcileTimeZone 0x081673d0
@@ -7294,7 +7307,6 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TemplateView_ScrollParent 0x08123db4
 #define ADDR_TemplateView_SetShown 0x081dfae8
 #define ADDR_TextMenuRow_Initialize 0x0820f2c4
-#define ADDR_TextViewTimer_ObserveInput 0x0819cdd8
 #define ADDR_TextView_CreateFromDescriptor 0x0817b238
 #define ADDR_TextView_Draw 0x08288370
 #define ADDR_TextView_DrawString 0x082883f8
@@ -7336,6 +7348,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Timer_SetPeriod 0x0812195c
 #define ADDR_Timer_Start 0x08121268
 #define ADDR_Timer_Stop 0x081219d0
+#define ADDR_TitleClock_Construct 0x0819d01c
+#define ADDR_TitleClock_GetResource 0x0819ce88
+#define ADDR_TitleClock_HandleEvent 0x0819cf94
+#define ADDR_TitleClock_ObserveInput 0x0819cdd8
+#define ADDR_TitleClock_RefreshTime 0x0819d000
+#define ADDR_TitleClock_RestartTitleTimer 0x0819cf48
+#define ADDR_TitleClock_SetModel 0x0819cda8
+#define ADDR_TitleClock_ShowTime 0x0819cdb4
+#define ADDR_TitleClock_ShowTitle 0x0819ce5c
 #define ADDR_TopPlugTask_Run 0x0838a47c
 #define ADDR_TrackData_AcquireStringCaches 0x08051370
 #define ADDR_TrackData_BuildRecordIndex 0x08092b54
@@ -7580,6 +7601,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_SetEdgeConstraints 0x082641dc
 #define ADDR_View_SetEnabled 0x08265630
 #define ADDR_View_SetHeight 0x08264208
+#define ADDR_View_SetModel 0x08265914
 #define ADDR_View_SetShown 0x08265428
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_UpdatePendingBounds 0x08263f98
@@ -8230,6 +8252,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TimeZone_sorted 0x08a812c8
 #define ADDR_TimeZone_sorted_records 0x089d3aa4
 #define ADDR_TimeZones 0x083eb96c
+#define ADDR_TitleClock_vtable 0x08993124
 #define ADDR_TrackLoader_vtable 0x08998bb4
 #define ADDR_UIKeyNames_Audio 0x083e48b0
 #define ADDR_UIKeyNames_Button 0x083e46d0
@@ -8923,6 +8946,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Text_FitWidth_entry 0x0809cc74
 #define SITE_Text_MeasureCharacters_entry 0x080703b8
 #define SITE_TimeZone_IsDSTActive_GetOffsetMinutes_call 0x080f50b4
+#define SITE_TitleClock_GetResource_slot 0x08993188
 #define SITE_TrackCount_0803b2d8_word 0x0803b2d8
 #define SITE_TrackCount_0803bf9c_word 0x0803bf9c
 #define SITE_TrackCount_0803c9bc_word 0x0803c9bc
@@ -12105,6 +12129,16 @@ extern const uint8_t tt_driver_class[];
 #define TimeZoneOffset_key 0x2
 #define TimeZoneOffset_bytes 0x4
 #define TimerEventPayload_timer 0x8
+#define TitleClock_states 0x18
+#define TitleClock_view 0x5c
+#define TitleClock_model 0x60
+#define TitleClock_showing_time 0x64
+#define TitleClock_wheel_touch 0x68
+#define TitleClock_title_timer 0x6c
+#define TitleClock_refresh_timer 0x98
+#define TitleClock_time_text 0xc4
+#define TitleClock_bytes 0xd8
+#define TitleClock_vtable_bytes 0x78
 #define TrackData_record_count 0x24
 #define TrackData_records 0x28
 #define TrackData_records_tail 0x2c
@@ -13667,6 +13701,7 @@ extern const uint8_t tt_driver_class[];
 #define TextVerticalAlign_CenterAscent 0x4
 #define TextVerticalAlign_Top 0x5
 #define TextViewDescriptorFlags_Engraved 0x10
+#define TextViewDescriptorFlags_TitleClock 0x80
 #define TextViewDescriptorFlags_Wrapped 0x20
 #define TextViewFlags_VerticalBottom 0x4000000
 #define TextViewFlags_VerticalCenter 0x1000000

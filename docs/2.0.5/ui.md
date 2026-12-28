@@ -926,6 +926,14 @@ The title uses `RES_Font_BoldSmall` and `RES_StatusBarWhite_Text_Color`. `TextVi
 
 **Title shadow.** The white bars draw the title twice. `TextView_DrawString` first draws the text in #dddddd one pixel lower. Then it draws the text in its own colour. `TextViewDescriptorFlags_Engraved` in `TextViewDescriptor_flags` turns this on. It is set in `RES_StatusBarWhite_Template` and `RES_NowPlaying_StatusBarWhite_Template`. The black bar's title has no shadow. The shadow colour is a constant in the code and is set at `SITE_TextView_EngravedColor_call`. `SITE_TextView_DrawColor_call` sees the second pass only. A view with `ViewFlags_Highlighted` draws no shadow.
 
+**Time in Title.** A text view with `TextViewDescriptorFlags_TitleClock` gets a `TitleClock` as its `View_model`. The clock keeps the model of the title in `TitleClock_model`.
+- After 2 seconds without input the clock sets `TitleClock_showing_time` and invalidates the view. With the setting on, the view then reads the time in place of the title.
+- Every 10 seconds the view draws again with the current time.
+- A key press, a touch of the wheel or its release brings the title back and starts the 2 seconds again.
+- `View_SetModel` on such a view changes the title's model and keeps the clock.
+
+A text view that is built without this flag, or without `TextView_CreateFromDescriptor`, has no clock.
+
 The layouts use the bars this often:
 
 | Title bar | Layouts | Title |
