@@ -54,6 +54,25 @@ The scaler filter tables at `DISPLAY_PIPE_BASE` + 0xf0, + 0x180, + 0x31c and + 0
 
 `DisplayLayer_Commit` applies a UI layer to its window: it releases the previous surface, takes the new one, splits a YUV surface into planes and calls the configure, source and enable methods. While the main-menu preview pane changes and while menus slide, the preview background goes to the video window. It was seen holding the Podcasts pane background as 320 × 240 YUV 4:2:0 (stride 320, chroma stride 160), and the control word went from 0x41118141 to 0x411181c1. Settled screens draw the background into layer 0 and turn video off.
 
+## TV out
+
+`GraniteLayerManager_Get(1)` is the TV-out manager. `GraniteLayerManager_layers_in_use` holds one byte per layer. TV out starts with the first byte that becomes 1 and stops when all six are 0. A `GraniteLayerManager_driver_callback` keeps it running too.
+
+`DisplayLayer_Commit` updates the byte of a layer that was enabled or disabled. `TVOutSlideshow_Enter` and `TVOutSlideshow_ShowPhoto` set the bytes of layers 0 and 5 directly. `DisplayLayer_Disable` does nothing on a layer that is off. A byte set directly therefore stays 1 until its layer is enabled and disabled again. TODO: confirm that this is why TV out can stay on after Menu is pressed during a fade between two photos.
+
+`TVOut_Start` runs `TVOut_ResetWindows`, so all windows are off until the layers are committed. `TVOut_Stop` waits for three hardware blocks to report that they stopped (`TVOut_SetPower`). When one does not, the video encoder stays on and `GraniteLayerManager_running` still becomes 0.
+
+A slideshow (`SlideshowModel_OpenScreen`) and a video both follow the TV Out setting (`SettingsModel_GetTVOut`):
+
+| Setting | Accessory accepted | Screen |
+|---|---|---|
+| off | any | the player on the LCD |
+| on | yes | the player on TV out |
+| on | no | asks for the TV cable |
+| ask | any | asks for TV on or off, then follows the answer |
+
+The question screens bind one event, `button.select.up`. It runs `TVOutSlideshowAsk_HandleSelect` or `NowPlayingTVOutAsk_HandleSelect`. A held button sends no such event, so holding Select for half a second or longer does nothing there (seen with the slideshow question; a short press works on both).
+
 ## Gamma
 
 The pipe has three gamma tables, one per channel, at `DisplayPipe_gamma_red`, `DisplayPipe_gamma_green` and `DisplayPipe_gamma_blue`, each `DisplayGamma_Entries` words. `DisplayPipe_SetGammaTables` copies all three. `DisplayPipe_Init` loads the identity ramp (index × 4) at `DisplayPipe_Init_SetGammaTables_call`, at the display's first use and again on every wake from a requested sleep, so tables set by other code are lost then unless that call is redirected.

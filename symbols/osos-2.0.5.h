@@ -51,6 +51,9 @@ void AVSManager_SetOutput(void *manager, uint32_t output);
 void AVSManager_ShowFrame(void *manager, void *surface);
 void AVSManager_TakeFrame(void *manager, void **out_surface);
 int AVSManager_UpdateClock(void *manager);
+void *AccessoryStatus_Get(void);
+uint8_t AccessoryStatus_IsVideoAccepted(void *status);
+void AccessoryStatus_SetVideoAccepted(void *status, uint8_t accepted);
 int Accessory_SetPowerMode(int mode);
 uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering);
 uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
@@ -1284,11 +1287,16 @@ int Gpio_ReadPin(uint32_t pin, uint32_t *value);
 void *GraniteLayerManager_Construct(void *manager, uint32_t output);
 void *GraniteLayerManager_Get(uint32_t output);
 void *GraniteLayerManager_GetLayer(void *manager, uint32_t layer);
+int GraniteLayerManager_IsUnused(void *manager);
 void GraniteLayerManager_LockLayers(void *manager);
 void GraniteLayerManager_PushOrder(void *manager);
 int GraniteLayerManager_Resume(void *manager);
+void GraniteLayerManager_SetDriverCallback(void *manager, void *callback);
+void GraniteLayerManager_SetLayerInUse(void *manager, uint32_t layer, int in_use);
 void GraniteLayerManager_SetLayerOrder(void *manager, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth);
 void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument);
+void GraniteLayerManager_StartTVOut(void *manager);
+void GraniteLayerManager_StopTVOut(void *manager);
 int GraniteLayerManager_Suspend(void *manager);
 void GraniteLayerManager_SyncSurfaces(void *manager);
 void GraniteLayerManager_UnlockLayers(void *manager);
@@ -2204,6 +2212,7 @@ void NowPlayingModel_HandlePlayState(void *model);
 void NowPlayingModel_NotifyPlayStateImages(void *model);
 int NowPlayingModel_RefreshCurrentItem(void *model);
 void NowPlayingModel_RestartIdleTimer(void *model);
+int NowPlayingTVOutAsk_HandleSelect(void *controller, const void *event);
 int NowPlaying_BuildAndShowContextualMenu(void *controller, uint32_t argument);
 int NowPlaying_CommitShuffleSlider(void *controller);
 int NowPlaying_HandleNextTrack(void *controller);
@@ -2570,6 +2579,7 @@ int SettingsModel_GetLanguageIndex(void *model);
 char *SettingsModel_GetLanguageName(void *model, uint32_t index);
 int SettingsModel_GetPackedLanguageCode(void *model);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out);
+int SettingsModel_GetTVOut(void *settings);
 void SettingsModel_InitMainMenuRows(void *model);
 void SettingsModel_InitMusicMenuRows(void *model);
 void SettingsModel_NotifyBrightness(void *model);
@@ -2618,6 +2628,7 @@ void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
 void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller);
 int SilverGlobalController_HandleNext(void *controller);
 int SilverGlobalController_HandlePrevious(void *controller);
+void SlideshowModel_OpenScreen(void *model, int from_question);
 uint32_t SocTimer_ReadCounter_thunk(void);
 void SocTimer_SetHandler(uint32_t timer, uint32_t kind, void (*handler)(void));
 void SocTimer_SetRate(uint32_t timer, uint32_t hertz);
@@ -2707,6 +2718,19 @@ void System_ReleaseVolumesForDiskMode(void);
 void System_SaveAll(void *browser);
 int TT_Load_Glyph(void *size, void *glyph, unsigned glyph_index, int load_flags);
 int TVEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
+int TVOutSlideshowAsk_HandleSelect(void *controller, const void *event);
+void TVOutSlideshow_Enter(void *controller);
+void TVOutSlideshow_FinishFade(void *controller);
+void TVOutSlideshow_Leave(void *controller);
+void TVOut_OnFieldInterrupt(void);
+void TVOut_ResetWindows(void *display);
+int TVOut_SetPower(void *display, int on);
+int TVOut_SetWindowEnable(void *display, uint32_t window, int enable);
+int TVOut_SetWindowPosition(void *display, uint32_t window, uint32_t x, uint32_t y);
+int TVOut_SetWindowPriority(void *display, uint32_t window, uint32_t priority);
+int TVOut_SetWindowSource(void *display, uint32_t window, const uint32_t *planes);
+int TVOut_Start(void *display, uint8_t argument1, uint8_t argument2, uint8_t connection);
+int TVOut_Stop(void *display);
 void TaskMessage_PostBegin(uint32_t client, uint32_t flag);
 void TaskMessage_PostBeginFlagged(uint32_t client);
 int TaskMessage_PostBeginIfPowered(uint32_t client);
@@ -3642,6 +3666,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AVSManager_TakeFrame 0x080ea94c
 #define ADDR_AVSManager_UpdateClock 0x080eab9c
 #define ADDR_AVSManager_WorkerMain 0x080ea710
+#define ADDR_AccessoryStatus_Get 0x082502b4
+#define ADDR_AccessoryStatus_IsVideoAccepted 0x0825079c
+#define ADDR_AccessoryStatus_SetVideoAccepted 0x082507a4
 #define ADDR_Accessory_SetPowerMode 0x080d7714
 #define ADDR_AlarmPropertiesScreen_Activate 0x0839edd4
 #define ADDR_AlarmPropertiesScreen_Deactivate 0x0839efec
@@ -5000,13 +5027,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraniteLayerManager_Construct 0x081cf1d4
 #define ADDR_GraniteLayerManager_Get 0x081ce7a0
 #define ADDR_GraniteLayerManager_GetLayer 0x081cef94
+#define ADDR_GraniteLayerManager_IsUnused 0x081ced34
 #define ADDR_GraniteLayerManager_LockLayers 0x081ce8d8
 #define ADDR_GraniteLayerManager_PushOrder 0x081cf120
 #define ADDR_GraniteLayerManager_Resume 0x081ce99c
 #define ADDR_GraniteLayerManager_RunDriverUpdate 0x081ceeb4
+#define ADDR_GraniteLayerManager_SetDriverCallback 0x081cef04
+#define ADDR_GraniteLayerManager_SetLayerInUse 0x081ce85c
 #define ADDR_GraniteLayerManager_SetLayerOrder 0x082837e8
 #define ADDR_GraniteLayerManager_SetOrder 0x081cf068
 #define ADDR_GraniteLayerManager_StartDriverTask 0x081ce6c8
+#define ADDR_GraniteLayerManager_StartTVOut 0x081cf07c
+#define ADDR_GraniteLayerManager_StopTVOut 0x081cf1a0
 #define ADDR_GraniteLayerManager_Suspend 0x081ce900
 #define ADDR_GraniteLayerManager_SyncSurfaces 0x081ced74
 #define ADDR_GraniteLayerManager_UnlockLayers 0x081ce974
@@ -6045,6 +6077,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NowPlayingModel_ObserveInput 0x081ed870
 #define ADDR_NowPlayingModel_RefreshCurrentItem 0x081ef48c
 #define ADDR_NowPlayingModel_RestartIdleTimer 0x081ed9f0
+#define ADDR_NowPlayingTVOutAsk_HandleSelect 0x08223458
 #define ADDR_NowPlaying_BuildAndShowContextualMenu 0x0821505c
 #define ADDR_NowPlaying_CommitShuffleSlider 0x0821484c
 #define ADDR_NowPlaying_HandleNextTrack 0x0820dae8
@@ -6468,6 +6501,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_GetLanguageName 0x081e1ea8
 #define ADDR_SettingsModel_GetPackedLanguageCode 0x081e3b4c
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
+#define ADDR_SettingsModel_GetTVOut 0x081e1e3c
 #define ADDR_SettingsModel_InitMainMenuRows 0x081e23e0
 #define ADDR_SettingsModel_InitMusicMenuRows 0x081e2bac
 #define ADDR_SettingsModel_LoadPreferences 0x081e3f00
@@ -6521,6 +6555,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SilverGlobalController_HandlePrevious 0x081c4f68
 #define ADDR_SleepService_Get 0x08280088
 #define ADDR_SleepService_HandleTimer 0x0828049c
+#define ADDR_SlideshowModel_OpenScreen 0x080f877c
 #define ADDR_SocTimer_ReadCounter_thunk 0x0802d368
 #define ADDR_SocTimer_SetHandler 0x0836474c
 #define ADDR_SocTimer_SetRate 0x08364648
@@ -6622,6 +6657,20 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_System_SaveAll 0x080638d8
 #define ADDR_TT_Load_Glyph 0x08076658
 #define ADDR_TVEpisodes_DispatchAction 0x0822ad5c
+#define ADDR_TVOutSlideshowAsk_HandleSelect 0x081dd920
+#define ADDR_TVOutSlideshow_Enter 0x08190014
+#define ADDR_TVOutSlideshow_FinishFade 0x081901bc
+#define ADDR_TVOutSlideshow_Leave 0x081900e0
+#define ADDR_TVOutSlideshow_ShowPhoto 0x0818f1a8
+#define ADDR_TVOut_OnFieldInterrupt 0x0808b66c
+#define ADDR_TVOut_ResetWindows 0x0815ff2c
+#define ADDR_TVOut_SetPower 0x0815e7a8
+#define ADDR_TVOut_SetWindowEnable 0x0815e730
+#define ADDR_TVOut_SetWindowPosition 0x0815f15c
+#define ADDR_TVOut_SetWindowPriority 0x0815f1e8
+#define ADDR_TVOut_SetWindowSource 0x0815f030
+#define ADDR_TVOut_Start 0x0815fe6c
+#define ADDR_TVOut_Stop 0x0815ff18
 #define ADDR_TaskMessage_PostBegin 0x0803d124
 #define ADDR_TaskMessage_PostBeginFlagged 0x0803d188
 #define ADDR_TaskMessage_PostBeginIfPowered 0x0803ceb4
@@ -8367,6 +8416,7 @@ extern const uint8_t tt_driver_class[];
 #define AVSManager_layer 0x40
 #define AVSManager_lock 0x44
 #define AVSManager_output 0x9c
+#define AccessoryStatus_video_accepted 0x66
 #define Alarm_label 0x4
 #define Alarm_fire_time 0x8
 #define Alarm_event_time 0xc
@@ -9589,6 +9639,8 @@ extern const uint8_t tt_driver_class[];
 #define GlyphStrike_kind 0xc
 #define GlyphStrike_bitmap 0x10
 #define GlyphStrike_bytes 0x14
+#define GraniteLayerManager_layers_in_use 0x18
+#define GraniteLayerManager_running 0x98
 #define GraniteLayerManager_sync_semaphore 0x4c
 #define GraniteLayerManager_order_changed 0x24
 #define GraniteLayerManager_committed 0x25
@@ -13722,6 +13774,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_ShuffleSlider_Icon_View 0x0dad0902
 #define RES_ShuffleSlider_Option_View 0x0dad0901
 #define RES_Slideshow_Screen 0x0dad0a5c
+#define RES_Slideshow_Screen_TVOut_ConnectCable 0x0dad0a85
 #define RES_SpeakersIcon_Template 0x0dad07a2
 #define RES_Speakers_Icon_Image 0x0dad0de8
 #define RES_StatusBarBlack_Background_Image 0x0dad012c
@@ -13881,6 +13934,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_System_ScrollbarBottom_Image 0x0dad0124
 #define RES_System_ScrollbarCenter_Image 0x0dad0123
 #define RES_System_ScrollbarTop_Image 0x0dad0122
+#define RES_TVOutSlideshowAsk_Screen 0x0dad0a83
 #define RES_TVOutSlideshow_Screen 0x0dad0a7d
 #define RES_TVOut_30_Pin_Connector_Image 0x0dad08a9
 #define RES_TVOut_Background_LeftCap_Image 0x0dad08b1

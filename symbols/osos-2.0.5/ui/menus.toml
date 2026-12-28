@@ -1,6 +1,26 @@
 # Menus and Settings: menu lists, rows, context menus and the menu controllers.
 
 [functions]
+# The TV Out setting: 0 off, 1 on, 2 ask. The photo and the video player both read it.
+SettingsModel_GetTVOut = { at = 0x081e1e3c, c = "int SettingsModel_GetTVOut(void *settings)" }
+# Opens the slideshow: TVOutSlideshowAsk_Screen when the setting is ask and the model holds no answer,
+# Slideshow_Screen_TVOut_ConnectCable for TV out without an accepted accessory, else
+# TVOutSlideshow_Screen or Slideshow_Screen. The answer is byte +0x29 and +0x28 marks it as given; the
+# call clears +0x28.
+SlideshowModel_OpenScreen = { at = 0x080f877c, c = "void SlideshowModel_OpenScreen(void *model, int from_question)" }
+# TCSlideshow_TVOutAsk. Answers yes for row 0 and no for the others, then runs
+# SlideshowModel_OpenScreen.
+TVOutSlideshowAsk_HandleSelect = { at = 0x081dd920, c = "int TVOutSlideshowAsk_HandleSelect(void *controller, const void *event)" }
+# TCSlideshowTVOut, vtable 0x08991ce4 +0x150. Puts the layers 0 and 5 of TV out in use through
+# GraniteLayerManager_SetLayerInUse, which starts TV out before a layer is enabled.
+TVOutSlideshow_Enter = { at = 0x08190014, c = "void TVOutSlideshow_Enter(void *controller)" }
+# Vtable +0x154. Disables the layers 0, 1, 2, 3 and 5 of TV out and runs GraniteLayerManager_Update.
+TVOutSlideshow_Leave = { at = 0x081900e0, c = "void TVOutSlideshow_Leave(void *controller)" }
+# Vtable +0x158. Finishes a running fade and disables the layers 0 to 3 of TV out.
+TVOutSlideshow_FinishFade = { at = 0x081901bc, c = "void TVOutSlideshow_FinishFade(void *controller)" }
+# Vtable +0x160. Starts the change to the next photo. Puts the layers 0 and 5 in use like
+# TVOutSlideshow_Enter.
+TVOutSlideshow_ShowPhoto = { at = 0x0818f1a8 }
 # The Service_PhotoBrowse object, created on first use: 0x8fc bytes named "PhotoBrowse/Slideshow"
 # (constructor 0x081c3064). The slideshow, the Photos menu and the Main menu Photos handlers use
 # it.
@@ -586,6 +606,10 @@ VoiceMemos_Context_Menu_Screen = 0x0dad0dbe
 PhotoBrowse_Screen = 0x0dad0a56
 Slideshow_Screen = 0x0dad0a5c
 TVOutSlideshow_Screen = 0x0dad0a7d
+# Asks for TV on or off before a slideshow (TCSlideshow_TVOutAsk).
+TVOutSlideshowAsk_Screen = 0x0dad0a83
+# Asks for the TV cable and polls AccessoryStatus_IsVideoAccepted (TCSlideshow_TVOutCableConnect).
+Slideshow_Screen_TVOut_ConnectCable = 0x0dad0a85
 GamesMenu_Title_String = 0x0dad063d
 GamesMenu_NoGames_String = 0x0dad063e
 GamesMenu_OneGame_String = 0x0dad063f
