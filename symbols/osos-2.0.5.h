@@ -9102,6 +9102,7 @@ extern const uint8_t tt_driver_class[];
 #define GameDirectoryList_cursor 0x4
 #define GameDirectoryList_status 0x8
 #define GameDirectoryList_bytes 0xc
+#define GameFileCompletion_size 0x8
 #define GameFileQueueEntry_request 0x0
 #define GameFileQueueEntry_path 0x4
 #define GameFileQueueEntry_volume 0xc

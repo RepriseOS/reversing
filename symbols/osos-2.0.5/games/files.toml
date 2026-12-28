@@ -107,8 +107,8 @@ GameFileService_PerformSeek_Seek_call = { at = 0x081e4fb8, kind = "call", in = "
 GameFileService_PerformList_BuildList_call = { at = 0x081e5370, kind = "call", in = "GameFileService_PerformList+0x18", to = "GameDirectory_BuildList" }
 
 # The request a game hands to AsyncFileIO. The worker fills result, transferred, size and handle;
-# completion, when set, receives the size (file size, or entry count of a listing) at +8. next
-# links the completed list the frame input carries.
+# completion, when set, points to a GameFileCompletion. next links the completed list the frame
+# input carries.
 [offsets.GameFileRequest]
 next = 0x0
 type = 0x10
@@ -121,6 +121,13 @@ result = 0x28
 transferred = 0x2c
 size = 0x30
 handle = 0x34
+
+# The game's record behind GameFileRequest_completion. The worker writes one word of it, the value
+# of GameFileRequest_size: the file size after a good open or write (ReadFile and WriteFile
+# included), or the entry count of a listing (GameDirectory_BuildList). The record's other words
+# and its length are unverified.
+[offsets.GameFileCompletion]
+size = 0x8
 
 # What GameDirectory_BuildList fills: a chain of GameDirectoryEntry, the entry the next read answers
 # and the FileStatus_* of the listing.
