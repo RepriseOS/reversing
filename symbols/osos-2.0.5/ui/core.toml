@@ -126,6 +126,12 @@ Controller_FindEventBinding = { at = 0x08291934, c = "void *Controller_FindEvent
 # Controller_DispatchNamedEvent, the handler of Notification_ControllerEvent, does and passes 1 and
 # 0. ScreenController_DispatchNamedEvent passes 0 and the event.
 Controller_DispatchResourceEvent = { at = 0x08129df4, c = "uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_name, uint32_t action_context, uint32_t handler_argument)" }
+# NavigatorProperties_Commit. While UI_WaitingControllerEvents is above 0 it runs
+# NavigatorProperties_Keep for all keys first. It does not read controller.
+# Controller_DispatchResourceEvent calls it after the navigator actions of a binding, and the base
+# ScreenController_push_method (0x0812a3ec) before the push.
+Controller_CommitNavigatorProperties = { at = 0x08129ccc, c = "void Controller_CommitNavigatorProperties(void *controller)" }
+# A push action with action_context nonzero runs NavigatorProperties_Keep for all keys first.
 Controller_ExecuteNavigatorAction = { at = 0x08129998, c = "int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch)" }
 # Calls vtable +0x19c of the App (FUN_081c7dc4); that method (0x081c73f8) loads the Navigator at
 # App +0xf4 and jumps to Navigator_vtable +0x8, which calls Navigator_PopControllers(navigator, 0,
@@ -487,15 +493,26 @@ Layout_FindInstance = { at = 0x08294c8c, c = "int Layout_FindInstance(void *layo
 Navigator_Get = { at = 0x08104d00, c = "void *Navigator_Get(void)" }
 # String-keyed hints read by the next screen, such as NowPlayingStartTime (ms) and
 # NowPlayingEndTime, which Now Playing reads and removes when it activates. Keys are CppStrings.
+# SetInteger and SetString write the next set. Has and the Get functions read the current set, then
+# NavigatorProperties_lasting_set. A key with an empty text counts as absent.
 NavigatorProperties_Has = { at = 0x080f70bc, c = "int NavigatorProperties_Has(void *properties, void *key)" }
 NavigatorProperties_GetInteger = { at = 0x080f7348, c = "int NavigatorProperties_GetInteger(void *properties, void *key)" }
 NavigatorProperties_SetInteger = { at = 0x080f6f2c, c = "void NavigatorProperties_SetInteger(void *properties, void *key, const uint32_t *value)" }
 NavigatorProperties_SetString = { at = 0x080f6f80, c = "void *NavigatorProperties_SetString(void *properties, void *key, void *value)" }
-# SetPointer stores a pointer as its "%lx" text under key; GetPointer parses it back, 0 when
-# absent.
+# SetPointer stores a pointer as its "%lx" text under key in NavigatorProperties_lasting_set, where it
+# stays until NavigatorProperties_RemoveLasting. GetPointer parses it back, 0 when absent.
 NavigatorProperties_SetPointer = { at = 0x080f7174, c = "void NavigatorProperties_SetPointer(void *properties, void *key, void *value)" }
 NavigatorProperties_GetPointer = { at = 0x080f7374, c = "void *NavigatorProperties_GetPointer(void *properties, void *key)" }
+# Removes key from the current set only. An empty key removes every key of that set.
 NavigatorProperties_Remove = { at = 0x080f7310, c = "int NavigatorProperties_Remove(void *properties, void *key)" }
+# Removes key from NavigatorProperties_lasting_set.
+NavigatorProperties_RemoveLasting = { at = 0x080f70b4, c = "int NavigatorProperties_RemoveLasting(void *properties, void *key)" }
+# Copies key from the current set to the next one, so it outlives the next
+# NavigatorProperties_Commit. An empty CppString copies every key that the next set lacks. A single
+# key replaces the value in the next set, with an empty text when the current set lacks it.
+NavigatorProperties_Keep = { at = 0x080f6fa4, c = "void NavigatorProperties_Keep(void *properties, void *key)" }
+# Replaces the current set with a copy of the next one and empties the next one.
+NavigatorProperties_Commit = { at = 0x080f707c, c = "void NavigatorProperties_Commit(void *properties)" }
 # While Navigator_popping is set, stores controller in Navigator_deferred_controller and flags in
 # Navigator_deferred_flags and returns. Otherwise the top controller gets ScreenController_Cover
 # through vtable +0x7c (Navigator_Push_Cover_call) when its vtable +0x70 answers nonzero. The call
@@ -1512,6 +1529,16 @@ enter = 0x0
 leave = 0x2
 shared = 0x8
 bytes = 0xc
+
+[offsets.NavigatorProperties]
+# Two maps of set_bytes each, CppString keys and CppString values: the current and the next set.
+sets = 0x0
+set_bytes = 0x1c
+# A third map. NavigatorProperties_Commit leaves it alone.
+lasting_set = 0x38
+# int32, the index of the current set. The other one is the next set.
+current_set = 0x54
+bytes = 0x58
 
 [offsets.Navigator]
 top_controller = 0x4
