@@ -14,9 +14,12 @@
 
 | Text | Call | Properties |
 |---|---|---|
-| Name, nickname, title, company | `Contact_GetProperty` | `ContactsProperty_FormattedName`, `_Nickname`, `_Title`, `_Company` |
+| Name, title, company | `Contact_GetProperty` | `ContactsProperty_FormattedName`, `_Title`, `_Company` |
+| Nickname | `NativeString_GetUtf8` on `Contact_nickname` | |
 | Phones, mails, web pages, addresses | `Contact_GetIndexedProperty` | `_PhoneLabel` and `_Phone`, and the same pairs for `_Email`, `_WebPage` and `_Address` |
 | Note | `Contact_GetIndexedProperty`, index 0 | `_NoteLabel`, `_NoteText` |
+
+Do not read `ContactsProperty_Nickname`. It needs a format text that the firmware does not contain, and the formatter then reads from address 0.
 
 Without a formatted name in the vCard, the contact is listed under its nickname, company, first mail address or first phone number, in this order. `Contact_name_source` says which one.
 
@@ -40,14 +43,17 @@ There are two ways:
 
 ### Repeats and time zones
 
-`CalendarEvent_FindOccurrence` has two traps:
+`CalendarEvent_FindOccurrence` has three traps:
 - The occurrence of a repeat comes back in the time zone of the event. A single event comes back in local time.
 - When no repeat is in the range, it tests the first date of the event again. This test skips the excluded dates, so a deleted first occurrence is found.
+- For a repeating event of several days, every day of the first occurrence counts as a start. A weekly event from December 4 to 6 is also found on December 7 and 8 (seen in the emulator).
 
-To get both right, call the parts:
+To get the first two right, call the parts:
 1. `CalendarEvent_ToEventZone` on the range.
 2. For an event with `CalendarEvent_Repeats`, `CalendarEvent_FindRepeat` with the converted range. For another event, `CalendarRange_Overlaps` with the range at `CalendarEvent_start_day`.
 3. `CalendarEvent_ToLocal` on the result.
+
+The third trap is in `CalendarEvent_OccursOn`, so `CalendarEvent_FindRepeat` has it too. A wrong result starts after the first day of the event and before its end day, both in the time zone of the event. An event that repeats within its own length can have a real occurrence there.
 
 `CalendarEvent_FindRepeat` returns the first occurrence only. Ask for one day at a time to get them all. It tests every start day from the length of the event before the range to the same length after it, for each day of the range.
 
