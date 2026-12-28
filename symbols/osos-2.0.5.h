@@ -2724,6 +2724,7 @@ void *TextMenuRow_Initialize(void *row, int submenu);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor);
 void TextView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void TextView_DrawString(void *view, const char *text, void *argument);
+void TextView_InitOptionsFromDescriptor(const void *descriptor, void *options, void *resources);
 void TextView_LoadText(void *view);
 void TextView_Refresh(void *view);
 void TextView_SizeToText(void *view);
@@ -6641,6 +6642,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_DrawString 0x082883f8
 #define ADDR_TextView_DrawTextLayout 0x082872f8
 #define ADDR_TextView_DrawTextWithColor 0x08287218
+#define ADDR_TextView_InitOptionsFromDescriptor 0x08266ef0
 #define ADDR_TextView_LoadText 0x082881f8
 #define ADDR_TextView_PreloadDateFormatGlyphs 0x0819cf64
 #define ADDR_TextView_PreloadGlyphs 0x0817b3c0
@@ -11156,6 +11158,7 @@ extern const uint8_t tt_driver_class[];
 #define TextViewDescriptor_font 0x68
 #define TextViewDescriptor_color 0x70
 #define TextViewDescriptor_align 0x78
+#define TextViewDescriptor_vertical_align 0x7c
 #define ThreadRecord_kernel_thread 0x0
 #define ThreadRecord_entry 0x4
 #define ThreadRecord_context 0x8
@@ -12520,7 +12523,16 @@ extern const uint8_t tt_driver_class[];
 #define TextTruncation_End 0x4
 #define TextTruncation_None 0x0
 #define TextTruncation_Start 0x1
+#define TextVerticalAlign_Bottom 0x6
+#define TextVerticalAlign_Center 0x3
+#define TextVerticalAlign_CenterAscent 0x4
+#define TextVerticalAlign_Top 0x5
 #define TextViewDescriptorFlags_Engraved 0x10
+#define TextViewDescriptorFlags_Wrapped 0x20
+#define TextViewFlags_VerticalBottom 0x4000000
+#define TextViewFlags_VerticalCenter 0x1000000
+#define TextViewFlags_VerticalCenterAscent 0x2000000
+#define TextViewFlags_Wrapped 0x8000000
 #define TimeZoneOffset_Count 0x20
 #define TimeZoneRegion_Africa 0x1
 #define TimeZoneRegion_Asia 0x2
