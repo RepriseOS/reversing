@@ -115,7 +115,10 @@ Timer_IsRunning = { at = 0x081216d0, c = "int Timer_IsRunning(void *timer)" }
 # The map is in place either way. ResourceScreen_ShowLayout calls it with the map of
 # UI_GetLayoutEventTable.
 Controller_AssignEventMap = { at = 0x08129d20, c = "int Controller_AssignEventMap(void *controller, void *event_map)" }
-# Looks event_name, a CppString, up in ScreenController_events and then under its aliases
+# The UIEventBinding of event_name, a CppString, in ScreenController_events, or 0. It reads this map
+# only; Controller_DispatchResourceEvent tries the aliases. The binding stays owned by the map.
+Controller_FindEventBinding = { at = 0x08291934, c = "void *Controller_FindEventBinding(void *controller, const void *event_name)" }
+# Runs Controller_FindEventBinding for event_name, a CppString, and then for its aliases
 # (0x082919a4). Calls the binding's handler through the action method with handler_argument, then
 # runs its navigator actions with action_context. The actions are skipped when the handler destroyed
 # the controller or left a pop pending, and stop after one that sets stop_dispatch. Returns the
@@ -1940,6 +1943,9 @@ DateTimePicker_Focus = 0x0dad0263
 DateTimePicker_Value1 = 0x0dad0264
 DateTimePicker_Value2 = 0x0dad0265
 DateTimePicker_Value3 = 0x0dad0266
+# The list of notes. Both screens are TCNotesList.
+Notes_List_Screen = 0x0dad09f8
+Notes_List_Screen_Default = 0x0dad09f9
 Notes_List_Screen_Alt = 0x0dad09fa
 Notes_List_Screen_Alt_Default = 0x0dad09fb
 StatusBarWhite_Template = 0x0dad01a1

@@ -436,6 +436,7 @@ int Controller_AssignEventMap(void *controller, void *event_map);
 int Controller_DispatchNamedEvent(void *controller, void *event);
 uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_name, uint32_t action_context, uint32_t handler_argument);
 int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch);
+void *Controller_FindEventBinding(void *controller, const void *event_name);
 int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument);
 uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
 int CoverFlowController_HandleWheel(void *controller, void *event);
@@ -460,6 +461,7 @@ int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t prope
 void *CoverFlowModel_GetInstance(void);
 void CoverFlowModel_SelectAlbum(void *model, int row);
 int CoverFlowScreen_HandleEvent(void *controller, void *event);
+void CoverFlowView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void CoverFlowView_RenderFrame(void *view);
 void CoverFlowView_Scroll(void *view, int delta);
 void CppString_Destroy(void *string);
@@ -3269,6 +3271,7 @@ extern volatile uint32_t ClockRegister_PowerGate1;
 extern void *const ComposersController_vtable[];
 extern void *const ComposersScreenController_vtable[];
 extern const uint32_t CompositorLayer_DisplayLayers[];
+extern void *const CoverFlowView_vtable[];
 extern uint8_t CoverFlow_CenterEaseExponent[];
 extern uint8_t CoverFlow_EaseExponent[];
 extern uint32_t CpuSpeed_dividers[4][4];
@@ -4050,6 +4053,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Controller_DispatchNamedEvent 0x0812a31c
 #define ADDR_Controller_DispatchResourceEvent 0x08129df4
 #define ADDR_Controller_ExecuteNavigatorAction 0x08129998
+#define ADDR_Controller_FindEventBinding 0x08291934
 #define ADDR_Controller_InvokeActionHandler 0x08129960
 #define ADDR_CoverFlowController_Deactivate 0x08163084
 #define ADDR_CoverFlowController_DispatchAction 0x08162928
@@ -4076,6 +4080,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CoverFlowModel_GetInstance 0x08274e84
 #define ADDR_CoverFlowModel_SelectAlbum 0x08274e94
 #define ADDR_CoverFlowScreen_HandleEvent 0x0839a920
+#define ADDR_CoverFlowView_Draw 0x08138154
 #define ADDR_CoverFlowView_RenderFrame 0x081380a0
 #define ADDR_CoverFlowView_Scroll 0x08138050
 #define ADDR_CoverFlowView_UpdateActiveState 0x0813818c
@@ -7224,6 +7229,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ComposersController_vtable 0x089a9428
 #define ADDR_ComposersScreenController_vtable 0x089a509c
 #define ADDR_CompositorLayer_DisplayLayers 0x083ee818
+#define ADDR_CoverFlowView_vtable 0x0898d750
 #define ADDR_CoverFlow_CenterEaseExponent 0x08a81e38
 #define ADDR_CoverFlow_EaseExponent 0x08a81e20
 #define ADDR_CpuSpeed_dividers 0x2200add8
@@ -12732,6 +12738,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_BigDaisyPetal5 0x0dad025c
 #define RES_Calendar_Active_Cell 0x0dad0369
 #define RES_Calendar_Alarm 0x0dad0316
+#define RES_Calendar_Day_Screen 0x0dad0395
+#define RES_Calendar_Day_Screen_Default 0x0dad0396
 #define RES_Calendar_Empty_Instances 0x00000026
 #define RES_Calendar_Empty_Layout 0x0dad0397
 #define RES_Calendar_Empty_Template 0x0dad0372
@@ -13312,8 +13320,10 @@ extern const uint8_t tt_driver_class[];
 #define RES_No_Content_iTunesU_Small_Image 0x0dad0133
 #define RES_No_Photos_Screen 0x0dad0a44
 #define RES_No_Photos_Screen_Default 0x0dad0a45
+#define RES_Notes_List_Screen 0x0dad09f8
 #define RES_Notes_List_Screen_Alt 0x0dad09fa
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
+#define RES_Notes_List_Screen_Default 0x0dad09f9
 #define RES_NowPlaying_Animated_Image 0x0dad08c6
 #define RES_NowPlaying_Battery_ImageView 0x0dad08d3
 #define RES_NowPlaying_Black_FF_Image 0x0dad0870

@@ -532,6 +532,10 @@ Settings_Legal_Template = 0x0dad0041
 # kind 4 with the HalfWidth status bar and list, and the date pane.
 Calendar_Menu_Screen = 0x0dad0390
 Calendar_Menu_Screen_Default = 0x0dad0391
+# The events of one day (TSilverCalendarCntlr_DayViewer). Its second layout, for a day without events,
+# is Calendar_Empty_Layout.
+Calendar_Day_Screen = 0x0dad0395
+Calendar_Day_Screen_Default = 0x0dad0396
 # Extras > Games: the TCGamesMenu list and the TCGameScreen it pushes for a chosen game.
 Games_Menu_Screen = 0x0dad065c
 Games_Menu_Layout = 0x0dad065d
