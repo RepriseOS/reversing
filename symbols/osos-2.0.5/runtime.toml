@@ -471,7 +471,8 @@ Thread_GetCurrentPthread = { at = 0x08099044, c = "void *Thread_GetCurrentPthrea
 # handle, 0xf for an owner relock. 0x08098e80 is the timed variant.
 KernelLock_Wait = { at = 0x08098e58, c = "int KernelLock_Wait(int *handle)" }
 # 0 yields the task; any other value blocks it through kernel service 0x14 for delay
-# Kernel_tick_count ticks.
+# Kernel_tick_count ticks. The firmware counts a tick as 1 ms (see Kernel_StartTickTimer). ARM code
+# that returns with an interworking load, so Thumb code can call it with BLX.
 Scheduler_YieldOrDelay = { at = 0x0804ba3c, c = "void Scheduler_YieldOrDelay(uint32_t delay)" }
 IRQ_Entry = { at = 0x22003080 }
 IRQ_Dispatch = { at = 0x22008150, c = "void *IRQ_Dispatch(uint32_t *frame)" }

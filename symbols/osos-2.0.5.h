@@ -1310,6 +1310,7 @@ const char *GameUser_GetName(struct GameUser *user);
 void GameUser_Remove(struct GameUser *user);
 void GameUser_SetName(struct GameUser *user, const char *name);
 uint32_t GamesMenuScreenController_Deactivate(void *controller, uint32_t leaving);
+int GamesMenu_HandleSelect(void *controller);
 void GamesService_AbortGame(void *service);
 uint32_t GamesService_BuildList(void *service);
 void GamesService_ClearList(void *service);
@@ -1506,7 +1507,13 @@ int IAPGeneral_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 int IAPHardwareTest_HandleCommand(void *lingo, void *packet);
 int IAPHardwareTest_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 void *IAPIncomingThread_Create(void *manager);
+void IAPIncoming_HandleData(void *thread, void *data);
+int IAPIncoming_HandleMessage(void *thread, void *message);
+int IAPIncoming_HandlePacket(void *thread, void *packet);
+int IAPIncoming_Post(void *thread, uint32_t message, uint32_t bytes, const void *payload);
+int IAPIncoming_PostData(void *thread, void *data, int keep);
 void IAPIncoming_PostPacket(void *thread, void *packet);
+void IAPIncoming_ResumeTransport(void *thread);
 int IAPLingo_AddOpenRequest(void *lingo, uint32_t accessory, uint32_t transaction, uint32_t command, uint32_t value, uint32_t milliseconds);
 int IAPLingo_TakeOpenRequest(void *lingo, uint32_t accessory, uint16_t *transaction, uint16_t *command, uint32_t *out_value);
 void *IAPManager_Get(void);
@@ -2329,6 +2336,7 @@ int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node);
 int MessageQueue_ReleaseNode(void *node);
 int MessageQueue_Send(void *source, void *destination, void *message, int wait_for_node, int synchronous, int drop_when_pending);
 int MessageQueue_TryReceive(void *queue, void *out, void **out_node);
+void MessageThread_Run(void *thread);
 int MicrophoneManager_AttachDock(void *manager);
 int MicrophoneManager_AttachHeadset(void *manager, uint32_t input, uint32_t type);
 int MicrophoneManager_DetachDock(void *manager);
@@ -2691,6 +2699,7 @@ int Rect_IsEmpty(const int32_t *rect);
 void Rect_Offset(int32_t *rect, int dx, int dy);
 void Rect_SetEmpty(int32_t *rect);
 void Rect_Union(int32_t *rect, const int32_t *other);
+int RemoteUI_Activate(void *controller, int entering);
 void RemoteUI_ApplyState(void *remote_ui_service, int active, int remote_ui, int argument);
 void *RemoteUI_Get(void);
 int RemoteUI_HandleAction(void *controller, const char *action, void *argument);
@@ -3702,6 +3711,7 @@ extern uint8_t HeadphoneJack_state[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
+extern void *const IAPIncomingThread_vtable[3];
 extern uint8_t IAPManagerState[];
 extern const uint32_t IAPModelLingoes[][3];
 extern uint8_t IAP_AuthRecords[];
@@ -5368,6 +5378,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameUser_Remove 0x082c0fe8
 #define ADDR_GameUser_SetName 0x082c1128
 #define ADDR_GamesMenuScreenController_Deactivate 0x0839736c
+#define ADDR_GamesMenu_HandleSelect 0x081010d8
 #define ADDR_GamesService_AbortGame 0x080f55a4
 #define ADDR_GamesService_BuildList 0x080f543c
 #define ADDR_GamesService_ClearList 0x080f5858
@@ -5606,7 +5617,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPHardwareTest_HandleCommand 0x0812f518
 #define ADDR_IAPHardwareTest_HandleEvent 0x0812f8cc
 #define ADDR_IAPIncomingThread_Create 0x081cc820
+#define ADDR_IAPIncoming_HandleData 0x081cc690
+#define ADDR_IAPIncoming_HandleMessage 0x081cc9f4
+#define ADDR_IAPIncoming_HandlePacket 0x081cca8c
+#define ADDR_IAPIncoming_Post 0x081cce10
+#define ADDR_IAPIncoming_PostData 0x081cd030
 #define ADDR_IAPIncoming_PostPacket 0x081ccf24
+#define ADDR_IAPIncoming_ResumeTransport 0x081ccfbc
 #define ADDR_IAPLingo_AddOpenRequest 0x0812e628
 #define ADDR_IAPLingo_TakeOpenRequest 0x0812e56c
 #define ADDR_IAPManager_Create 0x0815af58
@@ -6529,6 +6546,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MessageQueue_ReleaseNode 0x080e2b38
 #define ADDR_MessageQueue_Send 0x08093d34
 #define ADDR_MessageQueue_TryReceive 0x080747b8
+#define ADDR_MessageThread_Run 0x0824e1b8
 #define ADDR_MicrophoneManager_AttachDock 0x0824eeec
 #define ADDR_MicrophoneManager_AttachHeadset 0x0824ee14
 #define ADDR_MicrophoneManager_DetachDock 0x0824eb7c
@@ -6926,6 +6944,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Rect_Offset 0x08262f00
 #define ADDR_Rect_SetEmpty 0x08262f34
 #define ADDR_Rect_Union 0x08262d64
+#define ADDR_RemoteUI_Activate 0x080f422c
 #define ADDR_RemoteUI_ApplyState 0x081245d4
 #define ADDR_RemoteUI_Get 0x081243c4
 #define ADDR_RemoteUI_HandleAction 0x080f40f0
@@ -8029,6 +8048,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
+#define ADDR_IAPIncomingThread_vtable 0x08995cdc
 #define ADDR_IAPManagerState 0x089d2f94
 #define ADDR_IAPModelLingoes 0x083ea5e0
 #define ADDR_IAP_AuthRecords 0x08a2dc3c
@@ -8491,6 +8511,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GameMetadata_ImageGetThumbAt_slot 0x08a18ab8
 #define SITE_GameSettings_TimeFormatTable_word 0x089d297c
 #define SITE_GamesMenuScreenController_Deactivate_slot 0x0899c888
+#define SITE_GamesMenu_HandleSelect_MediaArtworkProvider_Stop_call 0x08101100
 #define SITE_GamesService_BuildList_entry 0x080f543c
 #define SITE_GamesService_GetArtworkId_entry 0x080f5af0
 #define SITE_GamesService_GetArtworkPath_entry 0x080f6264
@@ -8543,6 +8564,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_IAPArtwork_SendFormats_ExtendedInterface_call 0x0819ec48
 #define SITE_IAPArtwork_SendTrackArtworkData_DisplayRemote_call 0x081f3d20
 #define SITE_IAPArtwork_SendTrackArtworkData_ExtendedInterface_call 0x081a3230
+#define SITE_IAPIncoming_HandleMessage_slot 0x08995cdc
 #define SITE_IAP_VerifyDeviceSignatureAlternate_call 0x081893fc
 #define SITE_IAP_VerifyDeviceSignatureRSA_call 0x081893a8
 #define SITE_IRQ_Dispatch_entry 0x22008150
@@ -8824,6 +8846,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_RTC_SetZoneOffsets_entry 0x080d15bc
 #define SITE_RTC_WriteClock_entry 0x0805c5f0
 #define SITE_RegionalVolumeResult_word 0x0804b188
+#define SITE_RemoteUI_Activate_MediaArtworkProvider_Stop_call 0x080f4250
 #define SITE_RemoteUI_SetActive_slot 0x0898be00
 #define SITE_ResistorAccessoryTask_Run_Init_call 0x080bee90
 #define SITE_ResistorAccessoryTask_Run_PostEvent_call 0x080bee04
@@ -10492,6 +10515,10 @@ extern const uint8_t tt_driver_class[];
 #define IAPDigitalAudioState_active 0x0
 #define IAPDigitalAudioState_supported_rates 0x10
 #define IAPDigitalAudioState_sample_rate 0x14
+#define IAPIncomingThread_queue_lock 0x130
+#define IAPIncomingThread_manager 0x150
+#define IAPIncomingThread_free_slots 0x23c
+#define IAPIncomingThread_bytes 0x240
 #define IAPManagerState_mode 0x0
 #define IAPManagerState_previous_mode 0x1
 #define IAPManagerState_manager 0x4
@@ -13099,6 +13126,9 @@ extern const uint8_t tt_driver_class[];
 #define IAPHardwareTestCommand_SetUSBRole 0x1
 #define IAPHardwareTestCommand_Sleep 0xb
 #define IAPHardwareTestCommand_Text 0x9
+#define IAPIncomingMessage_Data 0x501
+#define IAPIncomingMessage_Packet 0x500
+#define IAPIncoming_QueueFull 0x21
 #define IAPLingoEvent_Attached 0x4
 #define IAPLingoEvent_Authentication 0x40
 #define IAPLingoEvent_Detached 0x8

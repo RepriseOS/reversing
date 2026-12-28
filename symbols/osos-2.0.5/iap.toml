@@ -23,12 +23,37 @@ IAPArtwork_SendTrackArtworkTimes = { at = 0x0812efcc, c = "int IAPArtwork_SendTr
 IAPArtwork_GetLibrary = { at = 0x0812f414, c = "void *IAPArtwork_GetLibrary(void)" }
 # The session's payload size (+0xc) minus 9 for lingo 4 and minus 8 otherwise.
 IAP_GetPayloadLimit = { at = 0x08114a20, c = "int16_t IAP_GetPayloadLimit(void *session, int lingo)" }
-# Posts message 0x500 with the packet to the CIapIncomingProcessThread at manager +0xdc; the lingo
-# command handlers run from that message.
+# Posts IAPIncomingMessage_Packet to the CIapIncomingProcessThread at manager +0xdc; the lingo
+# command handlers run from that message. The packet is deleted when the queue is full.
 IAPIncoming_PostPacket = { at = 0x081ccf24, c = "void IAPIncoming_PostPacket(void *thread, void *packet)" }
 # Returns the "CIapIncomingProcessThread" task for the manager, made on the first call and kept
 # after that. IAPManager_Create stores it at manager +0xdc.
 IAPIncomingThread_Create = { at = 0x081cc820, c = "void *IAPIncomingThread_Create(void *manager)" }
+# IAPIncomingThread_vtable +0. MessageThread_Run calls it for every message, with no lock held. A
+# message of kind 0 is a packet or received bytes: IAPIncoming_HandlePacket or
+# IAPIncoming_HandleData, then one more IAPIncomingThread_free_slots and
+# IAPIncoming_ResumeTransport. Kind 1 is a lingo timer: the lingo's event handler gets 0x20.
+# Returns 1 for a message it knows, else 0. The caller ignores the answer.
+IAPIncoming_HandleMessage = { at = 0x081cc9f4, c = "int IAPIncoming_HandleMessage(void *thread, void *message)" }
+# Runs the packet's lingo command handler, or answers with an error when the lingo is closed to the
+# port.
+IAPIncoming_HandlePacket = { at = 0x081cca8c, c = "int IAPIncoming_HandlePacket(void *thread, void *packet)" }
+# Parses received bytes into packets and calls IAPIncoming_HandlePacket for each complete one.
+IAPIncoming_HandleData = { at = 0x081cc690, c = "void IAPIncoming_HandleData(void *thread, void *data)" }
+# Queues a copy of bytes from payload as a kind 0 message and returns before the handler runs. The
+# answer is 0, IAPIncoming_QueueFull while IAPIncomingThread_free_slots is 0, or 0xc when the queue
+# refuses it.
+IAPIncoming_Post = { at = 0x081cce10, c = "int IAPIncoming_Post(void *thread, uint32_t message, uint32_t bytes, const void *payload)" }
+# Posts IAPIncomingMessage_Data. The transport at 0x080fa934 calls it. On IAPIncoming_QueueFull with
+# keep 1 it marks the port as waiting and the caller keeps data; otherwise a failed post deletes
+# data.
+IAPIncoming_PostData = { at = 0x081cd030, c = "int IAPIncoming_PostData(void *thread, void *data, int keep)" }
+# Tells a transport whose port is marked as waiting to post its data again.
+IAPIncoming_ResumeTransport = { at = 0x081ccfbc, c = "void IAPIncoming_ResumeTransport(void *thread)" }
+# The endless loop of the CIapIncomingProcessThread and CIapOutgoingProcessThread tasks. It takes a
+# message from the queue at thread +4, calls the thread's vtable +0 with it, releases a sender that
+# waits for the answer and deletes the message.
+MessageThread_Run = { at = 0x0824e1b8, c = "void MessageThread_Run(void *thread)" }
 IAP_VerifyDeviceSignatureRSA = { at = 0x0812dca8, c = "int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes)" }
 IAP_VerifyDeviceSignatureAlternate = { at = 0x081592fc, c = "int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes)" }
 IAP_HandleDeviceAuthenticationSignature = { at = 0x081892b8 }
@@ -189,8 +214,15 @@ IAP_VerifyDeviceSignatureRSA_call = { at = 0x081893a8, kind = "call", in = "IAP_
 IAP_VerifyDeviceSignatureAlternate_call = { at = 0x081893fc, kind = "call", in = "IAP_HandleDeviceAuthenticationSignature+0x144", to = "IAP_VerifyDeviceSignatureAlternate" }
 # Vtable +0x2c of the digital audio singleton.
 DigitalAudio_ChooseRate_slot = { at = 0x089af758, kind = "slot" }
+# IAPIncomingThread_vtable +0, the only reference to the handler. A function here runs on the
+# CIapIncomingProcessThread task. While it waits, packets and lingo timers wait too. The queue holds
+# 30 messages. Beyond that, packets of the dock serial port are dropped.
+IAPIncoming_HandleMessage_slot = { at = 0x08995cdc, kind = "slot" }
 
 [data]
+# Handler, destructor, deleting destructor. Only the constructor 0x081cd1f8 and the destructor
+# 0x081cd274 of the CIapIncomingProcessThread object store it.
+IAPIncomingThread_vtable = { at = 0x08995cdc, c = "void *const IAPIncomingThread_vtable[3]" }
 # 12 bytes per hardware version: a mask of transports (bit 1 dock serial, bit 2 USB), a mask of
 # lingoes, 0. IAPManager_Create reads the entry of the running model.
 IAPModelLingoes = { at = 0x083ea5e0, c = "const uint32_t IAPModelLingoes[][3]" }
@@ -207,6 +239,16 @@ active = 0x0
 supported_rates = 0x10
 sample_rate = 0x14
 
+# The object of the CIapIncomingProcessThread task, made by 0x081ccf88 on that task.
+[offsets.IAPIncomingThread]
+# A mutex. It guards free_slots.
+queue_lock = 0x130
+manager = 0x150
+# 30 at start. IAPIncoming_Post takes one, IAPIncoming_HandleMessage gives one back. Lingo timers
+# leave it alone.
+free_slots = 0x23c
+bytes = 0x240
+
 [offsets.IAPAuthRecord]
 # Signed byte. IAP_SetAccessoryAuthState writes it; 6 is authenticated.
 auth_state = 0x4
@@ -215,6 +257,10 @@ verifier_kind = 0x1c
 bytes = 0x24
 
 [constants]
+# Message ids of IAPIncoming_Post. The payload is one pointer.
+IAPIncomingMessage_Packet = 0x500
+IAPIncomingMessage_Data = 0x501
+IAPIncoming_QueueFull = 0x21
 IAPLingoId_General = 0
 IAPLingoId_Microphone = 1
 IAPLingoId_SimpleRemote = 2

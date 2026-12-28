@@ -147,6 +147,10 @@ SettingsMenuListScreenController_Deactivate = { at = 0x083a4a90, c = "uint32_t S
 # Navigator_CountControllers on entering, subscribes to the layout manager and shows the stored
 # layout through ResourceScreenController_show_layout_method.
 SettingsMenuListScreenController_Activate = { at = 0x083a4878, c = "uint32_t SettingsMenuListScreenController_Activate(void *controller, uint32_t entering)" }
+# TCGamesMenu's HandleSelect. For a selected row of 0 or more it runs MediaArtworkProvider_Stop,
+# releases memory of the interface for the game, stores the row in GamesService_selected_index and
+# returns 1; else 0.
+GamesMenu_HandleSelect = { at = 0x081010d8, c = "int GamesMenu_HandleSelect(void *controller)" }
 GamesMenuScreenController_Deactivate = { at = 0x0839736c, c = "uint32_t GamesMenuScreenController_Deactivate(void *controller, uint32_t leaving)" }
 # The ScreenController_activate_method of GameScreenController_vtable (TCGameScreen). It
 # subscribes to the layout manager and to the games service at controller +0xb0, and sets byte
@@ -305,6 +309,7 @@ Podcasts_MapVisibleRow_slot = { at = 0x089a4dec, kind = "slot" }
 # MenuItem_SetVisible branches to: (item_id, visible).
 MenuItem_SetVisible_branch = { at = 0x0827e3a8, kind = "branch", to = "MenuItem_SetVisible" }
 SettingsMenuListScreenController_Deactivate_slot = { at = 0x089a3bd0, kind = "slot" }
+GamesMenu_HandleSelect_MediaArtworkProvider_Stop_call = { at = 0x08101100, kind = "call", in = "GamesMenu_HandleSelect+0x28", to = "MediaArtworkProvider_Stop" }
 GamesMenuScreenController_Deactivate_slot = { at = 0x0899c888, kind = "slot" }
 Music_Action_slot = { at = 0x089a940c, kind = "slot" }
 Music_SecondaryAction_slot = { at = 0x089a507c, kind = "slot" }

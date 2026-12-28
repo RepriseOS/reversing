@@ -31,6 +31,16 @@ A lingo that needs authentication starts at state 4, after the certificate. Stat
 
 The general lingo compares an accessory's name with "Apple Component AV Cable" and "Apple Composite AV Cable" after sleep. It asks other serial accessories to identify themselves again. An authenticated accessory for video sets `AccessoryStatus_SetVideoAccepted`, which TV out needs.
 
+## The incoming queue
+
+Packets and lingo timers run on the `CIapIncomingProcessThread` task, one at a time. `MessageThread_Run` takes a message and calls `IAPIncoming_HandleMessage`. The loop holds no lock during that call.
+
+`IAPIncoming_Post` returns before the handler runs, so a slow handler leaves the senders free. The queue has 30 places. When it is full, `IAPIncoming_PostPacket` drops the packet of the dock serial port. The other transport keeps its data, and `IAPIncoming_ResumeTransport` makes it post again (read from code).
+
+Events of the ports, such as plug and unplug, come from `IAPManager_HandleEvent` on other tasks. They reach the lingoes while a packet waits.
+
+An accessory can connect while the library loads after disk mode. `MediaArtworkProvider_Stop` aborts while the artwork provider's state is 0. `RemoteUI_Activate` calls it when the Remote UI screen opens.
+
 ## Resistor ids
 
 `ResistorAccessory_ReadId` gives 0 to 15, or `ResistorAccessory_None`. The general lingo receives a new id as event 0x80. It waits for an iAP identification before it reports an accessory by its resistor alone (inferred from the open request it adds). Id 1 repeats the baud rate detection. Id 11 changes a charging-related PMU setting (meaning unverified). TODO: match the other ids with products.
