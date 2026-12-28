@@ -72,6 +72,7 @@ uint32_t AlarmProperties_Deactivate(void *controller, uint32_t leaving);
 int AlarmProperties_DispatchAction(void *controller, const char *action, uint32_t argument);
 void *AlarmTones_FindByName(void *tones, const struct NativeString *name);
 void AlarmTones_GetName(struct NativeString *out_string, void *tones, int index);
+int AlarmTriggered_HandleLeaveAlarm(void *controller);
 int Alarm_Advance(void *alarm);
 uint32_t Alarm_GetFireTime(const void *alarm);
 void *Alarm_Init(void *alarm, uint32_t argument);
@@ -86,6 +87,7 @@ void *AlarmsService_GetAlarmAt(void *service, uint32_t index);
 void *AlarmsService_GetSelectedAlarm(void *service);
 int AlarmsService_GetSelectedIndex(void *service);
 int AlarmsService_HoldSelectedAlarm(void *service, int hold);
+int AlarmsService_IsBlocked(void *service);
 void AlarmsService_Load(void *service);
 void AlarmsService_MoveToTriggered(void *service, void *alarm);
 void AlarmsService_RearmTriggered(void *service);
@@ -2417,6 +2419,7 @@ void *NavigatorProperties_SetString(void *properties, void *key, void *value);
 int Navigator_CountAboveScreen(void *navigator, uint32_t screen_id);
 int Navigator_CountControllers(void *navigator);
 void *Navigator_Get(void);
+int Navigator_HasScreen(void *navigator, uint32_t screen_id);
 void Navigator_PopControllers(void *navigator, int after_first, uint32_t stop_key, uint32_t stop_screen_id);
 void Navigator_PopToMainScreen(void);
 void Navigator_PopToMainScreenOnly(void);
@@ -2430,11 +2433,17 @@ int NestedPlaylistsController_SelectRow(void *controller, int index, int reset_s
 int NestedPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
 int NestedPlaylists_MapVisibleRow(void *controller, int row);
 int NestedVideoPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
+int NoteLinks_HighlightNext(void *links);
+int NoteLinks_HighlightPrevious(void *links);
+int Note_GetHighlightedLink(void *service, void *note, const struct NativeString **target, uint8_t *now_playing, uint8_t *full_screen, uint8_t *push_history, uint8_t *pop_all, uint32_t *start, uint32_t *end);
+int NotesService_FindAnchor(void *service, void *note, const struct NativeString *name);
+int NotesService_FollowLink(void *service, void *note, uint32_t *start, uint32_t *end);
 void *NotesService_Get(void);
 void *NotesService_GetCurrentNote(void *service);
 int NotesService_GetResource(void *service, uint32_t type, uint32_t property, void **out);
 int NotesService_HandleEvent(void *service, void *event);
 void NotesService_Load(void *service, void *task);
+void NotesService_PushHistory(void *service, void *object);
 void NotesService_ScrollToAnchor(void *service);
 int NotificationCenter_AddObserver(void *center, void *observer, uint32_t topic);
 int NotificationCenter_Broadcast(void *center, uint32_t topic, uint32_t arg, const void *data, uint32_t bytes);
@@ -2815,8 +2824,10 @@ void *SelectionModel_FindView(void *model, uint32_t view_id);
 void SelectionModel_FlashRow(void *model, int row);
 int SelectionModel_GetCurrentIndex(void *model);
 int SelectionModel_GlyphsReady(void *model);
+void SelectionModel_MarkAlarmWaiting(void *model);
 int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta);
 int SelectionModel_ScrollViewInLayout(void *model, void *layout, uint32_t view_id, int delta);
+void SelectionModel_ShowTriggeredAlarm(void *model);
 void SelectionModel_StartGlyphPreload(void *model, int deferred);
 void *Semaphore_Create(void);
 void Semaphore_Post(void *semaphore);
@@ -3382,6 +3393,7 @@ void Window_SetOrigin(void *window, const int32_t *point);
 void Window_SwapBuffers(void *window);
 int Window_TakeDirtyRect(void *window, int32_t *out_rect);
 void *WorldClockService_Get(void);
+void WorldClockService_PushTriggeredAlarm(void *service);
 int WorldClockService_SyncFile(void *service, int save);
 uint32_t eglBindTexImage(void *display, void *surface, int32_t buffer);
 uint32_t eglChooseConfig(void *display, const int32_t *attrib_list, void **configs, int32_t config_size, int32_t *num_config);
@@ -3579,6 +3591,8 @@ extern uint16_t ATA_Identify[256];
 extern uint32_t AVSManager_frame_counters[3];
 extern uint32_t AlarmFrequencies[];
 extern uint32_t AlarmLabels[];
+extern void *const AlarmTriggeredScreenController_vtable[];
+extern void *const AlarmTriggered_vtable[];
 extern void *const AlarmsService_vtable[];
 extern void *const AlbumsController_vtable[];
 extern void *const AlbumsScreenController_vtable[];
@@ -4044,6 +4058,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlarmTask_Run 0x083898b4
 #define ADDR_AlarmTones_FindByName 0x0819820c
 #define ADDR_AlarmTones_GetName 0x08198148
+#define ADDR_AlarmTriggered_HandleLeaveAlarm 0x0818ece0
 #define ADDR_Alarm_Advance 0x08267ad8
 #define ADDR_Alarm_GetFireTime 0x08267d78
 #define ADDR_Alarm_Init 0x08267f90
@@ -4060,6 +4075,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlarmsService_GetSelectedAlarm 0x080fe918
 #define ADDR_AlarmsService_GetSelectedIndex 0x080fdf54
 #define ADDR_AlarmsService_HoldSelectedAlarm 0x080ff7bc
+#define ADDR_AlarmsService_IsBlocked 0x080feb6c
 #define ADDR_AlarmsService_Load 0x080fde5c
 #define ADDR_AlarmsService_MoveToTriggered 0x080fe060
 #define ADDR_AlarmsService_RearmTriggered 0x080fdd94
@@ -6638,6 +6654,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Navigator_CountAboveScreen 0x08104dc4
 #define ADDR_Navigator_CountControllers 0x08104d60
 #define ADDR_Navigator_Get 0x08104d00
+#define ADDR_Navigator_HasScreen 0x08105234
 #define ADDR_Navigator_PopControllers 0x08104e18
 #define ADDR_Navigator_PopToMainScreen 0x08289714
 #define ADDR_Navigator_PopToMainScreenOnly 0x08289864
@@ -6652,11 +6669,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NestedPlaylists_DispatchAction 0x0822ea1c
 #define ADDR_NestedPlaylists_MapVisibleRow 0x0822fa4c
 #define ADDR_NestedVideoPlaylists_DispatchAction 0x08254c00
+#define ADDR_NoteLinks_HighlightNext 0x0812aeec
+#define ADDR_NoteLinks_HighlightPrevious 0x0812afa8
+#define ADDR_Note_GetHighlightedLink 0x08280c84
+#define ADDR_NotesService_FindAnchor 0x08281f04
+#define ADDR_NotesService_FollowLink 0x08281920
 #define ADDR_NotesService_Get 0x08281860
 #define ADDR_NotesService_GetCurrentNote 0x08281bcc
 #define ADDR_NotesService_GetResource 0x08281124
 #define ADDR_NotesService_HandleEvent 0x082828c8
 #define ADDR_NotesService_Load 0x08280ba4
+#define ADDR_NotesService_PushHistory 0x08280e4c
 #define ADDR_NotesService_ScrollToAnchor 0x08281bfc
 #define ADDR_NotificationCenter_AddObserver 0x0824e478
 #define ADDR_NotificationCenter_Broadcast 0x0824e35c
@@ -7091,8 +7114,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SelectionModel_GetCurrentIndex 0x0817de04
 #define ADDR_SelectionModel_GlyphPreloadStep 0x0817dc20
 #define ADDR_SelectionModel_GlyphsReady 0x0817da70
+#define ADDR_SelectionModel_MarkAlarmWaiting 0x0817da9c
 #define ADDR_SelectionModel_ScrollView 0x0817cee8
 #define ADDR_SelectionModel_ScrollViewInLayout 0x0817d870
+#define ADDR_SelectionModel_ShowTriggeredAlarm 0x0817d9d0
 #define ADDR_SelectionModel_StartGlyphPreload 0x0817d5f0
 #define ADDR_Semaphore_Create 0x0804b8b0
 #define ADDR_Semaphore_Post 0x0804b8fc
@@ -7729,6 +7754,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Window_SwapBuffers 0x0828307c
 #define ADDR_Window_TakeDirtyRect 0x08282f70
 #define ADDR_WorldClockService_Get 0x0827b824
+#define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
 #define ADDR_WorldClockService_SyncFile 0x0827c100
 #define ADDR_eglBindTexImage 0x082c17a8
 #define ADDR_eglChooseConfig 0x082c17b0
@@ -7925,6 +7951,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AVSManager_frame_counters 0x08a12394
 #define ADDR_AlarmFrequencies 0x089d39b0
 #define ADDR_AlarmLabels 0x089d39e8
+#define ADDR_AlarmTriggeredScreenController_vtable 0x0899e618
+#define ADDR_AlarmTriggered_vtable 0x08991950
 #define ADDR_AlarmsService_vtable 0x08988804
 #define ADDR_AlbumsController_vtable 0x089a756c
 #define ADDR_AlbumsScreenController_vtable 0x089a3514
@@ -9160,6 +9188,7 @@ extern const uint8_t tt_driver_class[];
 #define Alarm_bytes 0x38
 #define AlarmTones_entries 0x18
 #define AlarmTones_count 0x1c
+#define AlarmsService_is_blocked_method 0xe4
 #define AlarmsService_sleep_timer_choice 0x48
 #define AlarmsService_sleep_timer_choices 0x90
 #define AlarmsService_sleep_timer_choice_count 0x94
@@ -11609,7 +11638,9 @@ extern const uint8_t tt_driver_class[];
 #define NestedVideoPlaylistsController_context_row 0xe8
 #define NestedVideoPlaylistsScreenController_screen_definition 0xf4
 #define NestedVideoPlaylistsScreenController_layout 0x124
+#define Note_anchor_character 0x18
 #define Note_links 0x3c
+#define Note_is_link 0x40
 #define NoteLink_first_character 0x0
 #define NoteLink_last_character 0x4
 #define NoteLink_target 0x8
@@ -11618,6 +11649,8 @@ extern const uint8_t tt_driver_class[];
 #define NoteLink_start_time 0x1c
 #define NoteLink_end_time 0x20
 #define NotesService_current 0xdc
+#define NotesService_history_count 0xe0
+#define NotesService_history 0xe4
 #define NotesService_contents_alternate 0x4e8
 #define NotesService_anchor_timer 0x548
 #define NotesService_focus_timer 0x574
@@ -11647,6 +11680,7 @@ extern const uint8_t tt_driver_class[];
 #define OptionBarView_selected_label_color 0x1d0
 #define OptionBarView_context 0xd8
 #define OptionBarView_remove_tick_client 0x1ac
+#define OptionBarViewDescriptor_source 0x5c
 #define PhotoAlbum_play_music 0x27
 #define PhotosMenuScreenController_screen_definition 0xb0
 #define PhotosMenuScreenController_bytes 0xec
@@ -11682,6 +11716,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerController_game_running 0xd7
 #define PowerController_claims_wheel_events 0xcc
 #define PowerController_skips_wheel_decode 0xcd
+#define PowerController_blocks_alarms 0xd4
 #define PowerController_screen 0xc8
 #define PowerController_sleep_after_wake 0xc4
 #define Preferences_object 0x378
@@ -11983,7 +12018,11 @@ extern const uint8_t tt_driver_class[];
 #define SelectionModel_find_view_below_method 0x100
 #define SelectionModel_focused_view 0x38
 #define SelectionModel_focused_view_method 0xe4
+#define SelectionModel_show_alarm_method 0x17c
+#define SelectionModel_mark_alarm_method 0x180
 #define SelectionModel_flash_row_method 0x18c
+#define SelectionModel_alarm_timer 0x78
+#define SelectionModel_alarm_waiting 0x190
 #define SelectionModel_glyphs_ready 0x118
 #define SerialContext_transport_id 0x0
 #define SerialContext_port 0x1
@@ -13491,7 +13530,18 @@ extern const uint8_t tt_driver_class[];
 #define MusicMenuSettings_row_count 0xd
 #define Mutex_bytes 0x1c
 #define NavigatorPopFlags_Standard 0x10
+#define NoteLinkFlags_FullScreen 0x40
+#define NoteLinkFlags_Highlighted 0x10
+#define NoteLinkFlags_NowPlaying 0x20
+#define NoteLinkFlags_PopAll 0x100
+#define NoteLinkFlags_PushHistory 0x80
 #define NoteLinkFlags_Selectable 0x1
+#define NoteLinkFlags_TypeMask 0x6
+#define NoteLinkFlags_TypeShift 0x1
+#define NoteLinkFlags_Visible 0x8
+#define NoteLinkType_Music 0x2
+#define NoteLinkType_Note 0x1
+#define NoteLinkType_Video 0x3
 #define NotesProperty_Name 0x41a1
 #define NotesProperty_Text 0x4190
 #define NotificationTopic_Accessory 0x0

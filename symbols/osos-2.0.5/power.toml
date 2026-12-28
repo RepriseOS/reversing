@@ -839,6 +839,10 @@ claims_wheel_events = 0xcc
 # uint8, set by PowerController_HandleCharging when it opens DemoMode_Screen and cleared by
 # several other state handlers and by the constructor; purpose unverified.
 skips_wheel_decode = 0xcd
+# uint8, read by AlarmsService_IsBlocked. The handler of state 0x18 stores 1 and the handler of
+# state 0x19 stores 0. App_HandleDiskModeRequest posts event 0x1a, which enters state 0x18.
+# App_ExitDiskMode posts event 0x1b, which leads from there to 0x19.
+blocks_alarms = 0xd4
 # The screen controller PowerController_HandleIdleClock or PowerController_HandleCharging opened, else
 # 0.
 screen = 0xc8

@@ -24,6 +24,13 @@ UI_FlashRow = { at = 0x082896f4, c = "void UI_FlashRow(int row)" }
 # interface 0x1700, FUN_0829d298 when its list is valid and non-empty, else -1; with only interface
 # 0x9080, FUN_081e0680; -1 without a view.
 SelectionModel_GetCurrentIndex = { at = 0x0817de04, c = "int SelectionModel_GetCurrentIndex(void *model)" }
+# SelectionModel_show_alarm_method. Runs WorldClockService_PushTriggeredAlarm when an alarm waits
+# (SelectionModel_alarm_waiting) or AlarmsService_triggered_count is above 0. Does nothing while
+# Alarms_Alarm_Clock_Triggered_Screen is on the stack or AlarmsService_IsBlocked is nonzero.
+SelectionModel_ShowTriggeredAlarm = { at = 0x0817d9d0, c = "void SelectionModel_ShowTriggeredAlarm(void *model)" }
+# SelectionModel_mark_alarm_method: sets SelectionModel_alarm_waiting. AlarmsService_Trigger calls
+# it when AlarmsService_IsBlocked is nonzero.
+SelectionModel_MarkAlarmWaiting = { at = 0x0817da9c, c = "void SelectionModel_MarkAlarmWaiting(void *model)" }
 # SelectionModel_scroll_view_method: SelectionModel_ScrollViewInLayout with model +0x30.
 SelectionModel_ScrollView = { at = 0x0817cee8, c = "int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta)" }
 # The instructions of SelectionModel_find_view_method (0x0817cc7c): model vtable +0x100 with
@@ -316,7 +323,14 @@ focused_view = 0x38
 # (model): returns SelectionModel_focused_view. Both SelectionModel vtables (0x08991390, 0x08995394)
 # hold 0x0817cda8 here, `ldr r0, [r0, #0x38]; bx lr`.
 focused_view_method = 0xe4
+show_alarm_method = 0x17c
+mark_alarm_method = 0x180
 flash_row_method = 0x18c
+# EventTimer with a period of 3000 ms. Each time it fires, show_alarm_method runs and the timer
+# starts again.
+alarm_timer = 0x78
+# uint8, 1 when an alarm was due while alarms were blocked.
+alarm_waiting = 0x190
 # uint8, SelectionModel_GlyphsReady. The constructor and SelectionModel_StartGlyphPreload with
 # deferred set store 0. UI_PreloadScreenGlyphs writes 0 after each deferred step and 1 when the
 # pass finishes its last stage.
