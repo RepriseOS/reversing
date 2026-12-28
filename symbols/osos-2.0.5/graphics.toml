@@ -562,6 +562,10 @@ GameGraphics_ConstructWindowSurface = { at = 0x0824d2c4 }
 GameGraphics_PresentAndSwapSurface = { at = 0x0824cf04 }
 
 [sites]
+# SmoothCenter runs from CoverFlowCover_Draw_SmoothCenter_call and AlbumArt_EdgeLines_call,
+# SmoothSide only from CoverFlowCover_Draw_SmoothSide_call.
+CoverFlowEdges_SmoothCenter_entry = { at = 0x0826a44c, kind = "entry" }
+CoverFlowEdges_SmoothSide_entry = { at = 0x0826a4d0, kind = "entry" }
 RGB565_ToYuv420_entry = { at = 0x080d95f0, kind = "entry" }
 BGRA8888_ToYuv420_entry = { at = 0x080dae84, kind = "entry" }
 # The cover. r0 is ArtworkRenderer + ArtworkRenderer_cover_mesh. Its points are 4 entries of 3
