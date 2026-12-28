@@ -8834,6 +8834,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_PowerStatusView_Refresh_slot 0x089929f8
 #define SITE_Power_EnterLightSleep_SignalUartInit_call 0x0805d234
 #define SITE_PreferencesService_SetTimeZone_entry 0x08165048
+#define SITE_PreferencesService_SyncFromFile_call 0x0810c10c
 #define SITE_Preferences_FlushIfDirty_call 0x0806392c
 #define SITE_Preferences_LoadFile_call 0x08058808
 #define SITE_ProgressBarStyle8_DrawMarkers_slot 0x0899acbc
@@ -10616,6 +10617,7 @@ extern const uint8_t tt_driver_class[];
 #define LanguageBanks_banks 0x10
 #define LanguageBanks_bytes 0x30
 #define LanguageResourceService_date_strings 0x48
+#define LanguageResourceService_time_format_24 0x4c8
 #define Layout_screen_list_record 0x4
 #define Layout_id 0x8
 #define Layout_instances 0x10
@@ -13251,6 +13253,7 @@ extern const uint8_t tt_driver_class[];
 #define Kernel_StackPaintWord 0x5da35da3
 #define LCD_BASE 0x38300000
 #define LanguageBankImages_bytes 0xcc8f0
+#define LanguageResource_TimeFormat24 0xa9
 #define LayoutKind_Clock 0x7
 #define LayoutKind_CoverFlow 0x2
 #define LayoutKind_FullScreen 0x8
