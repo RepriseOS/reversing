@@ -32,12 +32,14 @@ int AIFFParser_GetInfo(void *parser, void *out_info);
 int AIFFParser_Open(void *parser, const char *path);
 int ATA_Close(void *drive);
 int ATA_FlushCache(int reopen);
+int ATA_GetPowerState(uint32_t *out_powered);
 int ATA_Init(void);
 int ATA_Open(uint32_t unit, void **out_drive);
 int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value);
 int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 void ATA_ResetDrive(void);
 int ATA_SendCommand(void *drive, const void *task_file);
+uint32_t ATA_SetPower(int on);
 void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, int mode);
 int ATA_Standby(int reopen);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
@@ -412,6 +414,18 @@ void *BrowserValue_Destroy(void *value);
 void *BrowserValue_InitEmpty(void *value);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 uint32_t ButtonEvent_GetUIKeyCode(void *event);
+int CEATA_Close(void *drive);
+int CEATA_FlushCache(int reopen);
+int CEATA_GetPowerState(uint32_t *out_powered);
+int CEATA_Identify(void *drive, void *buffer);
+int CEATA_Init(void);
+int CEATA_Open(uint32_t unit, void **out_drive);
+int CEATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
+int CEATA_ResetDrive(void);
+int CEATA_SendCommand(void *drive, const void *task_file, uint32_t bytes);
+uint32_t CEATA_SetPower(int on);
+int CEATA_Standby(int reopen);
+int CEATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
 int CalendarDates_Contains(void *dates, const void *first_day, const void *day);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *CalendarDay_Construct(void *memory, const uint32_t *day, uint32_t week_start);
@@ -613,11 +627,16 @@ int Disk_FlushCache(int reopen);
 uint64_t Disk_GetCachedFreeBytes(void);
 uint64_t Disk_GetFreeBytes(void);
 int Disk_GetPowerState(uint32_t *out_powered);
+int Disk_GetSectorBytes(uint32_t *out_bytes);
+uint32_t Disk_GetStorageKind(void);
 uint64_t Disk_GetTotalBytes(void);
 int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
+int Disk_ReadBlocks(void *buffer, uint32_t block, uint32_t count);
 int Disk_SelectDriver(void);
+int Disk_SetPower(int on);
 int Disk_Standby(int reopen);
+int Disk_WriteBlocks(const void *buffer, uint32_t block, uint32_t count);
 void DisplayLayer_Disable(void *layer);
 void DisplayLayer_Enable(void *layer);
 void DisplayLayer_HoldSurface(void *layer);
@@ -3573,6 +3592,7 @@ extern void *const Bitmap_vtable[];
 extern void *BlockCache;
 extern uint8_t BrowserRegistry[];
 extern const uint8_t ButtonKeyCodes[5];
+extern void *const CEATA_DriverTable[13];
 extern void *CalendarService_Instance;
 extern int32_t CalendarZone_local_offset;
 extern uint32_t ClickerRoute;
@@ -3948,12 +3968,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AIFFParser_Open 0x080eb8d0
 #define ADDR_ATA_Close 0x083626d0
 #define ADDR_ATA_FlushCache 0x08362808
+#define ADDR_ATA_GetPowerState 0x08362a14
 #define ADDR_ATA_Init 0x08362c94
 #define ADDR_ATA_Open 0x08362d18
 #define ADDR_ATA_ReadRegister 0x080b07e4
 #define ADDR_ATA_ReadSectors 0x08362f1c
 #define ADDR_ATA_ResetDrive 0x08362a30
 #define ADDR_ATA_SendCommand 0x083628c0
+#define ADDR_ATA_SetPower 0x083632bc
 #define ADDR_ATA_SetupDma 0x0808748c
 #define ADDR_ATA_Standby 0x083637d8
 #define ADDR_ATA_WaitNotBusy 0x080ccd48
@@ -4356,6 +4378,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BufferedFile_GetPosition 0x08037f98
 #define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
+#define ADDR_CEATA_Close 0x083606d4
+#define ADDR_CEATA_FlushCache 0x0836072c
+#define ADDR_CEATA_GetPowerState 0x08360820
+#define ADDR_CEATA_Identify 0x08360848
+#define ADDR_CEATA_Init 0x08360afc
+#define ADDR_CEATA_Open 0x08360c2c
+#define ADDR_CEATA_ReadSectors 0x08360d38
+#define ADDR_CEATA_ResetDrive 0x0836083c
+#define ADDR_CEATA_SendCommand 0x080d0d68
+#define ADDR_CEATA_SetPower 0x083610d8
+#define ADDR_CEATA_Standby 0x083612cc
+#define ADDR_CEATA_WriteSectors 0x083613c4
 #define ADDR_CalendarDates_Contains 0x08193dd0
 #define ADDR_CalendarDayCell_Draw 0x081bff58
 #define ADDR_CalendarDay_Construct 0x081ed1c8
@@ -4582,11 +4616,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Disk_GetCachedFreeBytes 0x0804b14c
 #define ADDR_Disk_GetFreeBytes 0x0804b124
 #define ADDR_Disk_GetPowerState 0x082b3630
+#define ADDR_Disk_GetSectorBytes 0x080dc244
+#define ADDR_Disk_GetStorageKind 0x082b31ec
 #define ADDR_Disk_GetTotalBytes 0x0804b108
 #define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_Disk_Open 0x082b3708
+#define ADDR_Disk_ReadBlocks 0x082b3820
 #define ADDR_Disk_SelectDriver 0x080d9d40
+#define ADDR_Disk_SetPower 0x082b3754
 #define ADDR_Disk_Standby 0x082b3874
+#define ADDR_Disk_WriteBlocks 0x082b38e0
 #define ADDR_DisplayLayer_Commit 0x08114be4
 #define ADDR_DisplayLayer_Disable 0x08115c24
 #define ADDR_DisplayLayer_Enable 0x08115bd8
@@ -7867,6 +7906,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_ButtonKeyCodes 0x089d2ec5
+#define ADDR_CEATA_DriverTable 0x089d3170
 #define ADDR_CalendarService_Instance 0x089d83fc
 #define ADDR_CalendarZone_local_offset 0x089d8438
 #define ADDR_ClickerRoute 0x089d2bdc
@@ -8310,6 +8350,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_BlockCache_FloorTest_word 0x0805dddc
 #define SITE_BlockCache_ImportCost_word 0x0805ddd4
 #define SITE_BlockCache_ReserveNative_word 0x0805ddd8
+#define SITE_CEATA_DriverTable_ReadSectors_slot 0x089d317c
+#define SITE_CEATA_DriverTable_WriteSectors_slot 0x089d3180
 #define SITE_CalendarDayCell_BottomMarkerBlit_call 0x081c010c
 #define SITE_CalendarDayCell_DrawColor_call 0x081c0170
 #define SITE_CalendarDayCell_TopMarkerBlit_call 0x081c0064
@@ -12699,6 +12741,8 @@ extern const uint8_t tt_driver_class[];
 #define DiskModeState_Requested 0x2b
 #define DiskModeState_Waiting 0x2c
 #define DiskModeSyncArrow_FrameCount 0x12
+#define DiskStorageKind_ATA 0x2
+#define DiskStorageKind_CEATA 0x3
 #define DisplayFormat_ARGB8888 0x7
 #define DisplayFormat_RGB565 0x3
 #define DisplayFormat_YUV420 0x8
@@ -13366,6 +13410,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
 #define PowerGate0_ATA 0x20
+#define PowerGate0_CEATA 0x200
 #define PowerGate0_DisplayPipe 0x2080
 #define PowerGate0_LCD 0x2
 #define PowerGate0_MediaEngine 0x10

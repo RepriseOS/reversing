@@ -140,7 +140,7 @@ ATA_Init = { at = 0x08362c94, c = "int ATA_Init(void)" }
 # drives it high again, then clears the bit.
 ATA_ResetDrive = { at = 0x08362a30, c = "void ATA_ResetDrive(void)" }
 # ATA_DriverTable +4. Finds the drive for unit; 5 when none, 0xe when ATADrive_open is set. Calls
-# 0x082b3754(1) (close through ATA_DriverTable +8, then the power method +0x24 with 1), sets the PIO
+# Disk_SetPower(1) (close through ATA_DriverTable +8, then the power method +0x24 with 1), sets the PIO
 # timing (0x080d1108) and waits through ATA_WaitNotBusy for up to 10000 ms
 # (ATA_Open_WaitNotBusy_call). Any answer other than 3 returns 0x5b with ATADrive_open left clear;
 # ATA_ReadSectors then returns 7 until an ATA_Open succeeds. Then IDENTIFY (0x08362a80, into
@@ -158,6 +158,37 @@ ATA_Standby = { at = 0x083637d8, c = "int ATA_Standby(int reopen)" }
 ATA_FlushCache = { at = 0x08362808, c = "int ATA_FlushCache(int reopen)" }
 # ATA_DriverTable +8. Clears ATADrive_open. Returns 7 when the drive is not open.
 ATA_Close = { at = 0x083626d0, c = "int ATA_Close(void *drive)" }
+# The driver of a CE-ATA drive on the controller at 0x38b00000. Its methods take the arguments of the
+# ATA ones. Drive records have the ATADrive layout. ReadSectors and WriteSectors take 512-byte units
+# and send one READ or WRITE DMA EXT (0x25, 0x35) for the whole count, whose low 16 bits reach the
+# drive. They do not round lba or count. Both return 0 on success, 7 for a drive that is not open, 9
+# for count 0, 0x5b when a command or the transfer fails, else an error made from the drive's error
+# register.
+CEATA_ReadSectors = { at = 0x08360d38, c = "int CEATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer)" }
+CEATA_WriteSectors = { at = 0x083613c4, c = "int CEATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer)" }
+# Resets the controller and starts the drive: MMC init, then CE-ATA init. Returns 0x5b when one of
+# them fails.
+CEATA_Init = { at = 0x08360afc, c = "int CEATA_Init(void)" }
+# Returns 5 without a drive for unit and 0xe for an open one. Reads IDENTIFY. It does not switch the
+# power on and does not wait for a ready drive.
+CEATA_Open = { at = 0x08360c2c, c = "int CEATA_Open(uint32_t unit, void **out_drive)" }
+CEATA_Close = { at = 0x083606d4, c = "int CEATA_Close(void *drive)" }
+# FLUSH CACHE EXT (0xea) and STANDBY IMMEDIATE (0xe0). reopen works as in the ATA methods.
+CEATA_FlushCache = { at = 0x0836072c, c = "int CEATA_FlushCache(int reopen)" }
+CEATA_Standby = { at = 0x083612cc, c = "int CEATA_Standby(int reopen)" }
+# Driver method +0x24. on nonzero sets the pins, switches the drive's supply on, waits and starts the
+# clock gate last. on 0 stops the gate and switches the supply off. Returns whether the clock was on.
+CEATA_SetPower = { at = 0x083610d8, c = "uint32_t CEATA_SetPower(int on)" }
+ATA_SetPower = { at = 0x083632bc, c = "uint32_t ATA_SetPower(int on)" }
+# Driver method +0x28: ClockGate_IsOn of PowerGate0_CEATA or PowerGate0_ATA. Both return 0.
+CEATA_GetPowerState = { at = 0x08360820, c = "int CEATA_GetPowerState(uint32_t *out_powered)" }
+ATA_GetPowerState = { at = 0x08362a14, c = "int ATA_GetPowerState(uint32_t *out_powered)" }
+# Driver method +0x30: CEATA_Init.
+CEATA_ResetDrive = { at = 0x0836083c, c = "int CEATA_ResetDrive(void)" }
+# Reads IDENTIFY into buffer and fills the drive record.
+CEATA_Identify = { at = 0x08360848, c = "int CEATA_Identify(void *drive, void *buffer)" }
+# Writes the 16-byte task file and sends a command without data.
+CEATA_SendCommand = { at = 0x080d0d68, c = "int CEATA_SendCommand(void *drive, const void *task_file, uint32_t bytes)" }
 # Writes the task file registers and the command, waits for the interrupt (0x083638b4), then up to
 # 5000 ms in ATA_WaitNotBusy. Returns 7 for a drive that is not open, 0x58 when the drive stays
 # busy before the command, 0x59 when it does not become ready after it. It takes no lock.
@@ -1019,9 +1050,10 @@ bytes = 0x14
 Thread_names = { at = 0x08a18ec8, c = "uint32_t Thread_names[0x50][2]" }
 # The ATA disk driver's methods: +0 ATA_Init, +4 ATA_Open, +8 ATA_Close, +0xc ATA_ReadSectors, +0x10
 # ATA_WriteSectors, +0x1c ATA_FlushCache, +0x20 ATA_Standby, +0x24 power, +0x28 power state
-# (Disk_GetPowerState), +0x30 ATA_ResetDrive. The CE-ATA table for storage kind 3 follows at
-# 0x089d3170.
+# (Disk_GetPowerState), +0x30 ATA_ResetDrive.
 ATA_DriverTable = { at = 0x089d313c, c = "void *const ATA_DriverTable[13]" }
+# The same methods for a CE-ATA drive. +0x30 is CEATA_ResetDrive.
+CEATA_DriverTable = { at = 0x089d3170, c = "void *const CEATA_DriverTable[13]" }
 PreferencesService_vtable = { at = 0x08990b58, c = "void *const PreferencesService_vtable[]" }
 # Pointer to the volume table (0x40 bytes, made by FileVolumeTable_Get): volume slots +0..+0x18,
 # lock +0x1c, ready byte +0x28. A volume: +8 the file system, +0x19 draining, +0x24 reference list
@@ -1208,6 +1240,8 @@ ClickerRoute_Speaker = 0x1
 ClickerRoute_Headphones = 0x2
 ClockRegister_PowerGate0 = 0x3c500048
 PowerGate0_ATA = 0x20
+# The clock gate of the CE-ATA controller at 0x38b00000.
+PowerGate0_CEATA = 0x200
 WarmBootTag_address = 0x2203ff00
 WarmBootMode_None = 0
 WarmBootMode_DiskMode = 1

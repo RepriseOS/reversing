@@ -83,7 +83,25 @@ Settings change preferences through the preferences service (`Service_Preference
 
 ## Disk power
 
-`Disk_GetPowerState` reports whether the ATA block is powered. Unpowered means the disk is not spinning; powered does not prove it is, since a powered disk can be in standby. It only reads registers: the disk driver, chosen once from the hardware version (the hard-disk table on the iPod Classic, seen), reports `PowerGate0_ATA` clear in `ClockRegister_PowerGate0`. It takes no lock and sends no ATA command, so any task can poll it. The PATA standby command is sent only while the block is powered.
+`Disk_GetPowerState` reports whether the ATA block is powered. Unpowered means the disk is not spinning; powered does not prove it is, since a powered disk can be in standby. It only reads registers: the disk driver reports its clock gate in `ClockRegister_PowerGate0`, `PowerGate0_ATA` or `PowerGate0_CEATA`. It takes no lock and sends no command, so any task can poll it.
+
+### ATA and CE-ATA drives
+
+`Disk_SelectDriver` picks the driver once, from a GPIO pin (`Disk_GetStorageKind`). `Disk_Driver` then points to `ATA_DriverTable` or, on the 2007 iPods with a CE-ATA drive, to `CEATA_DriverTable` (seen). The two tables have the same layout, and the methods take the same arguments. A hook on one table sees nothing of the other.
+
+| | ATA | CE-ATA |
+|---|---|---|
+| Read and write slots | `ATA_DriverTable_ReadSectors`, `ATA_DriverTable_WriteSectors` | `CEATA_DriverTable_ReadSectors`, `CEATA_DriverTable_WriteSectors` |
+| Unit of `lba` and `count` | 512 bytes | 512 bytes |
+| Start of the drive | `ATA_Open` waits up to 10 s for it | `CEATA_Init` starts the bus and the drive. `CEATA_Open` only reads IDENTIFY |
+| Registers in the drive record | `ATADrive_registers` is the task file | `ATADrive_registers` holds the ATA address, which this drive does not use |
+| `ATADrive_open` | 1 while open | the same |
+
+`Disk_ReadBlocks` and `Disk_WriteBlocks` call the slots for all file traffic. They count in units of 4096 bytes and convert, so `lba` and `count` arrive as multiples of 8. `CEATA_ReadSectors` and `CEATA_WriteSectors` do not round, so a direct caller has to keep to multiples of 8 for a drive with 4096-byte sectors.
+
+Power is the same for both. `DiskHoldTask_Run` and `DiskPowerTask_Run` go through `Disk_Driver`:
+- Up: `Disk_SetPower(1)`, then `Disk_InitAndOpen` through `ScsiDiskMedia_HandlePowerEvent`. This runs at every power-up.
+- Down: `Disk_Standby(0)`, which also closes the drive, then `Disk_SetPower(0)`.
 
 UI timers are in [ui.md](ui.md).
 
