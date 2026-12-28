@@ -11454,6 +11454,7 @@ extern const uint8_t tt_driver_class[];
 #define TemplateView_scrollable_method 0x160
 #define TemplateView_scroll_parent_method 0x164
 #define TextView_context 0xa4
+#define TextView_no_property 0xe8
 #define TextView_align 0xe9
 #define TextView_text_flags 0xf0
 #define TextView_color 0xf4
@@ -12866,6 +12867,7 @@ extern const uint8_t tt_driver_class[];
 #define TextAlign_Left 0x0
 #define TextAlign_Right 0x2
 #define TextFlags_Engraved 0x1000
+#define TextFlags_KeepText 0x10
 #define TextTruncation_End 0x4
 #define TextTruncation_None 0x0
 #define TextTruncation_Start 0x1
