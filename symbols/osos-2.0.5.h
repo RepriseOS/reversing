@@ -112,9 +112,15 @@ void *AnimationManager_Get(void);
 void AnimationManager_Link(void *manager, void *node);
 void AnimationManager_Unlink(void *manager, void *node);
 void AnimationManager_Update(void *manager, uint32_t now_ms);
+void AnimationScheduler_Add(void *scheduler, void *animation);
 void AnimationScheduler_Finish(void *scheduler, uint32_t animation_id);
 void *AnimationScheduler_Get(void);
 void AnimationScheduler_ReapFinished(void *scheduler);
+void AnimationScheduler_SetEndFunction(void *scheduler, uint32_t animation_id, void (*function)(uint32_t animation_id));
+void *AnimationTimer_Construct(void *memory, uint32_t start_ms, uint32_t duration_ms, uint32_t repeat_mode, void *callback, void *callback_context);
+void Animation_AddNode(void *animation, void *node);
+void Animation_AddProperty(void *animation, uint32_t property, void *node, int argument);
+void *Animation_Construct(void *memory, void *view, void *window, void *input);
 void App_ApplyPreferences(void *app);
 void App_ApplyVolume(void *app, uint32_t level);
 void App_BeginMusicLoading(void *app);
@@ -547,6 +553,8 @@ void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane
 void *DisplayLayer_SetRects(void *layer, int x, int y, int source_y, int source_x, int width, int height, int source_width, int source_height);
 int DisplayLayer_SetSurface(void *layer, void *surface);
 void *DisplayLayer_Unlock(void *layer);
+void DisplayLayer_UseLayerAlpha(void *layer);
+void DisplayLayer_UsePixelAlpha(void *layer);
 void *DisplayPipe_Get(void);
 void DisplayPipe_HandleSyncInterrupt(void *display);
 int DisplayPipe_Init(void *display);
@@ -696,9 +704,9 @@ int Fat_WriteSectors(uint32_t drive, uint32_t sector, const void *buffer, uint32
 int FileHandle_Close(void *handle);
 int FileHandle_Flush(void *handle);
 int FileHandle_IsOpen(void *handle);
-void *FileHandle_Open(void *handle, const char *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument);
+void *FileHandle_Open(void *handle, const char *path, int read_only, int volume, uint32_t buffer_bytes, int buffer_count, int argument);
 int FileHandle_OpenNative(void *handle);
-void *FileHandle_OpenString(void *handle, struct NativeString *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument);
+void *FileHandle_OpenString(void *handle, struct NativeString *path, int read_only, int volume, uint32_t buffer_bytes, int buffer_count, int argument);
 int FileHandle_Read(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count, uint32_t flags);
 int FileHandle_ReadDefault(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count);
 int FileHandle_ReadFlags2(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count);
@@ -1264,6 +1272,7 @@ void *GraniteLayerManager_GetLayer(void *manager, uint32_t layer);
 void GraniteLayerManager_LockLayers(void *manager);
 void GraniteLayerManager_PushOrder(void *manager);
 int GraniteLayerManager_Resume(void *manager);
+void GraniteLayerManager_SetLayerOrder(void *manager, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth);
 void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument);
 int GraniteLayerManager_Suspend(void *manager);
 void GraniteLayerManager_SyncSurfaces(void *manager);
@@ -2740,6 +2749,7 @@ void TrackData_LinkRecord(void *record);
 void TrackData_NotifyListsChanged(void *track_data);
 void TrackData_ReleaseStringCaches(void *track_data);
 uint32_t TrackData_SetChanged(void *track_data, uint32_t changed);
+void U32Vector_Append(void *vector, const uint32_t *value);
 uint32_t U32Vector_Size(const void *vector);
 void UART_EnableInterrupts(uint32_t port);
 void UART_Init(uint32_t port);
@@ -2758,6 +2768,7 @@ void UIEventMap_Merge(const void *source, void *map);
 void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
 void UI_AddFrameClient(void *client);
+uint32_t UI_AddWindowMove(void *manager, void *animation, void *window, const int32_t *point, int unused);
 void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateListClips(void *manager, void *linked_view, void *view, uint32_t unused);
@@ -2822,6 +2833,7 @@ void UI_SlideChildrenIn(void *manager, void *view, int from_left);
 void UI_SlideChildrenOut(void *manager, void *view, int to_left);
 void UI_SlideLayerIn(void *manager, void *view, uint32_t layer, int from_left, int own_layer);
 void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left, int own_layer, int ease_in);
+void UI_SlideScreens(void *manager, int foreground, int entering);
 void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by_height);
 void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward);
 void UI_StartPendingAnimations(void *manager);
@@ -2887,6 +2899,7 @@ int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t byte
 int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
 int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
+void View_AttachWindow(void *view, void *window);
 void View_BindGraphicsContext(void *view, void *context);
 void View_BindGraphicsContextToBounds(void *view, void *context);
 void View_CenterInParent(void *view);
@@ -2894,6 +2907,7 @@ void *View_Construct(void *view, void *model, void *parent, void *event_target, 
 void View_CreateWindow(void *view, uint32_t format, void *bitmap, uint32_t argument);
 void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint);
 void View_DeleteWindow(void *view);
+void View_DetachWindow(void *view);
 void View_Draw(void *view, void *draw_argument, const int32_t *clip);
 void View_DrawBackgroundAndBorder(void *view);
 void View_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
@@ -2981,6 +2995,7 @@ void WindowManager_SetDebugText(const char *text);
 void Window_ApplyDisplayLayer(void *window, uint32_t argument);
 void Window_AttachToLayer(void *window, uint32_t compositor_layer, uint32_t argument);
 void *Window_Construct(void *window, void *display, void *view, uint32_t format, uint32_t argument, uint8_t composited);
+void *Window_ConstructForBitmap(void *window, void *display, void *bitmap, uint8_t composited);
 void *Window_ConstructWithBitmap(void *window, void *display, void *bitmap, void *view, uint8_t composited);
 void Window_CreateBackBitmap(void *window);
 void Window_CreateBitmap(void *window);
@@ -3666,11 +3681,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AnimationManager_Link 0x0826a290
 #define ADDR_AnimationManager_Unlink 0x0826a2d8
 #define ADDR_AnimationManager_Update 0x0826a338
+#define ADDR_AnimationScheduler_Add 0x0816390c
 #define ADDR_AnimationScheduler_Finish 0x0816387c
 #define ADDR_AnimationScheduler_Get 0x0816384c
 #define ADDR_AnimationScheduler_ReapFinished 0x08163944
+#define ADDR_AnimationScheduler_SetEndFunction 0x08163b0c
+#define ADDR_AnimationTimer_Construct 0x08156118
 #define ADDR_AnimationTimer_Start 0x0815609c
 #define ADDR_AnimationTimer_Update 0x08155f6c
+#define ADDR_Animation_AddNode 0x08173cc8
+#define ADDR_Animation_AddProperty 0x08173c20
+#define ADDR_Animation_Construct 0x08173d98
 #define ADDR_App_ApplyPreferences 0x0810c0f4
 #define ADDR_App_ApplyVolume 0x0810c398
 #define ADDR_App_BeginMusicLoading 0x08107eec
@@ -4149,6 +4170,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DisplayLayer_SetRects 0x081150c4
 #define ADDR_DisplayLayer_SetSurface 0x08114f68
 #define ADDR_DisplayLayer_Unlock 0x08115c0c
+#define ADDR_DisplayLayer_UseLayerAlpha 0x08115b9c
+#define ADDR_DisplayLayer_UsePixelAlpha 0x08115bac
 #define ADDR_DisplayPipe_ConfigureWindow 0x08143c30
 #define ADDR_DisplayPipe_Get 0x0814435c
 #define ADDR_DisplayPipe_HandleSyncInterrupt 0x08144488
@@ -4941,6 +4964,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraniteLayerManager_PushOrder 0x081cf120
 #define ADDR_GraniteLayerManager_Resume 0x081ce99c
 #define ADDR_GraniteLayerManager_RunDriverUpdate 0x081ceeb4
+#define ADDR_GraniteLayerManager_SetLayerOrder 0x082837e8
 #define ADDR_GraniteLayerManager_SetOrder 0x081cf068
 #define ADDR_GraniteLayerManager_StartDriverTask 0x081ce6c8
 #define ADDR_GraniteLayerManager_Suspend 0x081ce900
@@ -6630,6 +6654,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TrackLoader_OpenUpcoming 0x081f7820
 #define ADDR_TrackLoader_SelectIndex 0x081f7450
 #define ADDR_TrackLoader_StartStream 0x081f7774
+#define ADDR_U32Vector_Append 0x083dd1a0
 #define ADDR_U32Vector_Size 0x083ce718
 #define ADDR_UART_EnableInterrupts 0x0836481c
 #define ADDR_UART_Init 0x08364a2c
@@ -6649,6 +6674,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UITask_Create 0x081391b8
 #define ADDR_UITask_Main 0x08139118
 #define ADDR_UI_AddFrameClient 0x08289190
+#define ADDR_UI_AddWindowMove 0x08178b5c
 #define ADDR_UI_AnimateInstanceIn 0x081774c8
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
 #define ADDR_UI_AnimateListClips 0x08179af0
@@ -6722,6 +6748,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_SlideLayerFromPane 0x081790ec
 #define ADDR_UI_SlideLayerIn 0x081786c8
 #define ADDR_UI_SlideLayerOut 0x08178924
+#define ADDR_UI_SlideScreens 0x081766c8
 #define ADDR_UI_SlideStatusBarChildren 0x08178e2c
 #define ADDR_UI_SlideStatusBarChildrenOut 0x081794fc
 #define ADDR_UI_StartPendingAnimations 0x081788ac
@@ -6802,6 +6829,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_VideosMenu_DispatchAction 0x0822a780
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_View_ApplyPropertyBindings 0x08175b7c
+#define ADDR_View_AttachWindow 0x0813c2a0
 #define ADDR_View_BindGraphicsContext 0x08264bdc
 #define ADDR_View_BindGraphicsContextToBounds 0x082654e8
 #define ADDR_View_CenterInParent 0x08263334
@@ -6809,6 +6837,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_CreateWindow 0x08264524
 #define ADDR_View_DecodeEdgeConstraint 0x0826797c
 #define ADDR_View_DeleteWindow 0x08264774
+#define ADDR_View_DetachWindow 0x0813c2d4
 #define ADDR_View_Draw 0x0826576c
 #define ADDR_View_DrawBackgroundAndBorder 0x08263530
 #define ADDR_View_DrawClipped 0x08265388
@@ -6906,6 +6935,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Window_ApplyDisplayLayer 0x08283b08
 #define ADDR_Window_AttachToLayer 0x082836c4
 #define ADDR_Window_Construct 0x08284dcc
+#define ADDR_Window_ConstructForBitmap 0x08284bcc
 #define ADDR_Window_ConstructWithBitmap 0x082849cc
 #define ADDR_Window_CreateBackBitmap 0x08283644
 #define ADDR_Window_CreateBitmap 0x082830f8
@@ -8332,6 +8362,14 @@ extern const uint8_t tt_driver_class[];
 #define AlbumsScreenController_layout 0x108
 #define AnalogClockDescriptor_source 0x5c
 #define AnalogClockDescriptor_style 0x60
+#define Animation_id 0x4
+#define Animation_end_function 0x8
+#define Animation_view 0x10
+#define Animation_window 0x14
+#define Animation_properties 0x18
+#define Animation_input 0x30
+#define Animation_nodes 0x34
+#define Animation_bytes 0x54
 #define AnimationBlend_start 0x18
 #define AnimationBlend_end 0x1c
 #define AnimationBlend_progress 0x20
@@ -8793,6 +8831,7 @@ extern const uint8_t tt_driver_class[];
 #define DisplayLayer_source_height 0x28
 #define DisplayLayer_stride 0x30
 #define DisplayLayer_enabled 0x41
+#define DisplayLayer_blend_mode 0x49
 #define DisplayLayer_pending_surface 0x50
 #define DisplayLayer_held_surface 0x60
 #define DisplayLayer_committed_surface 0x64
@@ -9629,7 +9668,15 @@ extern const uint8_t tt_driver_class[];
 #define LayoutManager_layout 0x28
 #define LayoutManager_kind 0x2c
 #define LayoutManager_screen_states 0x3c
+#define LayoutManager_pending_animations 0x58
+#define LayoutManager_pending_timers 0x74
 #define LayoutManager_saved_transition 0x80
+#define LayoutManager_layer0_moved 0x98
+#define LayoutManager_layer1_moved 0x99
+#define LayoutManager_layer2_moved 0x9a
+#define LayoutManager_layer4_moved 0x9b
+#define LayoutManager_layer_order_changed 0xa3
+#define LayoutManager_list_slide 0xa5
 #define LayoutManager_transition_serial 0x70
 #define LayoutManager_start_time 0x84
 #define LayoutManager_screen_state 0x88
@@ -10759,6 +10806,7 @@ extern const uint8_t tt_driver_class[];
 #define ResourceScreenController_screen_definition 0xb0
 #define ResourceScreenController_layout 0xe0
 #define ResourceScreenController_show_reason 0xe4
+#define ResourceScreenController_activating 0xe8
 #define ResourceScreenController_bytes 0xec
 #define ResourceScreenController_show_layout_method 0x124
 #define ResourceScreenController_vtable_bytes 0x128
@@ -11384,6 +11432,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_bounds 0x20
 #define Window_hidden 0x3d
 #define Window_bitmap 0x54
+#define Window_back_bitmap 0x58
 #define Window_view 0x78
 #define Window_dirty_rect 0xdc
 #define Window_origin_x 0x30
@@ -11621,6 +11670,8 @@ extern const uint8_t tt_driver_class[];
 #define FileError_EndOfFile 0xffffffd9
 #define FileError_NotFound 0xffffffd5
 #define FileFork_Data 0x64617461
+#define FileHandle_DefaultBufferBytes 0x400
+#define FileHandle_DefaultBufferCount 0x1
 #define FileOpenMode_Read 0x1
 #define FileOpenMode_Write 0x2
 #define FileSeek_Current 0x1
@@ -11888,6 +11939,7 @@ extern const uint8_t tt_driver_class[];
 #define InstanceStyle_FromPaneClear140 0x19
 #define InstanceStyle_InPlace 0x0
 #define InstanceStyle_InPlaceAfterSlides 0x1
+#define InstanceStyle_ListSlide 0x1c
 #define InstanceStyle_SlideRight 0x8
 #define InstanceStyle_SlideRightLayer2 0x13
 #define InstanceStyle_StatusBarFromAbove 0x5

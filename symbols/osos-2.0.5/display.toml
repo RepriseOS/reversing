@@ -84,6 +84,11 @@ GraniteLayerManager_Resume = { at = 0x081ce99c, c = "int GraniteLayerManager_Res
 # Pushes the layer order on a 16-deep stack at +0x60 (count +0x5c).
 GraniteLayerManager_PushOrder = { at = 0x081cf120, c = "void GraniteLayerManager_PushOrder(void *manager)" }
 GraniteLayerManager_SetOrder = { at = 0x081cf068, c = "void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument)" }
+# Sets the order of the layers 0 to 4 from five indices, the front layer first (read from its use in the
+# transitions). It stores the same three bytes as GraniteLayerManager_SetOrder. An index above 4 or a
+# combination missing from its table changes nothing. NULL selects the LCD. The order at rest is
+# 0, 3, 1, 2, 4.
+GraniteLayerManager_SetLayerOrder = { at = 0x082837e8, c = "void GraniteLayerManager_SetLayerOrder(void *manager, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth)" }
 # Hands surface to the layer for the next DisplayLayer_Commit. Uses surface only when byte +0xb is
 # 3.
 DisplayLayer_SetSurface = { at = 0x08114f68, c = "int DisplayLayer_SetSurface(void *layer, void *surface)" }
@@ -99,6 +104,12 @@ DisplayLayer_Enable = { at = 0x08115bd8, c = "void DisplayLayer_Enable(void *lay
 DisplayLayer_SetPlanes = { at = 0x081151d4, c = "void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3)" }
 DisplayLayer_Disable = { at = 0x08115c24, c = "void DisplayLayer_Disable(void *layer)" }
 DisplayLayer_SetAlpha = { at = 0x081150b4, c = "void DisplayLayer_SetAlpha(void *layer, uint8_t alpha)" }
+# DisplayLayer_blend_mode 1 and DisplayLayer_dirty. Window_ApplyDisplayLayer picks it for a
+# BMapFormat_RGB565 window and passes Window_alpha to DisplayLayer_SetAlpha.
+DisplayLayer_UseLayerAlpha = { at = 0x08115b9c, c = "void DisplayLayer_UseLayerAlpha(void *layer)" }
+# DisplayLayer_blend_mode 2 and DisplayLayer_dirty. Window_ApplyDisplayLayer picks it for a
+# BMapFormat_BGRA8888 window.
+DisplayLayer_UsePixelAlpha = { at = 0x08115bac, c = "void DisplayLayer_UsePixelAlpha(void *layer)" }
 # Sets the place and size on screen and the part of the source to show, under DisplayLayer_lock, and
 # sets DisplayLayer_dirty. source_y comes before source_x. A negative source width or height keeps
 # the stored value. A part that exceeds the source is ignored. Only layer 5, the video window,
@@ -429,6 +440,8 @@ source_height = 0x28
 stride = 0x30
 # uint8, set by DisplayLayer_Enable and cleared by DisplayLayer_Disable.
 enabled = 0x41
+# uint8. DisplayLayer_Commit picks the mode for DisplayPipe_SetWindowBlendMode from it.
+blend_mode = 0x49
 pending_surface = 0x50
 held_surface = 0x60
 committed_surface = 0x64

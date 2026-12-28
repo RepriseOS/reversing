@@ -480,6 +480,9 @@ InstanceStyle_FromPane = 24
 # x 140 after 150 ms, or AnimationEndKind_ClearPaneWide from x 130.
 InstanceStyle_FromPaneClear140 = 25
 InstanceStyle_FromPaneClear130 = 26
+# A list over a list. UI_MoveViewToLayer puts the entering view into compositor layer 1 and the
+# leaving view into layer 2. Both slide to the left on a push and to the right on a pop.
+InstanceStyle_ListSlide = 28
 # ResourceScreenController_show_reason values.
 ShowReason_Push = 0
 ShowReason_Return = 1

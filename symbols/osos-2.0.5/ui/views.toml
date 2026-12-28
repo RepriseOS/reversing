@@ -121,11 +121,20 @@ View_CreateWindow = { at = 0x08264524, c = "void View_CreateWindow(void *view, u
 # Destroys and frees View_window, sets it to NULL and invalidates View_bounds. Does nothing for a
 # view without a window of its own.
 View_DeleteWindow = { at = 0x08264774, c = "void View_DeleteWindow(void *view)" }
+# Stores window in View_window. A window without Window_view also gets the view in its list of views,
+# and the view is invalidated. UI_MoveViewToLayer is the only caller.
+View_AttachWindow = { at = 0x0813c2a0, c = "void View_AttachWindow(void *view, void *window)" }
+# Takes the view off its window, clears View_window and invalidates the view if it is visible.
+# Window_Destroy and AnimationEndAction_Run call it.
+View_DetachWindow = { at = 0x0813c2d4, c = "void View_DetachWindow(void *view)" }
 # The Window constructors. View_CreateWindow runs the first without a bitmap and the second with one.
 # display is Window_display. composited nonzero adds the window to the compositor's list of layer
 # windows.
 Window_Construct = { at = 0x08284dcc, c = "void *Window_Construct(void *window, void *display, void *view, uint32_t format, uint32_t argument, uint8_t composited)" }
 Window_ConstructWithBitmap = { at = 0x082849cc, c = "void *Window_ConstructWithBitmap(void *window, void *display, void *bitmap, void *view, uint8_t composited)" }
+# As Window_ConstructWithBitmap for a window without a view. The transitions put it on a compositor
+# layer.
+Window_ConstructForBitmap = { at = 0x08284bcc, c = "void *Window_ConstructForBitmap(void *window, void *display, void *bitmap, uint8_t composited)" }
 # The destructor. It returns window for Runtime_OperatorDelete and sets Window_parent_window of the
 # child windows to 0.
 Window_Destroy = { at = 0x08284fa8, c = "void *Window_Destroy(void *window)" }
@@ -140,7 +149,7 @@ Window_InvalidateRect = { at = 0x082843ac, c = "void Window_InvalidateRect(void 
 # BMapFormat_RGB565, 3 for BMapFormat_Indexed16 and BMapFormat_BGRA8888; any other format calls
 # Runtime_Abort.
 Window_CreateBitmapSurface = { at = 0x08283e50, c = "void *Window_CreateBitmapSurface(void *window, void *bitmap)" }
-# A second Bitmap with Window_bitmap's bounds and format at window +0x58 and its surface
+# Creates Window_back_bitmap with Window_bitmap's bounds and format, and its surface
 # (Window_CreateBitmapSurface) at +0x4c. Unchecked pixels: when Bitmap_AllocatePixels fails the
 # format is uninitialised heap data and Window_CreateBitmapSurface aborts unless that happens to be
 # a supported format.
@@ -166,7 +175,8 @@ Window_Redraw = { at = 0x08284240, c = "void Window_Redraw(void *window, const i
 # layer 4 then hands Window_surface to its layer (DisplayLayer_SetSurface) and runs
 # Window_SwapBuffers.
 Window_Present = { at = 0x08284508, c = "void Window_Present(void *window, void *target)" }
-# Switches Window_draw_bitmap between Window_bitmap and the back bitmap at +0x58, and
+# Does nothing while Window_bitmap, Window_back_bitmap or Window_view is 0. Switches
+# Window_draw_bitmap between Window_bitmap and Window_back_bitmap, and
 # Window_surface between +0x48 and +0x4c. Then it copies the presented pixels into the new draw
 # bitmap, so the next redraw starts from the frame on screen.
 Window_SwapBuffers = { at = 0x0828307c, c = "void Window_SwapBuffers(void *window)" }
@@ -174,7 +184,7 @@ Window_SwapBuffers = { at = 0x0828307c, c = "void Window_SwapBuffers(void *windo
 # +0xed. With Window_transparent and a Window_parent_window it first invalidates the old rect there.
 # A window on a display layer then reprograms the layer through Window_ApplyDisplayLayer with 0
 # and is not redrawn. UI_SlideLayerIn, UI_SlideStatusBarChildren, UI_SlideLayerFromPane and the
-# transition slide 0x081766c8 move windows with it.
+# transition slide UI_SlideScreens move windows with it.
 Window_SetOrigin = { at = 0x08282ff8, c = "void Window_SetOrigin(void *window, const int32_t *point)" }
 # Takes the mutex at +0x110. Detaches the window from its parent window (FUN_08283fec). For
 # compositor_layer 0 to 4 it stores the index in Window_compositor_layer and the matching
@@ -662,6 +672,9 @@ hidden = 0x3d
 # The backing Bitmap, allocated when the window gets bounds or becomes visible and cleared to
 # Palette_White.
 bitmap = 0x54
+# The second Bitmap of a window with two buffers, from Window_CreateBackBitmap. The constructors
+# store 0, and a window with one buffer keeps it.
+back_bitmap = 0x58
 # The view the window belongs to. The root window of the LCD has the root view here. Window_Redraw
 # also handles 0.
 view = 0x78
@@ -675,7 +688,8 @@ redraw_held = 0x3e
 alpha = 0x3f
 # The surface handed to the display layer. Window_SwapBuffers switches it between +0x48 and +0x4c.
 surface = 0x50
-# The bitmap views draw into. Window_SwapBuffers switches it between Window_bitmap and +0x58.
+# The bitmap views draw into. Window_SwapBuffers switches it between Window_bitmap and
+# Window_back_bitmap.
 draw_bitmap = 0x5c
 # Rect in Rect order, the part of the window views may draw in. The bounds setters store
 # Window_bounds. RootView_Composite cuts it to the dirty rect around Window_Redraw and puts it back
