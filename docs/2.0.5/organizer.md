@@ -1,0 +1,64 @@
+# Contacts, calendars and notes
+
+`AppDataLoader_StartAll` loads all three into memory. The names are in `symbols/osos-2.0.5/ui/organizer.toml`. Everything here is read from the code.
+
+## Reading rules
+
+- Read on the UI task. A load runs on its own task and frees the old data. A pointer is good only until the next load.
+- Check for a load first. Contacts: the byte `ContactsModel_Loading`. Calendars: `CalendarService_IsLoading`.
+- Copy each text before the next read. The texts of one getter share one static string.
+
+## Contacts
+
+`ContactsModel_Get` gives the model. `ContactArray_Get(model + ContactsModel_contacts, index)` gives a contact for index 0 to `ContactsModel_contact_count` minus 1. `Contact_GetProperty` and `Contact_GetIndexedProperty` read its texts without a change to the current contact.
+
+| Text | Call | Properties |
+|---|---|---|
+| Name, nickname, title, company | `Contact_GetProperty` | `ContactsProperty_FormattedName`, `_Nickname`, `_Title`, `_Company` |
+| Phones, mails, web pages, addresses | `Contact_GetIndexedProperty` | `_PhoneLabel` and `_Phone`, and the same pairs for `_Email`, `_WebPage` and `_Address` |
+| Note | `Contact_GetIndexedProperty`, index 0 | `_NoteLabel`, `_NoteText` |
+
+Without a formatted name in the vCard, the contact is listed under its nickname, company, first mail address or first phone number, in this order. `Contact_name_source` says which one.
+
+The picture stays in the vCard file. `ContactsModel_LoadPicture` reads the disk and decodes the JPEG on every call. `Contact_picture_length` is 0 without a picture.
+
+## Calendars
+
+`CalendarService_store` holds the calendars. `CalendarStore_GetCalendar` gives one, and `CalendarEventArray_Get` and `CalendarToDoArray_Get` give its events and To Do's. An event and a To Do have the same record, `CalendarEvent`.
+
+A date is a day number and a second of that day. Day 1 is January 1 of year 1. `DateTime_ToDayNumber` and `DateTime_FromDayNumber` convert it. A range is four words: start day, start second, end day, end second.
+
+An event has no flag for a whole day. Such an event starts and ends at second 0, and its end day is after its start day.
+
+### Events of a day
+
+There are two ways:
+- `CalendarService_SelectDay`, then the indexed `CalendarProperty_RowTitle` and `_RowTime`. `CalendarService_SelectEvent` picks a row for the texts from `CalendarProperty_Summary` to `_Notes`. This writes the day, the event list and the selection that the stock calendar screens show.
+- Walk the events of each calendar with `CalendarEvent_FindOccurrence` and the range of the day. This writes nothing in the service. Run `CalendarZone_RefreshLocalOffset` once before.
+
+`CalendarProperty_DayHasEvent` with a day number as index says whether a day has an event.
+
+### Repeats and time zones
+
+`CalendarEvent_FindOccurrence` has two traps:
+- The occurrence of a repeat comes back in the time zone of the event. A single event comes back in local time.
+- When no repeat is in the range, it tests the first date of the event again. This test skips the excluded dates, so a deleted first occurrence is found.
+
+To get both right, call the parts:
+1. `CalendarEvent_ToEventZone` on the range.
+2. For an event with `CalendarEvent_Repeats`, `CalendarEvent_FindRepeat` with the converted range. For another event, `CalendarRange_Overlaps` with the range at `CalendarEvent_start_day`.
+3. `CalendarEvent_ToLocal` on the result.
+
+`CalendarEvent_FindRepeat` returns the first occurrence only. Ask for one day at a time to get them all. It tests every start day from the length of the event before the range to the same length after it, for each day of the range.
+
+### Triggered alarms
+
+The alarms service keeps the alarm that rings. `AlarmsProperty_TriggeredText` and `AlarmsProperty_TriggeredTime` read it for a calendar alarm and for an alarm clock. With no alarm ringing both give no text.
+
+## Notes
+
+`NotesService_GetCurrentNote` gives the open note. `NotesProperty_Text` is its text, and `NotesProperty_Name` is the name of the note or folder. `Note_links` lists the links with their first and last character.
+
+A link from one note to another flips `NotesService_contents_alternate`, and `RES_Notes_Contents_Screen` and `RES_Notes_Contents_Screen_Alt` take turns.
+
+Half a second after a note opens, `NotesService_anchor_timer` runs `NotesService_ScrollToAnchor`. It looks for the text view of the stock screen and uses it without a test for NULL. A screen that replaces the stock note page has to stop this timer or keep that view.
