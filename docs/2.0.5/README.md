@@ -8,6 +8,7 @@ iPod Classic (7th generation) running Apple OSOS 2.0.5. Names refer to `symbols/
 | [nor.md](nor.md) | NOR image types and keys, loader: EFI volume, PreEfi, DXE |
 | [startup.md](startup.md) | OSOS startup: relocation, SysInfo, task start |
 | [storage.md](storage.md) | File API and when the data volume becomes readable |
+| [disk.md](disk.md) | Drive limits, start and errors, partitions |
 | [power.md](power.md) | Sleep, state saving, disk power |
 | [ui.md](ui.md) | Screens, menu rows, resource blocks, events, timers |
 | [organizer.md](organizer.md) | Contacts, calendars, To Do's, notes |

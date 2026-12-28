@@ -30,20 +30,42 @@ int AIFFParser_Close(void *parser);
 void *AIFFParser_Construct(void *parser);
 int AIFFParser_GetInfo(void *parser, void *out_info);
 int AIFFParser_Open(void *parser, const char *path);
+void ATA_BuildTaskFile(void *task_file, uint32_t lba, uint32_t count, uint32_t select);
+void ATA_BuildTaskFile48(void *task_file, uint32_t lba, uint32_t count, uint32_t select);
 int ATA_Close(void *drive);
+void ATA_EnableInterrupts(void *drive, int enable);
+int ATA_EnableReadAhead(void *drive);
+int ATA_EnableSmart(void *drive);
+int ATA_EnableWriteCache(void *drive);
 int ATA_FlushCache(int reopen);
+int ATA_GetCommandError(void *drive);
 int ATA_GetPowerState(uint32_t *out_powered);
+void ATA_HandleInterrupt(void);
+int ATA_IdentifyDrive(void *drive, void *buffer);
 int ATA_Init(void);
 int ATA_Open(uint32_t unit, void **out_drive);
+int ATA_ReadDataRegister(volatile const uint16_t *reg, uint16_t *out_value);
+int ATA_ReadPio(void *drive, void *buffer, uint32_t count);
 int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value);
 int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 void ATA_ResetDrive(void);
+int ATA_RunDma(void *drive);
+int ATA_SelectDrive(void *drive);
+int ATA_SelectTransferMode(void *drive);
 int ATA_SendCommand(void *drive, const void *task_file);
 uint32_t ATA_SetPower(int on);
+int ATA_SetTiming(void *drive, uint32_t pio_mode, uint32_t multiword_mode, uint32_t ultra_mode, uint32_t clock_khz);
+int ATA_SetTransferMode(void *drive, uint32_t mode);
 void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, int mode);
 int ATA_Standby(int reopen);
+void ATA_WaitInterrupt(void *drive, uint32_t mask);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
+int ATA_WriteDataRegister(volatile uint16_t *reg, uint32_t value);
+int ATA_WritePio(void *drive, const void *buffer, uint32_t count);
+int ATA_WriteRegister(volatile uint8_t *reg, uint32_t value);
 int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
+int ATA_WriteTaskFile(void *drive, const void *task_file, int ignore_open);
+int ATA_WriteTaskFile48(void *drive, const void *task_file);
 int AVSManager_Drain(void *manager);
 void *AVSManager_Get(void);
 int AVSManager_QueueFrame(void *manager, void *surface);
@@ -417,16 +439,28 @@ void *BrowserValue_InitEmpty(void *value);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 uint32_t ButtonEvent_GetUIKeyCode(void *event);
 int CEATA_Close(void *drive);
+void CEATA_EnableInterrupts(void *drive, int enable);
 int CEATA_FlushCache(int reopen);
+int CEATA_GetCommandError(void);
 int CEATA_GetPowerState(uint32_t *out_powered);
+void CEATA_HandleInterrupt(void);
 int CEATA_Identify(void *drive, void *buffer);
 int CEATA_Init(void);
 int CEATA_Open(uint32_t unit, void **out_drive);
+int CEATA_ReadRegister(uint32_t reg, uint32_t *out_value);
+int CEATA_ReadRegisters(uint32_t address, void *buffer, uint32_t bytes);
 int CEATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 int CEATA_ResetDrive(void);
 int CEATA_SendCommand(void *drive, const void *task_file, uint32_t bytes);
 uint32_t CEATA_SetPower(int on);
+int CEATA_SoftReset(void);
 int CEATA_Standby(int reopen);
+int CEATA_StartDrive(uint32_t bus_width);
+int CEATA_StopTransfer(void);
+int CEATA_WaitInterrupt(void *drive, uint32_t mask);
+int CEATA_WaitReady(void);
+int CEATA_WriteRegister(uint32_t reg, uint32_t value);
+int CEATA_WriteRegisters(uint32_t address, const uint32_t *buffer, uint32_t bytes);
 int CEATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
 int CalendarDates_Contains(void *dates, const void *first_day, const void *day);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -593,14 +627,19 @@ int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath
 int Directory_CreateWithParents(const char *path, uint32_t volume);
 int DiskClient_Yield(void *client);
 int DiskDeviceMedia_FlushCache(void *media);
+int DiskDeviceMedia_PowerUp(void *media);
 int DiskDevice_FlushCache(void *device);
 void *DiskDevice_Get(uint32_t unit);
+uint32_t DiskDevice_GetBlockBytes(void *device);
+uint32_t DiskDevice_GetLastBlock(void *device);
 int DiskDevice_PowerDown(void *device);
 int DiskDevice_PowerUp(void *device);
 int DiskDevice_ReadSectors(void *device, uint32_t lba, void *buffer, int count);
 int DiskDevice_WriteSectors(void *device, uint32_t lba, const void *buffer, int count, uint32_t flags);
 int DiskHold_IsAnyHeld(void);
 void DiskMedia_ExecuteCommand(void *media);
+void DiskMedia_ReadBlocks(void *port, uint32_t block, uint32_t count);
+void DiskMedia_WriteBlocks(void *port, uint32_t block, uint32_t count);
 void *DiskModeController_Construct(void *memory, const char *name);
 void *DiskModeController_CreateNamed(const char *name);
 void *DiskModeController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
@@ -623,20 +662,27 @@ void DiskModeModel_SetProgressMaximum(int maximum);
 void DiskModeModel_SetProgressValue(int value);
 int DiskMode_ClientsAllowEntry(void);
 int DiskMode_ClientsAllowRequest(void);
+int DiskPort_Init(void *port);
+int DiskPort_SetPower(void *port, int off);
 void *DiskReader_Get(void);
 void DiskReader_SetRunning(void *self, int running);
 void DiskReader_Start(void *reader);
 void DiskReader_Stop(void *reader);
+int Disk_CheckBatteryVoltage(void);
 int Disk_FlushCache(int reopen);
+int Disk_GetBlockBytes(uint32_t *out_bytes);
+int Disk_GetBlockCount(uint32_t *out_count);
 uint64_t Disk_GetCachedFreeBytes(void);
 uint64_t Disk_GetFreeBytes(void);
 int Disk_GetPowerState(uint32_t *out_powered);
 int Disk_GetSectorBytes(uint32_t *out_bytes);
 uint32_t Disk_GetStorageKind(void);
 uint64_t Disk_GetTotalBytes(void);
+int Disk_HasExternalPower(void);
 int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
 int Disk_ReadBlocks(void *buffer, uint32_t block, uint32_t count);
+int Disk_ResetDrive(void);
 int Disk_SelectDriver(void);
 int Disk_SetPower(int on);
 int Disk_Standby(int reopen);
@@ -1799,6 +1845,9 @@ void Lock_Acquire(void *lock);
 void Lock_Destroy(void *lock);
 void Lock_Init(void *lock);
 void Lock_Release(void *lock);
+void LowBatteryTask_Run(void);
+int MMC_InitCard(void);
+int MMC_SendCommand(uint32_t command, uint32_t argument, uint32_t *out_response, uint32_t timeout_us);
 int MMU_InvalidateTlb(void);
 void MMU_MapSections(uint32_t virtual_first, uint32_t virtual_last, uint32_t physical, uint32_t flags);
 void MMU_Setup_thunk(void);
@@ -2516,6 +2565,7 @@ int PMU_ReadRtc(uint32_t bank, uint8_t *bcd);
 void PMU_SetBacklightEnabled(int enabled);
 void PMU_SetBacklightLevel(uint32_t level);
 int PMU_SetBacklightPercent(uint32_t percent);
+void PMU_SetDiskSupply(int on);
 void PMU_SetHcldo(uint32_t millivolts);
 int PMU_Unlock(void);
 int PMU_WriteInterruptMasks(const uint8_t *bytes);
@@ -2523,6 +2573,11 @@ int PMU_WriteLdo(uint32_t index, uint8_t out, uint32_t enable);
 int PMU_WriteMemory(uint32_t offset, uint32_t count, const void *buffer);
 int PMU_WriteRegisters(uint8_t reg, uint32_t count, const uint8_t *bytes);
 int PMU_WriteRtc(uint32_t bank, const uint8_t *bcd);
+int Partition_FindData(void *device, uint8_t *out_scheme, uint32_t *out_start, uint32_t *out_count, uint32_t *out_apm, int flag);
+int Partition_FindFirmware(void *device, uint32_t *out_start, uint32_t *out_count);
+int Partition_MountData(void *device, int flag);
+int Partition_QueryFirmwareExtent(void *block_buffer, uint32_t *out_start, uint32_t *out_count);
+int Partition_WriteFirmwareLayout(uint32_t start, uint32_t count, void *block_buffer, uint32_t *out_free_start, uint32_t *out_free_count);
 void *PhotoAlbum_Create(void *database, uint32_t id);
 int PhotoAlbum_ReleaseImages(void *album, uint32_t first, uint32_t last);
 void *PhotoBrowseService_Get(void);
@@ -3586,6 +3641,8 @@ void *tt_face_lookup_table(void *face, unsigned long tag);
 int tt_size_init(void *size);
 
 extern void *const AIFFParser_vtable[];
+extern uint8_t ATA_Drive[0x50];
+extern uint32_t ATA_DriverState[5];
 extern void *const ATA_DriverTable[13];
 extern uint16_t ATA_Identify[256];
 extern uint32_t AVSManager_frame_counters[3];
@@ -3635,7 +3692,10 @@ extern void *const Bitmap_vtable[];
 extern void *BlockCache;
 extern uint8_t BrowserRegistry[];
 extern const uint8_t ButtonKeyCodes[5];
+extern uint8_t CEATA_Drive[0x50];
+extern uint32_t CEATA_DriverState[11];
 extern void *const CEATA_DriverTable[13];
+extern uint16_t CEATA_IdentifyData[256];
 extern void *CalendarService_Instance;
 extern int32_t CalendarZone_local_offset;
 extern uint32_t ClickerRoute;
@@ -3673,6 +3733,7 @@ extern void *const DiskModeScreenController_vtable[];
 extern void *DiskReader_instance;
 extern void *const *Disk_Driver;
 extern void *Disk_Handle;
+extern volatile uint32_t Disk_PowerBlocked;
 extern const uint32_t DisplayBlendRegisters[];
 extern const uint8_t DisplayLayerOrders[];
 extern uint8_t DisplayPipe_instance[];
@@ -4013,20 +4074,42 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AIFFParser_Construct 0x080eb9f8
 #define ADDR_AIFFParser_GetInfo 0x080eb148
 #define ADDR_AIFFParser_Open 0x080eb8d0
+#define ADDR_ATA_BuildTaskFile 0x08086310
+#define ADDR_ATA_BuildTaskFile48 0x08086340
 #define ADDR_ATA_Close 0x083626d0
+#define ADDR_ATA_EnableInterrupts 0x0836326c
+#define ADDR_ATA_EnableReadAhead 0x08362728
+#define ADDR_ATA_EnableSmart 0x08363760
+#define ADDR_ATA_EnableWriteCache 0x08362798
 #define ADDR_ATA_FlushCache 0x08362808
+#define ADDR_ATA_GetCommandError 0x083629a0
 #define ADDR_ATA_GetPowerState 0x08362a14
+#define ADDR_ATA_HandleInterrupt 0x08362cec
+#define ADDR_ATA_IdentifyDrive 0x08362a80
 #define ADDR_ATA_Init 0x08362c94
 #define ADDR_ATA_Open 0x08362d18
+#define ADDR_ATA_ReadDataRegister 0x080b9d3c
+#define ADDR_ATA_ReadPio 0x080b9cc0
 #define ADDR_ATA_ReadRegister 0x080b07e4
 #define ADDR_ATA_ReadSectors 0x08362f1c
 #define ADDR_ATA_ResetDrive 0x08362a30
+#define ADDR_ATA_RunDma 0x08072934
+#define ADDR_ATA_SelectDrive 0x080a6cbc
+#define ADDR_ATA_SelectTransferMode 0x080c32ac
 #define ADDR_ATA_SendCommand 0x083628c0
 #define ADDR_ATA_SetPower 0x083632bc
+#define ADDR_ATA_SetTiming 0x080d1108
+#define ADDR_ATA_SetTransferMode 0x083636f0
 #define ADDR_ATA_SetupDma 0x0808748c
 #define ADDR_ATA_Standby 0x083637d8
+#define ADDR_ATA_WaitInterrupt 0x083638b4
 #define ADDR_ATA_WaitNotBusy 0x080ccd48
+#define ADDR_ATA_WriteDataRegister 0x080bec18
+#define ADDR_ATA_WritePio 0x08362eac
+#define ADDR_ATA_WriteRegister 0x080b9d74
 #define ADDR_ATA_WriteSectors 0x083638ec
+#define ADDR_ATA_WriteTaskFile 0x083630fc
+#define ADDR_ATA_WriteTaskFile48 0x08363198
 #define ADDR_AVSManager_Drain 0x080ead6c
 #define ADDR_AVSManager_Get 0x080ea744
 #define ADDR_AVSManager_QueueFrame 0x080ea804
@@ -4428,16 +4511,28 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
 #define ADDR_CEATA_Close 0x083606d4
+#define ADDR_CEATA_EnableInterrupts 0x08361058
 #define ADDR_CEATA_FlushCache 0x0836072c
+#define ADDR_CEATA_GetCommandError 0x080b9b1c
 #define ADDR_CEATA_GetPowerState 0x08360820
+#define ADDR_CEATA_HandleInterrupt 0x08360c04
 #define ADDR_CEATA_Identify 0x08360848
 #define ADDR_CEATA_Init 0x08360afc
 #define ADDR_CEATA_Open 0x08360c2c
+#define ADDR_CEATA_ReadRegister 0x080cc4e0
+#define ADDR_CEATA_ReadRegisters 0x0808e024
 #define ADDR_CEATA_ReadSectors 0x08360d38
 #define ADDR_CEATA_ResetDrive 0x0836083c
 #define ADDR_CEATA_SendCommand 0x080d0d68
 #define ADDR_CEATA_SetPower 0x083610d8
+#define ADDR_CEATA_SoftReset 0x0809e8b4
 #define ADDR_CEATA_Standby 0x083612cc
+#define ADDR_CEATA_StartDrive 0x08069e7c
+#define ADDR_CEATA_StopTransfer 0x0808dfa4
+#define ADDR_CEATA_WaitInterrupt 0x08361384
+#define ADDR_CEATA_WaitReady 0x080c3128
+#define ADDR_CEATA_WriteRegister 0x080cc52c
+#define ADDR_CEATA_WriteRegisters 0x08095e3c
 #define ADDR_CEATA_WriteSectors 0x083613c4
 #define ADDR_CalendarDates_Contains 0x08193dd0
 #define ADDR_CalendarDayCell_Draw 0x081bff58
@@ -4619,8 +4714,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskClient_OnGranted 0x081d8248
 #define ADDR_DiskClient_Yield 0x081d8258
 #define ADDR_DiskDeviceMedia_FlushCache 0x0826fec4
+#define ADDR_DiskDeviceMedia_PowerUp 0x0826ff5c
 #define ADDR_DiskDevice_FlushCache 0x081433bc
 #define ADDR_DiskDevice_Get 0x081e7a7c
+#define ADDR_DiskDevice_GetBlockBytes 0x081432b4
+#define ADDR_DiskDevice_GetLastBlock 0x08143584
 #define ADDR_DiskDevice_PowerDown 0x081432ec
 #define ADDR_DiskDevice_PowerUp 0x08143548
 #define ADDR_DiskDevice_ReadSectors 0x08143710
@@ -4628,6 +4726,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskHoldTask_Run 0x08389b1c
 #define ADDR_DiskHold_IsAnyHeld 0x0803cfd0
 #define ADDR_DiskMedia_ExecuteCommand 0x08279fac
+#define ADDR_DiskMedia_ReadBlocks 0x0827a1e8
+#define ADDR_DiskMedia_WriteBlocks 0x0827a2b4
 #define ADDR_DiskModeController_Activate 0x0814e58c
 #define ADDR_DiskModeController_Construct 0x0814e894
 #define ADDR_DiskModeController_CreateNamed 0x0814e570
@@ -4656,6 +4756,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskModeModel_SetProgressValue 0x0814ea94
 #define ADDR_DiskMode_ClientsAllowEntry 0x081c7acc
 #define ADDR_DiskMode_ClientsAllowRequest 0x081c79e4
+#define ADDR_DiskPort_Init 0x0827a474
+#define ADDR_DiskPort_SetPower 0x0827a34c
 #define ADDR_DiskPowerTask_Run 0x08389a70
 #define ADDR_DiskReaderTask_Run 0x0807bb30
 #define ADDR_DiskReader_Construct 0x081489d0
@@ -4663,16 +4765,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskReader_SetRunning 0x08251364
 #define ADDR_DiskReader_Start 0x081489a4
 #define ADDR_DiskReader_Stop 0x08148980
+#define ADDR_Disk_CheckBatteryVoltage 0x082b2ee0
 #define ADDR_Disk_FlushCache 0x082b3524
+#define ADDR_Disk_GetBlockBytes 0x082b358c
+#define ADDR_Disk_GetBlockCount 0x082b359c
 #define ADDR_Disk_GetCachedFreeBytes 0x0804b14c
 #define ADDR_Disk_GetFreeBytes 0x0804b124
 #define ADDR_Disk_GetPowerState 0x082b3630
 #define ADDR_Disk_GetSectorBytes 0x080dc244
 #define ADDR_Disk_GetStorageKind 0x082b31ec
 #define ADDR_Disk_GetTotalBytes 0x0804b108
+#define ADDR_Disk_HasExternalPower 0x082b3960
 #define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_Disk_Open 0x082b3708
 #define ADDR_Disk_ReadBlocks 0x082b3820
+#define ADDR_Disk_ResetDrive 0x082b3674
 #define ADDR_Disk_SelectDriver 0x080d9d40
 #define ADDR_Disk_SetPower 0x082b3754
 #define ADDR_Disk_Standby 0x082b3874
@@ -5973,6 +6080,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Lock_Destroy 0x08074814
 #define ADDR_Lock_Init 0x08069668
 #define ADDR_Lock_Release 0x08074864
+#define ADDR_LowBatteryTask_Run 0x0838a1ac
+#define ADDR_MMC_InitCard 0x080e34a8
+#define ADDR_MMC_SendCommand 0x0806c654
 #define ADDR_MMU_InvalidateTlb 0x0802cddc
 #define ADDR_MMU_MapSections 0x0805c24c
 #define ADDR_MMU_Setup 0x22004554
@@ -6759,6 +6869,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_SetBacklightEnabled 0x08363c70
 #define ADDR_PMU_SetBacklightLevel 0x08363e78
 #define ADDR_PMU_SetBacklightPercent 0x082dc3c4
+#define ADDR_PMU_SetDiskSupply 0x082dc1dc
 #define ADDR_PMU_SetHcldo 0x082dbe9c
 #define ADDR_PMU_Unlock 0x08059768
 #define ADDR_PMU_WriteInterruptMasks 0x08364118
@@ -6766,6 +6877,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_WriteMemory 0x082dc5e4
 #define ADDR_PMU_WriteRegisters 0x08363f58
 #define ADDR_PMU_WriteRtc 0x082dc620
+#define ADDR_Partition_FindData 0x0809b7e8
+#define ADDR_Partition_FindFirmware 0x080a91b0
+#define ADDR_Partition_MountData 0x08071854
+#define ADDR_Partition_QueryFirmwareExtent 0x082b3c40
+#define ADDR_Partition_WriteFirmwareLayout 0x082b3d3c
 #define ADDR_PcfPowerMgrTask_Run 0x0838a2cc
 #define ADDR_PhotoAlbum_Create 0x080530d4
 #define ADDR_PhotoAlbum_ReleaseImages 0x08061144
@@ -7946,6 +8062,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_tt_face_lookup_table 0x080b09a8
 #define ADDR_tt_size_init 0x08072df0
 #define ADDR_AIFFParser_vtable 0x08987cb8
+#define ADDR_ATA_Drive 0x089d8aa4
+#define ADDR_ATA_DriverState 0x089d8a90
 #define ADDR_ATA_DriverTable 0x089d313c
 #define ADDR_ATA_Identify 0x08ae087c
 #define ADDR_AVSManager_frame_counters 0x08a12394
@@ -7995,7 +8113,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_ButtonKeyCodes 0x089d2ec5
+#define ADDR_CEATA_Drive 0x089d8a40
+#define ADDR_CEATA_DriverState 0x089d8a14
 #define ADDR_CEATA_DriverTable 0x089d3170
+#define ADDR_CEATA_IdentifyData 0x08ae067c
 #define ADDR_CalendarService_Instance 0x089d83fc
 #define ADDR_CalendarZone_local_offset 0x089d8438
 #define ADDR_ClickerRoute 0x089d2bdc
@@ -8033,6 +8154,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskReader_instance 0x08a12650
 #define ADDR_Disk_Driver 0x089d3134
 #define ADDR_Disk_Handle 0x089d3138
+#define ADDR_Disk_PowerBlocked 0x089d3130
 #define ADDR_DisplayBlendRegisters 0x083f35e0
 #define ADDR_DisplayLayerOrders 0x083f35ec
 #define ADDR_DisplayPipe_instance 0x08acf384
@@ -8481,6 +8603,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_DiskModeScreenController_HandleTimer_slot 0x0899e234
 #define SITE_DiskMode_ClientsAllowEntry_call 0x08108a00
 #define SITE_DiskMode_ClientsAllowRequest_call 0x0810b740
+#define SITE_Disk_CheckBatteryVoltage_Minimum_word 0x082b2f20
 #define SITE_DisplayLayer_SetPlanes_CleanRange_call 0x08115290
 #define SITE_DisplayPipe_HandleSyncInterrupt_StartFrame_call 0x081444ac
 #define SITE_DisplayPipe_Init_SetGammaTables_call 0x081441bc
@@ -9157,9 +9280,81 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Window_SwapBuffers_CopyFrame_branch 0x082830f4
 
 #define AIFFParser_bytes 0x444
+#define ATAController_enable 0x0
+#define ATAController_dma_command 0x8
+#define ATAController_reset 0xc
+#define ATAController_interrupt_pending 0x10
+#define ATAController_interrupt_mask 0x14
+#define ATAController_transfer_mode 0x18
+#define ATAController_multiword_timing 0x28
+#define ATAController_pio_timing 0x2c
+#define ATAController_ultra_timing 0x30
+#define ATAController_transfer_last_byte 0x34
+#define ATAController_read_address 0x3c
+#define ATAController_read_bytes 0x40
+#define ATAController_write_address 0x44
+#define ATAController_write_bytes 0x48
+#define ATAController_task_file 0x54
+#define ATAController_pio_ready 0x78
+#define ATAController_pio_value 0x7c
+#define ATAController_single_address 0x88
+#define ATADrive_magic 0x0
+#define ATADrive_unit 0x4
+#define ATADrive_select 0xc
+#define ATADrive_sectors 0x14
+#define ATADrive_sector_bytes 0x18
+#define ATADrive_cylinders 0x1a
+#define ATADrive_heads 0x1c
+#define ATADrive_sectors_per_track 0x1e
+#define ATADrive_ultra_modes 0x24
+#define ATADrive_multiword_modes 0x26
+#define ATADrive_lba48 0x28
+#define ATADrive_dma 0x29
+#define ATADrive_word155 0x2a
+#define ATADrive_firmware 0x2c
+#define ATADrive_controller 0x38
 #define ATADrive_registers 0x3c
 #define ATADrive_open 0x44
+#define ATADrive_interrupts 0x48
+#define ATADrive_selected 0x4c
+#define ATADrive_bytes 0x50
+#define ATADriverState_unit 0x0
+#define ATADriverState_drive_count 0x4
+#define ATADriverState_clock_khz 0x8
+#define ATADriverState_opened_clock_khz 0xc
+#define ATADriverState_event 0x10
+#define ATAIdentify_firmware 0x2e
+#define ATAIdentify_model 0x36
+#define ATAIdentify_field_validity 0x6a
+#define ATAIdentify_sectors28 0x78
+#define ATAIdentify_multiword_modes 0x7e
+#define ATAIdentify_command_sets_supported 0xa4
+#define ATAIdentify_command_sets_enabled 0xaa
+#define ATAIdentify_command_sets_enabled_2 0xac
+#define ATAIdentify_ultra_modes 0xb0
+#define ATAIdentify_sectors48 0xc8
+#define ATARegisters_data 0x0
+#define ATARegisters_features 0x4
+#define ATARegisters_count 0x8
+#define ATARegisters_lba_low 0xc
+#define ATARegisters_lba_mid 0x10
+#define ATARegisters_lba_high 0x14
+#define ATARegisters_device 0x18
 #define ATARegisters_status 0x1c
+#define ATARegisters_alternate_status 0x20
+#define ATATaskFile_previous_features 0x0
+#define ATATaskFile_previous_count 0x1
+#define ATATaskFile_previous_lba_low 0x2
+#define ATATaskFile_previous_lba_mid 0x3
+#define ATATaskFile_previous_lba_high 0x4
+#define ATATaskFile_features 0x5
+#define ATATaskFile_count 0x6
+#define ATATaskFile_lba_low 0x7
+#define ATATaskFile_lba_mid 0x8
+#define ATATaskFile_lba_high 0x9
+#define ATATaskFile_device 0xa
+#define ATATaskFile_command 0xb
+#define ATATaskFile_bytes 0xc
 #define AVSManager_paused 0x2
 #define AVSManager_queue_mask 0x10
 #define AVSManager_read_index 0x14
@@ -9599,6 +9794,41 @@ extern const uint8_t tt_driver_class[];
 #define BuiltinFontDescriptor_source 0x4
 #define BuiltinFontDescriptor_font 0xc
 #define BuiltinFontDescriptor_bytes 0x10
+#define CEATAController_control 0x0
+#define CEATAController_data_control 0x4
+#define CEATAController_command 0x8
+#define CEATAController_argument 0xc
+#define CEATAController_state 0x10
+#define CEATAController_status_clear 0x14
+#define CEATAController_data_status 0x18
+#define CEATAController_response 0x20
+#define CEATAController_clock_divider 0x30
+#define CEATAController_interrupt_pending 0x38
+#define CEATAController_interrupt_mask 0x3c
+#define CEATAController_fifo 0x40
+#define CEATAController_dma_address 0x44
+#define CEATAController_block_bytes 0x48
+#define CEATAController_block_count 0x4c
+#define CEATAController_reset 0x6c
+#define CEATADriverState_recover 0x0
+#define CEATADriverState_unit 0x1
+#define CEATADriverState_registers 0x4
+#define CEATADriverState_register_buffer 0x8
+#define CEATADriverState_card_address 0xc
+#define CEATADriverState_start_timeout 0x10
+#define CEATADriverState_command_timeout 0x14
+#define CEATADriverState_busy_timeout 0x18
+#define CEATADriverState_drive_count 0x1c
+#define CEATADriverState_event 0x28
+#define CEATATaskFile_count_high 0x2
+#define CEATATaskFile_lba_24 0x3
+#define CEATATaskFile_count 0xa
+#define CEATATaskFile_lba_0 0xb
+#define CEATATaskFile_lba_8 0xc
+#define CEATATaskFile_lba_16 0xd
+#define CEATATaskFile_device 0xe
+#define CEATATaskFile_command 0xf
+#define CEATATaskFile_bytes 0x10
 #define Calendar_name 0x4
 #define Calendar_events 0x8
 #define Calendar_event_count 0xc
@@ -9760,6 +9990,19 @@ extern const uint8_t tt_driver_class[];
 #define DiskClient_request_posted 0x8
 #define DiskDevice_media 0x4
 #define DiskDevice_lock 0x10
+#define DiskDeviceMedia_base_block 0x18
+#define DiskDeviceMedia_base_pending 0x1c
+#define DiskDriver_init 0x0
+#define DiskDriver_open 0x4
+#define DiskDriver_close 0x8
+#define DiskDriver_read_sectors 0xc
+#define DiskDriver_write_sectors 0x10
+#define DiskDriver_flush_cache 0x1c
+#define DiskDriver_standby 0x20
+#define DiskDriver_set_power 0x24
+#define DiskDriver_get_power_state 0x28
+#define DiskDriver_reset 0x30
+#define DiskDriver_bytes 0x34
 #define DiskModeController_active 0xb0
 #define DiskModeController_syncing 0xb1
 #define DiskModeController_sync_ticks 0xb4
@@ -12000,6 +12243,9 @@ extern const uint8_t tt_driver_class[];
 #define ScsiDiskClient_context 0x8
 #define ScsiDiskClient_wanted 0xc
 #define ScsiDiskClient_state 0xd
+#define ScsiDiskMedia_last_block 0x58
+#define ScsiDiskMedia_lba48 0x5c
+#define ScsiDiskMedia_block_bytes 0x64
 #define SearchService_library_browser 0x28
 #define SearchService_query_active 0x19
 #define SearchService_kind_mode 0x1a
@@ -12615,6 +12861,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
 
+#define ATA_BASE 0x38700000
 #define AccessoryEvent_Attached 0x10001
 #define AccessoryEvent_Authenticated 0x10004
 #define AccessoryEvent_AuthenticationFailed 0x10005
@@ -12781,6 +13028,7 @@ extern const uint8_t tt_driver_class[];
 #define BacklightTimer_5s 0x6034
 #define BacklightTimer_AlwaysOff 0x6032
 #define BacklightTimer_AlwaysOn 0x6038
+#define CEATA_BASE 0x38b00000
 #define CalendarProperty_Attendees 0x36b7
 #define CalendarProperty_AttendeesLabel 0x36b6
 #define CalendarProperty_Calendars 0x368f
@@ -12878,6 +13126,23 @@ extern const uint8_t tt_driver_class[];
 #define DateTime_DefaultYear 0x7d2
 #define DigitalAudioNotification_Connected 0x1
 #define DigitalAudioNotification_Disconnected 0x2
+#define DiskError_Aborted 0x4e
+#define DiskError_AlreadyOpen 0xe
+#define DiskError_Bit0 0x4c
+#define DiskError_Bit1 0x4d
+#define DiskError_BusyBeforeCommand 0x58
+#define DiskError_BusyTimeout 0x5a
+#define DiskError_Failed 0x5b
+#define DiskError_InterruptTimeout 0x1f
+#define DiskError_NoDrive 0x5
+#define DiskError_NoDriver 0x11
+#define DiskError_NotOpen 0x7
+#define DiskError_NotReady 0x59
+#define DiskError_Other 0x51
+#define DiskError_PastLba28 0x20
+#define DiskError_Uncorrectable 0x4f
+#define DiskError_UnknownKind 0x13
+#define DiskError_ZeroCount 0x9
 #define DiskModeProperty_Detail 0x8c82
 #define DiskModeProperty_Progress 0x8ca8
 #define DiskModeProperty_SyncArrows 0x8c83
@@ -13567,6 +13832,8 @@ extern const uint8_t tt_driver_class[];
 #define PMU_GpioStatus_HoldUnlocked 0x2
 #define PMU_HcldoIndex 0x6
 #define PMU_I2CWriteAddress 0xe6
+#define PartitionKind_Firmware 0x2
+#define PartitionKind_FirmwareAlternate 0x1
 #define PlayCounts_Magic 0x7064686d
 #define PodcastArtwork_Selector 0x2713
 #define PowerEvent_BacklightTimeout 0x0
