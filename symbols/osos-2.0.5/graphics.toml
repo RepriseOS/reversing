@@ -78,7 +78,12 @@ TextView_PreloadDateFormatGlyphs = { at = 0x0819cf64 }
 DateFormat_AddGlyphs = { at = 0x08290ee8 }
 # Strikes of rasterised glyphs in a list at cache +4 (count +8), kind byte at strike +0xc
 # (GlyphStrikeKind_*). Normal and Permanent builds first purge the purgeable strikes once there are
-# 10 or more; Transient replaces the previous transient strike (cache +0x14).
+# 10 or more; Transient replaces the previous transient strike (cache +0x14). It calls
+# Font_glyph_metrics_method for each index no strike holds, then GlyphStrike_Fill. The search for
+# indices ends after BitSet_count of them, and the bits of the indices are cleared on the way. With
+# render nonzero the first pass also draws the glyphs into a buffer. The buffer holds 0x400 glyphs
+# and 0x10000 / (ascent + descent + 1) pixels of width. With render 0 the metrics method runs twice
+# for each glyph. The scalable font then renders each glyph of a build with two or more twice.
 GlyphCache_Build = { at = 0x081041a4, c = "int GlyphCache_Build(void *cache, void *glyph_indices, uint32_t kind, int render)" }
 # Frees every strike in GlyphCache_strikes except GlyphStrikeKind_Permanent ones, told apart only by
 # GlyphStrike_kind.
@@ -154,7 +159,19 @@ ScaledFontEntry_Close = { at = 0x0818eb0c }
 # purges the glyph cache at +0x70.
 # A Permanent build of a font with a wanted set allocates a new permanent map (HeapTag_GlyphCache)
 # and does not free the previous one.
-ScalableFont_BuildGlyphs = { at = 0x08291240 }
+# BuildGlyphs is Font_build_glyphs_method. It asks for each character below BitSet_capacity of
+# ScalableFont_glyph_set in ascending order. It loads the set from the font for each character. The
+# glyph indices go into a temporary BitSet (HeapTag_GlyphIndexSet). A character without a glyph goes
+# to the set of the font FontFallback_Find returns. Then it deletes the character set, runs
+# Font_build_strike_method with the indices and kind, and deletes the indices. count is unread;
+# the strike method gets three arguments. Only ScalableFont_vtable refers to it.
+ScalableFont_BuildGlyphs = { at = 0x08291240, c = "int ScalableFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count)" }
+# The same for the sbit font. It has no permanent map and no fallback, and a character without a glyph
+# adds index 0.
+SbitFont_BuildGlyphs = { at = 0x0829d560, c = "int SbitFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count)" }
+# Font_build_strike_method of the sbit font: GlyphCache_Build on the font's glyph cache with render 1.
+# Returns 0 without a cache. The one of the scalable font is 0x08291170. It passes render 0.
+SbitFont_BuildStrike = { at = 0x0829d49c, c = "int SbitFont_BuildStrike(void *font, void *glyph_indices, uint32_t kind)" }
 # Font_render_glyph_method of the scalable font. Loads glyph index (FreeType load flag 2) unless it
 # is the one at ScalableFont_loaded_glyph, renders it, and copies FT_GlyphSlot_bitmap_rows rows of
 # |pitch| bytes of 8-bit coverage to dest, stride bytes apart. Returns 1, or 0 while the file is closed or
@@ -180,8 +197,10 @@ SbitFont_GetBuiltGlyph = { at = 0x0829d848, c = "uint32_t SbitFont_GetBuiltGlyph
 # wins; without one, the first entry that answers. Returns the font (0 for none), out gets the font and the
 # word at the descriptor's +8, out_glyph the test's answer. It reads the table through
 # FontFallback_TablePointer and gets each entry's font from BuiltinFont_GetFont with the entry's
-# minimum size.
-FontFallback_Find = { at = 0x08082e08 }
+# minimum size. test_adjust bit 0 set means test is a vtable offset; the rest, shifted right by 1,
+# is added to the font pointer. ScalableFont_BuildGlyphs passes the two words of
+# FontFallback_GlyphIndexTest and 0 for out and out_glyph; a 0 output is skipped.
+FontFallback_Find = { at = 0x08082e08, c = "void *FontFallback_Find(uint32_t character, uint32_t size, uint32_t test, int32_t test_adjust, uint32_t *out, uint16_t *out_glyph)" }
 # (descriptor, size): the font of a BuiltinFontDescriptor, made on first use and kept in
 # BuiltinFontDescriptor_font. FontFallback_Find passes the entry's minimum size,
 # FontCache_FindBuiltin 0. Kinds 0 and 1 build a font from the record at
@@ -343,6 +362,8 @@ GlyphCache_GetGlyph = { at = 0x0828e93c }
 # The GlyphCache of font, made on first use.
 GlyphCache_GetForFont = { at = 0x08104818, c = "void *GlyphCache_GetForFont(void *font)" }
 BitSet_Init = { at = 0x0826b22c, c = "void *BitSet_Init(void *set, uint32_t capacity, uint32_t tag)" }
+# Frees BitSet_bits, except when BitSet_tag is 0x3a, and returns set for Runtime_OperatorDelete.
+BitSet_Destroy = { at = 0x0826b26c, c = "void *BitSet_Destroy(void *set)" }
 BitSet_Clear = { at = 0x0826b1b0, c = "void BitSet_Clear(void *set)" }
 BitSet_Set = { at = 0x0826b0ec, c = "void BitSet_Set(void *set, uint32_t bit, int value)" }
 BitSet_AddUtf8 = { at = 0x0826b294, c = "void *BitSet_AddUtf8(void *set, const char *text)" }
@@ -594,6 +615,9 @@ ScalableFont_Init_entry = { at = 0x0812380c, kind = "entry" }
 ScalableFont_GetGlyphIndex_slot = { at = 0x0898baf4, kind = "slot" }
 ScalableFont_GetGlyphMetrics_slot = { at = 0x0898baf8, kind = "slot" }
 ScalableFont_RenderGlyph_slot = { at = 0x0898bb28, kind = "slot" }
+# ScalableFont_vtable and SbitFont_vtable + Font_build_glyphs_method.
+ScalableFont_BuildGlyphs_slot = { at = 0x0898bb08, kind = "slot" }
+SbitFont_BuildGlyphs_slot = { at = 0x089af034, kind = "slot" }
 # The boot pass's permanent build (r1 = 3) and the later passes' normal build (r1 = 0).
 UI_PreloadScreenGlyphs_BuildPermanent_call = { at = 0x081af3d0, kind = "call", in = "UI_PreloadScreenGlyphs+0xac", to = "UI_BuildFontGlyphs" }
 UI_PreloadScreenGlyphs_BuildNormal_call = { at = 0x081af48c, kind = "call", in = "UI_PreloadScreenGlyphs+0x168", to = "UI_BuildFontGlyphs" }
@@ -680,6 +704,13 @@ FontStyle_Italic = 0x2
 # (ScalableFont_BuildGlyphs). 0x081040b4 also passes it when it frees the strike's bitmap on
 # failure. Runtime_OperatorNew allocated that bitmap with tag 2.
 HeapTag_GlyphCache = 0x2d
+# BitSet_tag of the character set of a font and of MediaBrowser_library_charset.
+HeapTag_CharacterSet = 0x31
+# BitSet_tag of the glyph index sets the BuildGlyphs methods and GlyphCache_Build make.
+HeapTag_GlyphIndexSet = 0x32
+# BitSet_capacity of the character and glyph index sets of the scalable and sbit fonts. The last
+# member is 0xfffe.
+Font_GlyphSetCapacity = 0xffff
 GlyphStrikeKind_Normal = 0
 GlyphStrikeKind_Append = 1
 GlyphStrikeKind_Transient = 2
@@ -743,6 +774,8 @@ uses_glyph_set_method = 0x14
 # FontCache_BuildAllGlyphs builds; a closed scalable font maps only its permanent characters, so
 # open the font first.
 build_glyphs_method = 0x1c
+# int (font, glyph index BitSet, kind). 0x08291170 for the scalable font, SbitFont_BuildStrike.
+build_strike_method = 0x18
 # Opens the font file. ScalableFont_Open: 1 when open (also when it already was), 0 when the scaler
 # is not set up or the file or face cannot be opened; built-in fonts return 0 (nothing to open).
 # Apple callers ignore the result.
@@ -968,11 +1001,14 @@ bitmap_top = 0x68
 outline = 0x6c
 
 # A generic bit set (fonts use one for their glyphs): capacity is the number of bits, bits points
-# to the bit words (word n >> 5, bit n & 31), count is the number of bits set.
+# to the bit words (word n >> 5, bit n & 31), count is the number of bits set. tag is a uint8, the
+# heap tag BitSet_Init allocates the words with.
 [offsets.BitSet]
 capacity = 0x0
 count = 0x4
 bits = 0x8
+tag = 0xc
+bytes = 0x10
 
 # The record Surface_FillRect builds on its stack.
 [offsets.FillState]
@@ -1169,6 +1205,8 @@ FontFallback_Table = { at = 0x083fa358, c = "const uint32_t FontFallback_Table[]
 # Holds FontFallback_Table's address. FontFallback_Find reads the table through it on every call;
 # no code writes it.
 FontFallback_TablePointer = { at = 0x089d87d0, c = "const uint32_t *FontFallback_TablePointer" }
+# The test ScalableFont_BuildGlyphs gives FontFallback_Find: {Font_glyph_index_method, 1}.
+FontFallback_GlyphIndexTest = { at = 0x083fa37c, c = "const uint32_t FontFallback_GlyphIndexTest[]" }
 # Six coverage weights out of 256 (36, 73, 110, 147, 184, 220), indexed by the distance from the
 # right edge, for GraphicsDrawMode_FadedText. 0x080a89d0 in Blit_ConvertFormat is the only
 # reader.
