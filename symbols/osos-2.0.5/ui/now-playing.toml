@@ -96,7 +96,11 @@ CoverFlowView_Scroll = { at = 0x08138050, c = "void CoverFlowView_Scroll(void *v
 # CoverFlowCover_Retarget with the negative of the distance for every cover. It returns at once when
 # the limited distance is 0.
 CoverFlowList_Scroll = { at = 0x080ec8ec, c = "void CoverFlowList_Scroll(void *list, uint32_t start_ms, int delta)" }
-# One frame of Cover Flow, called by the view's View_draw_method (0x08138154) through vtable +0x118.
+# CoverFlowView_vtable + View_draw_method. Calls CoverFlowView_RenderFrame through vtable +0x118,
+# or returns at once while the first word of CoverFlowView_list is 0. The frame does not read clip:
+# it is always the whole picture.
+CoverFlowView_Draw = { at = 0x08138154, c = "void CoverFlowView_Draw(void *view, void *draw_argument, const int32_t *clip)" }
+# One frame of Cover Flow, called by CoverFlowView_Draw.
 # Returns at once while CoverFlowView_redraw is 0. Clears colour and depth, adds and removes covers at
 # both ends of the list (0x08137cb4), runs CoverFlowList_Draw, eglWaitGL and eglSwapBuffers. While
 # view byte +0xc8 is set it leaves the list as it is until the time at +0xc4.
@@ -374,6 +378,8 @@ ProgressBarStyle8_vtable = { at = 0x0899ab84, c = "void *const ProgressBarStyle8
 # TSilverDaisyView. The vtable of DaisyView_frame_client follows at +0x124.
 DaisyView_vtable = { at = 0x08992b3c, c = "void *const DaisyView_vtable[]" }
 GLAlbumArtView_vtable = { at = 0x08990618, c = "void *const GLAlbumArtView_vtable[]" }
+# The word a CoverFlowView has at +0. Entry 0 is 0.
+CoverFlowView_vtable = { at = 0x0898d750, c = "void *const CoverFlowView_vtable[]" }
 MediaArtworkProvider = { at = 0x089d4c74, c = "void *MediaArtworkProvider" }
 # Four words each, one per showcase slot. AlbumsPerBlock (2, 2, 2, 3): the window size per block.
 # AlbumLimit (8, 8, 0, 12): the album count up to which a showcase takes only the blocks it needs;
