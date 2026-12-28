@@ -74,6 +74,10 @@ Kernel_ReceiveMessageWait_thunk = { at = 0x0802d1a8, c = "void *Kernel_ReceiveMe
 # Kernel_StartTickTimer).
 Kernel_ReceiveMessageTimeout = { at = 0x220040cc, c = "void *Kernel_ReceiveMessageTimeout(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
 Kernel_ReceiveMessageTimeout_thunk = { at = 0x0802d3b0, c = "void *Kernel_ReceiveMessageTimeout_thunk(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
+# Signals a numbered semaphore from a task (kernel service 2). A semaphore nobody waits on stays
+# signalled until the next wait. Event_Signal is the call for interrupt handlers.
+Kernel_SignalSemaphore = { at = 0x220041ec, c = "int Kernel_SignalSemaphore(uint32_t semaphore)" }
+Kernel_SignalSemaphore_thunk = { at = 0x0802cfa0, c = "int Kernel_SignalSemaphore_thunk(uint32_t semaphore)" }
 # Signals KernelMessage_semaphore of message (kernel service 2). This releases a sender blocked in
 # Kernel_SendMessageWait.
 Kernel_AckMessage = { at = 0x22003b84, c = "int Kernel_AckMessage(void *message)" }
@@ -194,6 +198,9 @@ Kernel_resources = { at = 0x08a24480, c = "uint8_t Kernel_resources[][0x20]" }
 Kernel_task_count = { at = 0x22008af8, c = "uint32_t Kernel_task_count" }
 # Kernel ticks since boot. Kernel_HandleTick adds 1 per tick; Kernel_Elapsed reads it.
 Kernel_tick_count = { at = 0x2200adbc, c = "volatile uint32_t Kernel_tick_count" }
+# One word per semaphore number: 0 signalled, -1 pending, else the waiting task's number. Kernel init
+# sets every word from number 1 on to -1.
+Kernel_semaphores = { at = 0x08a2c760, c = "int32_t Kernel_semaphores[]" }
 # Head of the free task list, linked through KernelTask_next. Kernel_AllocateTask pops it and
 # Kernel_TerminateTask pushes onto it.
 Kernel_free_tasks = { at = 0x22008b04, c = "void *Kernel_free_tasks" }

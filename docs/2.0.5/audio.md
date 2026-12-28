@@ -68,6 +68,14 @@ Neither acts on the PCM. The volume lives in the `Volume_Get` controller. `Volum
 
 The seek walk and the audio read path sign-extend only the low word of `MP4Track_decode_time` when comparing it with the edit bounds (`MP4Parser_SeekEditEndTest_word`, `MP4Parser_ReadEditStartTest_word`, `MP4Parser_ReadEditEndTest_word`). A file with an edit list therefore stops at 2^31 ticks: 13:31:35 at 44.1 kHz, 12:25:39 at 48 kHz. A seek replacement enters at `MP4Parser_SeekAudioTrack_entry`, which only the audio task runs.
 
+## Gapless trim
+
+`MeCCADecoder_Configure` trims a track when `MeCCADecoder_HasGaplessInfo` accepts it. That needs a nonzero `MediaRecord_sample_count`, which must fit in 32 bits together with `MediaRecord_postgap`. The importer ignores the 16-bit value at mhit +0x100 that libgpod calls the gapless track flag, so the trim works without it.
+
+The decoder drops the first `MediaRecord_pregap` samples plus `MeCCADecoder_codec_delay`, and stops after `MediaRecord_sample_count` samples.
+
+An MP4 edit list works on whole packets. `MP4Parser_ReadAudioTrackSamples` leaves out each packet that starts before the edit's media time and keeps every other packet whole. For AAC with 1024 samples per packet and a media time of 1024, that leaves out exactly the first packet. The decoder counts its position from the first packet that is kept, so a pregap in the iTunesDB comes on top of what the edit list dropped (read from code).
+
 ## EU volume policy
 
 Volume runs from 0 to 256. `Platform_HasRegionalVolumeLimit` tests bit 0 of the imported SysInfo flags. `Platform_UsesVolumeWarningPolicy` tests bit 7 (`VolumePolicy_RegionTest_word`), else a stored override byte. The policy selects the EU Volume Limit screens (`VolumeLimitEU`, `SettingsMenuEU`), the high-volume warning, exposure counting and the startup clamp. `Volume_GetRegionalCeiling` returns 256 unless bit 0 or the policy is set; then 168 with EU Volume Limit on and 222 with it off (`Volume_EUOffCeiling_word`). `Volume_GetDefaultLimit` returns 222 under the same condition, else 256 (`Volume_EUDefaultLimit_word`). An iPod with bit 0 alone is held at 222 with no screen to change it.

@@ -23,10 +23,12 @@ MP4Parser_ReadSamples = { at = 0x081bb0f8 }
 # is MP4Parser_FirstAACBlockBytes. A sample that does not fit stays for the next block
 # (MP4Parser_audio_track + MP4Track_sample keeps its index); a first sample larger than the block
 # returns 4. A sample whose decode time lies outside the current edit gets no descriptor and
-# adds nothing to the presentation time; empty edits only advance it. Returns 1 past the last
-# sample or the last edit, 2 when *stop is MediaStream_StopRequested. A failed table window load
-# returns 1 before MP4Parser_ReadSampleData runs, with the descriptors written so far counted.
-# Samples of a FairPlay or Audible track are stored as read; MeCCADecoder_DecodeFrame decrypts.
+# adds nothing to the presentation time; empty edits only advance it. A sample that starts before
+# the edit's media time is left out whole, and one that starts inside the edit is kept whole.
+# Returns 1 past the last sample or the last edit, 2 when *stop is MediaStream_StopRequested. A
+# failed table window load returns 1 before MP4Parser_ReadSampleData runs, with the descriptors
+# written so far counted. Samples of a FairPlay or Audible track are stored as read;
+# MeCCADecoder_DecodeFrame decrypts.
 MP4Parser_ReadAudioTrackSamples = { at = 0x081bbed0 }
 # Same packing for the track kept inline in the parser, with 16-byte descriptors from 0x20 before
 # the end. The fourth word is 1 when the sample is the next entry of the table at parser +0x40

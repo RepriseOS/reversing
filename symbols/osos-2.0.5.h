@@ -1369,6 +1369,7 @@ void HardwareTest_SetBacklight(void *self, int on);
 int HardwareTest_SetMute(void *self, int mute);
 int HardwareTest_SetUSBRole(void *self, int value);
 void HardwareTest_Sleep(void *self);
+uint32_t HeadphoneJack_IsPlugged(void);
 uint32_t HeadphoneJack_ReadPin(void);
 void *HeapBuffer_Create(uint32_t bytes);
 void *HeapBuffer_CreateUnzeroed(uint32_t bytes);
@@ -1552,6 +1553,8 @@ void Kernel_SendMessage_thunk(uint32_t mailbox, void *message, uint32_t priority
 void Kernel_SetCurrentPriority(uint32_t priority);
 void Kernel_SetPriority(uint32_t task, uint32_t priority);
 void Kernel_SetPriority_thunk(uint32_t task, uint32_t priority);
+int Kernel_SignalSemaphore(uint32_t semaphore);
+int Kernel_SignalSemaphore_thunk(uint32_t semaphore);
 void Kernel_SuspendCurrentTask(void);
 void Kernel_SuspendTask(uint32_t task);
 void Kernel_SuspendTask_thunk(uint32_t task);
@@ -2284,6 +2287,7 @@ uint32_t Mikey_IdentifyHeadset(void);
 void Mikey_Init(void);
 void Mikey_PostButtonChange(uint32_t button, uint32_t state, uint32_t previous);
 int Mikey_ReadRegister(uint8_t reg, uint8_t *out);
+int Mikey_RequestSetup(int settle);
 void Mikey_UpdateButtons(int initial);
 int Mikey_WriteRegister(uint8_t reg, uint8_t value);
 void Model_Notify(void *model, uint32_t type, uint32_t property);
@@ -2995,6 +2999,7 @@ void Timer_PostExpiry(void *timer);
 void Timer_SetPeriod(void *timer, uint32_t milliseconds);
 void Timer_Start(void *timer);
 void Timer_Stop(void *timer);
+void TopPlugTask_Run(void);
 void TrackData_AcquireStringCaches(void *track_data);
 int TrackData_BuildRecordIndex(void *track_data);
 void TrackData_ClearImportIds(void *track_data);
@@ -3611,6 +3616,7 @@ extern void *const GeniusSliderView_vtable[];
 extern void *Genius_Instance;
 extern void *const GenresController_vtable[];
 extern void *const GenresScreenController_vtable[];
+extern uint8_t HeadphoneJack_state[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
@@ -3632,6 +3638,7 @@ extern const uint32_t Kernel_boot_task_count;
 extern void *volatile Kernel_current_task;
 extern void *Kernel_free_tasks;
 extern uint8_t Kernel_resources[][0x20];
+extern int32_t Kernel_semaphores[];
 extern const uint32_t Kernel_spare_task_count;
 extern uint32_t Kernel_task_count;
 extern uint8_t Kernel_tasks[][0x34];
@@ -5361,6 +5368,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HardwareTest_SetMute 0x08251318
 #define ADDR_HardwareTest_SetUSBRole 0x08251384
 #define ADDR_HardwareTest_Sleep 0x082513bc
+#define ADDR_HeadphoneJack_IsPlugged 0x080948d4
 #define ADDR_HeadphoneJack_ReadPin 0x080c8e94
 #define ADDR_HeapBuffer_Create 0x080522c0
 #define ADDR_HeapBuffer_CreateUnzeroed 0x0805225c
@@ -5592,6 +5600,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Kernel_SetCurrentPriority 0x080d94d4
 #define ADDR_Kernel_SetPriority 0x22003bec
 #define ADDR_Kernel_SetPriority_thunk 0x0802cff8
+#define ADDR_Kernel_SignalSemaphore 0x220041ec
+#define ADDR_Kernel_SignalSemaphore_thunk 0x0802cfa0
 #define ADDR_Kernel_StartTickTimer 0x22003b28
 #define ADDR_Kernel_SuspendCurrentTask 0x0804ba50
 #define ADDR_Kernel_SuspendTask 0x22004280
@@ -6394,6 +6404,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Mikey_Init 0x080e9d9c
 #define ADDR_Mikey_PostButtonChange 0x0809dfe4
 #define ADDR_Mikey_ReadRegister 0x08364da0
+#define ADDR_Mikey_RequestSetup 0x082d0068
 #define ADDR_Mikey_UpdateButtons 0x08079d48
 #define ADDR_Mikey_WriteRegister 0x08364dfc
 #define ADDR_Model_Notify 0x08268cf8
@@ -7192,6 +7203,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Timer_SetPeriod 0x0812195c
 #define ADDR_Timer_Start 0x08121268
 #define ADDR_Timer_Stop 0x081219d0
+#define ADDR_TopPlugTask_Run 0x0838a47c
 #define ADDR_TrackData_AcquireStringCaches 0x08051370
 #define ADDR_TrackData_BuildRecordIndex 0x08092b54
 #define ADDR_TrackData_ClearImportIds 0x08061370
@@ -7849,6 +7861,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Genius_Instance 0x089d47c4
 #define ADDR_GenresController_vtable 0x089a7858
 #define ADDR_GenresScreenController_vtable 0x089a3808
+#define ADDR_HeadphoneJack_state 0x089d3520
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
@@ -7870,6 +7883,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Kernel_current_task 0x2200adb4
 #define ADDR_Kernel_free_tasks 0x22008b04
 #define ADDR_Kernel_resources 0x08a24480
+#define ADDR_Kernel_semaphores 0x08a2c760
 #define ADDR_Kernel_spare_task_count 0x083ea5cc
 #define ADDR_Kernel_task_count 0x22008af8
 #define ADDR_Kernel_tasks 0x08a2cbc8
@@ -10188,6 +10202,8 @@ extern const uint8_t tt_driver_class[];
 #define H264Regs_second_cb 0x124
 #define H264Regs_second_cr 0x128
 #define H264Regs_second_enable 0x12c
+#define HeadphoneJack_reported 0x0
+#define HeadphoneJack_detector 0x4
 #define HeapBlock_header 0x0
 #define HeapBlock_tag 0x4
 #define HeapBlock_task 0x6
@@ -11125,6 +11141,10 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecord_artwork_id 0xf0
 #define MediaRecord_path 0xc0
 #define MediaRecord_path_in_music 0xe4
+#define MediaRecord_pregap 0xf8
+#define MediaRecord_postgap 0xfc
+#define MediaRecord_sample_count 0x100
+#define MediaRecord_gapless_data 0x108
 #define MediaRecord_dbid 0x110
 #define MediaRecord_genius_id 0x118
 #define MediaStream_tracks 0x1240
@@ -12806,6 +12826,10 @@ extern const uint8_t tt_driver_class[];
 #define Interface_OptionBar 0x9080
 #define Interface_ResourceService 0x6
 #define Interface_Template 0x3b80
+#define KernelSemaphore_HeadphoneJack 0x7
+#define KernelSemaphore_MikeyAttention 0x3f
+#define KernelSemaphore_MikeyPlugChange 0x40
+#define KernelSemaphore_MikeyRetry 0x41
 #define Kernel_StackPaintWord 0x5da35da3
 #define LCD_BASE 0x38300000
 #define LanguageBankImages_bytes 0xcc8f0
@@ -12991,6 +13015,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecordFlags15_Compilation 0x2
 #define MediaRecordFlags1C_Deleted 0x4000
 #define MediaRecordFlags1C_HasArtwork 0x40
+#define MediaRecordFlags1C_MhitByte103 0x400
 #define MediaRecordFlags8F_HasLyrics 0x10
 #define MediaRecordFlags8F_PlaceholderAlbum 0x80
 #define MediaRecordFlags8F_Played 0x8
@@ -13510,9 +13535,12 @@ extern const uint8_t tt_driver_class[];
 #define WorldClockProperty_Date 0x6185
 #define WorldClockProperty_Time 0x6181
 
+#define RES_About_AccessoryID_Template 0x0dad0b32
 #define RES_About_Accessory_Screen 0x0dad0b70
 #define RES_About_Band_Image 0x0dad0ae0
 #define RES_About_Capacity_Template 0x0dad0b4e
+#define RES_About_Count_Template 0x0dad0b3e
+#define RES_About_ID_Template 0x0dad0b2a
 #define RES_About_Screen 0x0dad0b6c
 #define RES_About_Top_Template 0x0dad0b24
 #define RES_AddressViewer_NoContactPict_Image 0x0dad026d

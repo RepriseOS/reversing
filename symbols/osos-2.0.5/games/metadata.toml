@@ -191,7 +191,8 @@ GameMetadata_LibraryGetTrackDataByte906 = { at = 0x082c026c, c = "uint8_t GameMe
 # SampleCount and GaplessData read record +0xf4, +0xf8, +0xfc, +0x100..+0x107 and +0x108..+0x10f,
 # imported from iTunesDB mhit +0xcc, +0xb8, +0xc8, +0xbc and +0xf8 (eight bytes for the last two).
 # The four names follow libgpod's mhit layout, where gapless data is the word at +0xf8 only; +0xcc
-# is unverified. Writes: SetBookmarkMs stores record +0x68, SetRating clamps to 0..100,
+# is unverified; the audio decoder stores it at MeCCADecoder +0x2c, which it leaves unread.
+# Writes: SetBookmarkMs stores record +0x68, SetRating clamps to 0..100,
 # IncrementPlayCount and IncrementSkipCount bump both counters and stamp the last played or skipped
 # time; each then calls the database's change notification (SongRecord_PostChanged,
 # TrackData_NotifyListsChanged or TrackData_SetChanged), whether that reaches the next sync is

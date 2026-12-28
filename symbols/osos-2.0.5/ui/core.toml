@@ -2001,7 +2001,13 @@ System_ScrollbarBottom_Image = 0x0dad0124
 # 320x24 Indexed8 with alpha. No SORC resource names it; StatusBar_Template shows
 # NowPlaying_StatusBar_Image.
 StatusBarBlack_Background_Image = 0x0dad012c
+# The cards of the About screens. Apple's names are SettingsMenu_AboutCapacity_Template,
+# SettingsMenu_AboutCount_Template, SettingsMenu_AboutID_Template and
+# SettingsMenu_Accessory_Template. The Basic layouts show About_ID_Template.
 About_Capacity_Template = 0x0dad0b4e
+About_Count_Template = 0x0dad0b3e
+About_ID_Template = 0x0dad0b2a
+About_AccessoryID_Template = 0x0dad0b32
 RentalInfo_White_Background_View = 0x0dad09ae
 # The box with the letter keyboard at the bottom of the Search screen. Its View resource holds, in
 # this order: the System_Overlay left, right and middle images, the System_Input_Field left, right
