@@ -19,6 +19,8 @@ DisplayPipe_SetOrder = { at = 0x0814482c }
 DisplayPipe_SetGammaTables = { at = 0x08088abc, c = "int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green, const uint32_t *blue)" }
 # Body of the display object's vtable +8 method, which runs at the display's first use and again
 # from Power_EnterLightSleep on wake from a requested sleep. Loads the identity gamma ramp each time.
+# Power_EnterLightSleep then restores the registers and gamma tables with
+# DisplayPipe_RestoreRegisters.
 DisplayPipe_Init = { at = 0x08144158, c = "int DisplayPipe_Init(void *display)" }
 # Singleton DisplayPipe_instance, constructed by 0x08144ea0 (vtable 0x0898e580).
 DisplayPipe_Get = { at = 0x0814435c, c = "void *DisplayPipe_Get(void)" }
@@ -33,6 +35,34 @@ DisplayPipe_SetSyncInterrupt = { at = 0x08144d50, c = "void DisplayPipe_SetSyncI
 DisplayPipe_RequestFrame = { at = 0x08144d44, c = "void DisplayPipe_RequestFrame(void *display)" }
 # Vtable +0x5c. from_interrupt nonzero runs LCD_StartFrame(0); 0 runs LCD_StartFrame(1).
 DisplayPipe_StartFrame = { at = 0x08144d38, c = "int DisplayPipe_StartFrame(void *display, int from_interrupt)" }
+# Copies the seven register ranges of DisplayPipe_register_ranges to DisplayPipe_saved_registers,
+# the gamma tables included. Power_EnterLightSleep calls it before a requested sleep. It takes no
+# lock.
+DisplayPipe_SaveRegisters = { at = 0x08143bd8, c = "void DisplayPipe_SaveRegisters(void)" }
+# Writes DisplayPipe_saved_registers back. Power_EnterLightSleep calls it on wake, after display
+# vtable +8.
+DisplayPipe_RestoreRegisters = { at = 0x081443b8, c = "void DisplayPipe_RestoreRegisters(void)" }
+# Vtable +0x18. 1 makes the next configuration of window 5 fill or fit 320 x 240
+# (DisplayPipe_FitVideoWindow). 0 uses the position and size of the configuration. Always answers 0.
+DisplayPipe_SetVideoFullScreen = { at = 0x08144db4, c = "int DisplayPipe_SetVideoFullScreen(void *display, int on)" }
+# Vtable +0x20. Stores DisplayPipeDriver_video_fit: 1 shows the whole picture with bars, 0 fills
+# the screen and crops. It acts on the next configuration of window 5. Always answers 0.
+DisplayPipe_SetVideoFit = { at = 0x08144848, c = "int DisplayPipe_SetVideoFit(void *display, uint8_t fit)" }
+# Vtable +0x28. Copies the four plane addresses of the last window configuration from the display
+# object. It reads no register. Always answers 0.
+DisplayPipe_GetWindowPlanes = { at = 0x081444bc, c = "int DisplayPipe_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes)" }
+# Writes source rectangle, position, size, scale steps and filter tables of the video window.
+# full_screen computes position and size for 320 x 240 from the source size, the aspect and
+# DisplayPipeDriver_video_fit. When bit 0 of DisplayPipe_video_transform is set it swaps the two
+# axes. Only DisplayPipe_ConfigureWindow calls it.
+DisplayPipe_FitVideoWindow = { at = 0x08144854, c = "void DisplayPipe_FitVideoWindow(void *display, int full_screen, uint32_t source_x, uint32_t source_y, uint32_t source_width, uint32_t source_height, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int has_aspect, uint32_t aspect_width, uint32_t aspect_height)" }
+# Writes DisplayPipe_video_transform as a << 20 | b << 8 | c << 2 | d << 1 | (swap_axes != 0).
+# DisplayPipe_Open passes 0x40, 0x40, 0, 0, 0. DisplayPipe_ConfigureWindow then writes 0 with each
+# window. The other fields are unverified.
+DisplayPipe_WriteVideoTransform = { at = 0x080d6f90, c = "int DisplayPipe_WriteVideoTransform(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t swap_axes)" }
+# Writes DisplayPipe +0xd8, +0xe0 or +0xe8 for index 0 to 2, as high << 28 | second_alpha << 16 |
+# low << 12 | alpha. Answers -1 for another index. That bits 16 to 23 are an alpha is unverified.
+DisplayPipe_WriteBlendRegister = { at = 0x080ca2f0, c = "int DisplayPipe_WriteBlendRegister(uint32_t index, uint32_t high, uint32_t second_alpha, uint32_t low, uint32_t alpha)" }
 # The GPIO interrupt handler. With display and the word at 0x089d4fcc nonzero it branches to
 # DisplayPipe_HandleSyncInterrupt. The word is 1 in the image and no store to it was found. The
 # interrupt dispatcher 0x22002ee0 posts the semaphore after it.
@@ -97,8 +127,9 @@ GraniteLayerManager_StopTVOut = { at = 0x081cf1a0, c = "void GraniteLayerManager
 # stops it when no layer is in use.
 GraniteLayerManager_SetDriverCallback = { at = 0x081cef04, c = "void GraniteLayerManager_SetDriverCallback(void *manager, void *callback)" }
 # TVOut_SetPower(display, 1), then the signal setup from the three bytes the manager keeps at +0x99,
-# +0x9a and +0x9b. connection 2 is component video (seen in the emulator).
-TVOut_Start = { at = 0x0815fe6c, c = "int TVOut_Start(void *display, uint8_t argument1, uint8_t argument2, uint8_t connection)" }
+# +0x9a and +0x9b. standard is a TVStandard value and connection a TVConnection value. Component gets
+# TVScan_Progressive, the others TVScan_Interlaced. Component was seen in the emulator.
+TVOut_Start = { at = 0x0815fe6c, c = "int TVOut_Start(void *display, uint8_t standard, uint8_t unused, uint8_t connection)" }
 # TVOut_SetPower(display, 0). Always answers 0.
 TVOut_Stop = { at = 0x0815ff18, c = "int TVOut_Stop(void *display)" }
 # 1 turns the clocks and the video encoder on and runs TVOut_ResetWindows. 0 clears bit 0 of the
@@ -123,6 +154,61 @@ TVOut_SetWindowPriority = { at = 0x0815f1e8, c = "int TVOut_SetWindowPriority(vo
 # The interrupt handler for each field. Writes 1 to 0x39300280, then signals the object at 0x089d5038
 # unless that word is 0.
 TVOut_OnFieldInterrupt = { at = 0x0808b66c, c = "void TVOut_OnFieldInterrupt(void)" }
+# The TV-out display object at 0x08ad0cb0, constructed on first use.
+TVOut_Get = { at = 0x0815e904, c = "void *TVOut_Get(void)" }
+# standard is a TVStandard value. Sets the signal type in the encoder and the mixer, stores the
+# picture size, then runs TVOut_WriteSignalling. Answers -1 for another value.
+TVOut_SetStandard = { at = 0x0815fb9c, c = "int TVOut_SetStandard(void *display, uint32_t standard)" }
+# scan is a TVScan value. Loads the matching encoder timing for the standard set before.
+TVOut_SetScan = { at = 0x0815fc5c, c = "int TVOut_SetScan(void *display, uint32_t scan)" }
+# connection is a TVConnection value. Composite and S-video get the same set-up. It writes three words
+# at encoder +0x1c for component or +0x28 for the others; their meaning is unverified. It ends with
+# the encoder clock on.
+TVOut_SetConnection = { at = 0x0815fce8, c = "int TVOut_SetConnection(void *display, uint32_t connection)" }
+# 1 for 16:9, 0 for 4:3, -1 as the answer to another value. Sets the pixel aspect for the video window
+# and the aspect code of TVOut_WriteSignalling. Each call with 1 widens the stored width by 4/3 again.
+# TVOut_SetStandard resets it; a call with 0 does not.
+TVOut_SetWideScreen = { at = 0x0815f4cc, c = "int TVOut_SetWideScreen(void *display, uint32_t wide)" }
+# Stores the two-bit copy level. With the power on it runs TVOut_WriteSignalling. TVOut_Start stores 3
+# for component and 0 otherwise. Samsung's Linux kernel for this encoder family documents 3 as "no
+# copies".
+TVOut_SetCopyLevel = { at = 0x0815fe40, c = "int TVOut_SetCopyLevel(void *display, uint8_t level)" }
+# Writes the aspect code and copy level of TVOut_state to encoder +0x3c4, +0x3c8, +0x3cc and +0x3d4.
+# Samsung's Linux kernel for this encoder family documents them as the wide-screen and copy-control
+# words for 525 and 625 lines.
+TVOut_WriteSignalling = { at = 0x0806be80, c = "void TVOut_WriteSignalling(void)" }
+# Vtable +0x10. color is Y << 16 and the two chroma bytes; TVOut_ResetWindows writes 0x108080, black. The
+# order of Cb and Cr is unverified.
+TVOut_SetBackgroundColor = { at = 0x0815f3d4, c = "int TVOut_SetBackgroundColor(void *display, uint32_t color)" }
+# Vtable +0x14. Copies a DisplayWindowConfig into the display object and writes the window registers.
+# It replaces -1 values in config, and for window 5 in full screen also its size and place. Window 5
+# also starts the mixer and, after a TVOut_Start, turns the scaler and the DACs on. No other window
+# does. That bits 0 to 2 of TVEncoderRegs_dac_power are DACs comes from the Linux s5p-tv header.
+TVOut_ConfigureWindow = { at = 0x0815e3d4, c = "int TVOut_ConfigureWindow(void *display, uint32_t window, void *config)" }
+# Vtable +0x20. 1 shows the whole video picture, 0 fills the screen and crops, another value is -1.
+TVOut_SetVideoFit = { at = 0x0815f55c, c = "int TVOut_SetVideoFit(void *display, uint32_t fit)" }
+# Vtable +0x28. For the windows 0 to 3 it reads mixer +0xb0, +0xbc, +0xc8 and +0xd4, each 0xa0 above
+# the source register TVOut_SetWindowSource writes. Whether they hold the addresses in use is
+# unverified. Window 4 and video format 10 answer -1.
+TVOut_GetWindowPlanes = { at = 0x0815ef88, c = "int TVOut_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes)" }
+# Vtable +0x30, for the windows 0 to 4. Another window is refused.
+TVOut_SetWindowRect = { at = 0x0815f414, c = "int TVOut_SetWindowRect(void *display, uint32_t window, uint32_t x, uint32_t y, uint32_t width, uint32_t height)" }
+# Vtable +0x40. Windows 0 to 3 share one mode: 2 pixel alpha, 3 layer alpha, 5 both, 6 pixel alpha
+# with mixer +0xc bit 20, 7 all. Bit 20 is premultiplied color by the Linux description. No mode
+# clears bits 16 and 17; they stay until TVOut_ResetWindows. Window 5 takes 0 (opaque), 1 and 3.
+TVOut_SetWindowBlendMode = { at = 0x0815f2cc, c = "int TVOut_SetWindowBlendMode(void *display, uint32_t window, uint32_t mode)" }
+# Sets the pixel format the windows 0 to 3 share, from a DisplayFormat value. 2, 6 and values above 7
+# answer -1. The firmware writes no stride for these windows, so the stride
+# has to equal the width.
+TVOut_SetWindowFormat = { at = 0x0815fb04, c = "int TVOut_SetWindowFormat(void *display, uint32_t format)" }
+# Writes 0 to encoder +0x284. TVOut_Start calls it to let the field interrupt through.
+TVOut_EnableFieldInterrupt = { at = 0x080b392c, c = "void TVOut_EnableFieldInterrupt(void)" }
+# Acknowledges the field interrupt at encoder +0x280 and sets bit 0 of +0x284.
+TVOut_DisableFieldInterrupt = { at = 0x080bc584, c = "void TVOut_DisableFieldInterrupt(void)" }
+# Applies the user's TV settings to a manager: a TVStandard value, the video fit, and 16:9 when
+# full_screen is 0. NULL takes the TV-out manager. A standard or fit above 1 returns without a change.
+# The video player, TVOutSlideshow_Enter and TVOutSlideshow_ShowPhoto call it.
+TVOut_ApplyPictureSettings = { at = 0x0828416c, c = "void TVOut_ApplyPictureSettings(void *manager, uint32_t standard, uint32_t fit, uint32_t full_screen)" }
 # The one accessory status object, 0x84 bytes, constructed on first use; its pointer is at
 # 0x089d4fa0.
 AccessoryStatus_Get = { at = 0x082502b4, c = "void *AccessoryStatus_Get(void)" }
@@ -131,8 +217,43 @@ AccessoryStatus_Get = { at = 0x082502b4, c = "void *AccessoryStatus_Get(void)" }
 AccessoryStatus_SetVideoAccepted = { at = 0x082507a4, c = "void AccessoryStatus_SetVideoAccepted(void *status, uint8_t accepted)" }
 # Vtable +0x84. Both players ask it before they use TV out.
 AccessoryStatus_IsVideoAccepted = { at = 0x0825079c, c = "uint8_t AccessoryStatus_IsVideoAccepted(void *status)" }
+# Vtable +0xc4. standard is a TVStandard value, 0 or 1; it is not checked. Calls
+# GraniteLayerManager_SetTVStandard, then notifies through vtable +0x14 with 0x50009.
+AccessoryStatus_SetTVStandard = { at = 0x08250360, c = "void AccessoryStatus_SetTVStandard(void *status, uint32_t standard)" }
+# Vtable +0xe4. 1 composite, 2 S-video, 3 component; other values are ignored. The accessory
+# authentication sets it at 0x0818605c. Notifies with 0x5000d.
+AccessoryStatus_SetTVConnection = { at = 0x082502fc, c = "void AccessoryStatus_SetTVConnection(void *status, uint32_t connection)" }
+# Vtable +0xcc. 0 or 1; other values are ignored. Notifies with 0x5000a.
+AccessoryStatus_SetWideScreen = { at = 0x082505c8, c = "void AccessoryStatus_SetWideScreen(void *status, uint32_t wide)" }
+# Vtable +0xbc. 0 or 1; other values are ignored. Calls GraniteLayerManager_SetVideoFit on both
+# outputs, then notifies with 0x5000e.
+AccessoryStatus_SetVideoFit = { at = 0x0825062c, c = "void AccessoryStatus_SetVideoFit(void *status, uint32_t fit)" }
 # Pushes the layer order on a 16-deep stack at +0x60 (count +0x5c).
 GraniteLayerManager_PushOrder = { at = 0x081cf120, c = "void GraniteLayerManager_PushOrder(void *manager)" }
+# Takes the order GraniteLayerManager_PushOrder stored last, under GraniteLayerManager_lock. An
+# empty stack changes nothing. On TV out only the video priority returns; those of windows 0 to 3 are not
+# saved.
+GraniteLayerManager_PopOrder = { at = 0x081ceff4, c = "void GraniteLayerManager_PopOrder(void *manager)" }
+# Stores GraniteLayerManager_background_color; the next GraniteLayerManager_Update writes it. The LCD
+# takes 0x00RRGGBB, TV out takes the form of TVOut_SetBackgroundColor.
+GraniteLayerManager_SetBackgroundColor = { at = 0x081cec2c, c = "void GraniteLayerManager_SetBackgroundColor(void *manager, uint32_t color)" }
+# TV out. Stores the priority of the video window and those of the windows 0 to 3, four bits each,
+# and sets GraniteLayerManager_order_changed. priorities may be NULL. video is 0 or 1; the display refuses
+# other values.
+GraniteLayerManager_SetTVOrder = { at = 0x081cec3c, c = "void GraniteLayerManager_SetTVOrder(void *manager, uint32_t video, const uint8_t *priorities)" }
+# Stores GraniteLayerManager_tv_standard, a TVStandard value. Answers 6 on the LCD manager, else 0.
+# It stores the value before the compare that decides on a restart, so a running TV out keeps the
+# old signal until its next GraniteLayerManager_StartTVOut.
+GraniteLayerManager_SetTVStandard = { at = 0x081cea18, c = "int GraniteLayerManager_SetTVStandard(void *manager, uint8_t standard)" }
+# Stores GraniteLayerManager_tv_connection, a TVConnection value. It has the results and the missing
+# restart of GraniteLayerManager_SetTVStandard.
+GraniteLayerManager_SetTVConnection = { at = 0x081ced60, c = "int GraniteLayerManager_SetTVConnection(void *manager, uint8_t connection)" }
+# 1 for a 16:9 TV, 0 for 4:3. A running TV out takes it at once, a stopped one at its start. Repeated
+# calls with 1 add up (TVOut_SetWideScreen). Answers 6
+# on the LCD manager and 7 when TVOut_SetWideScreen refuses the value.
+GraniteLayerManager_SetTVWideScreen = { at = 0x081cee00, c = "int GraniteLayerManager_SetTVWideScreen(void *manager, uint8_t wide)" }
+# Both outputs. 1 shows the whole video picture, 0 fills the screen and crops (display vtable +0x20).
+GraniteLayerManager_SetVideoFit = { at = 0x081cece8, c = "int GraniteLayerManager_SetVideoFit(void *manager, uint8_t fit)" }
 GraniteLayerManager_SetOrder = { at = 0x081cf068, c = "void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument)" }
 # Sets the order of the layers 0 to 4 from five indices, the front layer first (read from its use in the
 # transitions). It stores the same three bytes as GraniteLayerManager_SetOrder. An index above 4 or a
@@ -167,9 +288,40 @@ DisplayLayer_UsePixelAlpha = { at = 0x08115bac, c = "void DisplayLayer_UsePixelA
 DisplayLayer_SetRects = { at = 0x081150c4, c = "void *DisplayLayer_SetRects(void *layer, int x, int y, int source_y, int source_x, int width, int height, int source_width, int source_height)" }
 # Saves the layer's configuration on a 4-deep stack at +0x9c, 0x48 bytes each, only while byte
 # +0x40 is set; returns 3 when the stack is full. It then releases the layer's surfaces through
-# 0x081153b0. PopState restores the configuration.
+# DisplayLayer_ReleaseSurfaces. PopState restores the configuration.
 DisplayLayer_PushState = { at = 0x081157bc, c = "int DisplayLayer_PushState(void *layer)" }
 DisplayLayer_PopState = { at = 0x081152a8, c = "int DisplayLayer_PopState(void *layer)" }
+# Fills a DisplayLayerConfig with defaults: format 2 (RGB565), DisplayLayerBuffers_Caller, source
+# size -1 (same as the size on screen), all else 0. The words from +0x34 on stay unset.
+DisplayLayerConfig_Init = { at = 0x08115920, c = "void DisplayLayerConfig_Init(void *config)" }
+# Copies a DisplayLayerConfig into the layer under DisplayLayer_lock. It writes the source size back
+# into config when DisplayLayerConfig_source_width is -1. Negative positions become 0. Format 3 also
+# sets DisplayLayer_blend_mode to 2 (pixel alpha). The change shows after GraniteLayerManager_Update.
+# Task context; it can block on the lock.
+DisplayLayer_Configure = { at = 0x08115c94, c = "int DisplayLayer_Configure(void *layer, void *config)" }
+# Creates the layer's own surfaces, as many as DisplayLayerConfig_buffers says. clear nonzero fills
+# them with DisplayLayerConfig_fill_color. Answers 0, or 1 for a layer without a configuration. 2
+# means that the first surface could not be created; DisplayLayer_lock then stays held. A failed
+# pixel allocation still answers 0. Test DisplaySurface_GetPlane on DisplayLayer_draw_surface before
+# DisplayLayer_GetDrawSurface. Formats 0 and 1 get surfaces without planes. With
+# DisplayLayerBuffers_Three it also starts the task "GraniteLayerClear", which fills the third
+# surface (+0x54) each time it is signalled.
+DisplayLayer_AllocateSurfaces = { at = 0x08115454, c = "int DisplayLayer_AllocateSurfaces(void *layer, int clear)" }
+# Drops the layer's own surfaces and the pending one, under DisplayLayer_lock. The committed and the
+# held surface stay until later updates. The layer needs DisplayLayer_Configure again. Always answers
+# 0.
+DisplayLayer_ReleaseSurfaces = { at = 0x081153b0, c = "int DisplayLayer_ReleaseSurfaces(void *layer)" }
+# The layer's own surface to draw into, NULL with DisplayLayerBuffers_Caller. It takes a reference,
+# which the caller drops through surface vtable +4. It holds DisplayLayer_lock while it waits in
+# DisplaySurface_WaitReleased. With DisplayLayerBuffers_One call it once, before the layer is shown,
+# and keep the surface: a later call can block for ever. Call it only after
+# DisplayLayer_AllocateSurfaces, and only when DisplaySurface_GetPlane on DisplayLayer_draw_surface
+# gives an address. A surface without pixel memory has no working lock to wait on.
+DisplayLayer_GetDrawSurface = { at = 0x0811506c, c = "void *DisplayLayer_GetDrawSurface(void *layer)" }
+# DisplayLayer_SetPlanes, after waiting for an earlier change. On the LCD the layers 0 to 4 are
+# committed at once while layer 5 is configured full screen. In all other cases the change waits for
+# GraniteLayerManager_Update.
+DisplayLayer_ShowPlanes = { at = 0x08114fe0, c = "int DisplayLayer_ShowPlanes(void *layer, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3)" }
 # Lock_Acquire and Lock_Release on DisplayLayer_lock.
 DisplayLayer_Lock = { at = 0x08115bc0, c = "void *DisplayLayer_Lock(void *layer)" }
 DisplayLayer_Unlock = { at = 0x08115c0c, c = "void *DisplayLayer_Unlock(void *layer)" }
@@ -186,6 +338,24 @@ DisplaySurface_SetReleased = { at = 0x080fb85c, c = "void DisplaySurface_SetRele
 # Blocks until DisplaySurface_released is nonzero. Window_SwapBuffers (LCD windows only)
 # and GameGraphics_PresentAndSwapSurface call it on the surface they are about to draw into.
 DisplaySurface_WaitReleased = { at = 0x080fb8c8, c = "void DisplaySurface_WaitReleased(void *surface)" }
+# A new 0x54-byte surface with one reference. format has the values of DisplayLayer_format; rows,
+# width and stride are pixels. The pixel memory is aligned to 1 << alignment_shift bytes. Windows and
+# the slideshow pass 2, DisplayLayer_AllocateSurfaces 4. With all planes 0 the 16-bit and 32-bit
+# formats get pixel memory of their own. Formats 0 and 1 stay empty until DisplaySurface_SetPlanes.
+# They need even width, rows and stride and all planes 0 here; otherwise the surface has no working
+# lock. A 16-bit or 32-bit surface has no working lock either when its pixel memory was not
+# available. Test DisplaySurface_GetPlane with the DisplaySurfacePlane_* of the format before any
+# other use. Leave a surface that gives NULL alone: vtable +0 and +4 use the lock too. Vtable +0 takes
+# a reference; vtable +4 drops one and frees the surface at 0.
+DisplaySurface_Create = { at = 0x080fb888, c = "void *DisplaySurface_Create(uint32_t format, uint32_t rows, uint32_t width, uint32_t stride, uint32_t alignment_shift, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3)" }
+# Stores plane addresses in a surface of format 0 or 1 whose planes are 0. Format 0 needs planes 0 to
+# 2 set and plane 3 zero. Format 1 needs planes 0 and 1 set and the others zero. It changes nothing in
+# any other case. The caller keeps ownership of the memory.
+DisplaySurface_SetPlanes = { at = 0x080fb7bc, c = "void DisplaySurface_SetPlanes(void *surface, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3)" }
+# The address of one DisplaySurfacePlane. NULL when the surface has another format.
+DisplaySurface_GetPlane = { at = 0x0828e2c8, c = "void *DisplaySurface_GetPlane(void *surface, uint32_t plane)" }
+# Fills the whole surface with one color. Formats 0 and 1 need even sizes; otherwise it does nothing.
+DisplaySurface_Fill = { at = 0x080fb8fc, c = "void DisplaySurface_Fill(void *surface, const void *color)" }
 # Spins while bit 4 of LcdRegs_status is set.
 LCD_WaitWriteReady = { at = 0x080c3294, c = "void LCD_WaitWriteReady(void)" }
 # LCD_WaitWriteReady, then writes command to LcdRegs_command. 0x080cf374 is an identical copy.
@@ -331,6 +501,12 @@ LcdPanelDcs0_off_sequence = { at = 0x089d3443, c = "const uint8_t LcdPanelDcs0_o
 LcdPanelReg_on_sequence = { at = 0x089d3280, c = "const uint8_t LcdPanelReg_on_sequence[0x179]" }
 LcdPanelReg_off_sequence = { at = 0x089d33f9, c = "const uint8_t LcdPanelReg_off_sequence[0x36]" }
 DisplayPipe_instance = { at = 0x08acf384, c = "uint8_t DisplayPipe_instance[]" }
+# Seven pairs {address, words}: DisplayPipe +0x8, +0xc, +0x24..+0x214, +0x31c, +0x364, +0x3c4 and the
+# gamma area from +0x400.
+DisplayPipe_register_ranges = { at = 0x089d4fd4, c = "const uint32_t DisplayPipe_register_ranges[14]" }
+DisplayPipe_saved_registers = { at = 0x08acf570, c = "uint32_t DisplayPipe_saved_registers[0x5d0]" }
+# The settings the TVOut functions keep; fields in TVOutState.
+TVOut_state = { at = 0x089d500c, c = "uint8_t TVOut_state[0x34]" }
 
 [sites]
 DisplayPipe_SetBackgroundColor_slot = { at = 0x0898e590, kind = "slot" }
@@ -373,6 +549,53 @@ DisplayFormat_YUV420 = 8
 # A luma plane and a plane of CbCr pairs. The MPEG-4 decoder writes it.
 DisplayFormat_YUV420Pairs = 9
 DisplayVideoMode_YUV420 = 0x100
+# The TV-out blocks: the scaler of the video window, the window mixer and the video encoder.
+TV_SCALER_BASE = 0x39100000
+TV_MIXER_BASE = 0x39200000
+TV_ENCODER_BASE = 0x39300000
+# The interrupt line TVOut_OnFieldInterrupt serves.
+TVOut_Interrupt = 0x1e
+TVStandard_NTSC = 0
+TVStandard_PAL = 1
+TVScan_Progressive = 0
+TVScan_Interlaced = 1
+TVConnection_Composite = 0
+TVConnection_SVideo = 1
+TVConnection_Component = 2
+# DisplayLayerConfig_buffers: how many surfaces the layer owns, or none with Caller. With Two and
+# Three the surface from DisplayLayer_GetDrawSurface is not the one DisplayLayer_SetSurface shows. No
+# code that swaps them was found.
+DisplayLayerBuffers_One = 0
+DisplayLayerBuffers_Two = 1
+DisplayLayerBuffers_Three = 2
+DisplayLayerBuffers_Caller = 3
+DisplaySurfacePlane_Luma = 0
+DisplaySurfacePlane_ChromaPairs = 1
+DisplaySurfacePlane_Cb = 2
+DisplaySurfacePlane_Cr = 3
+DisplaySurfacePlane_RGB565 = 4
+DisplaySurfacePlane_ARGB8888 = 5
+# The reset line of the register panels: low 10 ms, then high 20 ms.
+LcdResetGpio = 0x36
+# Commands the firmware sends to the DCS panels (types 0 and 1). The meanings follow the public MIPI
+# display command set.
+LcdDcs_SleepIn = 0x10
+LcdDcs_SleepOut = 0x11
+LcdDcs_PictureOff = 0x28
+LcdDcs_PictureOn = 0x29
+LcdDcs_Columns = 0x2a
+LcdDcs_Rows = 0x2b
+LcdDcs_Pixels = 0x2c
+LcdDcs_SyncOutputOn = 0x35
+LcdDcs_PixelFormat = 0x3a
+# Registers of the 16-bit panels (types 2 and 3) that LcdPanelReg code writes for a rectangle: the
+# start point, the pixel port and the four edges.
+LcdPanelReg_StartX = 0x200
+LcdPanelReg_StartY = 0x201
+LcdPanelReg_Pixels = 0x202
+LcdPanelReg_WindowFirst = 0x210
+# 1 in idle mode, 0 in normal mode.
+LcdPanelReg_IdleMode = 0x00b
 
 [offsets.DisplayPipe]
 background_color = 0x24
@@ -394,6 +617,8 @@ order = 0xd4
 gamma_red = 0x400
 gamma_green = 0x800
 gamma_blue = 0xc00
+# Bit 0 swaps the axes in DisplayPipe_FitVideoWindow. No stock caller sets it.
+video_transform = 0x3ac
 
 [offsets.DisplaySlot]
 stride = 0x0
@@ -440,11 +665,20 @@ bytes = 0x28
 [offsets.AccessoryStatus]
 # uint8, 1 while an accessory accepted for video is attached.
 video_accepted = 0x66
+# uint8 each, set by the AccessoryStatus_Set functions.
+tv_standard = 0x5c
+video_fit = 0x5d
+wide_screen = 0x5e
+# 1 composite, 2 S-video, 3 component.
+tv_connection = 0x61
 
 # The DisplayPipe_Get object.
 [offsets.DisplayPipeDriver]
 # uint8, set by DisplayPipe_RequestFrame, cleared once the sync interrupt starts the frame.
 frame_pending = 0x1e8
+# uint8 each, set by DisplayPipe_SetVideoFullScreen and DisplayPipe_SetVideoFit.
+video_full_screen = 0x1e5
+video_fit = 0x1e6
 
 [offsets.GraniteLayerManager]
 # Six uint8, one per layer, 1 while the layer needs TV out (GraniteLayerManager_SetLayerInUse). TV
@@ -463,7 +697,8 @@ order_changed = 0x24
 # only while GraniteLayerManager_running is set. Without that the byte stays set after the first
 # commit, and every GraniteLayerManager_Update requests a frame.
 committed = 0x25
-# Taken by GraniteLayerManager_GetLayer, GraniteLayerManager_PushOrder, 0x081ceff4 and
+# Taken by GraniteLayerManager_GetLayer, GraniteLayerManager_PushOrder,
+# GraniteLayerManager_PopOrder and
 # GraniteLayerManager_SetDriverCallback.
 # GraniteLayerManager_Update does not take it.
 lock = 0x28
@@ -474,6 +709,10 @@ output = 0x90
 display = 0x94
 # uint8, set by GraniteLayerManager_Suspend and cleared by GraniteLayerManager_Resume.
 suspended = 0xa5
+background_color = 0x20
+# uint8 each, the values for TVOut_Start.
+tv_standard = 0x99
+tv_connection = 0x9b
 
 # The 0x54-byte surface Window_CreateBitmapSurface makes.
 [offsets.DisplaySurface]
@@ -482,6 +721,17 @@ released = 0x3d
 lock = 0x40
 # Waited on by DisplaySurface_WaitReleased.
 condition = 0x48
+references = 0x4
+# uint8, values as DisplayLayer_format.
+format = 0x8
+height = 0xc
+width = 0x10
+# Pixels per row.
+stride = 0x14
+# Pixels or luma; Cb or CbCr pairs; Cr.
+plane0 = 0x24
+plane1 = 0x28
+plane2 = 0x2c
 
 # The 0x1d8-byte layer GraniteLayerManager_GetLayer creates.
 [offsets.DisplayLayer]
@@ -506,6 +756,8 @@ stride = 0x30
 enabled = 0x41
 # uint8. DisplayLayer_Commit picks the mode for DisplayPipe_SetWindowBlendMode from it.
 blend_mode = 0x49
+# The first of the layer's own surfaces, which DisplayLayer_GetDrawSurface returns.
+draw_surface = 0x4c
 pending_surface = 0x50
 held_surface = 0x60
 committed_surface = 0x64
@@ -515,3 +767,94 @@ lock = 0x78
 dirty = 0x1bc
 # Four plane addresses. A layer with DisplayLayer_format 2 or 3 uses the first.
 planes = 0x1c8
+
+# The record for DisplayLayer_Configure, 0x40 bytes. DisplayLayerConfig_Init sets the defaults.
+[offsets.DisplayLayerConfig]
+# uint8, values as DisplayLayer_format.
+format = 0x0
+# uint8, a DisplayLayerBuffers value.
+buffers = 0x1
+x = 0x4
+y = 0x8
+width = 0xc
+height = 0x10
+# Pixels per row and rows of the surface. A smaller value than width or height is raised to it.
+stride = 0x14
+rows = 0x18
+# -1 takes width and height for both source sizes.
+source_width = 0x1c
+source_height = 0x20
+source_y = 0x24
+source_x = 0x28
+# uint8, layer 5 only: 1 scales the picture to the whole screen.
+full_screen = 0x2c
+fill_color = 0x30
+# uint8, 1 uses the aspect in the next two words.
+has_aspect = 0x34
+aspect_width = 0x38
+aspect_height = 0x3c
+
+# The window record for display vtable +0x14, 0x50 bytes. DisplayPipe_ConfigureWindow and
+# TVOut_ConfigureWindow keep a copy per window at display +4 + window * 0x50.
+[offsets.DisplayWindowConfig]
+enabled = 0x5
+stride = 0x8
+rows = 0xc
+width = 0x10
+height = 0x14
+x = 0x18
+y = 0x1c
+source_x = 0x20
+source_y = 0x24
+source_width = 0x28
+source_height = 0x2c
+# A DisplayFormat value.
+format = 0x3c
+planes = 0x40
+
+# TVOut_state.
+[offsets.TVOutState]
+video_fit = 0x0
+wide_screen = 0x1
+standard = 0x2
+scan = 0x3
+connection = 0x4
+copy_level = 0x7
+# uint8, 1 from TVOut_Start until TVOut_ConfigureWindow has set window 5 up.
+needs_video_setup = 0x8
+# Width in square pixels: 640 or 768, times 4/3 for 16:9. lines is 480 or 576.
+width = 0x24
+lines = 0x20
+
+# Registers at TV_MIXER_BASE.
+[offsets.TVMixerRegs]
+# Bit 0 runs the mixer, bit 1 reads as stopped.
+control = 0x0
+# Bit 0 the video priority, bit 1 set by TVOut_SetScan for both scans, bit 2 PAL, bit 3 windows 0 to 3,
+# bit 4 video, bit 5 window 4.
+config = 0x4
+# Alpha in bits 0 to 7, bit 16 blends.
+video_blend = 0x8
+# Windows 0 to 3 together: alpha in bits 0 to 7, format in bits 8 to 11, blend bits 16, 17 and 20.
+window_blend = 0xc
+# Source address, x << 16 | y, width << 16 | height; the next window follows after window_step.
+window0 = 0x10
+window_step = 0xc
+priority = 0x40
+background_color = 0x48
+
+# Registers at TV_ENCODER_BASE. The meanings of clock, dac_power and the interrupt words come from the
+# Linux s5p-tv header.
+[offsets.TVEncoderRegs]
+clock = 0x0
+# Bits 0 to 3 the standard, bit 4 progressive, the rest the output connection.
+config = 0x8
+# Bits 0 to 2 switch the three DACs on.
+dac_power = 0x3c
+# Samsung's Linux kernel documents this group as the analog copy protection. The timing loaders write 0
+# to all of it.
+copy_protection = 0x100
+field_interrupt = 0x280
+field_interrupt_mask = 0x284
+# Samsung's Linux kernel documents it as the closed-caption word. The firmware writes 0.
+closed_caption = 0x3c0
