@@ -104,6 +104,9 @@ HoldSwitch_ReadHardwareBit = { at = 0x082dc010, c = "int HoldSwitch_ReadHardware
 Platform_InitMicrosecondCounter = { at = 0x083619c4, c = "int Platform_InitMicrosecondCounter(void)" }
 SystemUI_HandleHoldChange = { at = 0x08108c14, c = "void SystemUI_HandleHoldChange(void *system, int locked)" }
 Platform_HasRegionalVolumeLimit = { at = 0x0804b17c }
+# FileHandle_Open with FileHandle_DefaultBufferBytes. An open for writing creates a missing file and
+# keeps the content of an existing one. It also returns 0 with a handle for FileStatus_NotFound: the
+# descriptor of that handle is -1, and reads and writes answer FileError_NotFound.
 File_OpenLegacyPath = { at = 0x0804f784, c = "int File_OpenLegacyPath(void *path, uint32_t fork, int mode, void **out_handle)" }
 # Zeroes and fills a FileStat for a LegacyPath. FileStat_modified comes from the volume's vtable
 # +0x6c (create, modify, access), as DateTime_ToUnixSeconds.
@@ -200,7 +203,8 @@ File_WriteLegacyHandle = { at = 0x0804ff68, c = "int File_WriteLegacyHandle(void
 File_CloseLegacyHandle = { at = 0x0804f6e4, c = "int File_CloseLegacyHandle(void *handle)" }
 File_SeekLegacyHandle = { at = 0x0804f88c, c = "int File_SeekLegacyHandle(void *handle, uint64_t offset)" }
 # What File_SeekLegacyHandle wraps: returns a native status, 0 on success. FileStatus_EndOfFile for
-# a target before 0 or past FileHandle_size, 6 for an unknown whence; both leave the position.
+# a target before 0 or past FileHandle_size, 6 for an unknown whence; both leave the position. A
+# target equal to the size is valid, and a write there extends the file.
 File_SeekLegacyHandle64 = { at = 0x0826f1b0, c = "int File_SeekLegacyHandle64(void *handle, int64_t offset, int whence)" }
 # Stores FileHandle_position. FileStatus_VolumeUnavailable for a lost volume, FileHandle_status for a
 # closed handle; both leave out_position alone.
@@ -595,6 +599,7 @@ FileVolumeRef_Destroy = { at = 0x0817fae4, c = "void *FileVolumeRef_Destroy(void
 # system's vtable +0x4c and restores +0x19. On FAT that is FatVolume_Unmount, which unmounts the
 # FAT drive and frees its sector buffers.
 FileVolume_DrainAndFlush = { at = 0x0828dc30, c = "int FileVolume_DrainAndFlush(void *volume, void *ref)" }
+# FileVolume_DrainAndFlush on volume index, so it waits until every file on the volume is closed.
 FileVolume_Flush = { at = 0x0806aaa4, c = "int FileVolume_Flush(uint32_t index)" }
 # Size and free space of the volume in slot index, in kilobytes.
 FileVolume_GetTotalKilobytes = { at = 0x080907d4, c = "uint64_t FileVolume_GetTotalKilobytes(uint32_t index)" }
@@ -643,6 +648,9 @@ FileHandle_OpenNative = { at = 0x0826ec48, c = "int FileHandle_OpenNative(void *
 FileHandle_Flush = { at = 0x0826f330, c = "int FileHandle_Flush(void *handle)" }
 FileHandle_IsOpen = { at = 0x0829be9c, c = "int FileHandle_IsOpen(void *handle)" }
 FileHandle_Read = { at = 0x0826eecc, c = "int FileHandle_Read(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count, uint32_t flags)" }
+# A write past FileHandle_size first grows the file through the file system's vtable +0x34 by the
+# bytes it needs. Growing writes no zeros to the new part. On a full disk it writes what fits, or
+# returns FileStatus_EndOfFile when nothing does.
 FileHandle_Write = { at = 0x0826f3b0, c = "int FileHandle_Write(void *handle, uint32_t byte_count, const void *buffer, uint32_t *out_count, uint32_t flags)" }
 # FileHandle_Read and FileHandle_Write with flags 0.
 FileHandle_ReadDefault = { at = 0x0826eeb0, c = "int FileHandle_ReadDefault(void *handle, uint32_t byte_count, void *buffer, uint32_t *out_count)" }
@@ -1096,6 +1104,8 @@ FileStatus_OpenForWrite = 10
 FileStatus_ListTruncated = 0x14
 FileStatus_NotPermitted = 0x15
 FileStatus_NoSlot = 0x19
+# A FAT open while all Fat_DescriptorCount descriptors are in use.
+FileStatus_TooManyOpenFiles = 0x34
 FileStatus_BadRequestType = 0x21
 ClockRegister_Microseconds = 0x3c7000b4
 Service_Preferences = 0x6000

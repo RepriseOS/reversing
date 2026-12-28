@@ -18,6 +18,36 @@ The legacy path calls have no rename. `File_RenameNativePaths` takes a source an
 
 A positive-length read starting at EOF returns `FileError_EndOfFile` with zero bytes. A read spanning EOF can succeed with a short count. Either one means truncation when the expected length is known. On any other read error, leave the pending report unchanged and retry.
 
+### Opening for writing
+
+`File_OpenLegacyPath` with `FileOpenMode_Write` or 3 creates a missing file and its missing folders. An existing file keeps its content. On success of the call, check `FileHandle_IsOpen` too: the call also returns 0 and a handle for a file that it could not find or create, and reads and writes on that handle return `FileError_NotFound`.
+
+While a file is open for writing, every other open of the same path fails with `FileStatus_OpenForWrite`.
+
+### Growing a file
+
+`File_SeekLegacyHandle64` accepts positions from 0 to the file size. A seek past the end returns `FileStatus_EndOfFile` and leaves the position. To make a file longer, seek to its end and write.
+
+The new part holds only the bytes that were written. The firmware writes no zeros when it grows a file.
+
+### Number of open files
+
+The FAT driver has `Fat_DescriptorCount` descriptors for the files of all volumes. When they are used up, an open fails with `FileStatus_TooManyOpenFiles`. The HFS+ driver allocates an object for each open file. `FileStatus_NoSlot` belongs to the file service of the eApps, which has its own handles.
+
+### Files that stay open
+
+A file can stay open across both kinds of sleep. The sleep code unmounts no volume, and memory keeps its content. `FileVolume_DrainAndFlush` is the only function that invalidates open files.
+
+`FileVolume_Flush` calls it. It marks every open file of the volume as lost, then waits without a timeout until all of them are closed. After the mark, a seek returns `FileStatus_VolumeUnavailable`. A file that nobody closes blocks these callers for good:
+
+- `System_ReleaseVolumesForDiskMode`, on the way to disk mode.
+- `System_CheckVolumeOrRestart`, when it restarts the iPod.
+- `FileVolume_Unmount`.
+
+Close the file before `System_PrepareDiskMode_ReleaseVolumes_call` and before a restart that calls `FileVolume_Flush`.
+
+A shutdown or a reset loses the memory. The next start is a cold start. `AlarmTask_Run` shuts the iPod down when the sleep timeout ends while byte 0x089d359f is set. TODO: find what sets that byte.
+
 ## Write completion
 
 `File_CloseLegacyHandle` returns zero and hides the underlying close result. `File_WriteLegacyHandle` with flags bit 0 calls a native flush but discards its result, so the byte count does not prove the data reached storage. Reading the file back in the same boot goes through the running filesystem and caches and says nothing about surviving power loss.
