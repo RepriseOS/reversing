@@ -148,7 +148,7 @@ Fat_GrowFile = { at = 0x082dc88c, c = "int64_t Fat_GrowFile(void *descriptor, ui
 # The FatVolume write and truncate methods call it.
 Fat_SetFileSize = { at = 0x082dc654 }
 # Sets up the static pools once: Fat_SectorBufferCount sector buffers, 0x88 iterators, 0x88 nodes
-# and 64 descriptors, and zeroes Fat_sector_clock. FatVolume_Construct and the directory close
+# and Fat_DescriptorCount descriptors, and zeroes Fat_sector_clock. FatVolume_Construct and the directory close
 # path (Fat_CloseSearch) call it.
 Fat_InitPools = { at = 0x082a7f84, c = "int Fat_InitPools(void)" }
 # The FAT state of the calling task (8 slots of 0x38 bytes, slot 0 reused when all are taken):
@@ -394,5 +394,7 @@ bytes = 0x1fc
 
 [constants]
 Fat_SectorBufferCount = 256
+# Files open at once, over all FAT drives.
+Fat_DescriptorCount = 64
 Fat_TaskContextCount = 8
 Fat_DriveCount = 4

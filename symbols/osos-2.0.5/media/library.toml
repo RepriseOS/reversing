@@ -306,6 +306,16 @@ owner = 0x40004
 # ITunesDB_ImportPlaylistDataset then byte-swap the headers and UTF-16 strings they read.
 swapped = 0x400e3
 
+# The track list header of the iTunesDB ("mhlt"). ITunesDB_ImportTrackDataset reads 0x5c bytes of it
+# to its stack, swaps these three words when ITunesReader_swapped is set and compares magic, all
+# before ITunesDB_TrackHeader_call. header_bytes is the length in the file. count is the number of
+# mhit records the import loop reads.
+[offsets.ITunesDBTrackList]
+magic = 0x0
+header_bytes = 0x4
+count = 0x8
+bytes = 0x5c
+
 [offsets.MediaRecord]
 # Bit 2 (0x4) is bit 0 of iTunesDB mhit +0x78, libgpod's checked byte (1 = unchecked). It is set by
 # ITunesDB_ImportTrackDataset and copied by FUN_0805fd24. MediaEntry_IsExcludedByListFlag reads
@@ -467,6 +477,8 @@ TrackData_Magic = 0x74646174
 # ArtworkDatabase_ReadImageList also answer it when App_CancelLoadingForDiskMode answers nonzero.
 # ITunesDB_ReadImportBytes answers it for more than 0x40000 bytes.
 ITunesDB_FormatError = 0xffffff30
+# 'mhlt' as a little-endian word.
+ITunesDBTrackList_Magic = 0x746c686d
 # ITunesDB_ImportCachedString encoding: the StringCache text, UTF-16 or UTF-8. The MHOD string
 # header uses the same values for the file's text.
 ITunesDBString_Utf16 = 1

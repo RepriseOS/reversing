@@ -9959,6 +9959,10 @@ extern const uint8_t tt_driver_class[];
 #define IRQFrame_lr 0x38
 #define IRQFrame_pc 0x3c
 #define IRQFrame_bytes 0x40
+#define ITunesDBTrackList_magic 0x0
+#define ITunesDBTrackList_header_bytes 0x4
+#define ITunesDBTrackList_count 0x8
+#define ITunesDBTrackList_bytes 0x5c
 #define ITunesReader_file 0x40000
 #define ITunesReader_owner 0x40004
 #define ITunesReader_swapped 0x400e3
@@ -12116,6 +12120,7 @@ extern const uint8_t tt_driver_class[];
 #define FT_OpenFlag_Params 0x10
 #define FT_OpenFlag_Pathname 0x4
 #define FT_OpenFlag_Stream 0x2
+#define Fat_DescriptorCount 0x40
 #define Fat_DriveCount 0x4
 #define Fat_SectorBufferCount 0x100
 #define Fat_TaskContextCount 0x8
@@ -12139,6 +12144,7 @@ extern const uint8_t tt_driver_class[];
 #define FileStatus_Ok 0x0
 #define FileStatus_OpenForRead 0x9
 #define FileStatus_OpenForWrite 0xa
+#define FileStatus_TooManyOpenFiles 0x34
 #define FileStatus_VolumeUnavailable 0x2
 #define FileVolume_BuiltIn 0x4
 #define FileVolume_Disk 0x0
@@ -12381,6 +12387,7 @@ extern const uint8_t tt_driver_class[];
 #define ITunesDBGlyphField_Title 0x0
 #define ITunesDBString_Utf16 0x1
 #define ITunesDBString_Utf8 0x2
+#define ITunesDBTrackList_Magic 0x746c686d
 #define ITunesDB_FormatError 0xffffff30
 #define InputEvent_ButtonDoubleClick 0xa
 #define InputEvent_ButtonDoubleClickAndHold 0xb
