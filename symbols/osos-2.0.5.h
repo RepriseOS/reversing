@@ -412,9 +412,32 @@ void *BrowserValue_Destroy(void *value);
 void *BrowserValue_InitEmpty(void *value);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 uint32_t ButtonEvent_GetUIKeyCode(void *event);
+int CalendarDates_Contains(void *dates, const void *first_day, const void *day);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
+void *CalendarDay_Construct(void *memory, const uint32_t *day, uint32_t week_start);
+void *CalendarEventArray_Get(void *array, int index);
+int CalendarEvent_FindOccurrence(void *event, const uint32_t range[4], uint32_t out[4]);
+int CalendarEvent_FindRepeat(void *event, const uint32_t zoned_range[4], uint32_t out[4]);
+int CalendarEvent_OccursOn(void *event, const void *first_day, const void *day, uint32_t out[4]);
+int CalendarEvent_Repeats(const void *event);
+void CalendarEvent_ToEventZone(void *event, const uint32_t range[4], uint32_t out[4]);
+void CalendarEvent_ToLocal(void *event, uint32_t range[4]);
+int CalendarRange_Overlaps(const uint32_t a[4], const uint32_t b[4]);
+void *CalendarService_Get(void);
+int CalendarService_IsLoading(void *service);
 void CalendarService_Load(void *service, void *task);
+void CalendarService_LoadToDos(void *service);
+void CalendarService_SelectCalendar(void *service, int index);
+void CalendarService_SelectDay(void *service, uint32_t day);
+void CalendarService_SelectEvent(void *service, int row);
+void CalendarService_SetStore(void *service, void *store);
+void *CalendarStore_GetCalendar(void *store, int index);
+int CalendarStore_GetCount(void *store);
+void *CalendarToDoArray_Get(void *array, int index);
 void CalendarView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
+void CalendarZone_RefreshLocalOffset(void);
+void Calendar_CollectEvents(void *calendar, const uint32_t range[4], void *out_array);
+int Calendar_HasEventOnDay(void *calendar, const uint32_t *day);
 void *CatalogRecord_Destroy(void *record);
 void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
@@ -442,8 +465,23 @@ void Condition_Broadcast(void *condition);
 void Condition_Signal(void *condition, int from_interrupt);
 int Condition_WaitTimeout(void *condition, uint32_t timeout);
 int Condition_WaitTimeoutCore(void *condition, uint32_t timeout);
+void *ContactArray_Get(void *array, int index);
+int ContactFieldRows_GetIndexedResource(void *rows, uint32_t type, uint32_t property, int index, void **out);
+int ContactFieldRows_GetResource(void *rows, uint32_t type, uint32_t property, void **out);
+void ContactFieldRows_Set(void *rows, void *fields, int flag);
+void Contact_GetIndexedProperty(struct NativeString *out, void *contact, uint32_t property, int index);
+void Contact_GetProperty(struct NativeString *out, void *contact, uint32_t property);
 void ContactsModel_ApplySortPreference(void *model);
+void ContactsModel_BuildFields(void *out_rows, void *model, void *contact, uint32_t kinds, int publish);
+void ContactsModel_Clear(void *model);
+void *ContactsModel_Get(void);
+int ContactsModel_GetIndexedResource(void *model, uint32_t type, uint32_t property, int index, void **out);
+int ContactsModel_GetResource(void *model, uint32_t type, uint32_t property, void **out);
 void ContactsModel_Load(void *model, void *task);
+int ContactsModel_LoadPicture(void *model, void *contact, uint32_t format, void **out_bitmap, uint32_t *out_bytes);
+void ContactsModel_Select(void *model, int index, int notify);
+void ContactsModel_SelectNext(void *model);
+void ContactsModel_SelectPrevious(void *model);
 int ContextMenuController_DispatchAction(void *controller, const char *action, uint32_t argument);
 void ContextMenuItems_Append(void *items, uint32_t item_id, const char *action, uint32_t flags);
 void *ContextMenuItems_Destroy(void *items);
@@ -521,10 +559,12 @@ void DateTimeSettings_SelectTimeZone(void *settings, uint32_t row);
 void DateTimeSettings_Toggle24HourClock(void *settings);
 void DateTimeSettings_ToggleDaylightSaving(void *settings);
 void DateTimeSettings_ToggleTimeInTitle(void *settings);
+void DateTime_FromDayNumber(uint32_t day, struct DateTime *out);
 void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out);
 void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local);
 void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 void DateTime_GetCurrent(struct DateTime *out);
+uint32_t DateTime_ToDayNumber(struct DateTime *time);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
 void DebugOptions_ReadPowerPrints(void);
@@ -2360,7 +2400,12 @@ int NestedPlaylistsController_SelectRow(void *controller, int index, int reset_s
 int NestedPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
 int NestedPlaylists_MapVisibleRow(void *controller, int row);
 int NestedVideoPlaylists_DispatchAction(void *controller, const char *action, uint32_t argument);
+void *NotesService_Get(void);
+void *NotesService_GetCurrentNote(void *service);
+int NotesService_GetResource(void *service, uint32_t type, uint32_t property, void **out);
+int NotesService_HandleEvent(void *service, void *event);
 void NotesService_Load(void *service, void *task);
+void NotesService_ScrollToAnchor(void *service);
 int NotificationCenter_AddObserver(void *center, void *observer, uint32_t topic);
 int NotificationCenter_Broadcast(void *center, uint32_t topic, uint32_t arg, const void *data, uint32_t bytes);
 void *NotificationCenter_Get(void);
@@ -3528,12 +3573,16 @@ extern void *const Bitmap_vtable[];
 extern void *BlockCache;
 extern uint8_t BrowserRegistry[];
 extern const uint8_t ButtonKeyCodes[5];
+extern void *CalendarService_Instance;
+extern int32_t CalendarZone_local_offset;
 extern uint32_t ClickerRoute;
 extern volatile uint32_t ClockRegister_Control1;
 extern volatile uint32_t ClockRegister_PowerGate1;
 extern void *const ComposersController_vtable[];
 extern void *const ComposersScreenController_vtable[];
 extern const uint32_t CompositorLayer_DisplayLayers[];
+extern void *ContactsModel_Instance;
+extern uint8_t ContactsModel_Loading;
 extern void *const CoverFlowView_vtable[];
 extern uint8_t CoverFlow_CenterEaseExponent[];
 extern uint8_t CoverFlow_EaseExponent[];
@@ -4307,9 +4356,32 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BufferedFile_GetPosition 0x08037f98
 #define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
+#define ADDR_CalendarDates_Contains 0x08193dd0
 #define ADDR_CalendarDayCell_Draw 0x081bff58
+#define ADDR_CalendarDay_Construct 0x081ed1c8
+#define ADDR_CalendarEventArray_Get 0x083ccbfc
+#define ADDR_CalendarEvent_FindOccurrence 0x08291ddc
+#define ADDR_CalendarEvent_FindRepeat 0x08291f54
+#define ADDR_CalendarEvent_OccursOn 0x08291c5c
+#define ADDR_CalendarEvent_Repeats 0x08291c30
+#define ADDR_CalendarEvent_ToEventZone 0x082921b4
+#define ADDR_CalendarEvent_ToLocal 0x08292210
+#define ADDR_CalendarRange_Overlaps 0x082927b4
+#define ADDR_CalendarService_Get 0x0811cc70
+#define ADDR_CalendarService_IsLoading 0x0811bd14
 #define ADDR_CalendarService_Load 0x0811b920
+#define ADDR_CalendarService_LoadToDos 0x0811bf68
+#define ADDR_CalendarService_SelectCalendar 0x0811bda0
+#define ADDR_CalendarService_SelectDay 0x0811d4bc
+#define ADDR_CalendarService_SelectEvent 0x0811b9e8
+#define ADDR_CalendarService_SetStore 0x0811d28c
+#define ADDR_CalendarStore_GetCalendar 0x08290724
+#define ADDR_CalendarStore_GetCount 0x08290784
+#define ADDR_CalendarToDoArray_Get 0x083cd5ac
 #define ADDR_CalendarView_DrawClipped 0x081363fc
+#define ADDR_CalendarZone_RefreshLocalOffset 0x08135c68
+#define ADDR_Calendar_CollectEvents 0x0827b1f8
+#define ADDR_Calendar_HasEventOnDay 0x0827b140
 #define ADDR_CapacityView_CreateFromDescriptor 0x081d587c
 #define ADDR_CapacityView_Draw 0x08137738
 #define ADDR_CapacityView_LoadSegments 0x081370f4
@@ -4341,8 +4413,23 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Condition_Signal 0x080bb928
 #define ADDR_Condition_WaitTimeout 0x080cde64
 #define ADDR_Condition_WaitTimeoutCore 0x08074870
+#define ADDR_ContactArray_Get 0x083ccbcc
+#define ADDR_ContactFieldRows_GetIndexedResource 0x08222ce0
+#define ADDR_ContactFieldRows_GetResource 0x08222c90
+#define ADDR_ContactFieldRows_Set 0x08222e80
+#define ADDR_Contact_GetIndexedProperty 0x0828f7c8
+#define ADDR_Contact_GetProperty 0x081193cc
 #define ADDR_ContactsModel_ApplySortPreference 0x081a756c
+#define ADDR_ContactsModel_BuildFields 0x081a8070
+#define ADDR_ContactsModel_Clear 0x081a6d7c
+#define ADDR_ContactsModel_Get 0x081a7c68
+#define ADDR_ContactsModel_GetIndexedResource 0x081a7bc4
+#define ADDR_ContactsModel_GetResource 0x081a7368
 #define ADDR_ContactsModel_Load 0x081a6e1c
+#define ADDR_ContactsModel_LoadPicture 0x081a7774
+#define ADDR_ContactsModel_Select 0x081a7114
+#define ADDR_ContactsModel_SelectNext 0x081a6e94
+#define ADDR_ContactsModel_SelectPrevious 0x081a7478
 #define ADDR_ContextMenuController_DispatchAction 0x081de6f8
 #define ADDR_ContextMenuController_ForwardAction 0x081dea30
 #define ADDR_ContextMenuItems_Append 0x08162390
@@ -4429,10 +4516,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTimeSettings_Toggle24HourClock 0x081fa0f8
 #define ADDR_DateTimeSettings_ToggleDaylightSaving 0x081fa190
 #define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
+#define ADDR_DateTime_FromDayNumber 0x08073cc0
 #define ADDR_DateTime_FromFat 0x0809f90c
 #define ADDR_DateTime_FromHfs 0x0809fb30
 #define ADDR_DateTime_FromUnixSeconds 0x0808b694
 #define ADDR_DateTime_GetCurrent 0x0809ba6c
+#define ADDR_DateTime_ToDayNumber 0x08073c2c
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
 #define ADDR_DebugOptions_ReadPowerPrints 0x081c9048
@@ -6480,7 +6569,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NestedPlaylists_DispatchAction 0x0822ea1c
 #define ADDR_NestedPlaylists_MapVisibleRow 0x0822fa4c
 #define ADDR_NestedVideoPlaylists_DispatchAction 0x08254c00
+#define ADDR_NotesService_Get 0x08281860
+#define ADDR_NotesService_GetCurrentNote 0x08281bcc
+#define ADDR_NotesService_GetResource 0x08281124
+#define ADDR_NotesService_HandleEvent 0x082828c8
 #define ADDR_NotesService_Load 0x08280ba4
+#define ADDR_NotesService_ScrollToAnchor 0x08281bfc
 #define ADDR_NotificationCenter_AddObserver 0x0824e478
 #define ADDR_NotificationCenter_Broadcast 0x0824e35c
 #define ADDR_NotificationCenter_Get 0x0824e32c
@@ -7773,12 +7867,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_ButtonKeyCodes 0x089d2ec5
+#define ADDR_CalendarService_Instance 0x089d83fc
+#define ADDR_CalendarZone_local_offset 0x089d8438
 #define ADDR_ClickerRoute 0x089d2bdc
 #define ADDR_ClockRegister_Control1 0x3c500004
 #define ADDR_ClockRegister_PowerGate1 0x3c50004c
 #define ADDR_ComposersController_vtable 0x089a9428
 #define ADDR_ComposersScreenController_vtable 0x089a509c
 #define ADDR_CompositorLayer_DisplayLayers 0x083ee818
+#define ADDR_ContactsModel_Instance 0x089d83c0
+#define ADDR_ContactsModel_Loading 0x089d83bc
 #define ADDR_CoverFlowView_vtable 0x0898d750
 #define ADDR_CoverFlow_CenterEaseExponent 0x08a81e38
 #define ADDR_CoverFlow_EaseExponent 0x08a81e20
@@ -8590,6 +8688,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_NestedPlaylists_CancelAppend_call 0x0822ffb8
 #define SITE_NestedPlaylists_DispatchAction_entry 0x0822ea1c
 #define SITE_NestedVideoPlaylists_Action_slot 0x089a6d10
+#define SITE_NotesService_HandleEvent_slot 0x089aed08
 #define SITE_NowPlayingModel_Property_slot 0x08998708
 #define SITE_NowPlaying_Action_slot 0x0899be50
 #define SITE_NowPlaying_AssignEvents_call 0x083a2e7c
@@ -9359,10 +9458,46 @@ extern const uint8_t tt_driver_class[];
 #define BuiltinFontDescriptor_source 0x4
 #define BuiltinFontDescriptor_font 0xc
 #define BuiltinFontDescriptor_bytes 0x10
+#define Calendar_name 0x4
+#define Calendar_events 0x8
+#define Calendar_event_count 0xc
+#define Calendar_todos 0x34
+#define Calendar_todo_count 0x38
+#define Calendar_bytes 0x90
+#define CalendarAttendee_name 0xc
+#define CalendarDay_bytes 0x40
 #define CalendarDayCell_day_color 0xf4
 #define CalendarDayCell_art 0x1b4
 #define CalendarDayCell_top_marker 0x274
 #define CalendarDayCell_bottom_marker 0x334
+#define CalendarEvent_summary 0x8
+#define CalendarEvent_notes 0x10
+#define CalendarEvent_location 0x18
+#define CalendarEvent_start_day 0x1c
+#define CalendarEvent_start_second 0x20
+#define CalendarEvent_end_day 0x24
+#define CalendarEvent_end_second 0x28
+#define CalendarEvent_time_zone 0x2c
+#define CalendarEvent_alarm 0x30
+#define CalendarEvent_repeat_rule 0x34
+#define CalendarEvent_exception_rule 0x38
+#define CalendarEvent_extra_dates 0x3c
+#define CalendarEvent_excluded_dates 0x40
+#define CalendarEvent_attendees 0x54
+#define CalendarEvent_attendee_count 0x58
+#define CalendarEvent_status 0x6c
+#define CalendarEvent_priority 0x70
+#define CalendarEvent_bytes 0x78
+#define CalendarService_store 0xbc
+#define CalendarService_events 0xc0
+#define CalendarService_event_count 0xc4
+#define CalendarService_selected_event 0xf0
+#define CalendarService_calendar_filter 0xf4
+#define CalendarService_day 0x288
+#define CalendarService_loading 0x296
+#define CalendarService_loaded_count 0x298
+#define CalendarStore_calendars 0x4
+#define CalendarStore_calendar_count 0x8
 #define CalendarView_header_color 0x104
 #define CatalogRecord_kind 0x0
 #define CatalogRecord_flags 0x2
@@ -9382,6 +9517,41 @@ extern const uint8_t tt_driver_class[];
 #define CompositeView_visible_bounds 0xd0
 #define CompositeView_child_layout_method 0x128
 #define CompositeView_layout_children_method 0x154
+#define Contact_title 0x4
+#define Contact_family_name 0xc
+#define Contact_given_name 0x14
+#define Contact_middle_name 0x1c
+#define Contact_full_name 0x24
+#define Contact_display_name 0x2c
+#define Contact_sort_name 0x34
+#define Contact_company 0x3c
+#define Contact_nickname 0x44
+#define Contact_note 0x4c
+#define Contact_addresses 0x54
+#define Contact_address_count 0x58
+#define Contact_emails 0x6c
+#define Contact_email_count 0x70
+#define Contact_web_pages 0x84
+#define Contact_web_page_count 0x88
+#define Contact_phones 0x9c
+#define Contact_phone_count 0xa0
+#define Contact_name_source 0xb4
+#define Contact_vcard_file 0xb8
+#define Contact_picture_offset 0xbc
+#define Contact_picture_length 0xc0
+#define Contact_bytes 0xc4
+#define ContactFieldRow_kind 0x0
+#define ContactFieldRow_label 0x4
+#define ContactFieldRow_value 0x8
+#define ContactFieldRow_index 0xc
+#define ContactFieldRow_bytes 0x18
+#define ContactsModel_contacts 0x58
+#define ContactsModel_contact_count 0x5c
+#define ContactsModel_current_index 0x8c
+#define ContactsModel_current 0x90
+#define ContactsModel_picture 0xa4
+#define ContactsModel_picture_bytes 0xa8
+#define ContactsModel_field_rows 0xc4
 #define ContextMenuItem_item 0x0
 #define ContextMenuItem_action 0x4
 #define ContextMenuItem_flags 0x8
@@ -11311,6 +11481,18 @@ extern const uint8_t tt_driver_class[];
 #define NestedVideoPlaylistsController_context_row 0xe8
 #define NestedVideoPlaylistsScreenController_screen_definition 0xf4
 #define NestedVideoPlaylistsScreenController_layout 0x124
+#define Note_links 0x3c
+#define NoteLink_first_character 0x0
+#define NoteLink_last_character 0x4
+#define NoteLink_target 0x8
+#define NoteLink_text 0x10
+#define NoteLink_flags 0x18
+#define NoteLink_start_time 0x1c
+#define NoteLink_end_time 0x20
+#define NotesService_current 0xdc
+#define NotesService_contents_alternate 0x4e8
+#define NotesService_anchor_timer 0x548
+#define NotesService_focus_timer 0x574
 #define Notification_code 0x4
 #define Notification_data 0xc
 #define NowPlayingModel_idle_timer 0xc0
@@ -12249,6 +12431,11 @@ extern const uint8_t tt_driver_class[];
 #define AccessoryEvent_CertificateAccepted 0x10003
 #define AccessoryEvent_Detached 0x10002
 #define AccessoryEvent_EqualizerReady 0x40001
+#define AccessoryInfoProperty_Manufacturer 0x9283
+#define AccessoryInfoProperty_Model 0x9282
+#define AccessoryInfoProperty_Name 0x9281
+#define AccessoryInfoProperty_SerialNumber 0x9284
+#define AccessoryInfoProperty_Version 0x9285
 #define AccessoryNotification_Authenticated 0xa
 #define AccessoryNotification_AuthenticationFailed 0xb
 #define AccessoryNotification_CertificateAccepted 0x9
@@ -12273,6 +12460,8 @@ extern const uint8_t tt_driver_class[];
 #define AlarmsProperty_TimeText 0x6209
 #define AlarmsProperty_Tone 0x620f
 #define AlarmsProperty_Tones 0x6216
+#define AlarmsProperty_TriggeredText 0x621a
+#define AlarmsProperty_TriggeredTime 0x621b
 #define AlbumArtist_order_mode 0x2d
 #define AlbumArtwork_Selector 0x2711
 #define AlbumGroupFlags_Compilation 0x1
@@ -12315,7 +12504,17 @@ extern const uint8_t tt_driver_class[];
 #define AppMessage_HoldOff 0x63800014
 #define AppMessage_HoldOn 0x63800013
 #define AppProperty_BatteryRange 0x6407
+#define AppProperty_GameCount 0x63d4
+#define AppProperty_ITunesUCount 0x63d2
+#define AppProperty_Model 0x6405
+#define AppProperty_Name 0x6400
+#define AppProperty_PhotoCount 0x63cc
+#define AppProperty_PodcastCount 0x63d0
 #define AppProperty_PowerStatus 0x6408
+#define AppProperty_SerialNumber 0x6404
+#define AppProperty_SongCount 0x63ca
+#define AppProperty_Version 0x6402
+#define AppProperty_VideoCount 0x63ce
 #define ArtworkCategory_Albums 0x3
 #define ArtworkCategory_Podcasts 0xd
 #define ArtworkFormatId_1009 0x3f1
@@ -12392,6 +12591,37 @@ extern const uint8_t tt_driver_class[];
 #define BacklightTimer_5s 0x6034
 #define BacklightTimer_AlwaysOff 0x6032
 #define BacklightTimer_AlwaysOn 0x6038
+#define CalendarProperty_Attendees 0x36b7
+#define CalendarProperty_AttendeesLabel 0x36b6
+#define CalendarProperty_Calendars 0x368f
+#define CalendarProperty_Date 0x36b3
+#define CalendarProperty_DateLabel 0x36b2
+#define CalendarProperty_DayHasAlarm 0x36e2
+#define CalendarProperty_DayHasEvent 0x36e1
+#define CalendarProperty_DayRows 0x3695
+#define CalendarProperty_DayText 0x36de
+#define CalendarProperty_Due 0x36bb
+#define CalendarProperty_DueLabel 0x36ba
+#define CalendarProperty_Location 0x36b1
+#define CalendarProperty_LocationLabel 0x36b0
+#define CalendarProperty_MonthText 0x36df
+#define CalendarProperty_Notes 0x36b9
+#define CalendarProperty_NotesLabel 0x36b8
+#define CalendarProperty_Priority 0x36bf
+#define CalendarProperty_PriorityLabel 0x36be
+#define CalendarProperty_RowTime 0x36ac
+#define CalendarProperty_RowTitle 0x36aa
+#define CalendarProperty_Status 0x36bd
+#define CalendarProperty_StatusLabel 0x36bc
+#define CalendarProperty_Summary 0x36af
+#define CalendarProperty_SummaryLabel 0x36ae
+#define CalendarProperty_Time 0x36b5
+#define CalendarProperty_TimeLabel 0x36b4
+#define CalendarProperty_ToDoRows 0x369a
+#define CalendarStatus_Cancelled 0x4
+#define CalendarStatus_Completed 0x2
+#define CalendarStatus_InProcess 0x3
+#define CalendarStatus_None 0x0
 #define ClickerRoute_Headphones 0x2
 #define ClickerRoute_Speaker 0x1
 #define Clicker_Both 0x608d
@@ -12403,6 +12633,37 @@ extern const uint8_t tt_driver_class[];
 #define ClockControl1_CpuDividerShift 0x18
 #define ClockRegister_Microseconds 0x3c7000b4
 #define ClockRegister_PowerGate0 0x3c500048
+#define ContactFieldKind_Address 0x10
+#define ContactFieldKind_Email 0x4
+#define ContactFieldKind_Gap 0x1
+#define ContactFieldKind_Note 0x20
+#define ContactFieldKind_Phone 0x2
+#define ContactFieldKind_WebPage 0x8
+#define ContactFieldsProperty_Label 0x6e01
+#define ContactFieldsProperty_Value 0x6e02
+#define ContactNameSource_Company 0x2
+#define ContactNameSource_Email 0x3
+#define ContactNameSource_FullName 0x0
+#define ContactNameSource_Nickname 0x1
+#define ContactNameSource_Phone 0x4
+#define ContactsProperty_Address 0x6d1f
+#define ContactsProperty_AddressLabel 0x6d1e
+#define ContactsProperty_Company 0x6d14
+#define ContactsProperty_Email 0x6d1b
+#define ContactsProperty_EmailLabel 0x6d1a
+#define ContactsProperty_FormattedName 0x6d10
+#define ContactsProperty_Nickname 0x6d11
+#define ContactsProperty_Note 0x6d15
+#define ContactsProperty_NoteLabel 0x6d2a
+#define ContactsProperty_NoteText 0x6d2b
+#define ContactsProperty_Phone 0x6d19
+#define ContactsProperty_PhoneLabel 0x6d18
+#define ContactsProperty_Picture 0x6d61
+#define ContactsProperty_RowDetail 0x6d0f
+#define ContactsProperty_Rows 0x6d0e
+#define ContactsProperty_Title 0x6d13
+#define ContactsProperty_WebPage 0x6d1d
+#define ContactsProperty_WebPageLabel 0x6d1c
 #define CoverFlowCoverState_BackToNowPlaying 0x7
 #define CoverFlowCoverState_Initialized 0x1
 #define CoverFlowCoverState_MoveOut 0x2
@@ -12823,9 +13084,11 @@ extern const uint8_t tt_driver_class[];
 #define Interface_AppDataService 0x2480
 #define Interface_List 0x1700
 #define Interface_Model 0x5
+#define Interface_Note 0x4a80
 #define Interface_OptionBar 0x9080
 #define Interface_ResourceService 0x6
 #define Interface_Template 0x3b80
+#define Interface_TextView 0x1580
 #define KernelSemaphore_HeadphoneJack 0x7
 #define KernelSemaphore_MikeyAttention 0x3f
 #define KernelSemaphore_MikeyPlugChange 0x40
@@ -13066,6 +13329,9 @@ extern const uint8_t tt_driver_class[];
 #define MusicMenuSettings_row_count 0xd
 #define Mutex_bytes 0x1c
 #define NavigatorPopFlags_Standard 0x10
+#define NoteLinkFlags_Selectable 0x1
+#define NotesProperty_Name 0x41a1
+#define NotesProperty_Text 0x4190
 #define NotificationTopic_Accessory 0x0
 #define NotificationTopic_AccessoryStorage 0xc
 #define NotificationTopic_DigitalAudio 0xa
@@ -13282,8 +13548,11 @@ extern const uint8_t tt_driver_class[];
 #define SerialRing_EscapedByte 0x1
 #define SerialRing_EscapedOverrun 0x2
 #define Serial_LogicalPort 0x1
+#define Service_AccessoryInfo 0x9280
 #define Service_Alarms 0x6200
+#define Service_App 0x6380
 #define Service_Calendar 0x3680
+#define Service_ContactFields 0x6e00
 #define Service_Contacts 0x6d00
 #define Service_ContextMenu 0x8180
 #define Service_CoverFlow 0x7a00
@@ -13543,8 +13812,22 @@ extern const uint8_t tt_driver_class[];
 #define RES_About_ID_Template 0x0dad0b2a
 #define RES_About_Screen 0x0dad0b6c
 #define RES_About_Top_Template 0x0dad0b24
+#define RES_AddressViewer_ContactDetails_Background_Template 0x0dad0290
+#define RES_AddressViewer_ContactDetails_Background_Template_Default 0x0dad0291
+#define RES_AddressViewer_ContactDetails_ContactPortrait 0x0dad0293
+#define RES_AddressViewer_ContactDetails_Divider 0x0dad0294
+#define RES_AddressViewer_ContactDetails_List 0x0dad0295
+#define RES_AddressViewer_ContactDetails_Screen 0x0dad029d
+#define RES_AddressViewer_ContactDetails_Screen_Default 0x0dad029e
+#define RES_AddressViewer_ContactDetails_Template 0x0dad0292
+#define RES_AddressViewer_ContactDetails_Template_Default 0x0dad0296
+#define RES_AddressViewer_Main_Screen 0x0dad029a
+#define RES_AddressViewer_Main_Screen_Default 0x0dad029b
 #define RES_AddressViewer_NoContactPict_Image 0x0dad026d
 #define RES_AddressViewer_NoGroupPict_Image 0x0dad026e
+#define RES_AddressViewer_No_Content_Default 0x0dad029c
+#define RES_AddressViewer_PartialLoad_Screen 0x0dad029f
+#define RES_AddressViewer_PartialLoad_Screen_Default 0x0dad02a0
 #define RES_AlarmProperties_Date_Item 0x0dad0328
 #define RES_AlarmProperties_Delete_Item 0x0dad032d
 #define RES_AlarmProperties_Items 0x00000006
@@ -13599,11 +13882,16 @@ extern const uint8_t tt_driver_class[];
 #define RES_Calendar_Empty_Template 0x0dad0372
 #define RES_Calendar_Empty_Text 0x0dad0374
 #define RES_Calendar_Event_Heading_Font 0x0dad000a
+#define RES_Calendar_Event_Screen 0x0dad0398
+#define RES_Calendar_Event_Screen_Default 0x0dad0399
 #define RES_Calendar_Flag 0x0dad0368
 #define RES_Calendar_Hilite_Cell 0x0dad036b
 #define RES_Calendar_Inactive_Cell 0x0dad036a
+#define RES_Calendar_List_Calendars 0x0dad0392
 #define RES_Calendar_Menu_Screen 0x0dad0390
 #define RES_Calendar_Menu_Screen_Default 0x0dad0391
+#define RES_Calendar_Monthly_Screen 0x0dad0393
+#define RES_Calendar_Monthly_Screen_Default 0x0dad0394
 #define RES_Calendar_Small_Alarm 0x0dad0367
 #define RES_CapacityView_Detailed_AudioCenter_Image 0x0dad0af3
 #define RES_CapacityView_Detailed_AudioRight_Image 0x0dad0af4
@@ -13870,6 +14158,20 @@ extern const uint8_t tt_driver_class[];
 #define RES_EUVolumeDialog_Choices_Source 0x0000072e
 #define RES_EUVolumeDialog_Main_Source 0x0000072c
 #define RES_EUVolumeDialog_Title_Source 0x000007bb
+#define RES_Events_Event_Attendees 0x0dad0380
+#define RES_Events_Event_Attendees_Header 0x0dad037f
+#define RES_Events_Event_Date 0x0dad037a
+#define RES_Events_Event_Date_Header 0x0dad0379
+#define RES_Events_Event_Location 0x0dad037e
+#define RES_Events_Event_Location_Header 0x0dad037d
+#define RES_Events_Event_Notes 0x0dad0382
+#define RES_Events_Event_Notes_Header 0x0dad0381
+#define RES_Events_Event_Summary 0x0dad0378
+#define RES_Events_Event_Summary_Header 0x0dad0377
+#define RES_Events_Event_Time 0x0dad037c
+#define RES_Events_Event_Time_Header 0x0dad037b
+#define RES_Events_Template 0x0dad0376
+#define RES_Events_Template_Default 0x0dad0384
 #define RES_ExtrasMenu_Alarms_Item 0x0dad01d0
 #define RES_ExtrasMenu_Alarms_Layout 0x0dad01d7
 #define RES_ExtrasMenu_Calendars_Item 0x0dad01ce
@@ -14225,6 +14527,13 @@ extern const uint8_t tt_driver_class[];
 #define RES_No_Content_iTunesU_Small_Image 0x0dad0133
 #define RES_No_Photos_Screen 0x0dad0a44
 #define RES_No_Photos_Screen_Default 0x0dad0a45
+#define RES_Notes_Contents_Screen 0x0dad09fc
+#define RES_Notes_Contents_Screen_Alt 0x0dad09fe
+#define RES_Notes_Contents_Screen_Alt_Default 0x0dad09ff
+#define RES_Notes_Contents_Screen_Default 0x0dad09fd
+#define RES_Notes_Image_Screen 0x0dad0a00
+#define RES_Notes_Image_Screen_Default 0x0dad0a01
+#define RES_Notes_Image_Screen_Error 0x0dad0a02
 #define RES_Notes_Instructions_Screen 0x0dad0a03
 #define RES_Notes_Instructions_Screen_Default 0x0dad0a04
 #define RES_Notes_List_Screen 0x0dad09f8
@@ -14782,6 +15091,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_System_ScrollbarBottom_Image 0x0dad0124
 #define RES_System_ScrollbarCenter_Image 0x0dad0123
 #define RES_System_ScrollbarTop_Image 0x0dad0122
+#define RES_TODOS_List_TODO 0x0dad039c
+#define RES_TODOS_Menu_Screen 0x0dad039a
+#define RES_TODOS_Menu_Screen_Default 0x0dad039b
 #define RES_TVOutSlideshowAsk_Screen 0x0dad0a83
 #define RES_TVOutSlideshow_Screen 0x0dad0a7d
 #define RES_TVOut_30_Pin_Connector_Image 0x0dad08a9
@@ -14803,8 +15115,21 @@ extern const uint8_t tt_driver_class[];
 #define RES_TVOut_Rew_Image 0x0dad08b0
 #define RES_TVOut_Volume_Full_Image 0x0dad08bb
 #define RES_TVOut_Volume_Off_Image 0x0dad08ba
+#define RES_ToDo_Background 0x0dad0386
+#define RES_ToDo_Due 0x0dad038e
+#define RES_ToDo_Due_Header 0x0dad038d
 #define RES_ToDo_Instructions_Screen 0x0dad039f
 #define RES_ToDo_Instructions_Screen_Default 0x0dad03a0
+#define RES_ToDo_Item_Screen 0x0dad039d
+#define RES_ToDo_Item_Screen_Default 0x0dad039e
+#define RES_ToDo_Priority 0x0dad038c
+#define RES_ToDo_Priority_Header 0x0dad038b
+#define RES_ToDo_Status 0x0dad038a
+#define RES_ToDo_Status_Header 0x0dad0389
+#define RES_ToDo_Summary 0x0dad0388
+#define RES_ToDo_Summary_Header 0x0dad0387
+#define RES_ToDo_Template 0x0dad0385
+#define RES_ToDo_Template_Default 0x0dad038f
 #define RES_Unsupported_Screen 0x0dad0ade
 #define RES_Unsupported_Screen_Default 0x0dad0adf
 #define RES_Video_Settings_Screen 0x0dad0825

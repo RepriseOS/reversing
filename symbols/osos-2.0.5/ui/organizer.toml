@@ -1,0 +1,421 @@
+# Contacts, calendars, To Do's and notes: their services, records, properties and screens.
+
+[functions]
+# ContactsModel_Instance.
+ContactsModel_Get = { at = 0x081a7c68, c = "void *ContactsModel_Get(void)" }
+# Sets ContactsModel_Loading and frees the contacts. ContactsModel_Load clears the byte at its end.
+ContactsModel_Clear = { at = 0x081a6d7c, c = "void ContactsModel_Clear(void *model)" }
+# Makes contact index the current one. Returns at once when it is current already. notify nonzero
+# posts the change notifications.
+ContactsModel_Select = { at = 0x081a7114, c = "void ContactsModel_Select(void *model, int index, int notify)" }
+ContactsModel_SelectNext = { at = 0x081a6e94, c = "void ContactsModel_SelectNext(void *model)" }
+ContactsModel_SelectPrevious = { at = 0x081a7478, c = "void ContactsModel_SelectPrevious(void *model)" }
+# All texts of this call share one static string, and those of ContactsModel_GetIndexedResource
+# share another. Copy a text before the next read.
+ContactsModel_GetResource = { at = 0x081a7368, c = "int ContactsModel_GetResource(void *model, uint32_t type, uint32_t property, void **out)" }
+ContactsModel_GetIndexedResource = { at = 0x081a7bc4, c = "int ContactsModel_GetIndexedResource(void *model, uint32_t type, uint32_t property, int index, void **out)" }
+# Reads the picture from the vCard file, decodes its base64 text and its JPEG data. Returns 1 with
+# a bitmap. ContactsProperty_Picture passes format 0xc.
+ContactsModel_LoadPicture = { at = 0x081a7774, c = "int ContactsModel_LoadPicture(void *model, void *contact, uint32_t format, void **out_bitmap, uint32_t *out_bytes)" }
+# Appends the ContactFieldRow records of contact. kinds is a mask of ContactFieldKind values.
+ContactsModel_BuildFields = { at = 0x081a8070, c = "void ContactsModel_BuildFields(void *out_rows, void *model, void *contact, uint32_t kinds, int publish)" }
+# array is the address of ContactsModel_contacts. index starts at 0.
+ContactArray_Get = { at = 0x083ccbcc, c = "void *ContactArray_Get(void *array, int index)" }
+# The single ContactsProperty texts. Constructs out. Another property id is read as a string
+# resource.
+Contact_GetProperty = { at = 0x081193cc, c = "void Contact_GetProperty(struct NativeString *out, void *contact, uint32_t property)" }
+# The phone, mail, web, address and note texts. index starts at 0; past the end gives an empty
+# text. Constructs out.
+Contact_GetIndexedProperty = { at = 0x0828f7c8, c = "void Contact_GetIndexedProperty(struct NativeString *out, void *contact, uint32_t property, int index)" }
+ContactFieldRows_Set = { at = 0x08222e80, c = "void ContactFieldRows_Set(void *rows, void *fields, int flag)" }
+ContactFieldRows_GetResource = { at = 0x08222c90, c = "int ContactFieldRows_GetResource(void *rows, uint32_t type, uint32_t property, void **out)" }
+ContactFieldRows_GetIndexedResource = { at = 0x08222ce0, c = "int ContactFieldRows_GetIndexedResource(void *rows, uint32_t type, uint32_t property, int index, void **out)" }
+CalendarService_Get = { at = 0x0811cc70, c = "void *CalendarService_Get(void)" }
+# Nonzero while the calendar files or the alarms load.
+CalendarService_IsLoading = { at = 0x0811bd14, c = "int CalendarService_IsLoading(void *service)" }
+# Runs on the loader task at the end of a load. It frees the old store, so an event pointer is
+# invalid after a load.
+CalendarService_SetStore = { at = 0x0811d28c, c = "void CalendarService_SetStore(void *service, void *store)" }
+# Writes CalendarService_calendar_filter; -1 is all calendars.
+CalendarService_SelectCalendar = { at = 0x0811bda0, c = "void CalendarService_SelectCalendar(void *service, int index)" }
+# Fills CalendarService_events with the events of day and notifies the calendar screens.
+CalendarService_SelectDay = { at = 0x0811d4bc, c = "void CalendarService_SelectDay(void *service, uint32_t day)" }
+# row is an index in CalendarService_events. The single CalendarProperty texts describe that event.
+CalendarService_SelectEvent = { at = 0x0811b9e8, c = "void CalendarService_SelectEvent(void *service, int row)" }
+# Fills CalendarService_events with the To Do's of all calendars. It does not read the filter.
+CalendarService_LoadToDos = { at = 0x0811bf68, c = "void CalendarService_LoadToDos(void *service)" }
+CalendarStore_GetCalendar = { at = 0x08290724, c = "void *CalendarStore_GetCalendar(void *store, int index)" }
+CalendarStore_GetCount = { at = 0x08290784, c = "int CalendarStore_GetCount(void *store)" }
+# array is the address of Calendar_events.
+CalendarEventArray_Get = { at = 0x083ccbfc, c = "void *CalendarEventArray_Get(void *array, int index)" }
+# array is the address of Calendar_todos.
+CalendarToDoArray_Get = { at = 0x083cd5ac, c = "void *CalendarToDoArray_Get(void *array, int index)" }
+# Appends every event with an occurrence in range, once each.
+Calendar_CollectEvents = { at = 0x0827b1f8, c = "void Calendar_CollectEvents(void *calendar, const uint32_t range[4], void *out_array)" }
+Calendar_HasEventOnDay = { at = 0x0827b140, c = "int Calendar_HasEventOnDay(void *calendar, const uint32_t *day)" }
+# The first occurrence that overlaps range. A range is four words: start day, start second, end day
+# and end second. The occurrence of a repeat stays in the time zone of the event; the other path
+# converts it to local time. When no repeat is found it tests the first date of the event without
+# the excluded dates.
+CalendarEvent_FindOccurrence = { at = 0x08291ddc, c = "int CalendarEvent_FindOccurrence(void *event, const uint32_t range[4], uint32_t out[4])" }
+CalendarEvent_FindRepeat = { at = 0x08291f54, c = "int CalendarEvent_FindRepeat(void *event, const uint32_t zoned_range[4], uint32_t out[4])" }
+CalendarEvent_Repeats = { at = 0x08291c30, c = "int CalendarEvent_Repeats(const void *event)" }
+# first_day and day come from CalendarDay_Construct.
+CalendarEvent_OccursOn = { at = 0x08291c5c, c = "int CalendarEvent_OccursOn(void *event, const void *first_day, const void *day, uint32_t out[4])" }
+CalendarEvent_ToEventZone = { at = 0x082921b4, c = "void CalendarEvent_ToEventZone(void *event, const uint32_t range[4], uint32_t out[4])" }
+# Converts range in place. It leaves range as it is for an event without a time zone.
+CalendarEvent_ToLocal = { at = 0x08292210, c = "void CalendarEvent_ToLocal(void *event, uint32_t range[4])" }
+CalendarRange_Overlaps = { at = 0x082927b4, c = "int CalendarRange_Overlaps(const uint32_t a[4], const uint32_t b[4])" }
+# Does not read first_day.
+CalendarDates_Contains = { at = 0x08193dd0, c = "int CalendarDates_Contains(void *dates, const void *first_day, const void *day)" }
+# memory holds CalendarDay_bytes. CalendarEvent_FindRepeat passes week_start 1.
+CalendarDay_Construct = { at = 0x081ed1c8, c = "void *CalendarDay_Construct(void *memory, const uint32_t *day, uint32_t week_start)" }
+# Writes CalendarZone_local_offset from RTC_GetZoneOffsets. CalendarService_SelectDay runs it before
+# it reads events.
+CalendarZone_RefreshLocalOffset = { at = 0x08135c68, c = "void CalendarZone_RefreshLocalOffset(void)" }
+# Day 1 is January 1 of year 1. The Unix day is the number minus 719163. The number modulo 7 is the
+# weekday, 0 for Sunday; the call also writes the weekday of time.
+DateTime_ToDayNumber = { at = 0x08073c2c, c = "uint32_t DateTime_ToDayNumber(struct DateTime *time)" }
+# Writes the date and the weekday.
+DateTime_FromDayNumber = { at = 0x08073cc0, c = "void DateTime_FromDayNumber(uint32_t day, struct DateTime *out)" }
+NotesService_Get = { at = 0x08281860, c = "void *NotesService_Get(void)" }
+# The Interface_Note of NotesService_current. NULL without a current object and for a folder.
+NotesService_GetCurrentNote = { at = 0x08281bcc, c = "void *NotesService_GetCurrentNote(void *service)" }
+NotesService_GetResource = { at = 0x08281124, c = "int NotesService_GetResource(void *service, uint32_t type, uint32_t property, void **out)" }
+# Runs NotesService_ScrollToAnchor when NotesService_anchor_timer fires.
+NotesService_HandleEvent = { at = 0x082828c8, c = "int NotesService_HandleEvent(void *service, void *event)" }
+# Finds the text view with SelectionModel_FindView and asks it for Interface_TextView. It does not
+# test the view for NULL, so a screen without that view crashes here.
+NotesService_ScrollToAnchor = { at = 0x08281bfc, c = "void NotesService_ScrollToAnchor(void *service)" }
+
+[data]
+# 1 from ContactsModel_Clear until a load ends.
+ContactsModel_Loading = { at = 0x089d83bc, c = "uint8_t ContactsModel_Loading" }
+ContactsModel_Instance = { at = 0x089d83c0, c = "void *ContactsModel_Instance" }
+CalendarService_Instance = { at = 0x089d83fc, c = "void *CalendarService_Instance" }
+# Seconds from UTC to local time.
+CalendarZone_local_offset = { at = 0x089d8438, c = "int32_t CalendarZone_local_offset" }
+
+[sites]
+NotesService_HandleEvent_slot = { at = 0x089aed08, kind = "slot", to = "NotesService_HandleEvent" }
+
+[offsets.ContactsModel]
+# Array object of Contact pointers, for ContactArray_Get.
+contacts = 0x58
+contact_count = 0x5c
+# int32. -1 without a current contact.
+current_index = 0x8c
+current = 0x90
+# The last bitmap of ContactsProperty_Picture and its size.
+picture = 0xa4
+picture_bytes = 0xa8
+# ContactFieldRows, the service Service_ContactFields.
+field_rows = 0xc4
+
+# The text fields are NativeString objects.
+[offsets.Contact]
+title = 0x4
+family_name = 0xc
+given_name = 0x14
+middle_name = 0x1c
+# The vCard FN text.
+full_name = 0x24
+display_name = 0x2c
+sort_name = 0x34
+company = 0x3c
+nickname = 0x44
+note = 0x4c
+addresses = 0x54
+address_count = 0x58
+emails = 0x6c
+email_count = 0x70
+web_pages = 0x84
+web_page_count = 0x88
+phones = 0x9c
+phone_count = 0xa0
+# ContactNameSource.
+name_source = 0xb4
+# Index of the vCard file, then the place and length of the picture in it. Length 0 without one.
+vcard_file = 0xb8
+picture_offset = 0xbc
+picture_length = 0xc0
+bytes = 0xc4
+
+[offsets.ContactFieldRow]
+# uint16, ContactFieldKind.
+kind = 0x0
+label = 0x4
+value = 0x8
+index = 0xc
+bytes = 0x18
+
+[offsets.CalendarService]
+store = 0xbc
+# Array object of CalendarEvent pointers and its count: the events or To Do's of the open screen.
+events = 0xc0
+event_count = 0xc4
+# int32, index in events.
+selected_event = 0xf0
+# int32, index in the store; -1 for all calendars.
+calendar_filter = 0xf4
+# Day number, see DateTime_ToDayNumber.
+day = 0x288
+# uint8, 1 while the calendar files are parsed.
+loading = 0x296
+loaded_count = 0x298
+
+[offsets.CalendarStore]
+calendars = 0x4
+calendar_count = 0x8
+
+[offsets.Calendar]
+# UTF-8 pointer. The screens show "Other" for NULL and for an empty name.
+name = 0x4
+events = 0x8
+event_count = 0xc
+todos = 0x34
+todo_count = 0x38
+bytes = 0x90
+
+# An event or a To Do. Days are DateTime_ToDayNumber numbers, seconds count from midnight. The three
+# texts are UTF-8 pointers, NULL without a text.
+[offsets.CalendarEvent]
+summary = 0x8
+notes = 0x10
+location = 0x18
+# These four words are a range, as CalendarRange_Overlaps takes it. For a To Do the end is the due
+# date. end_day is 0 without one.
+start_day = 0x1c
+start_second = 0x20
+end_day = 0x24
+end_second = 0x28
+# NULL for local time.
+time_zone = 0x2c
+alarm = 0x30
+# Dates that match repeat_rule or extra_dates occur. Dates that match exception_rule or
+# excluded_dates do not.
+repeat_rule = 0x34
+exception_rule = 0x38
+extra_dates = 0x3c
+excluded_dates = 0x40
+attendees = 0x54
+attendee_count = 0x58
+# CalendarStatus, for a To Do.
+status = 0x6c
+# The number in the file; 0 without one.
+priority = 0x70
+bytes = 0x78
+
+[offsets.CalendarAttendee]
+# UTF-8 pointer.
+name = 0xc
+
+[offsets.CalendarDay]
+bytes = 0x40
+
+[offsets.NotesService]
+# The open note or folder.
+current = 0xdc
+# uint32, 0 or 1. A note opened from another note flips it.
+contents_alternate = 0x4e8
+# EventTimer objects. HandleEvent compares both with the timer of a timer event.
+anchor_timer = 0x548
+focus_timer = 0x574
+
+[offsets.Note]
+# Array object of NoteLink pointers.
+links = 0x3c
+
+[offsets.NoteLink]
+# Characters of the note text, first and last of the link.
+first_character = 0x0
+last_character = 0x4
+# NativeString objects.
+target = 0x8
+text = 0x10
+# uint32, NoteLinkFlags.
+flags = 0x18
+# For a link to a song.
+start_time = 0x1c
+end_time = 0x20
+
+[constants]
+# The app object, as the App_ functions take it.
+Service_App = 0x6380
+# Counts are Property_String numbers. All texts share the buffer at app +0xf8, 0x300 bytes: copy one
+# before the next read.
+AppProperty_SongCount = 0x63ca
+AppProperty_PhotoCount = 0x63cc
+AppProperty_VideoCount = 0x63ce
+AppProperty_PodcastCount = 0x63d0
+AppProperty_ITunesUCount = 0x63d2
+# Builds the list of games first.
+AppProperty_GameCount = 0x63d4
+# The name of the iPod.
+AppProperty_Name = 0x6400
+AppProperty_Version = 0x6402
+AppProperty_SerialNumber = 0x6404
+AppProperty_Model = 0x6405
+# The accessory texts of Settings > About.
+Service_AccessoryInfo = 0x9280
+AccessoryInfoProperty_Name = 0x9281
+AccessoryInfoProperty_Model = 0x9282
+AccessoryInfoProperty_Manufacturer = 0x9283
+AccessoryInfoProperty_SerialNumber = 0x9284
+AccessoryInfoProperty_Version = 0x9285
+
+# Property_Count, and the row texts of the contacts list as indexed Property_String.
+ContactsProperty_Rows = 0x6d0e
+ContactsProperty_RowDetail = 0x6d0f
+# Single texts of the current contact, also for Contact_GetProperty. FormattedName puts the family
+# name first for some languages. Nickname is empty when the contact is listed under its nickname.
+# Company is empty when the contact is listed under its company.
+ContactsProperty_FormattedName = 0x6d10
+ContactsProperty_Nickname = 0x6d11
+ContactsProperty_Title = 0x6d13
+ContactsProperty_Company = 0x6d14
+ContactsProperty_Note = 0x6d15
+# For Contact_GetIndexedProperty. The note has index 0 only.
+ContactsProperty_PhoneLabel = 0x6d18
+ContactsProperty_Phone = 0x6d19
+ContactsProperty_EmailLabel = 0x6d1a
+ContactsProperty_Email = 0x6d1b
+ContactsProperty_WebPageLabel = 0x6d1c
+ContactsProperty_WebPage = 0x6d1d
+ContactsProperty_AddressLabel = 0x6d1e
+ContactsProperty_Address = 0x6d1f
+ContactsProperty_NoteLabel = 0x6d2a
+ContactsProperty_NoteText = 0x6d2b
+# 'BMap'. The bitmap of the current contact, or the stock picture.
+ContactsProperty_Picture = 0x6d61
+# ContactFieldRows, the list of a contact's page. Indexed Property_String.
+Service_ContactFields = 0x6e00
+ContactFieldsProperty_Label = 0x6e01
+ContactFieldsProperty_Value = 0x6e02
+# Bits of the ContactsModel_BuildFields mask and values of ContactFieldRow_kind. A gap row has
+# kind 0.
+ContactFieldKind_Gap = 0x1
+ContactFieldKind_Phone = 0x2
+ContactFieldKind_Email = 0x4
+ContactFieldKind_WebPage = 0x8
+ContactFieldKind_Address = 0x10
+ContactFieldKind_Note = 0x20
+# The field a contact is listed under.
+ContactNameSource_FullName = 0
+ContactNameSource_Nickname = 1
+ContactNameSource_Company = 2
+ContactNameSource_Email = 3
+ContactNameSource_Phone = 4
+
+# Indexed Property_String. Row 0 is All Calendars, then the calendars, To Do's and Alarms.
+CalendarProperty_Calendars = 0x368f
+# Property_Count is CalendarService_event_count for both. The row texts are the summaries.
+CalendarProperty_DayRows = 0x3695
+CalendarProperty_ToDoRows = 0x369a
+# Indexed Property_String of CalendarService_events.
+CalendarProperty_RowTitle = 0x36aa
+CalendarProperty_RowTime = 0x36ac
+# Texts of CalendarService_selected_event. A label is empty when its value is, except for Summary,
+# Date and Time. Date is CalendarService_day.
+CalendarProperty_SummaryLabel = 0x36ae
+CalendarProperty_Summary = 0x36af
+CalendarProperty_LocationLabel = 0x36b0
+CalendarProperty_Location = 0x36b1
+CalendarProperty_DateLabel = 0x36b2
+CalendarProperty_Date = 0x36b3
+CalendarProperty_TimeLabel = 0x36b4
+CalendarProperty_Time = 0x36b5
+CalendarProperty_AttendeesLabel = 0x36b6
+CalendarProperty_Attendees = 0x36b7
+CalendarProperty_NotesLabel = 0x36b8
+CalendarProperty_Notes = 0x36b9
+CalendarProperty_DueLabel = 0x36ba
+CalendarProperty_Due = 0x36bb
+CalendarProperty_StatusLabel = 0x36bc
+CalendarProperty_Status = 0x36bd
+CalendarProperty_PriorityLabel = 0x36be
+CalendarProperty_Priority = 0x36bf
+CalendarProperty_DayText = 0x36de
+CalendarProperty_MonthText = 0x36df
+# Indexed 'Bool' with a day number as index, over the chosen calendars.
+CalendarProperty_DayHasEvent = 0x36e1
+CalendarProperty_DayHasAlarm = 0x36e2
+CalendarStatus_None = 0
+CalendarStatus_Completed = 2
+CalendarStatus_InProcess = 3
+CalendarStatus_Cancelled = 4
+
+# The first AlarmsService_triggered_alarms record. Text is the event summary for a calendar alarm
+# and the label for a user alarm. Time is Alarm_event_time.
+AlarmsProperty_TriggeredText = 0x621a
+AlarmsProperty_TriggeredTime = 0x621b
+
+# Property_String of the note text; 'StSt' gives {text, 0, Note_links}.
+NotesProperty_Text = 0x4190
+# The name of NotesService_current.
+NotesProperty_Name = 0x41a1
+# What NotesService_GetCurrentNote asks NotesService_current for.
+Interface_Note = 0x4a80
+Interface_TextView = 0x1580
+NoteLinkFlags_Selectable = 0x1
+
+[resources]
+# Contacts.
+AddressViewer_ContactDetails_Background_Template = 0x0dad0290
+AddressViewer_ContactDetails_Background_Template_Default = 0x0dad0291
+AddressViewer_ContactDetails_Template = 0x0dad0292
+AddressViewer_ContactDetails_ContactPortrait = 0x0dad0293
+AddressViewer_ContactDetails_Divider = 0x0dad0294
+AddressViewer_ContactDetails_List = 0x0dad0295
+AddressViewer_ContactDetails_Template_Default = 0x0dad0296
+AddressViewer_Main_Screen = 0x0dad029a
+AddressViewer_Main_Screen_Default = 0x0dad029b
+AddressViewer_No_Content_Default = 0x0dad029c
+AddressViewer_ContactDetails_Screen = 0x0dad029d
+AddressViewer_ContactDetails_Screen_Default = 0x0dad029e
+AddressViewer_PartialLoad_Screen = 0x0dad029f
+AddressViewer_PartialLoad_Screen_Default = 0x0dad02a0
+# Calendars and To Do's.
+Events_Template = 0x0dad0376
+Events_Event_Summary_Header = 0x0dad0377
+Events_Event_Summary = 0x0dad0378
+Events_Event_Date_Header = 0x0dad0379
+Events_Event_Date = 0x0dad037a
+Events_Event_Time_Header = 0x0dad037b
+Events_Event_Time = 0x0dad037c
+Events_Event_Location_Header = 0x0dad037d
+Events_Event_Location = 0x0dad037e
+Events_Event_Attendees_Header = 0x0dad037f
+Events_Event_Attendees = 0x0dad0380
+Events_Event_Notes_Header = 0x0dad0381
+Events_Event_Notes = 0x0dad0382
+Events_Template_Default = 0x0dad0384
+ToDo_Template = 0x0dad0385
+ToDo_Background = 0x0dad0386
+ToDo_Summary_Header = 0x0dad0387
+ToDo_Summary = 0x0dad0388
+ToDo_Status_Header = 0x0dad0389
+ToDo_Status = 0x0dad038a
+ToDo_Priority_Header = 0x0dad038b
+ToDo_Priority = 0x0dad038c
+ToDo_Due_Header = 0x0dad038d
+ToDo_Due = 0x0dad038e
+ToDo_Template_Default = 0x0dad038f
+Calendar_List_Calendars = 0x0dad0392
+Calendar_Monthly_Screen = 0x0dad0393
+Calendar_Monthly_Screen_Default = 0x0dad0394
+Calendar_Event_Screen = 0x0dad0398
+Calendar_Event_Screen_Default = 0x0dad0399
+TODOS_Menu_Screen = 0x0dad039a
+TODOS_Menu_Screen_Default = 0x0dad039b
+TODOS_List_TODO = 0x0dad039c
+ToDo_Item_Screen = 0x0dad039d
+ToDo_Item_Screen_Default = 0x0dad039e
+# Notes. NotesService_contents_alternate picks one of the two contents screens.
+Notes_Contents_Screen = 0x0dad09fc
+Notes_Contents_Screen_Default = 0x0dad09fd
+Notes_Contents_Screen_Alt = 0x0dad09fe
+Notes_Contents_Screen_Alt_Default = 0x0dad09ff
+Notes_Image_Screen = 0x0dad0a00
+Notes_Image_Screen_Default = 0x0dad0a01
+Notes_Image_Screen_Error = 0x0dad0a02

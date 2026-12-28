@@ -884,7 +884,7 @@ VolumeLockRecord = { at = 0x08a7f76c, c = "uint8_t VolumeLockRecord[0x20]" }
 # Installed by the AlarmsService constructor 0x080ffd1c, which registers the service as
 # Service_Alarms.
 AlarmsService_vtable = { at = 0x08988804, c = "void *const AlarmsService_vtable[]" }
-# Service ids in load order: 0x6380, Service_WorldClock, Service_Contacts, Service_Calendar,
+# Service ids in load order: Service_App, Service_WorldClock, Service_Contacts, Service_Calendar,
 # Service_Notes and 0x8700.
 AppDataLoader_ServiceIds = { at = 0x083f872c, c = "const uint32_t AppDataLoader_ServiceIds[6]" }
 # UI_transition_counter is the serial of the newest transition: UI_TransitionToLayout and
