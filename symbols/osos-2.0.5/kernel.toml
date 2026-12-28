@@ -74,7 +74,8 @@ Kernel_ReceiveMessageWait_thunk = { at = 0x0802d1a8, c = "void *Kernel_ReceiveMe
 Kernel_ReceiveMessageTimeout = { at = 0x220040cc, c = "void *Kernel_ReceiveMessageTimeout(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
 Kernel_ReceiveMessageTimeout_thunk = { at = 0x0802d3b0, c = "void *Kernel_ReceiveMessageTimeout_thunk(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
 # Signals a numbered semaphore from a task (kernel service 2). A semaphore nobody waits on stays
-# signalled until the next wait. Event_Signal is the call for interrupt handlers.
+# signalled until the next wait. Returns 0xe when it is already signalled. Event_Signal is the call
+# for interrupt handlers.
 Kernel_SignalSemaphore = { at = 0x220041ec, c = "int Kernel_SignalSemaphore(uint32_t semaphore)" }
 Kernel_SignalSemaphore_thunk = { at = 0x0802cfa0, c = "int Kernel_SignalSemaphore_thunk(uint32_t semaphore)" }
 # Signals KernelMessage_semaphore of message (kernel service 2). This releases a sender blocked in
@@ -97,6 +98,51 @@ Kernel_TerminateTask_thunk = { at = 0x0802d0a8, c = "void Kernel_TerminateTask_t
 # leaves the ready list. Service 0x1a clears the bit. Nothing frees the task's stack or slot.
 Kernel_SuspendTask = { at = 0x22004280, c = "void Kernel_SuspendTask(uint32_t task)" }
 Kernel_SuspendTask_thunk = { at = 0x0802cfc0, c = "void Kernel_SuspendTask_thunk(uint32_t task)" }
+# Kernel service 1: waits until semaphore is signalled. One task can wait on a semaphore. Returns 0,
+# or 1 when another task already waits. Not in an interrupt.
+Kernel_WaitSemaphore = { at = 0x22004388, c = "int Kernel_WaitSemaphore(uint32_t semaphore)" }
+Kernel_WaitSemaphore_thunk = { at = 0x0802cfd0, c = "int Kernel_WaitSemaphore_thunk(uint32_t semaphore)" }
+# As Kernel_WaitSemaphore with a limit in kernel ticks; ticks 0 has no limit. Returns 0 when
+# signalled, 5 on timeout and 1 at once when another task already waits.
+Kernel_WaitSemaphoreTimeout = { at = 0x220043e0, c = "int Kernel_WaitSemaphoreTimeout(uint32_t semaphore, uint32_t ticks)" }
+Kernel_WaitSemaphoreTimeout_thunk = { at = 0x0802cfc8, c = "int Kernel_WaitSemaphoreTimeout_thunk(uint32_t semaphore, uint32_t ticks)" }
+# Kernel service 0x22: waits for any semaphore of a list that ends in 0. Returns its number. It
+# stops at the first semaphore another task waits on and ignores the rest of the list.
+Kernel_WaitAnySemaphore = { at = 0x220043bc, c = "uint32_t Kernel_WaitAnySemaphore(const uint32_t *semaphores)" }
+Kernel_WaitAnySemaphore_thunk = { at = 0x0802d0d8, c = "uint32_t Kernel_WaitAnySemaphore_thunk(const uint32_t *semaphores)" }
+# Kernel service 3: sets a signalled semaphore back to pending. A waiting task stays waiting.
+Kernel_ClearSemaphore = { at = 0x220040ac, c = "void Kernel_ClearSemaphore(uint32_t semaphore)" }
+# The semaphore's word in Kernel_semaphores. No kernel call.
+Kernel_GetSemaphoreState = { at = 0x22003ec0, c = "int32_t Kernel_GetSemaphoreState(uint32_t semaphore)" }
+# Kernel service 0x14: delays task (0 is the calling task) for ticks.
+Kernel_DelayTask = { at = 0x22003d64, c = "void Kernel_DelayTask(uint32_t task, uint32_t ticks)" }
+Kernel_DelayTask_thunk = { at = 0x0802cfb0, c = "void Kernel_DelayTask_thunk(uint32_t task, uint32_t ticks)" }
+# Kernel service 0x15: starts a task set up by Kernel_DefineTask.
+Kernel_StartTask = { at = 0x22003e20, c = "void Kernel_StartTask(uint32_t task)" }
+# Paints the stack (Kernel_PaintStack), then kernel service 0x16 sets the task's priority, stack and
+# entry. Bit 0 of entry selects Thumb. The caller owns the stack. Returns 0, 0xb for task 0, or 0xc
+# when the task is not KernelTaskStatus_Inactive; the stack is painted before that test.
+Kernel_DefineTask = { at = 0x22003cb8, c = "int Kernel_DefineTask(uint32_t task, uint32_t priority, void *stack, uint32_t bytes, void (*entry)(void))" }
+# Kernel service 0x1a: undoes Kernel_SuspendTask.
+Kernel_ResumeTask = { at = 0x22004158, c = "void Kernel_ResumeTask(uint32_t task)" }
+# Kernel services 0x1d and 0x1e: set and clear KernelTaskStatus_Blocked for tasks first to last. 0
+# means the calling task. Kernel_BlockTasks skips the calling task.
+Kernel_BlockTasks = { at = 0x22003bd0, c = "void Kernel_BlockTasks(uint32_t first, uint32_t last)" }
+Kernel_UnblockTasks = { at = 0x220042b8, c = "void Kernel_UnblockTasks(uint32_t first, uint32_t last)" }
+# Kernel service 0x1c: lets the next ready task of the same priority run. Returns 0xd when there is
+# none.
+Kernel_YieldTask = { at = 0x22004414, c = "int Kernel_YieldTask(void)" }
+# Sets KernelTask_time_slice of task (0 is the calling task). Only the low 8 bits of ticks count.
+# Writes the task record without a kernel call.
+Kernel_SetTimeSlice = { at = 0x22003c7c, c = "void Kernel_SetTimeSlice(uint32_t task, uint32_t ticks)" }
+# The kernel's version text. It starts with "RTXC v3.2b for ARM and Thumb".
+Kernel_GetVersion = { at = 0x2200437c, c = "const char *Kernel_GetVersion(void)" }
+# The name Thread_RegisterName stored for task, "idle loop" for 0, else "Dynamic".
+Kernel_GetTaskName = { at = 0x08390058, c = "const char *Kernel_GetTaskName(uint32_t task)" }
+# The registered or built-in name. The built-in names are right up to 0x20 and wrong at 0x22 and
+# 0x23. From 0x24 on the code uses numbers three above the table index. The last text is number 64;
+# from 68 on a semaphore without a registered name gives "Dynamic".
+Kernel_GetSemaphoreName = { at = 0x0839000c, c = "const char *Kernel_GetSemaphoreName(uint32_t semaphore)" }
 # Kernel_SuspendTask_thunk(0). Process_RunMain ends with it after posting the process to the
 # reaper. The "SearchHelperThread" task ends with it through 0x08074834.
 Kernel_SuspendCurrentTask = { at = 0x0804ba50, c = "void Kernel_SuspendCurrentTask(void)" }
@@ -214,6 +260,14 @@ Kernel_spare_task_count = { at = 0x083ea5cc, c = "const uint32_t Kernel_spare_ta
 # Ticks per step of the word at 0x2200adc0 in Kernel_HandleTick: 1000. That the step is one second
 # is unverified.
 Kernel_ticks_per_step = { at = 0x083e4cc4, c = "const uint32_t Kernel_ticks_per_step" }
+# Milliseconds per kernel tick as RTXCbug_Run's menus print times: 1.
+Kernel_tick_milliseconds = { at = 0x083e4cc0, c = "const uint32_t Kernel_tick_milliseconds" }
+# Largest value IRQ_Nesting has reached.
+IRQ_NestingPeak = { at = 0x22008af5, c = "uint8_t IRQ_NestingPeak" }
+# Built-in names, 17 bytes each, indexed from 0. Resources 1 to 20 have names. Semaphore names end
+# at number 67, see Kernel_GetSemaphoreName.
+Kernel_ResourceNames = { at = 0x083e4d64, c = "const char Kernel_ResourceNames[][17]" }
+Kernel_SemaphoreNames = { at = 0x083e92f0, c = "const char Kernel_SemaphoreNames[][17]" }
 
 [offsets.KernelTask]
 next = 0x0
@@ -228,7 +282,7 @@ context = 0x10
 # bytes and its usable size. Kernel_PaintStack fills the stack first.
 stack = 0x14
 stack_bytes = 0x18
-# 0 when ready; the other values are unverified.
+# 0 when ready, else KernelTaskStatus bits.
 status = 0x1c
 number = 0x20
 priority = 0x24
@@ -238,6 +292,10 @@ thread = 0x2c
 # Read and cleared by CpuSpeed_RunGovernor on every pass.
 run_ticks = 0x30
 bytes = 0x34
+timer = 0x8
+# uint8, ticks left of the current slice and the full slice. 0 is no slicing.
+time_slice_left = 0x28
+time_slice = 0x29
 
 # The header every RTXC mailbox message starts with. The send call fills sender, priority and
 # semaphore.
@@ -282,3 +340,11 @@ handlers = 0x8
 [constants]
 # The word Kernel_PaintStack writes at every 8-byte step of a new stack.
 Kernel_StackPaintWord = 0x5da35da3
+KernelTaskStatus_Suspended = 0x1
+KernelTaskStatus_Delayed = 0x4
+KernelTaskStatus_WaitResource = 0x8
+KernelTaskStatus_Blocked = 0x10
+KernelTaskStatus_WaitMessage = 0x20
+KernelTaskStatus_WaitSemaphore = 0x40
+KernelTaskStatus_WaitQueue = 0x80
+KernelTaskStatus_Inactive = 0x100

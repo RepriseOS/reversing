@@ -494,7 +494,7 @@ USBHID_vtable = { at = 0x08996b20, c = "void *const USBHID_vtable[]" }
 # The interface at USBHID_transport through which the iAP stack sends and resumes; its entries adjust
 # `this` by -8 and branch to USBHID_SendFramedBytes and USBHID_ResumeReceive.
 USBHIDTransport_vtable = { at = 0x08996b64, c = "void *const USBHIDTransport_vtable[]" }
-# Apple's debug options, one byte or word per marker file in iPod_Control\Device\.
+# Apple's debug options, one byte or word per marker file. Most files are in iPod_Control\Device\.
 # Library_LoadDatabases clears and rereads them. Most, usb_swap_configs among them, are read while
 # the file _enable_options exists.
 DebugOptions = { at = 0x089d3590, c = "uint8_t DebugOptions[]" }
@@ -807,6 +807,100 @@ usb_swap_configs = 0x1c
 # While it is set CpuSpeed_RunGovernor shows clock and battery figures with
 # WindowManager_PrintDebugText every 60,000 ms and appends them to iPodPowerProfile.txt.
 power_prints = 0x35
+# Marker files whose names start with _ are in iPod_Control\Device\. Unless noted, an option is a
+# uint8 that is 1 while its file exists. "No reader found" means no literal reference to the
+# option's address in the image.
+# _show_numeric_volume: Now Playing shows "Vol:%03d".
+show_numeric_volume = 0x2
+# _enable_profiling. No use of the byte was found. The loader reads an integer from the file (4 for
+# 0 or less), allocates a profiler object, kept at +0x40, and sets this when that worked.
+enable_profiling = 0x3
+# _disable_cache. No reader found.
+disable_cache = 0x4
+# _go_fast: CpuSpeed_Apply uses the top speed instead of the governor's level.
+go_fast = 0x6
+# _show_speed. The getter 0x081dc164 (BatteryGauge_vtable +0xd8) reads it. The string property
+# 0x80ae uses it through 0x081c0a78. The screen that shows it is unidentified.
+show_speed = 0x8
+# _show_memory: UI_RunMessageLoop draws free heap, free blocks and total blocks. Games show the same
+# through GameRuntime_InvokeFrameCallback.
+show_memory = 0x9
+# _enable_logging, see EventLog_SetEnabled.
+enable_logging = 0xa
+# _disable_sleep: PowerController_HandleBacklightOff does not start the sleep timer.
+disable_sleep = 0xd
+# _hibe_sleep: 0x082802e0 and 0x0828034c copy it to a byte at +0x5c of their object.
+hibe_sleep = 0xe
+# _disable_hibe: when kernel semaphore 0x11 is signalled, AlarmTask_Run calls TaskMessage_PostKind4
+# and the shutdown 0x082b34bc in place of PowerController_SetSleepAfterWake.
+disable_hibe = 0xf
+# _hibe_beep: Power_EnterLightSleep plays Piezo_PlayToneBlocking after waking.
+hibe_beep = 0x10
+# _dont_reject_vid: MP4_ParseSampleDescription skips its profile, level and size checks.
+accept_all_video = 0x12
+# _show_brightness: PreferencesService_GetResource answers resource 0x60ed with the brightness
+# number.
+show_brightness = 0x15
+# /iPod_Control/iTunes/FirstTime. No reader found.
+first_time = 0x17
+# "Demo Mode" or "Demo Mode Silent" in the volume root: charging opens DemoMode_Screen. Read without
+# _enable_options.
+demo_mode = 0x18
+# "Demo Mode Silent" in the volume root. No reader found.
+demo_mode_silent = 0x19
+# _dartboard: Input_HandleButton swaps Menu with Play and Next with Previous. LcdPanel_SendRect uses
+# orientation 3.
+rotated_device = 0x1a
+# _car_adapter: when external power comes back, 0x081099e0 resumes the playback that stopped when it
+# went away.
+car_adapter = 0x1b
+# _usb_audio_sinewave: USBAudioStream_FillPackets sends a test tone.
+usb_audio_sinewave = 0x1d
+# _battery_always_low is BatteryGauge_LowOverride.
+battery_always_low = 0x27
+# _heap_beep: Heap_AllocateBlock plays 1200, 1800 and 2400 when it fails.
+heap_beep = 0x2a
+# _ignore_volume_pref: Volume_Construct starts at 70 percent of the volume limit.
+ignore_volume_preference = 0x2c
+# _no_volume_control: Volume_Apply always sets 0xf4.
+fixed_volume = 0x2d
+# _record_max_16mb: WAV files stop at 0x1000000 bytes instead of 0x80000000.
+record_max_16mb = 0x2e
+# _short_voicememo: 0x08199b98 returns 2 instead of 120. The unit, minutes per file, is unverified.
+short_voice_memo = 0x2f
+# _mockup_mode, see MockupMode_Load.
+mockup_mode = 0x30
+# _enable_pcm_out_: see Audio_StartDiagnosticWavCapture. The file holds a header and no audio.
+pcm_capture = 0x34
+# _quick_3bits, on battery only. 1: 200 ms in place of 60 s from backlight off to
+# PowerState_IdleClock while music plays, and 200 ms in place of 120 s for the idle timer in state
+# 0x1d. PowerController_HandleBacklightOff does not read it. Read without _enable_options.
+quick_sleep = 0x38
+# _show_fps: UI_RunMessageLoop draws the frame rate.
+show_fps = 0x39
+# _tvoutwidescreen: TVOut_Start uses it.
+tv_widescreen = 0x3a
+# _honor_repeat: 0x0820fc54, which plays a song row, reads it.
+honor_repeat = 0x3b
+# _rental_notify_always: 0x08124e84 reads it.
+rental_notify_always = 0x3c
+# _high_volume_warning: Platform_UsesVolumeWarningPolicy answers 1.
+volume_warning = 0x3d
+# int32: 2 with _short_deepsleep, 0 with _no_deepsleep, else 30. PowerController_HandleIdleSleep
+# hands it to WakeAlarm_SetSleepTimeout, with 240 for 30 while 0x08189ab8 is nonzero; 0 skips the
+# call. 0x0805c110 uses 1080 in place of 30 while on charge.
+deep_sleep_timeout = 0x44
+# int32, the integer in the file _high_volume_timeout, in seconds. 72000 without the file or for a
+# value of 0 or less. 0 without _enable_options; VolumePolicy_LoadWarningState then keeps its own
+# limit.
+volume_exposure_limit = 0x6c
+# uint32. _show_volume_timeout: Now Playing adds the exposure seconds to its text.
+show_volume_exposure = 0x70
+# uint32. The integer in _high_volume_timeout_preemptive. MediaPlayer_FinishCurrentTrack uses it
+# instead of 64800.
+volume_exposure_preemptive = 0x74
+# The first word of _locked or _unlocked, see DebugOptions_ReadLock.
+combination = 0x78
 
 [constants]
 USB_Interrupt = 19

@@ -1,0 +1,232 @@
+# Debug and hidden features: marker files, event log, debug text, kernel console, mockup mode.
+
+[functions]
+# Clears DebugOptions, then reads the marker files. _locked, _volumelocked, _enable_options,
+# FirstTime, Demo Mode, _powerprints and _quick_3bits are always read. All others are read only when
+# _enable_options exists. Library_LoadDatabases is the only caller. It reads files, so it blocks.
+DebugOptions_Load = { at = 0x081c8b48, c = "void DebugOptions_Load(void)" }
+# Sets the defaults that hold when a marker file is missing. It leaves DebugOptions_fixed_volume,
+# DebugOptions_show_fps, DebugOptions_tv_widescreen, DebugOptions_honor_repeat and +0x40 alone;
+# these keep the value of an earlier load.
+DebugOptions_Reset = { at = 0x081c8500, c = "void DebugOptions_Reset(void)" }
+# Sets DebugOptions_locked from iPod_Control\Device\_locked. The combination goes to
+# DebugOptions_combination. It is a 4-byte word, or 32 bytes decoded by 0x0805d030. Without _locked
+# the combination is read from _unlocked.
+DebugOptions_ReadLock = { at = 0x081c8908, c = "void DebugOptions_ReadLock(void)" }
+# Stores whether _enable_options exists and returns that.
+DebugOptions_ReadEnableOptions = { at = 0x081c950c, c = "int DebugOptions_ReadEnableOptions(void)" }
+# Stores whether _enable_logging exists and passes the result to EventLog_SetEnabled.
+DebugOptions_ReadEnableLogging = { at = 0x081c9450, c = "void DebugOptions_ReadEnableLogging(void)" }
+# Looks for the files "Demo Mode" and "Demo Mode Silent" in the volume root. The second sets both
+# options.
+DebugOptions_ReadDemoMode = { at = 0x081c878c, c = "void DebugOptions_ReadDemoMode(void)" }
+# Nonzero when the UTF-8 path exists. The callers here pass volume 0. Reads the volume: task
+# context.
+File_ExistsUtf8 = { at = 0x080e9c88, c = "int File_ExistsUtf8(const char *path, uint32_t volume)" }
+
+# The usage log, allocated on first use. Not guarded against two first callers.
+EventLog_Get = { at = 0x0825b0cc, c = "void *EventLog_Get(void)" }
+# Stores EventLog_enabled. A nonzero value also creates the folder /Logs. Posting also needs
+# EventLog_accepting, which EventLog_StartAccepting sets.
+EventLog_SetEnabled = { at = 0x0825cc58, c = "void EventLog_SetEnabled(void *log, int enabled)" }
+# Copies EventLog_enabled to EventLog_accepting. Library_LoadDatabases calls it after
+# DebugOptions_Load.
+EventLog_StartAccepting = { at = 0x0825b17c, c = "void EventLog_StartAccepting(void *log)" }
+# Appends an EventLogRecord with the current time. Does nothing unless EventLog_enabled and
+# EventLog_accepting are set. With an unset clock only events 0x16 to 0x21 are kept. Allocates, and
+# takes no lock on the list: no lock was found in this path. Task context.
+EventLog_Post = { at = 0x0825ce40, c = "void EventLog_Post(void *log, uint32_t event, uint32_t argument)" }
+# Appends the records to "/Logs/Data File", followed by an EventLogEvent_Flush record with their
+# count, and empties the list. Does nothing while EventLog_enabled is clear. System_SaveAll calls
+# it.
+EventLog_FlushBinary = { at = 0x0825b49c, c = "void EventLog_FlushBinary(void *log)" }
+# Flushes, then writes "/Logs/Event Log.txt" with one line per record and the totals to
+# "/Logs/<first free number>.txt". System_PrepareDiskMode calls it. It does nothing while
+# EventLog_enabled is clear.
+EventLog_WriteReports = { at = 0x0825c138 }
+# Adds one record to the totals. EventLog_WriteReports is the only caller.
+EventLog_CountRecord = { at = 0x0825b0fc, c = "void EventLog_CountRecord(void *log, const void *record)" }
+# The English name of an EventLogEvent. Constant string.
+EventLog_GetEventName = { at = 0x0825ceb4, c = "const char *EventLog_GetEventName(uint32_t event)" }
+# The name of a disk channel, the argument of the two disk access events. "Unknown Disk Channel" for
+# numbers without a name. Constant string.
+EventLog_GetChannelName = { at = 0x0825b188, c = "const char *EventLog_GetChannelName(uint32_t channel)" }
+
+# Formats with Semihost_DebugVPrintf, so format must be writable. GameDebug_Printf branches here.
+Semihost_DebugPrintf = { at = 0x082b3ed0, c = "void Semihost_DebugPrintf(char *format, ...)" }
+# Handles %d %u %x %X %c %4c %s, a width and l. Writes with Semihost_WriteChar and
+# Semihost_WriteSpan. The latter changes a byte of format for a moment, so format must be writable.
+# arguments points at the first variable argument.
+Semihost_DebugVPrintf = { at = 0x0838d850, c = "void Semihost_DebugVPrintf(char *format, const uint32_t *arguments)" }
+# svc 0x123456 with SemihostOp_WriteChar.
+Semihost_WriteChar = { at = 0x0806bb64, c = "void Semihost_WriteChar(uint32_t character)" }
+# Writes bytes characters with SemihostOp_WriteString. It puts a terminator over the last character,
+# writes that one alone and restores it, so text must be writable and bytes at least 1.
+Semihost_WriteSpan = { at = 0x0808347c, c = "void Semihost_WriteSpan(char *text, uint32_t bytes)" }
+# Opens ":tt" on first use, then reads at most bytes - 1 characters with SemihostOp_Read. Puts a
+# terminator over the last character read.
+Semihost_ReadConsoleLine = { at = 0x082cd140, c = "void Semihost_ReadConsoleLine(char *buffer, uint32_t bytes)" }
+# Handles every svc: returns 0 and ignores its arguments. SvcVector passes an ExceptionFrame in r0
+# and restores the registers from it, so ExceptionFrame_r0 is the svc's return value. Nothing writes
+# it here, so every svc returns its operation number. Two instructions long. IRQs are off, on the
+# caller's stack.
+Semihost_Dispatch = { at = 0x0804b3c4, c = "int Semihost_Dispatch(void *frame)" }
+
+# Task body of the RTXC debugger. Kernel start creates it with 0x300 stack bytes and priority 0.
+# Loop: waits for Semaphore_RTXCbug, sets RTXCbug_active, blocks tasks 1 to Kernel_task_count, runs
+# RTXCbug_MainMenu and clears RTXCbug_active. Nothing found in 2.0.5 signals the semaphore. Input
+# and output are svc 0x123456. With Semihost_Dispatch unchanged no command can arrive.
+RTXCbug_Run = { at = 0x0835ed30, c = "void RTXCbug_Run(void)" }
+# Main menu: K kernel objects, G multitasking, X exit.
+RTXCbug_MainMenu = { at = 0x082b5b48, c = "void RTXCbug_MainMenu(void)" }
+# K menu: T tasks, M mailboxes, Q queues, R resources, S semaphores, C timers, K stacks, Z zero
+# statistics, $ task manager, # task registers, ! block tasks, H help, U back, G or X leave.
+RTXCbug_ObjectsMenu = { at = 0x082b64ac }
+# Suspend, resume, terminate, execute, priority, block, unblock and time slice of one task.
+RTXCbug_TaskManager = { at = 0x0838a730 }
+
+# Creates the file at path and writes its WAV header on the calling task. rate is in Hz. 2.0.5
+# writes no samples: 0x0813e940, which gets each block, returns at once.
+# Audio_ProcessEffectsAndOutput calls it once with 2 channels, 16 bits and "MeCCA_PCM_Output.wav"
+# while DebugOptions_pcm_capture is set, and ends the capture after 20 s of samples. It resets the
+# recording buffer.
+Audio_StartDiagnosticWavCapture = { at = 0x0813e89c, c = "void Audio_StartDiagnosticWavCapture(void *capture, const char *path, uint32_t channels, uint32_t rate, uint32_t bits)" }
+Audio_StopDiagnosticWavCapture = { at = 0x0813e888, c = "void Audio_StopDiagnosticWavCapture(void *capture)" }
+# The capture object. The first call starts WaveFileDebugTask (0x1000 stack bytes, level 7).
+Audio_GetDiagnosticWavCapture = { at = 0x0813e814, c = "void *Audio_GetDiagnosticWavCapture(void)" }
+
+# The mockup service, id Service_MockupMode.
+MockupMode_Get = { at = 0x08150790, c = "void *MockupMode_Get(void)" }
+# Reads MockupMode/MockupMode.xml from the volume root. Returns at once while MockupMode_enabled is
+# clear.
+MockupMode_Load = { at = 0x0814fe60 }
+# Reads one image of raw 24-bit RGB, three bytes a pixel, no header, and converts it to byte-swapped
+# RGB565.
+MockupMode_LoadImage = { at = 0x08150180 }
+# Creates the TCMockupModeNavScreen controller and hands it to the service. The service vtable holds
+# it at +0xdc. The event handler 0x08150e50 calls it for a select event (kind 0x21) from a menu row
+# of this service with 0x3953 in the upper half of its command, and for menu tag 0x4d6e7543. No menu
+# in the firmware was found to have such a row.
+MockupMode_CreateScreen = { at = 0x08150e20, c = "int MockupMode_CreateScreen(void *service)" }
+
+# Plays a tone on SoC timer 0 (3 on hardware 0x10, revision 6 or later) and busy-waits for its
+# duration in microseconds. It takes no lock and needs no heap. The _hibe_beep option uses 1000 Hz
+# for 100 ms.
+Piezo_PlayToneBlocking = { at = 0x082b2f24, c = "void Piezo_PlayToneBlocking(uint32_t hertz, uint32_t microseconds)" }
+
+[data]
+EventLog_Instance = { at = 0x089d4f70, c = "void *EventLog_Instance" }
+# uint8. Kernel_HandleTick does no work while it is 1.
+RTXCbug_active = { at = 0x2200adb0, c = "volatile uint8_t RTXCbug_active" }
+RTXCbug_State = { at = 0x089d29fc, c = "uint32_t RTXCbug_State[6]" }
+
+[sites]
+# The one call every svc goes through. A replacement gets the ExceptionFrame in r0. Its result must
+# be stored in ExceptionFrame_r0. Caller-saved registers may change. Runtime_Panic also gets here,
+# from the mode of the exception. The stack is then the SVC mode stack, which belongs to other code.
+SvcVector_Dispatch_call = { at = 0x0802dd1c, kind = "call", in = "SvcVector+0x8", to = "Semihost_Dispatch" }
+
+[offsets.EventLog]
+record_count = 0x4
+# uint8. Clear while the list is being written.
+accepting = 0x18
+# uint8, 0 after creation.
+enabled = 0x19
+first_time = 0x1c
+last_time = 0x20
+# Disk totals: seconds spinning, spin-ups, start of the current one.
+disk_seconds = 0x40
+disk_spinups = 0x44
+disk_started = 0x48
+disk_mode_seconds = 0x4c
+disk_mode_count = 0x50
+disk_mode_started = 0x54
+bytes = 0xac
+
+[offsets.EventLogRecord]
+event = 0x0
+argument = 0x4
+# Unix time.
+time = 0x8
+bytes = 0xc
+
+[offsets.RTXCbugState]
+# Nonzero turns off the "-- More --" prompt.
+no_paging = 0x4
+# Handle of ":tt", 0 until opened.
+console = 0x8
+# Its own task number.
+task = 0xc
+# Kernel ticks since the last stop.
+elapsed = 0x10
+leave = 0x14
+
+[offsets.MockupMode]
+# uint8, copied from DebugOptions_mockup_mode by the constructor.
+enabled = 0x5a
+# 320 and 240 unless the XML sets them.
+width = 0x70
+height = 0x74
+# uint8, 1 for rotate="yes".
+rotate = 0x78
+
+[constants]
+Service_MockupMode = 0x7980
+Semaphore_RTXCbug = 0x38
+
+# Operation numbers in r0 at svc 0x123456. The numbers appear in this firmware. Their meanings match
+# Arm's semihosting specification.
+# r1 points at {name, mode, name length}. Returns a handle.
+SemihostOp_Open = 1
+# r1 points at one character.
+SemihostOp_WriteChar = 3
+# r1 is a terminated string.
+SemihostOp_WriteString = 4
+# r1 points at {handle, buffer, bytes}. Returns the number of bytes NOT read.
+SemihostOp_Read = 6
+# Returns the character.
+SemihostOp_ReadChar = 7
+
+EventLogEvent_DiskSpinUp = 0x0
+EventLogEvent_DiskSpinDown = 0x1
+# The argument of the two access events is a disk channel, see EventLog_GetChannelName.
+EventLogEvent_DiskObtainAccess = 0x2
+EventLogEvent_DiskReleaseAccess = 0x3
+EventLogEvent_NextTrack = 0x4
+EventLogEvent_NextTrackByUser = 0x5
+EventLogEvent_PreviousTrackByUser = 0x6
+EventLogEvent_PlaybackBegin = 0x7
+EventLogEvent_PlaybackResume = 0x8
+EventLogEvent_PlaybackPause = 0x9
+EventLogEvent_PlaybackStop = 0xa
+EventLogEvent_BacklightOn = 0xb
+EventLogEvent_BacklightOff = 0xc
+EventLogEvent_Flush = 0xd
+EventLogEvent_EnterDiskMode = 0xe
+EventLogEvent_ExitDiskMode = 0xf
+# No code posts it, so the light sleep total stays 0.
+EventLogEvent_EnterLightSleep = 0x10
+EventLogEvent_ExitLightSleep = 0x11
+EventLogEvent_EnterDeepSleep = 0x12
+EventLogEvent_ExitDeepSleep = 0x13
+EventLogEvent_BeginCharging = 0x14
+EventLogEvent_StopCharging = 0x15
+EventLogEvent_MusicDatabaseSize = 0x16
+EventLogEvent_PhotoDatabaseSize = 0x17
+EventLogEvent_ArtworkDatabaseSize = 0x18
+EventLogEvent_BlockManagerBlocks = 0x19
+# "Unknown Event ID" in the name table. Library_LoadDatabases posts it with the block size.
+EventLogEvent_BlockSize = 0x1a
+EventLogEvent_RequestedReserveHeap = 0x1b
+EventLogEvent_FreeReserveHeap = 0x1c
+EventLogEvent_SongCount = 0x1d
+EventLogEvent_PhotoCount = 0x1e
+EventLogEvent_AlbumArtCount = 0x1f
+EventLogEvent_HeapStartSize = 0x20
+EventLogEvent_HeapEndSize = 0x21
+
+# Screen ids in the resource name table. No code that opens them was found.
+Debug_MainMenu_Screen = 0x0dad0d5a
+Debug_MainMenu_Screen_Default = 0x0dad0d5b
+Debug_UnitTest_Screen = 0x0dad0d61
+Debug_UnitTest_Screen_Default = 0x0dad0d62

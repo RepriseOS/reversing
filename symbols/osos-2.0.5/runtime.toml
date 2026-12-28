@@ -30,8 +30,8 @@ Heap_FreeWithTag = { at = 0x080dcb50, c = "void Heap_FreeWithTag(void *allocatio
 # resizes that block: an equal size returns old as it is; a move copies its bytes when copy is
 # nonzero and always frees old with Heap_FreeBlock. zero 1 clears the whole result, including old
 # bytes of a block resized in place. The free-list work runs between Heap_Lock and Heap_Unlock.
-# Returns the block or 0. With quiet 0, a failed allocation calls 0x082b2f24 three times while the
-# byte at 0x089d35ba is set; it programs a SoC timer at 0x4b0, 0x708 and 0x960 (tones, unverified).
+# Returns the block or 0. With quiet 0, a failed allocation plays 1200, 1800 and 2400 Hz with
+# Piezo_PlayToneBlocking while DebugOptions_heap_beep is set.
 Heap_AllocateBlock = { at = 0x08192a34, c = "void *Heap_AllocateBlock(void *heap, uint32_t byte_count, int zero, uint8_t tag, void *old, int copy, int quiet)" }
 # Frees allocation in heap between Heap_Lock and Heap_Unlock.
 Heap_FreeBlock = { at = 0x08192ec8, c = "void Heap_FreeBlock(void *heap, void *allocation, uint32_t tag)" }
@@ -378,9 +378,17 @@ MenuItemPreference_Bit = { at = 0x080c73c4, c = "uint32_t MenuItemPreference_Bit
 MenuItemPreference_Group = { at = 0x080d7228, c = "uint32_t MenuItemPreference_Group(uint32_t preference)" }
 File_DeleteLegacyPath = { at = 0x0804f99c, c = "int File_DeleteLegacyPath(void *path)" }
 Runtime_Abort = { at = 0x0802606c, c = "void Runtime_Abort(void)" }
-# Writes "CPU exception handler" through swi 0x123456 (r0 = 4, r1 = the string) and branches to
-# ResetSocAndWait.
-Runtime_Panic = { at = 0x0803930c, c = "void Runtime_Panic(void)" }
+# Writes "CPU_exception_handler" with SemihostOp_WriteString and branches to ResetSocAndWait. The
+# exception vectors pass an ExceptionFrame and a PanicKind. It uses neither. From Runtime_Abort
+# frame is only the stack pointer. It writes no crash record.
+Runtime_Panic = { at = 0x0803930c, c = "void Runtime_Panic(uint32_t *frame, uint32_t kind)" }
+# Exception vector targets. Each pushes an ExceptionFrame on the stack of its own mode. SvcVector
+# calls Semihost_Dispatch and returns to the caller. The others call Runtime_Panic.
+UndefinedVector = { at = 0x0802dcfc }
+SvcVector = { at = 0x0802dd14 }
+PrefetchAbortVector = { at = 0x0802dd28 }
+DataAbortVector = { at = 0x0802dd40 }
+FiqVector = { at = 0x0802dd70 }
 Runtime_ReportUncaughtException = { at = 0x0825de34, c = "void Runtime_ReportUncaughtException(int kind, const char *what)" }
 DirectoryIterator_Init = { at = 0x081e57dc, c = "struct DirectoryIterator *DirectoryIterator_Init(struct DirectoryIterator *iterator, const char *path, uint8_t recursive, uint32_t volume)" }
 DirectoryIterator_Next = { at = 0x081e54e8, c = "int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath *path, uint8_t *is_directory)" }
@@ -1301,6 +1309,12 @@ WarmBootMode_DiskMode = 1
 WarmBootMode_DiskScan = 2
 WarmBootMode_SoftwareUpdate = 3
 WarmBootMode_RetailOS = 4
+PanicKind_Undefined = 1
+PanicKind_PrefetchAbort = 3
+PanicKind_DataAbort = 4
+PanicKind_ReservedVector = 5
+PanicKind_Fiq = 7
+PanicKind_Abort = 8
 
 # Only the constructors (FileHandle_Open, FileHandle_OpenString) use buffer. They round it up to 32
 # bytes, set it to 0 when buffer_bytes is too small, and hand it to the buffer records.
@@ -1320,3 +1334,12 @@ buffer_count = 0x30
 position = 0x34
 buffered = 0x38
 bytes = 0x54
+
+# The registers an exception vector saves.
+[offsets.ExceptionFrame]
+# r0 to r12, one word each.
+r0 = 0x0
+r1 = 0x4
+# lr of the exception mode, not corrected: the return address after an svc.
+lr = 0x34
+bytes = 0x38

@@ -41,6 +41,7 @@ The Ghidra project is not in the repository. You rebuild it from your own [decry
 - [zandercodes](https://github.com/zandercodes) shared [research on language settings](https://github.com/RepriseOS/repriseos/pull/28).
 - [Rockbox](https://www.rockbox.org) (GPL-2.0-or-later) documents S5L8702 registers, the USB controller, the power chip and the audio codec. Comments that use a fact from it name it.
 - [Linux](https://www.kernel.org) (GPL-2.0) documents Samsung's TV output registers, the NXP power chip family and the USB controller. Comments that use a fact from it name it.
+- [Arm](https://github.com/ARM-software/abi-aa) (CC-BY-SA-4.0) specifies the semihosting operation numbers.
 
 ## License
 
