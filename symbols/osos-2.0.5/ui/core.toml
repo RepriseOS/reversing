@@ -1073,6 +1073,10 @@ timer_period = 0x54
 timer_method = 0xe0
 # (controller). Returns the id of the controller's screen, 0 for a controller without one.
 screen_id_method = 0x68
+# int (controller). Whether Now Playing may open over this screen after idle time.
+# NowPlayingModel_HandleIdleTimer asks the top controller: nonzero pushes TMediaNowPlayingCntlr, 0
+# restarts the timer. ResourceScreenController_vtable holds 0x0829199c, which returns 1.
+allows_idle_jump_method = 0xa4
 push_method = 0xd0
 below = 0x14
 selection_model = 0x44

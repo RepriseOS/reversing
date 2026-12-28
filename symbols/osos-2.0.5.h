@@ -11579,6 +11579,7 @@ extern const uint8_t tt_driver_class[];
 #define ScreenController_timer_period 0x54
 #define ScreenController_timer_method 0xe0
 #define ScreenController_screen_id_method 0x68
+#define ScreenController_allows_idle_jump_method 0xa4
 #define ScreenController_push_method 0xd0
 #define ScreenController_below 0x14
 #define ScreenController_selection_model 0x44

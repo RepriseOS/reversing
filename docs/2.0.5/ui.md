@@ -836,6 +836,11 @@ While music plays, `NowPlayingModel_idle_timer` opens Now Playing after 10 secon
 
 `NowPlayingModel_AllowIdleJump` clears both when the second controller is popped, and it starts the timer again while music plays. It is the only code that clears `NowPlayingModel_screen_opening`. A screen that replaces the second controller has to call it on closing, or the jump stays off.
 
+With both flags clear and music playing, it asks the top controller through `ScreenController_allows_idle_jump_method`. A nonzero answer opens Now Playing. 0 starts the 10 seconds again. The method of `ResourceScreenController_vtable` returns 1. These answers are read from code:
+
+- 0 on the idle clock, games, search, slideshows, photo browsing, Voice Memos, the context menu, the calendar alarm, the lock screen, the Remote UI and "accessory not supported" screens, the Genius loading screen, demo mode and the TV out messages.
+- Notes (`TCNotesBase`) and the stopwatch (`TCSportTimer`, `TCSportTimerMenu`) return a value that depends on a state byte. Its meaning is unverified.
+
 `NowPlayingModel_AllowIdleJump` also releases the loaded cover and the lyrics text. `NowPlayingModel_lyrics_loaded` stays set, so the lyrics stay empty until the item changes. A screen that shows lyrics can clear that flag after the call.
 
 ### Instance styles
