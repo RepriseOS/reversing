@@ -755,6 +755,8 @@ The Screen Lock and game rows were seen in the emulator. TODO: check the video a
 | `navigator.SwitchLayout` | layout name | `ScreenController_switch_layout_method` |
 | `navigator.PushLayout` | layout name | `ScreenController_switch_layout_method` with push set |
 
+`NavigatorProperties` carries values to the next screen. It has a current set, a next set and a lasting set. `NavigatorProperties_SetInteger` and `NavigatorProperties_SetString` write the next set. The readers look in the current set and then in the lasting set. `Controller_CommitNavigatorProperties` makes the next set current and empties the next set. It runs at every push through the base `ScreenController_push_method` and after the actions of an event binding. The first of these calls after a set makes the value readable, and the second one removes it. An extra push between the setter and the reader loses the value (seen with `AlarmToneAt`). `NavigatorProperties_Keep` before the second call carries a key over, or all keys when the key is empty. All keys are also kept while `UI_WaitingControllerEvents` is above 0. `NavigatorProperties_SetPointer` writes the lasting set, and `NavigatorProperties_RemoveLasting` removes a key from it.
+
 `Navigator_PopToScreen` does not check that the screen is open. When it is not, it pops every controller, the main menu included, and the iPod panics (seen). `Navigator_has_screen_method` answers whether a screen is on the stack. These are the direct callers:
 
 | Caller | Screen | Is it open? |

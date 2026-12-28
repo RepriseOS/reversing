@@ -433,6 +433,7 @@ void ContextMenuModel_SetItems(void *model, const void *items);
 void *ControllerRegistry_InvokeControllerFactory(void *registry, const char *class_name, const char *controller_name);
 void *ControllerRegistry_InvokeScreenFactory(void *registry, const char *class_name, const char *controller_name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
 int Controller_AssignEventMap(void *controller, void *event_map);
+void Controller_CommitNavigatorProperties(void *controller);
 int Controller_DispatchNamedEvent(void *controller, void *event);
 uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_name, uint32_t action_context, uint32_t handler_argument);
 int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch);
@@ -2161,10 +2162,13 @@ struct NativeString *NativeString_InitCopy(struct NativeString *string, const st
 struct NativeString *NativeString_InitEmpty(struct NativeString *string);
 struct NativeString *NativeString_InitUtf8(struct NativeString *string, const char *utf8);
 int NativeString_NotEquals(const struct NativeString *left, const struct NativeString *right);
+void NavigatorProperties_Commit(void *properties);
 int NavigatorProperties_GetInteger(void *properties, void *key);
 void *NavigatorProperties_GetPointer(void *properties, void *key);
 int NavigatorProperties_Has(void *properties, void *key);
+void NavigatorProperties_Keep(void *properties, void *key);
 int NavigatorProperties_Remove(void *properties, void *key);
+int NavigatorProperties_RemoveLasting(void *properties, void *key);
 void NavigatorProperties_SetInteger(void *properties, void *key, const uint32_t *value);
 void NavigatorProperties_SetPointer(void *properties, void *key, void *value);
 void *NavigatorProperties_SetString(void *properties, void *key, void *value);
@@ -4050,6 +4054,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ControllerRegistry_InvokeControllerFactory 0x081d58dc
 #define ADDR_ControllerRegistry_InvokeScreenFactory 0x081d5a40
 #define ADDR_Controller_AssignEventMap 0x08129d20
+#define ADDR_Controller_CommitNavigatorProperties 0x08129ccc
 #define ADDR_Controller_DispatchNamedEvent 0x0812a31c
 #define ADDR_Controller_DispatchResourceEvent 0x08129df4
 #define ADDR_Controller_ExecuteNavigatorAction 0x08129998
@@ -5994,10 +5999,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NativeString_InitEmpty 0x0826de38
 #define ADDR_NativeString_InitUtf8 0x0826dcfc
 #define ADDR_NativeString_NotEquals 0x082a17a0
+#define ADDR_NavigatorProperties_Commit 0x080f707c
 #define ADDR_NavigatorProperties_GetInteger 0x080f7348
 #define ADDR_NavigatorProperties_GetPointer 0x080f7374
 #define ADDR_NavigatorProperties_Has 0x080f70bc
+#define ADDR_NavigatorProperties_Keep 0x080f6fa4
 #define ADDR_NavigatorProperties_Remove 0x080f7310
+#define ADDR_NavigatorProperties_RemoveLasting 0x080f70b4
 #define ADDR_NavigatorProperties_SetInteger 0x080f6f2c
 #define ADDR_NavigatorProperties_SetPointer 0x080f7174
 #define ADDR_NavigatorProperties_SetString 0x080f6f80
@@ -10647,6 +10655,11 @@ extern const uint8_t tt_driver_class[];
 #define Navigator_changed_callback 0x28
 #define Navigator_changed_argument 0x2c
 #define Navigator_has_screen_method 0x4c
+#define NavigatorProperties_sets 0x0
+#define NavigatorProperties_set_bytes 0x1c
+#define NavigatorProperties_lasting_set 0x38
+#define NavigatorProperties_current_set 0x54
+#define NavigatorProperties_bytes 0x58
 #define NestedPlaylistsController_list_view 0xd4
 #define NestedPlaylistsController_context_row 0xe8
 #define NestedPlaylistsScreenController_screen_definition 0xf0
