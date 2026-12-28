@@ -885,6 +885,11 @@ time_text = 0xc4
 bytes = 0xd8
 vtable_bytes = 0x78
 
+[offsets.OptionBarViewDescriptor]
+# SORC id of the segments, one entry each. Alarm_Clock_Triggered's bar 0x0dad031c has 0x105:
+# Dismiss and Snooze.
+source = 0x5c
+
 [offsets.TextViewDescriptor]
 # uint32, TextViewDescriptorFlags_*.
 flags = 0x5c

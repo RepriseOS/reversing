@@ -92,7 +92,26 @@ NotesService_GetResource = { at = 0x08281124, c = "int NotesService_GetResource(
 NotesService_HandleEvent = { at = 0x082828c8, c = "int NotesService_HandleEvent(void *service, void *event)" }
 # Finds the text view with SelectionModel_FindView and asks it for Interface_TextView. It does not
 # test the view for NULL, so a screen without that view crashes here.
+# It scrolls to the line of Note_anchor_character when that is nonzero, then clears it.
 NotesService_ScrollToAnchor = { at = 0x08281bfc, c = "void NotesService_ScrollToAnchor(void *service)" }
+# Follows the highlighted link of note (Note_GetHighlightedLink). A link to an anchor of the same
+# note sets Note_anchor_character and scrolls. A link to another note sets it on that note and
+# starts NotesService_anchor_timer. start and end receive the times of a music link with
+# NoteLinkFlags_NowPlaying. The meaning of the results is unverified.
+NotesService_FollowLink = { at = 0x08281920, c = "int NotesService_FollowLink(void *service, void *note, uint32_t *start, uint32_t *end)" }
+# NoteLink_first_character of the link of note whose NoteLink_text is name; 0 when there is none.
+NotesService_FindAnchor = { at = 0x08281f04, c = "int NotesService_FindAnchor(void *service, void *note, const struct NativeString *name)" }
+# Adds object, a note or folder, to NotesService_history. Does nothing when it holds 256 entries.
+NotesService_PushHistory = { at = 0x08280e4c, c = "void NotesService_PushHistory(void *service, void *object)" }
+# The first link of note with NoteLinkFlags_Selectable and NoteLinkFlags_Highlighted. Returns its
+# NoteLinkType_* and writes NoteLink_target, the four flags as bytes and the times. Returns 0 and
+# writes nothing when no link matches.
+Note_GetHighlightedLink = { at = 0x08280c84, c = "int Note_GetHighlightedLink(void *service, void *note, const struct NativeString **target, uint8_t *now_playing, uint8_t *full_screen, uint8_t *push_history, uint8_t *pop_all, uint32_t *start, uint32_t *end)" }
+# Move NoteLinkFlags_Highlighted to the next or previous link of a Note_links array that is
+# NoteLinkFlags_Visible and NoteLinkFlags_Selectable. Return 1 when the highlight moved,
+# else 0.
+NoteLinks_HighlightNext = { at = 0x0812aeec, c = "int NoteLinks_HighlightNext(void *links)" }
+NoteLinks_HighlightPrevious = { at = 0x0812afa8, c = "int NoteLinks_HighlightPrevious(void *links)" }
 
 [data]
 # 1 from ContactsModel_Clear until a load ends.
@@ -222,6 +241,9 @@ bytes = 0x40
 [offsets.NotesService]
 # The open note or folder.
 current = 0xdc
+# The number of entries in history, at most 256, and the notes and folders themselves.
+history_count = 0xe0
+history = 0xe4
 # uint32, 0 or 1. A note opened from another note flips it.
 contents_alternate = 0x4e8
 # EventTimer objects. HandleEvent compares both with the timer of a timer event.
@@ -229,8 +251,14 @@ anchor_timer = 0x548
 focus_timer = 0x574
 
 [offsets.Note]
+# uint32, the character the note opens at, counted from 1; 0 for none. NotesService_FollowLink
+# writes it and NotesService_ScrollToAnchor reads and clears it.
+anchor_character = 0x18
 # Array object of NoteLink pointers.
 links = 0x3c
+# uint8, 1 for a note whose name contains ".link" and that has a link. Selecting it in a folder
+# follows the link.
+is_link = 0x40
 
 [offsets.NoteLink]
 # Characters of the note text, first and last of the link.
@@ -366,6 +394,29 @@ NotesProperty_Name = 0x41a1
 Interface_Note = 0x4a80
 Interface_TextView = 0x1580
 NoteLinkFlags_Selectable = 0x1
+# Two bits, a NoteLinkType_* value.
+NoteLinkFlags_TypeShift = 1
+NoteLinkFlags_TypeMask = 0x6
+# Set when the text view draws the link.
+NoteLinkFlags_Visible = 0x8
+# The link the select button follows. The text view sets it on a link it draws while the note has
+# none. The parser sets it on every link of a ".link" note.
+NoteLinkFlags_Highlighted = 0x10
+# For a link to music or video: the words nowplaying=true and fullscreen=true in the link. Without
+# nowplaying the notes preferences decide.
+NoteLinkFlags_NowPlaying = 0x20
+NoteLinkFlags_FullScreen = 0x40
+# Following the link runs NotesService_PushHistory. The attribute nopush clears it.
+NoteLinkFlags_PushHistory = 0x80
+# The attribute popall. Following the link closes the open notes screens above the first one and
+# opens the target folder.
+NoteLinkFlags_PopAll = 0x100
+# A note, folder or picture.
+NoteLinkType_Note = 1
+# song= and ipod:music? links.
+NoteLinkType_Music = 2
+# video= and ipod:video? links.
+NoteLinkType_Video = 3
 
 [resources]
 # Contacts.

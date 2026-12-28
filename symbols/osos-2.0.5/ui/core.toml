@@ -565,6 +565,8 @@ ScreenController_Leave = { at = 0x08103128, c = "uint32_t ScreenController_Leave
 # SettingsMenuListScreenController_Activate and the per-class copies) store the result in their screen
 # definition at +0x8 when entering.
 Navigator_CountControllers = { at = 0x08104d60, c = "int Navigator_CountControllers(void *navigator)" }
+# Navigator_has_screen_method.
+Navigator_HasScreen = { at = 0x08105234, c = "int Navigator_HasScreen(void *navigator, uint32_t screen_id)" }
 UI_GetRootOwner = { at = 0x0813e204, c = "void *UI_GetRootOwner(void)" }
 UI_ResolveTemplateView = { at = 0x0817481c, c = "void *UI_ResolveTemplateView(void *manager, uint32_t template_id, uint8_t *out_from_root)" }
 # Runs one queued UI message. With wait zero it returns 0 on an empty queue, otherwise it blocks.
@@ -715,22 +717,30 @@ AlarmsService_ToggleSelectedAlarm = { at = 0x080fee1c, c = "int AlarmsService_To
 AlarmsService_SetProperty = { at = 0x080fe898, c = "int AlarmsService_SetProperty(void *service, uint32_t type, uint32_t property, const void *value)" }
 # +0xe8, reached with reason 2 when the next alarm is due. Everything below runs only while
 # AlarmsService_next_alarm is set. Stores reason at +0x47 and notifies 0x6219 and 0x6218 (type
-# 'Alrm') unless +0xe4 reports busy. Unless busy, it starts the alarm's playlist through the App.
+# 'Alrm') and starts the alarm's playlist through the App. While AlarmsService_IsBlocked is
+# nonzero it runs SelectionModel_MarkAlarmWaiting in place of both.
 # It passes a non-empty Alarm_tone to FUN_08198510 (purpose unverified). It then runs
 # AlarmsService_MoveToTriggered on the alarm and reschedules. What the notifications show is unverified.
 AlarmsService_Trigger = { at = 0x080fed28, c = "int AlarmsService_Trigger(void *service, uint32_t reason)" }
+# AlarmsService_is_blocked_method. Nonzero while PowerController_blocks_alarms or
+# PowerController_claims_wheel_events is set, or when an object in the map at +0x74 answers nonzero.
+AlarmsService_IsBlocked = { at = 0x080feb6c, c = "int AlarmsService_IsBlocked(void *service)" }
 # Inserts a copy of alarm (0x080fe09c) at the front of AlarmsService_triggered_alarms, notifies,
 # sets AlarmsService_selected_index to -1 and runs AlarmsService_RemoveAlarm on alarm.
 AlarmsService_MoveToTriggered = { at = 0x080fe060, c = "void AlarmsService_MoveToTriggered(void *service, void *alarm)" }
-# Row 0 of the alert handler 0x0818ece0 (row meaning unverified). Takes a copy (0x08268080) of the
+# Dismiss in AlarmTriggered_HandleLeaveAlarm. Takes a copy (0x08268080) of the
 # first AlarmsService_triggered_alarms record and drops it from that array. When Alarm_Advance
 # returns nonzero it clears Alarm_override_time and runs AlarmsService_AddAlarm; otherwise it
 # destroys the copy.
 AlarmsService_RearmTriggered = { at = 0x080fdd94, c = "void AlarmsService_RearmTriggered(void *service)" }
-# Row 1 of the alert handler 0x0818ece0 (row meaning unverified). Takes a copy of the first
+# Snooze in AlarmTriggered_HandleLeaveAlarm. Takes a copy of the first
 # AlarmsService_triggered_alarms record with Alarm_override_time set to now plus 540 s, drops the
 # record and runs AlarmsService_AddAlarm on the copy.
 AlarmsService_SnoozeTriggered = { at = 0x080fdce0, c = "void AlarmsService_SnoozeTriggered(void *service)" }
+# The HandleLeaveAlarm action of TCAlarmTriggered, vtable +0x124. Reads the selected button of the
+# option bar 0x0dad031c: 0 runs AlarmsService_RearmTriggered, 1 AlarmsService_SnoozeTriggered.
+# Then it runs AlarmsService_ScheduleNextAlarm and closes the screen. Returns 1.
+AlarmTriggered_HandleLeaveAlarm = { at = 0x0818ece0, c = "int AlarmTriggered_HandleLeaveAlarm(void *controller)" }
 # The enabled alarm (Alarm_state nonzero) with the earliest Alarm_GetFireTime, skipping
 # AlarmsService_held_alarm.
 AlarmsService_FindNextAlarm = { at = 0x080fecbc, c = "void *AlarmsService_FindNextAlarm(void *service)" }
@@ -786,6 +796,10 @@ AlarmsService_AdvancePastAlarms = { at = 0x080fde94, c = "int AlarmsService_Adva
 WorldClockService_SyncFile = { at = 0x0827c100, c = "int WorldClockService_SyncFile(void *service, int save)" }
 # The Service_WorldClock interface through UI_FindServiceById; NULL without the service.
 WorldClockService_Get = { at = 0x0827b824, c = "void *WorldClockService_Get(void)" }
+# Its vtable +0xd8. Pushes Alarms_Alarm_Clock_Triggered_Screen when AlarmsService property 0x6219 is
+# 2. Its own Navigator_HasScreen test passes a function address in place of the screen id, so it
+# finds no open alarm screen; SelectionModel_ShowTriggeredAlarm tests the id first.
+WorldClockService_PushTriggeredAlarm = { at = 0x0827b5ac, c = "void WorldClockService_PushTriggeredAlarm(void *service)" }
 # System_SaveAll's clock and alarms step: WorldClockService_SyncFile(WorldClockService_Get(), 1),
 # then a tail call of AlarmsService_SyncFile(AlarmsService_Get(), 1). Changes reach the files only
 # here.
@@ -884,6 +898,9 @@ VolumeLockRecord = { at = 0x08a7f76c, c = "uint8_t VolumeLockRecord[0x20]" }
 # Installed by the AlarmsService constructor 0x080ffd1c, which registers the service as
 # Service_Alarms.
 AlarmsService_vtable = { at = 0x08988804, c = "void *const AlarmsService_vtable[]" }
+# TSilverCntlrTransitionAddon<TCAlarmTriggered>, the ringing alarm's screen, and the plain class.
+AlarmTriggeredScreenController_vtable = { at = 0x0899e618, c = "void *const AlarmTriggeredScreenController_vtable[]" }
+AlarmTriggered_vtable = { at = 0x08991950, c = "void *const AlarmTriggered_vtable[]" }
 # Service ids in load order: Service_App, Service_WorldClock, Service_Contacts, Service_Calendar,
 # Service_Notes and 0x8700.
 AppDataLoader_ServiceIds = { at = 0x083f872c, c = "const uint32_t AppDataLoader_ServiceIds[6]" }
@@ -1129,6 +1146,8 @@ interface_method = 0x14
 interface_method = 0x14
 
 [offsets.AlarmsService]
+# int (*)(void *service), AlarmsService_IsBlocked.
+is_blocked_method = 0xe4
 # uint32, the last AlarmsService_SelectSleepTimer choice; 0 is Off.
 sleep_timer_choice = 0x48
 # Pointer to SleepTimerChoices and their count.

@@ -61,9 +61,23 @@ The third trap is in `CalendarEvent_OccursOn`, so `CalendarEvent_FindRepeat` has
 
 The alarms service keeps the alarm that rings. `AlarmsProperty_TriggeredText` and `AlarmsProperty_TriggeredTime` read it for a calendar alarm and for an alarm clock. With no alarm ringing both give no text.
 
+The alarm clock screen has the buttons Dismiss and Snooze. `AlarmTriggered_HandleLeaveAlarm` reads the selected button. Dismiss runs `AlarmsService_RearmTriggered` and Snooze runs `AlarmsService_SnoozeTriggered`. The buttons come from the `SORC` id at `OptionBarViewDescriptor_source`.
+
+Every three seconds `SelectionModel_ShowTriggeredAlarm` opens the alarm clock screen while an alarm rings and `RES_Alarms_Alarm_Clock_Triggered_Screen` is missing from the stack. A replacement for that screen has to keep this screen id or stop `SelectionModel_alarm_timer`. An alarm that is due while `AlarmsService_IsBlocked` is nonzero waits until it is 0.
+
 ## Notes
 
 `NotesService_GetCurrentNote` gives the open note. `NotesProperty_Text` is its text, and `NotesProperty_Name` is the name of the note or folder. `Note_links` lists the links with their first and last character.
+
+`NotesService_FollowLink` follows the link with `NoteLinkFlags_Highlighted`. `NoteLinks_HighlightNext` and `NoteLinks_HighlightPrevious` move the highlight between the links on the screen.
+
+| Link in the note | Type |
+|---|---|
+| a note, folder or picture | `NoteLinkType_Note` |
+| `song=`, `ipod:music?` | `NoteLinkType_Music` |
+| `video=`, `ipod:video?` | `NoteLinkType_Video` |
+
+The attribute `nopush` keeps the target out of the history. `popall` closes the open notes screens above the first one and opens the target folder. A link to a named anchor stores the anchor's position in `Note_anchor_character`, and the note opens there.
 
 A link from one note to another flips `NotesService_contents_alternate`, and `RES_Notes_Contents_Screen` and `RES_Notes_Contents_Screen_Alt` take turns.
 
