@@ -854,5 +854,14 @@ NowPlaying_Screen_Video_TVOut = 0x0dad0980
 # own (TMediaNowPlayingCntlr_TVOutAsk, TMediaNowPlayingCntlr_TVOutCableConnect).
 NowPlaying_Screen_TVOutAsk = 0x0dad0967
 NowPlaying_Screen_TVOut_ConnectCable = 0x0dad096a
+# The clock shown while music plays with the backlight off (PowerController_HandleIdleClock).
+NowPlaying_Idle_Screen = 0x0dad0989
+NowPlaying_Idle_Layout = 0x0dad098a
+# Apple's "ChargingMode_Progress_Screen" and its two layouts.
+ChargingMode_Screen = 0x0dad0e3c
+ChargingMode_Charging_Layout = 0x0dad0e3d
+ChargingMode_Charged_Layout = 0x0dad0e3e
+DemoMode_Screen = 0x0dad063b
+DemoMode_Screen_Default = 0x0dad063c
 # TCRentalInfo, the details of a rented film. All six layouts have a GLAlbumArtView.
 RentalInfo_Screen = 0x0dad09be

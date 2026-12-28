@@ -32,10 +32,53 @@ MediaBrowser_ReadPodcastHasVideo = { at = 0x08048188, c = "int MediaBrowser_Read
 # MediaBrowser_InvalidateEntryMatches. -50 for an index outside the rows.
 # LibraryBrowser_SelectPodcastValue and 0x0810696c call it.
 MediaBrowser_SelectPodcastIndex = { at = 0x0805b938, c = "int MediaBrowser_SelectPodcastIndex(void *browser, int index)" }
-# The MediaBrowser_BuildPodcastRows rows for the MediaListKindFlags_Kind22 list
-# (MediaBrowser_kind22_rows), without the flags_8f bit 0 test.
-MediaBrowser_BuildKind22Rows = { at = 0x080930f0, c = "int MediaBrowser_BuildKind22Rows(void *browser, uint32_t force)" }
-MediaBrowser_CountKind22Rows = { at = 0x0804940c, c = "uint32_t MediaBrowser_CountKind22Rows(void *browser, uint32_t force)" }
+# The MediaBrowser_BuildPodcastRows rows for the MediaListKindFlags_ITunesU list
+# (MediaBrowser_itunes_u_rows), without the flags_8f bit 0 test.
+MediaBrowser_BuildITunesURows = { at = 0x080930f0, c = "int MediaBrowser_BuildITunesURows(void *browser, uint32_t force)" }
+MediaBrowser_CountITunesURows = { at = 0x0804940c, c = "uint32_t MediaBrowser_CountITunesURows(void *browser, uint32_t force)" }
+# Readers of row index of MediaBrowser_itunes_u_rows (PodcastRow fields); -50 outside the rows.
+MediaBrowser_ReadITunesUName = { at = 0x080488b0, c = "int MediaBrowser_ReadITunesUName(void *browser, int index, uint16_t *counted_out)" }
+MediaBrowser_ReadITunesUEpisodeCount = { at = 0x080487e4, c = "int MediaBrowser_ReadITunesUEpisodeCount(void *browser, int index, uint32_t *out)" }
+MediaBrowser_ReadITunesUHasNewEpisodes = { at = 0x08048828, c = "int MediaBrowser_ReadITunesUHasNewEpisodes(void *browser, int index, uint8_t *out)" }
+MediaBrowser_ReadITunesUHasVideo = { at = 0x0804886c, c = "int MediaBrowser_ReadITunesUHasVideo(void *browser, int index, uint8_t *out)" }
+# As MediaBrowser_SelectPodcastIndex for MediaBrowser_selected_itunes_u and
+# MediaBrowser_itunes_u_group_filter. -1 empties the filter.
+MediaBrowser_SelectITunesUIndex = { at = 0x0805bbd0, c = "int MediaBrowser_SelectITunesUIndex(void *browser, int index)" }
+# Find the first list with MediaListKindFlags_Podcasts or MediaListKindFlags_ITunesU, store it at
+# +0xf44 or +0xf48 of the owner and clear the other groups, the songs and the match states.
+# SelectPodcasts leaves MediaBrowser_list 0, SelectITunesU stores the list there. Both return 0, or
+# -65537 when the library has no such list.
+MediaBrowser_SelectPodcasts = { at = 0x0805b9b8, c = "int MediaBrowser_SelectPodcasts(void *browser)" }
+MediaBrowser_SelectITunesU = { at = 0x0805bc50, c = "int MediaBrowser_SelectITunesU(void *browser)" }
+# Store the byte in MediaBrowser_podcasts_active or MediaBrowser_itunes_u_active of the owner. The
+# Podcasts and the iTunes U screen pass 1 on entry, and 0 on leaving when their leave function gets a
+# nonzero argument.
+MediaBrowser_SetPodcastsActive = { at = 0x0805c5dc, c = "void MediaBrowser_SetPodcastsActive(void *browser, uint8_t active)" }
+MediaBrowser_SetITunesUActive = { at = 0x0805cf2c, c = "void MediaBrowser_SetITunesUActive(void *browser, uint8_t active)" }
+# The TV shows (series) and the seasons of the selected show. Each Count function runs
+# MediaBrowser_BuildGroupedValues, which builds the rows when there are none, and returns the number
+# of rows.
+MediaBrowser_CountSeries = { at = 0x080493ac, c = "uint32_t MediaBrowser_CountSeries(void *browser)" }
+MediaBrowser_CountSeasons = { at = 0x08049374, c = "uint32_t MediaBrowser_CountSeasons(void *browser)" }
+# The MediaBrowser_BuildGroupedValues callbacks that add the rows. Both skip a record without
+# extension flag 0x1, AccumulateSeries also one without a series name.
+MediaBrowser_AccumulateSeries = { at = 0x080c7054 }
+MediaBrowser_AccumulateSeason = { at = 0x080c6f44 }
+# Readers of the SeriesRow and SeasonRow at index; -50 outside the rows.
+MediaBrowser_ReadSeriesName = { at = 0x0804843c, c = "int MediaBrowser_ReadSeriesName(void *browser, int index, uint16_t *counted_out)" }
+MediaBrowser_ReadSeriesSeasonCount = { at = 0x080484ac, c = "int MediaBrowser_ReadSeriesSeasonCount(void *browser, int index, uint32_t *out)" }
+MediaBrowser_ReadSeriesEpisodeCount = { at = 0x080483f8, c = "int MediaBrowser_ReadSeriesEpisodeCount(void *browser, int index, uint32_t *out)" }
+MediaBrowser_ReadSeriesArtworkId = { at = 0x080483b4, c = "int MediaBrowser_ReadSeriesArtworkId(void *browser, int index, uint32_t *out)" }
+MediaBrowser_ReadSeasonNumber = { at = 0x08048370, c = "int MediaBrowser_ReadSeasonNumber(void *browser, int index, uint32_t *out)" }
+MediaBrowser_ReadSeasonEpisodeCount = { at = 0x08048330, c = "int MediaBrowser_ReadSeasonEpisodeCount(void *browser, int index, uint32_t *out)" }
+# Store index in MediaBrowser_selected_series or MediaBrowser_selected_season, copy the name or the
+# season number into the filter and clear the songs and the match states. SelectSeriesIndex also
+# clears the seasons. Both return 0, or -50 for an index outside the rows, -1 included.
+MediaBrowser_SelectSeriesIndex = { at = 0x0805bad4, c = "int MediaBrowser_SelectSeriesIndex(void *browser, int index)" }
+MediaBrowser_SelectSeasonIndex = { at = 0x0805ba7c, c = "int MediaBrowser_SelectSeasonIndex(void *browser, int index)" }
+# SongRecordExtension_release_date of song index as a DateTime. -50 outside the songs, without
+# extension flag 0x1 and for a date before 0x7c25b080.
+MediaBrowser_ReadReleaseDate = { at = 0x08048738, c = "int MediaBrowser_ReadReleaseDate(void *browser, int index, struct DateTime *out)" }
 # Copies into MediaBrowser_audiobooks every library-list entry (order mode 5) with
 # MediaItem_HasKind8, without MediaItem_HasRecordFlag8F01 and accepted by the browser filters.
 MediaBrowser_BuildAudiobooks = { at = 0x0809f66c, c = "int MediaBrowser_BuildAudiobooks(void *browser)" }
@@ -62,8 +105,8 @@ MediaBrowser_ClearAlbums = { at = 0x0804e794, c = "void MediaBrowser_ClearAlbums
 MediaBrowser_ClearSongs = { at = 0x0804ebe8, c = "void MediaBrowser_ClearSongs(void *browser)" }
 MediaBrowser_ClearGenres = { at = 0x0804e9c0, c = "void MediaBrowser_ClearGenres(void *browser)" }
 MediaBrowser_ClearComposers = { at = 0x0804e970, c = "void MediaBrowser_ClearComposers(void *browser)" }
-# The clears of the high field-mask groups: +0xe90 and MediaBrowser_podcast_rows; +0xea0 and the
-# series rows at +0xed4; +0xea8 and the season rows at +0xee0; MediaBrowser_kind22_rows.
+# The clears of the high field-mask groups: +0xe90 and MediaBrowser_podcast_rows; +0xea0 and
+# MediaBrowser_series_rows; +0xea8 and MediaBrowser_season_rows; MediaBrowser_itunes_u_rows.
 # Heap_Frees the block at browser +0xe90, empties MediaBrowser_podcast_rows keeping its storage,
 # sets browser +0x1c to -1 and clears MediaBrowser_podcast_group_filter.
 # MediaBrowser_BuildPodcastRows, the MediaBrowser_Select* functions and System_PrepareDiskMode call
@@ -71,10 +114,10 @@ MediaBrowser_ClearComposers = { at = 0x0804e970, c = "void MediaBrowser_ClearCom
 MediaBrowser_ClearPodcasts = { at = 0x080b3300, c = "void MediaBrowser_ClearPodcasts(void *browser)" }
 MediaBrowser_ClearSeries = { at = 0x0804eb54, c = "void MediaBrowser_ClearSeries(void *browser)" }
 MediaBrowser_ClearSeasons = { at = 0x0804eacc, c = "void MediaBrowser_ClearSeasons(void *browser)" }
-# As MediaBrowser_ClearPodcasts for MediaBrowser_kind22_rows: Heap_Frees browser +0xe98, sets
-# browser +0x20 to -1 and clears MediaBrowser_kind22_group_filter. MediaBrowser_BuildKind22Rows and
+# As MediaBrowser_ClearPodcasts for MediaBrowser_itunes_u_rows: Heap_Frees browser +0xe98, sets
+# browser +0x20 to -1 and clears MediaBrowser_itunes_u_group_filter. MediaBrowser_BuildITunesURows and
 # MediaBrowser_SelectListIndex call it.
-MediaBrowser_ClearKind22 = { at = 0x080b3394, c = "void MediaBrowser_ClearKind22(void *browser)" }
+MediaBrowser_ClearITunesU = { at = 0x080b3394, c = "void MediaBrowser_ClearITunesU(void *browser)" }
 # MediaBrowser_songs readers; each returns -50 for an index not below MediaBrowser_song_count.
 # ReleaseDate reads SongRecordExtension_release_date when the record has a private extension and
 # the date is 1970 or later; 0x08048738 is a copy of it.
@@ -260,7 +303,7 @@ LibraryBrowser_CopyPodcastName = { at = 0x081328f4, c = "void LibraryBrowser_Cop
 # LibraryBrowser_podcast_value_method: a BrowserValue of row index's podcast name and the index.
 LibraryBrowser_GetPodcastValue = { at = 0x08131a00, c = "void LibraryBrowser_GetPodcastValue(void *value, void *model, int index)" }
 # LibraryBrowser_select_podcast_method. Returns at once when LibraryBrowser_item_flags is 2
-# (meaning unverified). Otherwise 0x0805b9b8 makes the MediaListKindFlags_Podcasts list current
+# (meaning unverified). Otherwise MediaBrowser_SelectPodcasts makes the MediaListKindFlags_Podcasts list current
 # and clears the other groups. A nonzero value index whose row name equals the value's text
 # selects that row with MediaBrowser_SelectPodcastIndex. Otherwise an empty text selects -1, any
 # other text the first row whose name equals it, and no match selects nothing.
@@ -270,6 +313,36 @@ LibraryBrowser_SelectPodcastValue = { at = 0x08131b48, c = "void LibraryBrowser_
 LibraryBrowser_GetPodcastEpisodeCount = { at = 0x081336cc, c = "int LibraryBrowser_GetPodcastEpisodeCount(void *model, int index, uint32_t *out)" }
 LibraryBrowser_GetPodcastHasNewEpisodes = { at = 0x08133558, c = "int LibraryBrowser_GetPodcastHasNewEpisodes(void *model, int index, uint8_t *out)" }
 LibraryBrowser_GetPodcastHasVideo = { at = 0x0813332c, c = "int LibraryBrowser_GetPodcastHasVideo(void *model, int index, uint8_t *out)" }
+# The same methods for iTunes U: LibraryBrowser_build_itunes_u_method,
+# LibraryBrowser_itunes_u_name_method, LibraryBrowser_itunes_u_value_method,
+# LibraryBrowser_select_itunes_u_method and the three row readers.
+LibraryBrowser_BuildITunesU = { at = 0x081318b4, c = "uint32_t LibraryBrowser_BuildITunesU(void *model)" }
+LibraryBrowser_CopyITunesUName = { at = 0x08132978, c = "void LibraryBrowser_CopyITunesUName(void *model, int index, struct NativeString *out)" }
+LibraryBrowser_GetITunesUValue = { at = 0x08131a7c, c = "void LibraryBrowser_GetITunesUValue(void *value, void *model, int index)" }
+LibraryBrowser_SelectITunesUValue = { at = 0x08131dac, c = "void LibraryBrowser_SelectITunesUValue(void *model, const void *value)" }
+LibraryBrowser_GetITunesUEpisodeCount = { at = 0x0813372c, c = "int LibraryBrowser_GetITunesUEpisodeCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetITunesUHasNewEpisodes = { at = 0x08133608, c = "int LibraryBrowser_GetITunesUHasNewEpisodes(void *model, int index, uint8_t *out)" }
+LibraryBrowser_GetITunesUHasVideo = { at = 0x0813335c, c = "int LibraryBrowser_GetITunesUHasVideo(void *model, int index, uint8_t *out)" }
+# TV shows and seasons. SelectSeriesValue looks for the row with value's index and name, then for the
+# name alone, and runs MediaBrowser_SelectSeriesIndex. An empty name passes -1, which
+# MediaBrowser_SelectSeriesIndex rejects. SelectSeason takes a row index.
+LibraryBrowser_BuildSeries = { at = 0x08131344, c = "uint32_t LibraryBrowser_BuildSeries(void *model)" }
+LibraryBrowser_BuildSeasons = { at = 0x08130fe4, c = "uint32_t LibraryBrowser_BuildSeasons(void *model)" }
+LibraryBrowser_GetSeriesValue = { at = 0x08131404, c = "void LibraryBrowser_GetSeriesValue(void *value, void *model, int index)" }
+LibraryBrowser_SelectSeriesValue = { at = 0x081316e0, c = "void LibraryBrowser_SelectSeriesValue(void *model, const void *value)" }
+LibraryBrowser_SelectSeason = { at = 0x081316d8, c = "int LibraryBrowser_SelectSeason(void *model, int index)" }
+LibraryBrowser_GetSeriesSeasonCount = { at = 0x081334cc, c = "int LibraryBrowser_GetSeriesSeasonCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetSeriesEpisodeCount = { at = 0x081335b8, c = "int LibraryBrowser_GetSeriesEpisodeCount(void *model, int index, uint32_t *out)" }
+LibraryBrowser_GetSeriesArtworkId = { at = 0x08132960, c = "uint32_t LibraryBrowser_GetSeriesArtworkId(void *model, int index)" }
+# The season number of row index, 0 outside the rows.
+LibraryBrowser_GetSeasonNumber = { at = 0x081313e4, c = "uint32_t LibraryBrowser_GetSeasonNumber(void *model, int index)" }
+LibraryBrowser_GetSeasonEpisodeCount = { at = 0x08133588, c = "int LibraryBrowser_GetSeasonEpisodeCount(void *model, int index, uint32_t *out)" }
+# 1 when song index has a release date, which it then writes to out.
+LibraryBrowser_GetReleaseDate = { at = 0x08133484, c = "int LibraryBrowser_GetReleaseDate(void *model, int index, struct DateTime *out)" }
+# The lists of the Video Playlists screen, which Library_CollectTopLevelPlaylists collects. The value
+# is empty for an index outside them.
+LibraryBrowser_GetVideoPlaylistCount = { at = 0x0813390c, c = "uint32_t LibraryBrowser_GetVideoPlaylistCount(void *model)" }
+LibraryBrowser_GetVideoPlaylistValue = { at = 0x081339c8, c = "void LibraryBrowser_GetVideoPlaylistValue(void *value, void *model, int index)" }
 # The row text methods of the groups: empty text for an index outside the rows. They read rows
 # the build methods made and build nothing themselves.
 LibraryBrowser_CopyArtistName = { at = 0x08132718, c = "void LibraryBrowser_CopyArtistName(void *model, int index, struct NativeString *out)" }
@@ -357,12 +430,12 @@ MediaBrowser_ExcludeCompilations_state = { at = 0x080d7ccc, kind = "label", in =
 MediaBrowser_ExcludeCompilations_field = { at = 0x080d7ce0, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x248" }
 # beq when the list's MediaList_kind_flags lacks MediaListKindFlags_Podcasts.
 MediaBrowser_PodcastListBranch_word = { at = 0x080d7d14, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x27c" }
-MediaBrowser_Kind22List_state = { at = 0x080d7d4c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x2b4" }
-MediaBrowser_Kind22List_field = { at = 0x080d7d60, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x2c8" }
+MediaBrowser_ITunesUList_state = { at = 0x080d7d4c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x2b4" }
+MediaBrowser_ITunesUList_field = { at = 0x080d7d60, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x2c8" }
 MediaBrowser_PodcastGroupFilterEmptyBranch_word = { at = 0x080d7d24, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x28c" }
 MediaBrowser_IncludeKinds_state = { at = 0x080d7db4, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x31c" }
 MediaBrowser_IncludeKinds_field = { at = 0x080d7dc8, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x330" }
-MediaBrowser_Kind22GroupFilterEmptyBranch_word = { at = 0x080d7d78, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x2e0" }
+MediaBrowser_ITunesUGroupFilterEmptyBranch_word = { at = 0x080d7d78, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x2e0" }
 MediaBrowser_IncludeKindsEmptyBranch_word = { at = 0x080d7dd0, kind = "word", in = "MediaBrowser_EvaluateEntryFilters+0x338" }
 MediaBrowser_ExcludeKinds_state = { at = 0x080d7df8, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x360" }
 MediaBrowser_ExcludeKinds_field = { at = 0x080d7e0c, kind = "label", in = "MediaBrowser_EvaluateEntryFilters+0x374" }
@@ -469,19 +542,30 @@ library_charset = 0xfa0
 audiobooks = 0xf58
 filtered_playlists = 0xf6c
 filtered_playlist_count = 0xf70
-# Counted UTF-16 filters: the parent group's name for podcast and Kind22 lists, the series name,
-# and (unless -1) the word at MediaRecord_extension +0x20.
+# Counted UTF-16 filters: the parent group's name for podcast and iTunes U lists and the series
+# name. season_filter is a word, the season number or -1 for none.
 podcast_group_filter = 0x82c
-kind22_group_filter = 0xa2c
+itunes_u_group_filter = 0xa2c
 series_name_filter = 0xc2c
 season_filter = 0xe2c
 # Row vectors (begin, end, capacity), 16 bytes per row.
 podcast_rows = 0xebc
 podcast_rows_end = 0xec0
 podcast_rows_capacity = 0xec4
-kind22_rows = 0xec8
-kind22_rows_end = 0xecc
-kind22_rows_capacity = 0xed0
+itunes_u_rows = 0xec8
+itunes_u_rows_end = 0xecc
+itunes_u_rows_capacity = 0xed0
+# Row vectors of SeriesRow_bytes and SeasonRow_bytes rows.
+series_rows = 0xed4
+series_rows_end = 0xed8
+series_rows_capacity = 0xedc
+season_rows = 0xee0
+season_rows_end = 0xee4
+season_rows_capacity = 0xee8
+# Bytes of the owner. MediaPlayer_PlayBrowserSelection copies them to MediaListKindFlags_Podcasts and
+# MediaListKindFlags_ITunesU of the list it plays from.
+podcasts_active = 0xf4c
+itunes_u_active = 0xf4d
 track_data = 0xf60
 # The ArtworkDatabase Library_LoadArtworkDatabase loads with the library; 0 until then.
 artwork_database = 0xf9c
@@ -524,7 +608,7 @@ exclude_compilations = 0xefa
 registry_slot = 0x1
 # The explicit MediaList and its index in the owner's libraries. With no list,
 # MediaBrowser_GetCurrentList answers the owner's +0xf44 (the MediaListKindFlags_Podcasts list
-# Library_LoadDatabases stores), or +0xf48 (the Kind22 list) when that is null.
+# Library_LoadDatabases stores), or +0xf48 (the iTunes U list) when that is null.
 list = 0x4
 list_index = 0x8
 # Index into MediaBrowser_albums, -1 for none (MediaBrowser_SelectAlbumIndex).
@@ -538,6 +622,10 @@ selected_composer = 0x14
 # Index into MediaBrowser_podcast_rows, -1 for none (MediaBrowser_SelectPodcastIndex,
 # MediaBrowser_ClearPodcasts).
 selected_podcast = 0x1c
+# The same for MediaBrowser_itunes_u_rows, MediaBrowser_series_rows and MediaBrowser_season_rows.
+selected_itunes_u = 0x20
+selected_series = 0x24
+selected_season = 0x28
 # Counted UTF-16 filters (count halfword, up to 255 units) MediaBrowser_EvaluateEntryFilters
 # compares with the record's genre, artist, composer and album; a zero count disables a filter.
 genre_filter = 0x2c
@@ -602,6 +690,30 @@ podcast_name_method = 0x19c
 podcast_episode_count_method = 0x258
 podcast_video_method = 0x25c
 podcast_new_episodes_method = 0x260
+# iTunes U collections. The select method takes a BrowserValue.
+build_itunes_u_method = 0x12c
+select_itunes_u_method = 0x1f0
+itunes_u_value_method = 0x238
+itunes_u_name_method = 0x268
+itunes_u_episode_count_method = 0x26c
+itunes_u_video_method = 0x270
+itunes_u_new_episodes_method = 0x274
+# TV shows and the seasons of the selected one. select_series_method takes a BrowserValue,
+# select_season_method a row index. season_number_method returns the number of a row.
+build_series_method = 0x11c
+build_seasons_method = 0x120
+select_series_method = 0x50
+select_season_method = 0x58
+series_value_method = 0x150
+season_number_method = 0x158
+series_season_count_method = 0x18c
+series_episode_count_method = 0x190
+season_episode_count_method = 0x194
+series_artwork_id_method = 0x254
+# LibraryBrowser_GetReleaseDate.
+release_date_method = 0x1a4
+video_playlist_count_method = 0x1cc
+video_playlist_value_method = 0x1d0
 order_flag_method = 0x100
 get_order_flag_method = 0x104
 build_artists_method = 0x10c
@@ -711,6 +823,22 @@ artwork_id = 0x8
 new_episodes = 0xc
 video = 0xd
 bytes = 0x10
+
+# Rows of MediaBrowser_series_rows, one per TV show. name is the SongRecordExtension_series_name
+# token. artwork_id is +0xc of the ArtworkDatabase_FindForRecord entry of the first episode.
+[offsets.SeriesRow]
+name = 0x0
+season_count = 0x4
+episode_count = 0x8
+artwork_id = 0xc
+bytes = 0x10
+
+# Rows of MediaBrowser_season_rows.
+[offsets.SeasonRow]
+number = 0x0
+episode_count = 0x4
+bytes = 0x8
+
 [offsets.MediaGroupAccumulator]
 compilation = 0x0
 various_artists = 0xc

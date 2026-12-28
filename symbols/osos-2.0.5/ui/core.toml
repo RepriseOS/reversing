@@ -1646,13 +1646,36 @@ Property_PodcastNameAlt = 0x782e
 Property_PodcastEpisodeCount = 0x782f
 Property_PodcastGroupStatus = 0x7833
 Property_PodcastGroupStatusSelected = 0x7834
+# The same properties for the iTunes U root.
+Property_ITunesUName = 0x7837
+Property_ITunesUNameAlt = 0x7838
+Property_ITunesUEpisodeCount = 0x7839
+Property_ITunesUGroupStatus = 0x783a
+Property_ITunesUGroupStatusSelected = 0x783b
+# Rows of the Audiobooks list and of the chapters of the book at MediaListSelection_current_row. The
+# author is the artist of the item.
+Property_AudiobookTitle = 0x7827
+Property_AudiobookAuthor = 0x7829
+Property_ChapterTitle = 0x782a
+# Rows of TV Shows and TV Seasons. Property_TVShowDetail is the number of seasons, for a show with
+# one season the number of episodes.
+Property_TVShowName = 0x784a
+Property_TVShowDetail = 0x784b
+Property_TVSeasonName = 0x784c
+Property_TVSeasonEpisodeCount = 0x784d
+# Rows of an open video playlist: the title of a video or the name of a list in a folder. The detail
+# of a list is its video count. That of a video is the show or the artist, or its length when that
+# text is empty.
+Property_NestedVideoPlaylistRow = 0x7851
+Property_NestedVideoPlaylistDetail = 0x7852
 Property_ITunesUStatus = 0x783c
 Property_ITunesUStatusSelected = 0x783d
 Property_String = 0x53747220
 Property_Count = 0x564d6178
 # 'INDx', the current row of a counted list, from 0. MenuList_QueryProperty asks the service of its
-# counted item for it and passes the answer on without the rows above. ContextMenuModel_GetProperty
-# answers 2 while its word +0x28 differs from -1.
+# counted item for it and passes the answer on unchanged. The list takes it as a row of the whole
+# list: Stopwatch answers 0 and opens on the first row, above its sessions (seen in the emulator).
+# ContextMenuModel_GetProperty answers 2 while its word +0x28 differs from -1.
 Property_CurrentIndex = 0x494e4478
 Notify_None = 0x4e6f6e65
 Notify_All = 0x2a2a2a2a

@@ -95,7 +95,7 @@ GameMetadata_FilterCopyName = { at = 0x082be19c, c = "void GameMetadata_FilterCo
 # selections and order changes act on the browser the Music menus share. Reset selects the library
 # list and clears all selections; ClearSelections clears the artist, album, genre, composer and TV
 # show selections without changing the list but leaves the state MediaBrowser_ClearPodcasts and
-# MediaBrowser_ClearKind22 reset (browser +0x1c, +0x20, +0xe90, +0xe98). Select* narrow the
+# MediaBrowser_ClearITunesU reset (browser +0x1c, +0x20, +0xe90, +0xe98). Select* narrow the
 # track list; Get*Count build the value lists of the current selection and answer their size, Get*At
 # answer one value as a Filter. Seasons are the TV season numbers of the selection. Playlists
 # exclude the library list. FilteredPlaylist* is the owner +0xf6c set: non-empty playlists whose

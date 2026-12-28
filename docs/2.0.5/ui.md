@@ -223,6 +223,12 @@ The rows are built on first use. The build method returns the number of rows, an
 | Albums | `LibraryBrowser_build_albums_method` | `LibraryBrowser_album_name_method` | `LibraryBrowser_album_subtitle_method`, `LibraryBrowser_album_tracks_method` | `LibraryBrowser_album_value_method` | `LibraryBrowser_select_value_method` |
 | Genres | `LibraryBrowser_build_genres_method` | `LibraryBrowser_genre_name_method` | `LibraryBrowser_genre_artists_method`, `LibraryBrowser_genre_albums_method` | `LibraryBrowser_genre_value_method` | `LibraryBrowser_select_genre_method` |
 | Composers | `LibraryBrowser_build_composers_method` | `LibraryBrowser_composer_name_method` | | `LibraryBrowser_composer_value_method` | `LibraryBrowser_select_composer_method` |
+| Podcasts | `LibraryBrowser_build_podcasts_method` | `LibraryBrowser_podcast_name_method` | `LibraryBrowser_podcast_episode_count_method` | `LibraryBrowser_podcast_value_method` | `LibraryBrowser_select_podcast_method` |
+| iTunes U | `LibraryBrowser_build_itunes_u_method` | `LibraryBrowser_itunes_u_name_method` | `LibraryBrowser_itunes_u_episode_count_method` | `LibraryBrowser_itunes_u_value_method` | `LibraryBrowser_select_itunes_u_method` |
+| TV Shows | `LibraryBrowser_build_series_method` | text of `LibraryBrowser_series_value_method` | `LibraryBrowser_series_season_count_method`, `LibraryBrowser_series_episode_count_method` | `LibraryBrowser_series_value_method` | `LibraryBrowser_select_series_method` |
+| TV Seasons | `LibraryBrowser_build_seasons_method` | `LibraryBrowser_season_number_method` | `LibraryBrowser_season_episode_count_method` | row index | `LibraryBrowser_select_season_method` |
+
+The seasons are those of the selected show. `MediaBrowser_SelectSeriesIndex` and `MediaBrowser_SelectSeasonIndex` reject index -1. The select methods of Podcasts and iTunes U first make the list of podcasts or of iTunes U current. They do nothing on a model whose `LibraryBrowser_item_flags` is 2.
 
 The name methods give an empty text for a row that is not built. Artists and albums without a name are shown as `RES_MediaLists_UnknownArtist_String` and `RES_MediaLists_UnknownAlbum_String`.
 
@@ -248,6 +254,13 @@ All models of `LibraryBrowserOwnership_Main` share `App_browser`. A selection ma
 | `RES_MediaLists_Movies_WithTime_Layout` | `Property_MovieTitle` | `Property_MovieLength` |
 | `RES_MediaLists_Rentals_Screen_Default` | `Property_RentalTitle` | `Property_RentalTimeLeft` |
 | `RES_MediaLists_VideoPlaylists_Screen_Default` | `Property_VideoPlaylistName` | `Property_VideoPlaylistCount` |
+| `RES_MediaLists_MixedVideoTracks_WithSubInfo_Layout` | `Property_NestedVideoPlaylistRow` | `Property_NestedVideoPlaylistDetail` |
+| `RES_MediaLists_Audiobooks_WithAuthorName_Layout` | `Property_AudiobookTitle` | `Property_AudiobookAuthor` |
+| `RES_MediaLists_AudiobookChapters_Plain_Layout` | `Property_ChapterTitle` | |
+| `RES_MediaLists_Podcasts_WithEpisodeCount_Layout` | `Property_PodcastName` | `Property_PodcastEpisodeCount` |
+| `RES_MediaLists_iTunesU_WithEpisodeCount_Layout` | `Property_ITunesUName` | `Property_ITunesUEpisodeCount` |
+| `RES_MediaLists_TVShows_WithEpisodeCount_Layout` | `Property_TVShowName` | `Property_TVShowDetail` |
+| `RES_MediaLists_TVSeasons_Screen_Default` | `Property_TVSeasonName` | `Property_TVSeasonEpisodeCount` |
 
 The Playlists and NestedPlaylists screens use `MenuRowStyle_ModelLayout` for these rows, so `Property_Layout` gives the style of each row.
 
@@ -319,6 +332,8 @@ A list is set up in three steps.
 #### Title
 
 The select function of the parent list stores the title of the next one with `MediaListSelection_SetTitle`. It is the name of the row or the All text. `MediaListController_LayoutShown` copies it to `MediaListController_title`. Read `MediaListSelection_GetTitle` before that call and `MediaListController_title` after it.
+
+The select function also stores its row with `MediaListSelection_SetCurrentRow`. The list of chapters reads its book from that row of the parent list.
 
 ## Resource blocks
 

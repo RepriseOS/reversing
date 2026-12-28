@@ -203,6 +203,20 @@ NavigatorKey_LibraryToUse = { at = 0x089b1362, c = "const char NavigatorKey_Libr
 NavigatorKey_ShowTrackArtwork = { at = 0x089b137e, c = "const char NavigatorKey_ShowTrackArtwork[]" }
 NavigatorKey_ResetSelection = { at = 0x089b139e, c = "const char NavigatorKey_ResetSelection[]" }
 NavigatorKey_InVideoHierarchy = { at = 0x089b13bc, c = "const char NavigatorKey_InVideoHierarchy[]" }
+# Pointers to the keys the media list controllers use, by MediaListNavigatorKeys_*.
+MediaListNavigatorKeys = { at = 0x089d84a4, c = "const char *const MediaListNavigatorKeys[5]" }
+PodcastsScreenController_vtable = { at = 0x089a4cbc, c = "void *const PodcastsScreenController_vtable[]" }
+PodcastsController_vtable = { at = 0x089a8fc0, c = "void *const PodcastsController_vtable[]" }
+ITunesUScreenController_vtable = { at = 0x089a4534, c = "void *const ITunesUScreenController_vtable[]" }
+ITunesUController_vtable = { at = 0x089a8574, c = "void *const ITunesUController_vtable[]" }
+TVShowsScreenController_vtable = { at = 0x089a43bc, c = "void *const TVShowsScreenController_vtable[]" }
+TVShowsController_vtable = { at = 0x089a8400, c = "void *const TVShowsController_vtable[]" }
+TVSeasonsScreenController_vtable = { at = 0x089a538c, c = "void *const TVSeasonsScreenController_vtable[]" }
+TVSeasonsController_vtable = { at = 0x089a9710, c = "void *const TVSeasonsController_vtable[]" }
+VideoPlaylistsScreenController_vtable = { at = 0x089a6094, c = "void *const VideoPlaylistsScreenController_vtable[]" }
+VideoPlaylistsController_vtable = { at = 0x089aa640, c = "void *const VideoPlaylistsController_vtable[]" }
+AudiobookChaptersScreenController_vtable = { at = 0x089a6a80, c = "void *const AudiobookChaptersScreenController_vtable[]" }
+AudiobookChaptersController_vtable = { at = 0x089ab188, c = "void *const AudiobookChaptersController_vtable[]" }
 AudiobooksController_vtable = { at = 0x089a9dc4, c = "void *const AudiobooksController_vtable[]" }
 ITunesUEpisodesController_vtable = { at = 0x089aaeb8, c = "void *const ITunesUEpisodesController_vtable[]" }
 MoviesController_vtable = { at = 0x089a79cc, c = "void *const MoviesController_vtable[]" }
@@ -430,6 +444,42 @@ layout = 0x104
 screen_definition = 0xd0
 layout = 0x100
 
+[offsets.PodcastsScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.ITunesUScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.TVShowsScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.TVSeasonsScreenController]
+screen_definition = 0xdc
+layout = 0x10c
+
+[offsets.VideoPlaylistsScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.AudiobookChaptersController]
+# Byte: the Resume row shows, so visible row n is chapter n - 1. It is set when the book has a
+# bookmark of 0x2710 ms or more, or is the current row of the player while player item vtable +0x120
+# answers 0 (meaning unverified).
+resume_row = 0xd4
+
+[offsets.AudiobookChaptersScreenController]
+screen_definition = 0xd8
+layout = 0x108
+
+[offsets.MediaListNavigatorKeys]
+library_to_use = 0x4
+reset_selection = 0x8
+show_track_artwork = 0xc
+in_video_hierarchy = 0x10
+
 [offsets.NestedVideoPlaylistsController]
 context_row = 0xe8
 
@@ -515,6 +565,11 @@ MediaLists_iTunesUEpisodes_Screen = 0x0dad07fc
 MediaLists_iTunesUEpisodes_Plain_Layout = 0x0dad07fd
 MediaLists_Audiobooks_Screen = 0x0dad07e1
 MediaLists_Audiobooks_WithAuthorName_Layout = 0x0dad07e2
+MediaLists_AudiobookChapters_Screen = 0x0dad07e3
+MediaLists_AudiobookChapters_Plain_Layout = 0x0dad07e4
+# The first row of the chapters (Apple's "AudiobookResumeListItemView") and its text.
+MediaLists_AudiobookChapters_Resume_Item = 0x0dad07e5
+MediaLists_Resume_String = 0x0dad06c8
 MediaLists_Movies_Screen = 0x0dad0804
 MediaLists_Movies_WithTime_Layout = 0x0dad0805
 MediaLists_TVEpisodes_Screen = 0x0dad0802
@@ -597,3 +652,11 @@ MediaLists_Albums_WithTrackCount_Layout = 0x0dad07ee
 MediaLists_Albums_WithArtistName_Layout = 0x0dad07ef
 MediaLists_TVShows_Screen = 0x0dad07fe
 MediaLists_TVShows_WithEpisodeCount_Layout = 0x0dad07ff
+MediaLists_TVSeasons_Screen = 0x0dad0800
+MediaLists_TVSeasons_Screen_Default = 0x0dad0801
+MediaLists_EpisodeCount_String = 0x0dad06e1
+MediaLists_OneEpisode_String = 0x0dad06e2
+MediaLists_SeasonCount_String = 0x0dad06e3
+MediaLists_Season_String = 0x0dad06e5
+MediaLists_NoSeason_String = 0x0dad06e6
+MediaLists_Unknown_String = 0x0dad06e8
