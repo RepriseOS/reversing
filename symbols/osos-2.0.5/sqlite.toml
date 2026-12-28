@@ -1,0 +1,203 @@
+# SQLite 3.5.9: the C API, Apple's file layer and the C++ database object.
+#
+# All functions are ARM code. The library contains no mutex calls. Its VFS list, statement list,
+# memory counters and random state are global. Calls from two tasks at the same time are unsafe,
+# also on different connections. Every call that reads or writes a database can block on the disk.
+#
+# Sqlite_ and the words of the public name in capitals make a name here: Sqlite_PrepareV2 is
+# sqlite3_prepare_v2, Sqlite_ColumnInt64 is sqlite3_column_int64. An extension can contain its own
+# SQLite next to it. Sqlite_apis holds further functions that have no entry here.
+#
+# Result codes: 0 is success, 100 a row, 101 the end of the rows (SQLite's documented values).
+
+[functions]
+# Returns "3.5.9".
+Sqlite_Libversion = { at = 0x08387530, c = "const char *Sqlite_Libversion(void)" }
+# Returns 3005009.
+Sqlite_LibversionNumber = { at = 0x0838753c, c = "int Sqlite_LibversionNumber(void)" }
+# Returns 1. The library still takes no locks.
+Sqlite_Threadsafe = { at = 0x08388058, c = "int Sqlite_Threadsafe(void)" }
+
+# Sqlite_OpenV2 with flags 6 (read, write, create). path is UTF-8 and relative to the data volume.
+# ":memory:" opens a database in memory. A failed open can still store a connection in out, which
+# Sqlite_Close releases.
+Sqlite_Open = { at = 0x083876bc, c = "int Sqlite_Open(const char *path, struct sqlite3 **out)" }
+# flags is 1 (read only), 2 (read, write) or 6. Other combinations call Runtime_Abort for a file. A
+# read-write open creates a missing file even without the create flag.
+# vfs NULL selects SQLite_iPod_VFS.
+Sqlite_OpenV2 = { at = 0x0838777c, c = "int Sqlite_OpenV2(const char *path, struct sqlite3 **out, int flags, const char *vfs)" }
+# Every statement of the connection must be finalized first; otherwise the connection stays open.
+Sqlite_Close = { at = 0x08386198, c = "int Sqlite_Close(struct sqlite3 *db)" }
+# Runs every statement in sql. The caller frees *error with Sqlite_Free.
+Sqlite_Exec = { at = 0x08386d80, c = "int Sqlite_Exec(struct sqlite3 *db, const char *sql, int (*callback)(void *arg, int columns, char **values, char **names), void *arg, char **error)" }
+# The caller frees the table with Sqlite_FreeTable and *error with Sqlite_Free.
+Sqlite_GetTable = { at = 0x083871dc, c = "int Sqlite_GetTable(struct sqlite3 *db, const char *sql, char ***table, int *rows, int *columns, char **error)" }
+Sqlite_FreeTable = { at = 0x08387168, c = "void Sqlite_FreeTable(char **table)" }
+Sqlite_Errcode = { at = 0x08386c40, c = "int Sqlite_Errcode(struct sqlite3 *db)" }
+# The text belongs to the connection.
+Sqlite_Errmsg = { at = 0x08386c80, c = "const char *Sqlite_Errmsg(struct sqlite3 *db)" }
+Sqlite_Changes = { at = 0x08386144, c = "int Sqlite_Changes(struct sqlite3 *db)" }
+Sqlite_TotalChanges = { at = 0x08388060, c = "int Sqlite_TotalChanges(struct sqlite3 *db)" }
+Sqlite_LastInsertRowid = { at = 0x08387520, c = "int64_t Sqlite_LastInsertRowid(struct sqlite3 *db)" }
+Sqlite_GetAutocommit = { at = 0x083871a8, c = "int Sqlite_GetAutocommit(struct sqlite3 *db)" }
+# Makes the running statement of db end at its next check.
+Sqlite_Interrupt = { at = 0x08387504, c = "void Sqlite_Interrupt(struct sqlite3 *db)" }
+Sqlite_BusyHandler = { at = 0x083860fc, c = "int Sqlite_BusyHandler(struct sqlite3 *db, int (*handler)(void *arg, int count), void *arg)" }
+Sqlite_BusyTimeout = { at = 0x08386114, c = "int Sqlite_BusyTimeout(struct sqlite3 *db, int milliseconds)" }
+Sqlite_ProgressHandler = { at = 0x083878a4, c = "void Sqlite_ProgressHandler(struct sqlite3 *db, int steps, int (*handler)(void *arg), void *arg)" }
+Sqlite_Trace = { at = 0x08388068, c = "void *Sqlite_Trace(struct sqlite3 *db, void (*callback)(void *arg, const char *sql), void *arg)" }
+
+# bytes below 0 reads sql up to its NUL. tail may be NULL. SqliteDatabase_Prepare uses this one.
+Sqlite_Prepare = { at = 0x08387800, c = "int Sqlite_Prepare(struct sqlite3 *db, const char *sql, int bytes, struct sqlite3_stmt **out, const char **tail)" }
+# As Sqlite_Prepare. The statement keeps its SQL and is prepared again after a schema change.
+Sqlite_PrepareV2 = { at = 0x0838786c, c = "int Sqlite_PrepareV2(struct sqlite3 *db, const char *sql, int bytes, struct sqlite3_stmt **out, const char **tail)" }
+Sqlite_Step = { at = 0x08387ea4, c = "int Sqlite_Step(struct sqlite3_stmt *stmt)" }
+# Keeps the bound values.
+Sqlite_Reset = { at = 0x08387ad8, c = "int Sqlite_Reset(struct sqlite3_stmt *stmt)" }
+Sqlite_Finalize = { at = 0x08387108, c = "int Sqlite_Finalize(struct sqlite3_stmt *stmt)" }
+Sqlite_ClearBindings = { at = 0x0838614c, c = "int Sqlite_ClearBindings(struct sqlite3_stmt *stmt)" }
+Sqlite_DbHandle = { at = 0x08386b10, c = "struct sqlite3 *Sqlite_DbHandle(struct sqlite3_stmt *stmt)" }
+
+# Parameter indexes start at 1. SQLite documents destructor 0 as data that stays valid and
+# destructor -1 as data to copy.
+Sqlite_BindBlob = { at = 0x08385944, c = "int Sqlite_BindBlob(struct sqlite3_stmt *stmt, int index, const void *data, int bytes, void (*destructor)(void *data))" }
+Sqlite_BindDouble = { at = 0x0838596c, c = "int Sqlite_BindDouble(struct sqlite3_stmt *stmt, int index, double value)" }
+Sqlite_BindInt = { at = 0x083859b0, c = "int Sqlite_BindInt(struct sqlite3_stmt *stmt, int index, int value)" }
+Sqlite_BindInt64 = { at = 0x083859b8, c = "int Sqlite_BindInt64(struct sqlite3_stmt *stmt, int index, int64_t value)" }
+Sqlite_BindNull = { at = 0x083859fc, c = "int Sqlite_BindNull(struct sqlite3_stmt *stmt, int index)" }
+Sqlite_BindText = { at = 0x08385ab0, c = "int Sqlite_BindText(struct sqlite3_stmt *stmt, int index, const char *text, int bytes, void (*destructor)(void *data))" }
+Sqlite_BindParameterCount = { at = 0x08385a00, c = "int Sqlite_BindParameterCount(struct sqlite3_stmt *stmt)" }
+Sqlite_BindParameterIndex = { at = 0x08385a0c, c = "int Sqlite_BindParameterIndex(struct sqlite3_stmt *stmt, const char *name)" }
+
+# Column indexes start at 0. Text and blob pointers belong to the statement and last until its next
+# step, reset or finalize.
+Sqlite_ColumnCount = { at = 0x08386450, c = "int Sqlite_ColumnCount(struct sqlite3_stmt *stmt)" }
+Sqlite_ColumnName = { at = 0x083864f8, c = "const char *Sqlite_ColumnName(struct sqlite3_stmt *stmt, int column)" }
+# 1 integer, 2 float, 3 text, 4 blob, 5 NULL (SQLite's documented values).
+Sqlite_ColumnType = { at = 0x08386560, c = "int Sqlite_ColumnType(struct sqlite3_stmt *stmt, int column)" }
+Sqlite_ColumnBlob = { at = 0x083863e4, c = "const void *Sqlite_ColumnBlob(struct sqlite3_stmt *stmt, int column)" }
+Sqlite_ColumnBytes = { at = 0x08386408, c = "int Sqlite_ColumnBytes(struct sqlite3_stmt *stmt, int column)" }
+Sqlite_ColumnDouble = { at = 0x0838647c, c = "double Sqlite_ColumnDouble(struct sqlite3_stmt *stmt, int column)" }
+Sqlite_ColumnInt = { at = 0x083864a8, c = "int Sqlite_ColumnInt(struct sqlite3_stmt *stmt, int column)" }
+Sqlite_ColumnInt64 = { at = 0x083864cc, c = "int64_t Sqlite_ColumnInt64(struct sqlite3_stmt *stmt, int column)" }
+Sqlite_ColumnText = { at = 0x08386518, c = "const unsigned char *Sqlite_ColumnText(struct sqlite3_stmt *stmt, int column)" }
+
+# Registers an SQL function. A plain function sets function only; an aggregate sets step and final.
+Sqlite_CreateFunction = { at = 0x08386a18, c = "int Sqlite_CreateFunction(struct sqlite3 *db, const char *name, int args, int encoding, void *user, void (*function)(struct sqlite3_context *context, int count, struct Mem **values), void (*step)(struct sqlite3_context *context, int count, struct Mem **values), void (*final)(struct sqlite3_context *context))" }
+Sqlite_UserData = { at = 0x0838813c, c = "void *Sqlite_UserData(struct sqlite3_context *context)" }
+Sqlite_ValueType = { at = 0x08388204, c = "int Sqlite_ValueType(struct Mem *value)" }
+Sqlite_ValueInt = { at = 0x083881ac, c = "int Sqlite_ValueInt(struct Mem *value)" }
+Sqlite_ValueText = { at = 0x083881d0, c = "const unsigned char *Sqlite_ValueText(struct Mem *value)" }
+Sqlite_ResultInt = { at = 0x08387c34, c = "void Sqlite_ResultInt(struct sqlite3_context *context, int value)" }
+Sqlite_ResultInt64 = { at = 0x08387c44, c = "void Sqlite_ResultInt64(struct sqlite3_context *context, int64_t value)" }
+Sqlite_ResultDouble = { at = 0x08387b70, c = "void Sqlite_ResultDouble(struct sqlite3_context *context, double value)" }
+Sqlite_ResultText = { at = 0x08387c54, c = "void Sqlite_ResultText(struct sqlite3_context *context, const char *text, int bytes, void (*destructor)(void *data))" }
+Sqlite_ResultNull = { at = 0x08387c4c, c = "void Sqlite_ResultNull(struct sqlite3_context *context)" }
+
+# Reads and writes part of one blob without loading the row. flags 0 opens read only.
+Sqlite_BlobOpen = { at = 0x08385bbc, c = "int Sqlite_BlobOpen(struct sqlite3 *db, const char *database, const char *table, const char *column, int64_t rowid, int flags, struct sqlite3_blob **out)" }
+Sqlite_BlobBytes = { at = 0x08385b90, c = "int Sqlite_BlobBytes(struct sqlite3_blob *blob)" }
+Sqlite_BlobRead = { at = 0x083860bc, c = "int Sqlite_BlobRead(struct sqlite3_blob *blob, void *out, int bytes, int offset)" }
+Sqlite_BlobWrite = { at = 0x083860dc, c = "int Sqlite_BlobWrite(struct sqlite3_blob *blob, const void *data, int bytes, int offset)" }
+Sqlite_BlobClose = { at = 0x08385b98, c = "int Sqlite_BlobClose(struct sqlite3_blob *blob)" }
+
+# Heap tag 57, 44 bytes more than asked, data aligned to 32 bytes. Only Sqlite_Free releases it.
+Sqlite_Malloc = { at = 0x08387548, c = "void *Sqlite_Malloc(int bytes)" }
+Sqlite_Realloc = { at = 0x08387920, c = "void *Sqlite_Realloc(void *data, int bytes)" }
+Sqlite_Free = { at = 0x08387128, c = "void Sqlite_Free(void *data)" }
+# The caller frees the text with Sqlite_Free. %Q and %q escape SQL text.
+Sqlite_Mprintf = { at = 0x083876a0, c = "char *Sqlite_Mprintf(const char *format, ...)" }
+# The size comes before the buffer.
+Sqlite_Snprintf = { at = 0x08387de8, c = "char *Sqlite_Snprintf(int bytes, char *out, const char *format, ...)" }
+Sqlite_MemoryUsed = { at = 0x08387688, c = "int64_t Sqlite_MemoryUsed(void)" }
+Sqlite_MemoryHighwater = { at = 0x08387658, c = "int64_t Sqlite_MemoryHighwater(int reset)" }
+# One limit for all connections. GeniusDatabase_Open sets 0x80000. GeniusPlaylistBuilder_Start sets
+# 0x180000 and GeniusPlaylistBuilder_Release sets 0x80000 again.
+Sqlite_SoftHeapLimit = { at = 0x08387e3c, c = "void Sqlite_SoftHeapLimit(int bytes)" }
+# Frees buffers of reset statements, then unused cache pages, of all connections. Returns the bytes
+# freed.
+Sqlite_ReleaseMemory = { at = 0x08387a40, c = "int Sqlite_ReleaseMemory(int bytes)" }
+# Blocks the calling task. Returns in ARM state.
+Sqlite_Sleep = { at = 0x08387dc0, c = "int Sqlite_Sleep(int milliseconds)" }
+
+# NULL returns the default file layer, SQLite_iPod_VFS.
+Sqlite_VfsFind = { at = 0x0838820c, c = "struct sqlite3_vfs *Sqlite_VfsFind(const char *name)" }
+# Keeps the pointer; vfs must stay valid.
+Sqlite_VfsRegister = { at = 0x08388270, c = "int Sqlite_VfsRegister(struct sqlite3_vfs *vfs, int make_default)" }
+Sqlite_VfsUnregister = { at = 0x083882c8, c = "int Sqlite_VfsUnregister(struct sqlite3_vfs *vfs)" }
+
+# xOpen of SQLite_iPod_VFS: FileHandle_Open on FileVolume_Disk with 0x80000 buffer bytes in four
+# buffers. FileHandle allocates 0x40000 bytes for each, about 1 MB per open file. Returns 14 when
+# the open fails. Unsupported flag combinations call Runtime_Abort.
+SqliteVfs_Open = { at = 0x0822d244, c = "int SqliteVfs_Open(struct sqlite3_vfs *vfs, const char *path, void *file, int flags, int *out_flags)" }
+# xAccess: 1 when the file exists, for flags 0, 1 and 2 alike. Other flags answer 0. A path that
+# ends in "-journal" always answers 0. SQLite 3.5.9 asks this before it rolls back a journal left by
+# an interrupted transaction (from SQLite's pager.c). The missing rollback is unverified at runtime.
+SqliteVfs_Access = { at = 0x0822d5a8, c = "int SqliteVfs_Access(struct sqlite3_vfs *vfs, const char *path, int flags)" }
+# xFullPathname: copies path and ends it at bytes - 1. A path of exactly bytes characters loses its
+# last one. A longer path calls Runtime_Abort.
+SqliteVfs_FullPathname = { at = 0x0822d1dc, c = "int SqliteVfs_FullPathname(struct sqlite3_vfs *vfs, const char *path, int bytes, char *out)" }
+
+# Apple's database object. The caller supplies 0x18 bytes. The vtable it stores has no path
+# method: store one whose +0 returns the path before SqliteDatabase_Open.
+SqliteDatabase_Construct = { at = 0x081341ac, c = "void *SqliteDatabase_Construct(void *database)" }
+# Opens the path that vtable +0 returns: read_only 0 with flags 6, else with flags 1. Returns the
+# SQLite code. A failed open can leave a connection in db while is_open is 0.
+SqliteDatabase_Open = { at = 0x0813412c, c = "int SqliteDatabase_Open(void *database, int read_only)" }
+# Returns the SQLite code, 0 when nothing is open. An error leaves the database open.
+SqliteDatabase_Close = { at = 0x08134170, c = "int SqliteDatabase_Close(void *database)" }
+# Sqlite_Prepare on the whole text of sql. Takes no lock.
+SqliteDatabase_Prepare = { at = 0x0820bde0, c = "int SqliteDatabase_Prepare(void *database, struct sqlite3_stmt **out, const char *sql)" }
+SqliteDatabase_Reset = { at = 0x0820bdd8, c = "int SqliteDatabase_Reset(void *database, struct sqlite3_stmt *stmt)" }
+SqliteDatabase_Finalize = { at = 0x0820be3c, c = "int SqliteDatabase_Finalize(void *database, struct sqlite3_stmt *stmt)" }
+SqliteDatabase_BindInt64 = { at = 0x0820c018, c = "int SqliteDatabase_BindInt64(void *database, struct sqlite3_stmt *stmt, int index, int64_t value)" }
+# Holds the database lock, steps through every row and hands each column to row_reader
+# (SqliteRowReader). Returns 0 at the end, 1 when the database is closed, 7 when a reader method
+# answers 0, else the SQLite code. The lock covers only this function.
+SqliteDatabase_Run = { at = 0x0820be44, c = "int SqliteDatabase_Run(void *database, struct sqlite3_stmt *stmt, void *row_reader)" }
+
+[data]
+# 150 function pointers in the field order of SQLite's public sqlite3_api_routines. NULL are the
+# column metadata functions, sqlite3_global_recover and the mutex functions.
+Sqlite_apis = { at = 0x08902794, c = "const void *const Sqlite_apis[150]" }
+# Extra directory for temporary files. NULL selects iPod_Control/Device, then ".temp".
+Sqlite_temp_directory = { at = 0x08a11f80, c = "char *Sqlite_temp_directory" }
+# The automatic extension list. Every open calls each entry as (db, char **error, Sqlite_apis). No
+# firmware function that fills it was found.
+Sqlite_auto_extension_count = { at = 0x08a11f94, c = "int Sqlite_auto_extension_count" }
+Sqlite_auto_extensions = { at = 0x08a11f98, c = "void **Sqlite_auto_extensions" }
+# The only registered file layer: file object 0x10 bytes. Its path limit field is 0x100;
+# Sqlite_Open accepts 247 bytes, returns 14 for 248 to 257 and calls Runtime_Abort above. xDlOpen,
+# xDlError, xDlSym and xDlClose are NULL.
+SQLite_iPod_VFS = { at = 0x08a12dac, c = "uint8_t SQLite_iPod_VFS[]" }
+# The file methods. The three lock methods return 0 and lock nothing. The sector size is 4096.
+# Offsets use 32 signed bits, so a file stays below 2 GB. A short write returns 13.
+SqliteFile_methods = { at = 0x0890d5b0, c = "const void *const SqliteFile_methods[]" }
+
+# 0x18 bytes. vtable +0 returns the path.
+[offsets.SqliteDatabase]
+db = 0x4
+# Byte.
+is_open = 0x8
+lock = 0xc
+
+# The file object SqliteVfs_Open fills, 0x10 bytes.
+[offsets.SqliteFile]
+methods = 0x0
+file = 0x4
+# Bytes.
+is_open = 0x8
+delete_on_close = 0x9
+flags = 0xc
+
+# Vtable offsets of the row reader SqliteDatabase_Run takes. column_kind_method gets (reader,
+# column) and answers 0 int, 1 int64, 2 double, 3 text, 4 blob; any other value skips the column.
+# The other methods get (reader, column, value) and answer 0 to stop.
+[offsets.SqliteRowReader]
+column_kind_method = 0x18
+text_method = 0x20
+int_method = 0x40
+int64_method = 0x44
+double_method = 0x48
+# (reader, column, data, bytes).
+blob_method = 0x4c

@@ -1,0 +1,92 @@
+# Plist reading through an XML tree, and the parts of the plist writer outside sysinfo.toml.
+
+[functions]
+# Constructs a 0x34-byte document and loads the file at path. Returns document; the result is in
+# PlistDocument_status: 0 ok, 0x22 the XML did not parse, 0x14 the root is not a plist with one
+# dict. With 0 the cursor is on the top dict. Blocks on the disk. GeniusPlaylist_RestoreFromFile is
+# the only firmware user.
+PlistDocument_Load = { at = 0x081bdd68, c = "void *PlistDocument_Load(void *document, struct NativePath *path, uint32_t volume)" }
+# Frees the tree. Cursors on it are invalid afterwards.
+PlistDocument_Destroy = { at = 0x081bddd8, c = "void PlistDocument_Destroy(void *document)" }
+
+PlistCursor_Init = { at = 0x0815cfd8, c = "void PlistCursor_Init(void *cursor)" }
+# Elements of an array or key-value pairs of a dict; 0 for an empty cursor.
+PlistCursor_GetCount = { at = 0x0815cf94, c = "uint32_t PlistCursor_GetCount(void *cursor)" }
+# key is a CppString. Returns the pair index, or -1.
+PlistCursor_FindKey = { at = 0x08292aa8, c = "int PlistCursor_FindKey(void *cursor, void *key)" }
+# The index checks of PlistCursor_GetInteger, PlistCursor_GetArray and PlistCursor_GetString accept
+# index == count. On an array that reads one node past the end; compare with PlistCursor_GetCount
+# first.
+PlistCursor_GetInteger = { at = 0x08292b94, c = "int32_t PlistCursor_GetInteger(void *cursor, int index, int32_t fallback)" }
+# key is a CppString.
+PlistCursor_GetInteger64ByKey = { at = 0x08292cb0, c = "int64_t PlistCursor_GetInteger64ByKey(void *cursor, void *key, int64_t fallback)" }
+# Returns 0, 8 for a bad index, 0x11 for an empty cursor, 0x14 when the value is no array.
+PlistCursor_GetArray = { at = 0x08292c10, c = "int PlistCursor_GetArray(void *cursor, int index, void *out_cursor)" }
+# Constructs the CppString out. The caller destroys it with CppString_Destroy.
+PlistCursor_GetString = { at = 0x08292d60, c = "void PlistCursor_GetString(void *out, void *cursor, int index, const char *fallback)" }
+
+# Parses an XML file into a constructed node. Returns 0 or 0x22. Blocks on the disk.
+XmlDocument_LoadFile = { at = 0x08252b5c, c = "int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume)" }
+XmlNode_Construct = { at = 0x082530dc, c = "void *XmlNode_Construct(void *node)" }
+# Frees the children too.
+XmlNode_Destroy = { at = 0x0825311c, c = "void XmlNode_Destroy(void *node)" }
+XmlNode_GetChildCount = { at = 0x082985d4, c = "uint32_t XmlNode_GetChildCount(void *node)" }
+
+# Constructs a writer on the caller's buffer. The caller supplies 0x258 bytes for it. indent_kind
+# selects the indent text and is a byte.
+PlistWriter_Construct = { at = 0x08118fd0, c = "void *PlistWriter_Construct(void *writer, char *buffer, uint32_t bytes, uint32_t indent_kind)" }
+# Empties the buffer and sets used and missing to 0. GeniusPlaylist_WriteFile calls it after writing
+# each part to the file.
+PlistWriter_Reset = { at = 0x08118f3c, c = "void PlistWriter_Reset(void *writer)" }
+# PlistWriter_Reset, then the XML declaration, the DOCTYPE and the opening plist tag.
+PlistWriter_Begin = { at = 0x08118f54, c = "void PlistWriter_Begin(void *writer)" }
+# The closing plist tag.
+PlistWriter_End = { at = 0x08118f30, c = "void PlistWriter_End(void *writer)" }
+# Appends raw text. Text that does not fit is dropped whole and its length is added to missing.
+PlistWriter_Append = { at = 0x08118f74, c = "void PlistWriter_Append(void *writer, const char *text)" }
+PlistWriter_OpenArray = { at = 0x08118a74, c = "void PlistWriter_OpenArray(void *writer, const char *key, uint32_t indent)" }
+PlistWriter_CloseArray = { at = 0x08118d30, c = "void PlistWriter_CloseArray(void *writer, uint32_t indent)" }
+# A dict without a key: the top dict or an array element.
+PlistWriter_OpenBareDict = { at = 0x08118e1c, c = "void PlistWriter_OpenBareDict(void *writer, uint32_t indent)" }
+PlistWriter_WriteUnsigned = { at = 0x08118bfc, c = "void PlistWriter_WriteUnsigned(void *writer, const char *key, uint32_t value, uint32_t indent)" }
+PlistWriter_WriteInteger64 = { at = 0x08118ad4, c = "void PlistWriter_WriteInteger64(void *writer, const char *key, int64_t value, uint32_t indent)" }
+# Array elements without a key.
+PlistWriter_AddUnsigned = { at = 0x08118dc0, c = "void PlistWriter_AddUnsigned(void *writer, uint32_t value, uint32_t indent)" }
+PlistWriter_AddInteger64 = { at = 0x08118ed0, c = "void PlistWriter_AddInteger64(void *writer, int64_t value, uint32_t indent)" }
+# value is finished number text.
+PlistWriter_WriteReal = { at = 0x08118e5c, c = "void PlistWriter_WriteReal(void *writer, const char *key, const char *value, uint32_t indent)" }
+# value is finished base64 text. Base64_Encode is safe for at most 383 input bytes.
+PlistWriter_WriteData = { at = 0x081189a0, c = "void PlistWriter_WriteData(void *writer, const char *key, const char *value, uint32_t indent)" }
+
+# 0x34 bytes.
+[offsets.PlistDocument]
+root = 0x0
+cursor = 0x28
+status = 0x30
+
+# 8 bytes. kind is a byte: 0 empty, 1 array, 2 dict. No function opens a nested dict; a caller can
+# store the child node with kind 2.
+[offsets.PlistCursor]
+node = 0x0
+kind = 0x4
+
+# 0x28 bytes. name and text are CppStrings.
+[offsets.XmlNode]
+name = 0x0
+attributes = 0x4
+text = 0x10
+children_begin = 0x14
+children_end = 0x18
+children_capacity = 0x1c
+
+[offsets.PlistWriter]
+buffer = 0x4
+capacity = 0x8
+used = 0xc
+# Bytes that did not fit in buffer. An element cut at 511 bytes in line is not counted.
+missing = 0x10
+# Byte.
+indent_kind = 0x14
+# 512 bytes: each element is formatted here first, so one element is at most 511 bytes.
+line = 0x15
+indent_text = 0x215

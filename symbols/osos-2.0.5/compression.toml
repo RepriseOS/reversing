@@ -1,0 +1,41 @@
+# zlib 1.2.3: the decoder and the checksums. No deflate code was found.
+#
+# All functions are ARM code, use no global state that changes and block on nothing but the heap.
+# The names are zlib's public ones behind Zlib_, so that they cannot replace a zlib an extension
+# contains.
+
+[functions]
+# version must start with '1' and stream_bytes be 0x38, else -6. window_bits 8 to 15 reads zlib
+# data, +16 gzip, +32 either, negative raw deflate. Set next_in, avail_in, zalloc, zfree and opaque
+# first. Returns 0, -2 for bad arguments, -4 without memory. Takes 0x2530 bytes; Zlib_Inflate adds a
+# window of up to 32 KB.
+Zlib_InflateInit2 = { at = 0x082ccf04, c = "int Zlib_InflateInit2(struct z_stream_s *stream, int window_bits, const char *version, int stream_bytes)" }
+# Zlib_InflateInit2 with window_bits 15.
+Zlib_InflateInit = { at = 0x082ccff8, c = "int Zlib_InflateInit(struct z_stream_s *stream, const char *version, int stream_bytes)" }
+# Returns 0 to continue, 1 at the end of the data and 2 when the data needs a preset dictionary. -5
+# means no progress: give more input or output space and call again. Other negative values are
+# errors (zlib's documented values).
+Zlib_Inflate = { at = 0x082cb8bc, c = "int Zlib_Inflate(struct z_stream_s *stream, int flush)" }
+Zlib_InflateReset = { at = 0x082cd008, c = "int Zlib_InflateReset(struct z_stream_s *stream)" }
+# Frees the state and the window. Needed after an error too.
+Zlib_InflateEnd = { at = 0x082cceb8, c = "int Zlib_InflateEnd(struct z_stream_s *stream)" }
+# Start with crc 0. NULL data returns 0.
+Zlib_Crc32 = { at = 0x082bbbf4, c = "uint32_t Zlib_Crc32(uint32_t crc, const uint8_t *data, uint32_t bytes)" }
+# Start with adler 1. NULL data returns 1, except that bytes 1 reads data first.
+Zlib_Adler32 = { at = 0x082a99bc, c = "uint32_t Zlib_Adler32(uint32_t adler, const uint8_t *data, uint32_t bytes)" }
+
+# 0x38 bytes. zalloc and zfree NULL select Runtime_Malloc and Runtime_Free.
+[offsets.z_stream]
+next_in = 0x0
+avail_in = 0x4
+total_in = 0x8
+next_out = 0xc
+avail_out = 0x10
+total_out = 0x14
+msg = 0x18
+state = 0x1c
+zalloc = 0x20
+zfree = 0x24
+opaque = 0x28
+data_type = 0x2c
+adler = 0x30
