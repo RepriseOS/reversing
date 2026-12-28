@@ -233,8 +233,8 @@ PowerController_WaitAwake = { at = 0x080bd4d0, c = "void PowerController_WaitAwa
 # PowerController_WaitAwake, then TaskMessage_PostBegin(client, 1).
 TaskMessage_PostBeginFlagged = { at = 0x0803d188, c = "void TaskMessage_PostBeginFlagged(uint32_t client)" }
 # Mailbox record of kind 1 to DiskHoldTask_Run with the wait word set, after
-# PowerController_WaitAwake. Returns 1 when the ATA clock is on or another client holds the disk,
-# and client then holds it; else 0 without a hold. Callers: MediaPlayer_HandlePlaybackEvent
+# PowerController_WaitAwake. Returns 1 when Disk_GetPowerState reports power or another client
+# holds the disk, and client then holds it; else 0 without a hold. Callers: MediaPlayer_HandlePlaybackEvent
 # (client 3), GameSaveTable_FlushAll and GameCatalog_ReadManifestMetadata.
 TaskMessage_PostBeginIfPowered = { at = 0x0803ceb4, c = "int TaskMessage_PostBeginIfPowered(uint32_t client)" }
 TaskMessage_PostEndAfter = { at = 0x0803d064, c = "void TaskMessage_PostEndAfter(uint32_t client, int milliseconds)" }
@@ -257,6 +257,18 @@ System_SaveAll = { at = 0x080638d8, c = "void System_SaveAll(void *browser)" }
 # Picks Disk_Driver by storage kind when it is 0. Returns 0, or 0x13 for an unknown kind. Takes no
 # lock.
 Disk_SelectDriver = { at = 0x080d9d40, c = "int Disk_SelectDriver(void)" }
+# DiskStorageKind. For the hard disk models it is GPIO pin 0x59: low ATA, high CE-ATA.
+Disk_GetStorageKind = { at = 0x082b31ec, c = "uint32_t Disk_GetStorageKind(void)" }
+# The bytes of a drive sector, 0x200 from CEATA_Identify. Returns nonzero for a closed drive.
+Disk_GetSectorBytes = { at = 0x080dc244, c = "int Disk_GetSectorBytes(uint32_t *out_bytes)" }
+# block and count are in units of 4096 bytes. They multiply both by 4096 / Disk_GetSectorBytes, 8 for
+# 512-byte sectors, and call ReadSectors or WriteSectors of Disk_Driver with Disk_Handle. The
+# disk media sends every transfer through here, in runs of up to 0x100 units.
+Disk_ReadBlocks = { at = 0x082b3820, c = "int Disk_ReadBlocks(void *buffer, uint32_t block, uint32_t count)" }
+Disk_WriteBlocks = { at = 0x082b38e0, c = "int Disk_WriteBlocks(const void *buffer, uint32_t block, uint32_t count)" }
+# Closes Disk_Handle and calls the driver's power method (+0x24). The disk power method 0x0827a34c
+# calls it with 1 before Disk_InitAndOpen and with 0 after Disk_Standby.
+Disk_SetPower = { at = 0x082b3754, c = "int Disk_SetPower(int on)" }
 # Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver. Otherwise runs the
 # driver's init (+0) with its two arguments, which both inits ignore, and, when that answers 0,
 # tail-calls Disk_Open(0, &Disk_Handle); Disk_Open always gets unit 0. Returns 0 on success.
@@ -265,11 +277,11 @@ Disk_InitAndOpen = { at = 0x082b36b0, c = "int Disk_InitAndOpen(uint32_t init_a,
 # driver's open (+4) with unit and out_handle.
 Disk_Open = { at = 0x082b3708, c = "int Disk_Open(uint32_t unit, void **out_handle)" }
 # Runs Disk_SelectDriver, which picks Disk_Driver on first use, and returns its error (0x13 for an
-# unknown storage kind). Returns 0x11 without Disk_Driver, else 0. With the ATA driver, method +0x28
-# (0x08362a14) sets *out_powered to ClockGate_IsOn(PowerGate0_ATA, 0): 1 while the ATA clock is on.
-# The clock goes on at the end of the driver's power-on (0x083632bc), before ATA_Open's not-busy
-# wait, so 1 includes the spin-up. A nonzero return leaves *out_powered unwritten. Takes no lock and
-# does not wait.
+# unknown storage kind). Returns 0x11 without Disk_Driver, else 0. ATA_GetPowerState and
+# CEATA_GetPowerState set *out_powered to the state of their driver's clock gate.
+# The clock goes on at the end of the driver's power-on (ATA_SetPower, CEATA_SetPower), before
+# Disk_InitAndOpen, so 1 includes the spin-up. A nonzero return leaves *out_powered unwritten.
+# Takes no lock and does not wait.
 Disk_GetPowerState = { at = 0x082b3630, c = "int Disk_GetPowerState(uint32_t *out_powered)" }
 # Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver, 0 for a driver without the
 # method. Otherwise tail-calls the driver's flush (+0x1c, ATA_FlushCache) with reopen. It takes no
@@ -617,6 +629,8 @@ GpioInterrupt_Install = { at = 0x080404c4, c = "int GpioInterrupt_Install(uint32
 [sites]
 ATA_DriverTable_ReadSectors_slot = { at = 0x089d3148, kind = "slot" }
 ATA_DriverTable_WriteSectors_slot = { at = 0x089d314c, kind = "slot" }
+CEATA_DriverTable_ReadSectors_slot = { at = 0x089d317c, kind = "slot" }
+CEATA_DriverTable_WriteSectors_slot = { at = 0x089d3180, kind = "slot" }
 MusicLoadingTask_Run_LoadDatabases_call = { at = 0x081aec20, kind = "call", in = "MusicLoadingTask_Run+0x1c", to = "Library_LoadDatabases" }
 # The tail branch of the frameless ScsiDiskMedia_HandlePowerEvent; lr belongs to its caller.
 ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch = { at = 0x08130c0c, kind = "branch", in = "ScsiDiskMedia_HandlePowerEvent+0x24", to = "Disk_InitAndOpen" }
@@ -682,8 +696,8 @@ DiskReader_instance = { at = 0x08a12650, c = "void *DiskReader_instance" }
 # it for the whole operation.
 DiskDevice_shared_lock = { at = 0x089d8a08, c = "void *DiskDevice_shared_lock" }
 # The disk driver method table Disk_InitAndOpen and Disk_Open call through. 0 in the image;
-# Disk_SelectDriver sets it on first use: ATA_DriverTable for storage kind 2, the table at
-# 0x089d3170 for kind 3. Kind 4 leaves it 0 (the 0x11 answers), other kinds return 0x13.
+# Disk_SelectDriver sets it on first use: ATA_DriverTable for DiskStorageKind_ATA, CEATA_DriverTable
+# for DiskStorageKind_CEATA. Kind 4 leaves it 0 (the 0x11 answers), other kinds return 0x13.
 Disk_Driver = { at = 0x089d3134, c = "void *const *Disk_Driver" }
 # The handle Disk_InitAndOpen opens into.
 Disk_Handle = { at = 0x089d3138, c = "void *Disk_Handle" }
@@ -924,6 +938,8 @@ PowerGate1_I2C0 = 0x10
 CpuSpeedRequest_Backlight = 0x20
 # CpuSpeed_RunGovernor prints this divided by the CPU divider as the clock in MHz.
 CpuSpeed_FullMHz = 192
+DiskStorageKind_ATA = 2
+DiskStorageKind_CEATA = 3
 # The LCD interface clock (LCD_ClockAcquire), in ClockRegister_PowerGate0.
 PowerGate0_LCD = 0x2
 # The two gates DisplayPipe_Open clears, in ClockRegister_PowerGate0. What each one feeds is unverified.
