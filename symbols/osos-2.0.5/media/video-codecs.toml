@@ -1,0 +1,125 @@
+# Video decoders: the H.264 block, and the block that decodes MPEG-4 video and JPEG.
+
+[functions]
+# The one H.264 decoder object, constructed on first use.
+H264Decoder_Get = { at = 0x081b69ac, c = "void *H264Decoder_Get(void)" }
+H264Decoder_Construct = { at = 0x081b7220, c = "void *H264Decoder_Construct(void *decoder)" }
+# Vtable +0x10. Reads the avcC record at info +0x34, info +0x38 bytes long, with its parameter sets. It
+# refuses every profile except Baseline (66) and every level above 3.0. Installs
+# H264Decoder_OnInterrupt on interrupt 0x23.
+H264Decoder_Open = { at = 0x081b6a80, c = "int H264Decoder_Open(void *decoder, const void *info)" }
+# Vtable +0x14.
+H264Decoder_Close = { at = 0x081b7120, c = "int H264Decoder_Close(void *decoder)" }
+# Vtable +0x40. Decodes one frame of at most 0x40000 bytes into surface. It walks the NAL units, parses
+# the header of each slice (types 1 and 5) and moves the slice data to the front of the buffer. The
+# slice records have room for five slices. No check of the count was found. Then it runs
+# H264Decoder_RunHardware. -1 without data or above the size limit.
+H264Decoder_DecodeFrame = { at = 0x081b6ee8, c = "int H264Decoder_DecodeFrame(void *decoder, uint8_t *data, uint32_t size, void *surface, void *second_surface)" }
+# Writes the H264Regs, starts the block and waits for H264Decoder_OnInterrupt with timeout 132. It resets
+# the block after a timeout or a failed frame. Always answers 0. second_surface is used only while word
+# +0x30 of the decoder is set.
+H264Decoder_RunHardware = { at = 0x081b65c4, c = "int H264Decoder_RunHardware(void *decoder, void *surface, void *second_surface)" }
+# Vtable +0x44. Writes the picture size, the format DisplayFormat_YUV420 and the crop to its pointer
+# arguments. The fifth value it writes is the number of reference frames.
+H264Decoder_GetPictureInfo = { at = 0x081b63f8 }
+# Vtable +0x48. Clears bit 0 of H264Regs_reset, then runs H264Decoder_ClearRegisters.
+H264Decoder_Reset = { at = 0x081b6a64, c = "void H264Decoder_Reset(void *decoder)" }
+# Vtable +0x4c.
+H264Decoder_ClearRegisters = { at = 0x081b6a14, c = "void H264Decoder_ClearRegisters(void *decoder)" }
+# Sets bit 3 of EdgeInterruptRegs_enable.
+H264Decoder_EnableInterrupt = { at = 0x0804b354, c = "void H264Decoder_EnableInterrupt(void)" }
+# Handler of interrupt 0x23. Acknowledges bit 3 and signals the object at 0x08a123e4.
+H264Decoder_OnInterrupt = { at = 0x0804b36c, c = "void H264Decoder_OnInterrupt(void)" }
+# The one MPEG-4 decoder object, constructed on first use.
+Mpeg4Decoder_Get = { at = 0x081a5d38, c = "void *Mpeg4Decoder_Get(void)" }
+Mpeg4Decoder_Construct = { at = 0x081a63c0, c = "void *Mpeg4Decoder_Construct(void *decoder)" }
+# Vtable +0x10. Parses the stream header at info +0x34 for the frame size. Installs
+# Mpeg4Decoder_OnInterrupt on interrupt 0x2d.
+Mpeg4Decoder_Open = { at = 0x081a5da0, c = "int Mpeg4Decoder_Open(void *decoder, void *info)" }
+# Vtable +0x14.
+Mpeg4Decoder_Close = { at = 0x081a631c, c = "void Mpeg4Decoder_Close(void *decoder)" }
+# Vtable +0x40. Decodes one frame of at most 0x40000 bytes into surface. A frame that is not coded
+# copies the picture before it and leaves the block idle. Waits for Mpeg4Decoder_OnInterrupt with timeout
+# 66, then runs VideoCodec_Reset if it timed out. 0 on success, -1 otherwise.
+Mpeg4Decoder_DecodeFrame = { at = 0x081a6058, c = "int Mpeg4Decoder_DecodeFrame(void *decoder, const uint8_t *data, uint32_t size, void *surface)" }
+# Vtable +0x44. Like H264Decoder_GetPictureInfo, with the format DisplayFormat_YUV420Pairs.
+Mpeg4Decoder_GetPictureInfo = { at = 0x081a5cbc }
+# Writes the parameters of the frame from its two parsed headers and starts the bit reader. The caller
+# starts the frame with VideoCodec_StartUnit(2, 12).
+Mpeg4Decoder_PrepareFrame = { at = 0x0806b7cc, c = "void Mpeg4Decoder_PrepareFrame(const void *stream_header, const void *frame_header, const uint8_t *data)" }
+# output 0 sets the reference picture, 1 the picture to write. chroma holds CbCr pairs.
+Mpeg4Decoder_SetPicture = { at = 0x08093c00, c = "void Mpeg4Decoder_SetPicture(int output, uint32_t luma, uint32_t chroma)" }
+# Sizes in macroblocks. The decoder passes 0 for x and y (names unverified).
+Mpeg4Decoder_SetSize = { at = 0x0809fdf0, c = "void Mpeg4Decoder_SetSize(uint32_t x, uint32_t columns, uint32_t y, uint32_t rows)" }
+# Sets bit 13 of EdgeInterruptRegs_enable.
+Mpeg4Decoder_EnableInterrupt = { at = 0x08051940, c = "void Mpeg4Decoder_EnableInterrupt(void)" }
+# Handler of interrupt 0x2d during video. Acknowledges bit 13 and clears the status registers. It signals
+# the object at 0x08a167f0 when VideoCodecRegs_status has bit 6 and VideoCodecRegs_reader_status
+# has bit 1.
+Mpeg4Decoder_OnInterrupt = { at = 0x08051958, c = "void Mpeg4Decoder_OnInterrupt(void)" }
+# Stops the block at VIDEO_CODEC_BASE. JpegDecoder_Run and Mpeg4Decoder_DecodeFrame call it.
+VideoCodec_Reset = { at = 0x08074764, c = "void VideoCodec_Reset(void)" }
+# Writes command to the start register of one unit: 0 the block itself, 1 the bit reader at +0x60000,
+# 2 the frame decoder at +0x10000. Unit 0 with command 1 keeps the reader registers across the start.
+VideoCodec_StartUnit = { at = 0x08083358, c = "void VideoCodec_StartUnit(uint32_t unit, uint32_t command)" }
+# Starts the block on the next 0x200 bytes at buffer +0xc and switches between the two pictures of the
+# decoder for the next call. JpegDecoder_Run calls it in its loop.
+JpegDecoder_StartPass = { at = 0x08090d50, c = "void JpegDecoder_StartPass(void *decoder, void *buffer)" }
+
+[constants]
+H264_BASE = 0x39800000
+# MPEG-4 video and JPEG. Seven register groups 0x10000 apart.
+VIDEO_CODEC_BASE = 0x39600000
+# Latched interrupts of the lines 32 to 63.
+EDGE_INTERRUPT_BASE = 0x38e02000
+
+# At H264_BASE. Addresses are written with bit 31 clear.
+[offsets.H264Regs]
+# Three addresses per reference picture: Y, Cb, Cr.
+references = 0x0
+output_y = 0xcc
+output_cb = 0xd0
+output_cr = 0xd4
+scratch = 0xd8
+# The slice table, eight words per slice. Word 4 is the first bit, word 5 the address and word 6 the
+# length in bytes of the slice data.
+slices = 0xdc
+# In macroblocks: width in the bits 0 to 5, height from bit 8.
+size = 0xe0
+# In bytes: luma in the bits 0 to 9, chroma from bit 16.
+strides = 0xe4
+# Macroblock count from bit 1, slice count from bit 16. The bits 0, 12, 13, 27 and 31 start the frame.
+control = 0xe8
+reset = 0xec
+# The bits 18 to 28 are nonzero after a failed frame.
+status = 0xf4
+# A second picture, written while second_enable is 1.
+second_y = 0x120
+second_cb = 0x124
+second_cr = 0x128
+second_enable = 0x12c
+
+# At VIDEO_CODEC_BASE. The names are for MPEG-4 video. Writing ones clears a status register.
+[offsets.VideoCodecRegs]
+# Bit 6: a frame is done.
+status = 0x0
+# 12 starts a frame.
+frame_start = 0x1000c
+# Bit 1: the frame was decoded.
+reader_status = 0x60000
+# 3 starts the bit reader, before the frame.
+reader_start = 0x6000c
+data = 0x60018
+data_end = 0x6001c
+reference_y = 0x6002c
+reference_cbcr = 0x60034
+output_y = 0x6003c
+output_cbcr = 0x60044
+# In macroblocks: height in the bits 0 to 5, width from bit 16.
+size = 0x6006c
+
+# At EDGE_INTERRUPT_BASE. Bit n is interrupt 32 + n: 3 for H.264, 13 for MPEG-4 and JPEG.
+[offsets.EdgeInterruptRegs]
+enable = 0x4
+# Writing a bit acknowledges its interrupt.
+acknowledge = 0xc

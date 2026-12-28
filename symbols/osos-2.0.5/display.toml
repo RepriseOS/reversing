@@ -370,6 +370,8 @@ DisplayLayerEnable_Video = 0x80
 DisplayFormat_RGB565 = 3
 DisplayFormat_ARGB8888 = 7
 DisplayFormat_YUV420 = 8
+# A luma plane and a plane of CbCr pairs. The MPEG-4 decoder writes it.
+DisplayFormat_YUV420Pairs = 9
 DisplayVideoMode_YUV420 = 0x100
 
 [offsets.DisplayPipe]

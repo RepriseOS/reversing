@@ -50,15 +50,32 @@ The video window shows a planar YUV picture through a scaler, programmed by `Dis
 
 `DisplayLayer_SetRects` sets the place on screen and the shown part of the source of a layer. Only layer 5, the video window, can show the source at another size. `DisplayPipe_ConfigureWindow` uses the size on screen for both on the other windows.
 
-The scaler filter tables at `DISPLAY_PIPE_BASE` + 0xf0, + 0x180, + 0x31c and + 0x364 are loaded with it. Each has 9 phases. The table at + 0xf0 has 8 taps per phase, the others have 4. Formats 9 and 10 use the same registers with two and four plane addresses and have not been seen.
+The scaler filter tables at `DISPLAY_PIPE_BASE` + 0xf0, + 0x180, + 0x31c and + 0x364 are loaded with it. Each has 9 phases. The table at + 0xf0 has 8 taps per phase, the others have 4.
+
+`DisplayFormat_YUV420Pairs` (9) and format 10 hold a luma plane and a plane of CbCr pairs, in two fields. `DisplayPipe_video_plane0` and `DisplayPipe_video_plane1` take the luma and the CbCr address of the even rows. `DisplayPipe_video_plane2` and `DisplayPipe_video_plane3` take those of the odd rows. Both strides are twice the stride of the picture. Format 10 passes all four addresses. Format 9 passes two, and `DisplayPipe_SetWindowSource` finds the odd rows one stride further. TODO: find out which of the two formats swaps Cb and Cr.
 
 `DisplayLayer_Commit` applies a UI layer to its window: it releases the previous surface, takes the new one, splits a YUV surface into planes and calls the configure, source and enable methods. While the main-menu preview pane changes and while menus slide, the preview background goes to the video window. It was seen holding the Podcasts pane background as 320 × 240 YUV 4:2:0 (stride 320, chroma stride 160), and the control word went from 0x41118141 to 0x411181c1. Settled screens draw the background into layer 0 and turn video off.
+
+## Video decoders
+
+Two hardware blocks decode video. Both decoders take one frame at a time and wait for an interrupt.
+
+| Video | Decoder | Registers | Interrupt | Picture |
+|---|---|---|---|---|
+| H.264 | `H264Decoder_DecodeFrame` | `H264_BASE` | 0x23 | `DisplayFormat_YUV420` |
+| MPEG-4 | `Mpeg4Decoder_DecodeFrame` | `VIDEO_CODEC_BASE` | 0x2d | `DisplayFormat_YUV420Pairs` |
+
+`H264Decoder_Open` accepts only the Baseline profile up to level 3.0. JPEG pictures use the MPEG-4 block too (`JpegDecoder_Run`).
+
+Both interrupts are latched at `EDGE_INTERRUPT_BASE`. The handler has to acknowledge its bit there. The registers were confirmed by playing videos in the emulator. Many registers of both blocks have no known meaning yet.
 
 ## TV out
 
 `GraniteLayerManager_Get(1)` is the TV-out manager. `GraniteLayerManager_layers_in_use` holds one byte per layer. TV out starts with the first byte that becomes 1 and stops when all six are 0. A `GraniteLayerManager_driver_callback` keeps it running too.
 
-`DisplayLayer_Commit` updates the byte of a layer that was enabled or disabled. `TVOutSlideshow_Enter` and `TVOutSlideshow_ShowPhoto` set the bytes of layers 0 and 5 directly. `DisplayLayer_Disable` does nothing on a layer that is off. A byte set directly therefore stays 1 until its layer is enabled and disabled again. TODO: confirm that this is why TV out can stay on after Menu is pressed during a fade between two photos.
+`DisplayLayer_Commit` updates the byte of a layer that was enabled or disabled. `TVOutSlideshow_Enter` and `TVOutSlideshow_ShowPhoto` set the bytes of layers 0 and 5 directly. `DisplayLayer_Disable` does nothing on a layer that is off, so it leaves such a mark in place.
+
+TV out can stay on after Menu is pressed while one photo fades into the next (seen in the emulator). Layer 0 is then marked and off, and the other marks are 0. TODO: find what marks layer 0 last.
 
 `TVOut_Start` runs `TVOut_ResetWindows`, so all windows are off until the layers are committed. `TVOut_Stop` waits for three hardware blocks to report that they stopped (`TVOut_SetPower`). When one does not, the video encoder stays on and `GraniteLayerManager_running` still becomes 0.
 

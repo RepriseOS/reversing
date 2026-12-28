@@ -1325,6 +1325,16 @@ void GraphicsContext_SetFont(void *context, const uint32_t *font);
 void GraphicsContext_SetOrigin(void *context, int x, int y);
 void GraphicsContext_SetTextPen(void *context, int x, int baseline);
 int GraphicsManager_Init(void *graphics);
+void H264Decoder_ClearRegisters(void *decoder);
+int H264Decoder_Close(void *decoder);
+void *H264Decoder_Construct(void *decoder);
+int H264Decoder_DecodeFrame(void *decoder, uint8_t *data, uint32_t size, void *surface, void *second_surface);
+void H264Decoder_EnableInterrupt(void);
+void *H264Decoder_Get(void);
+void H264Decoder_OnInterrupt(void);
+int H264Decoder_Open(void *decoder, const void *info);
+void H264Decoder_Reset(void *decoder);
+int H264Decoder_RunHardware(void *decoder, void *surface, void *second_surface);
 int HardwareEvent_Dispatch(uint32_t index, uint32_t *argument);
 void HardwareEvent_HandleChanges(uint32_t changes);
 int HardwareEvent_MapSource(uint32_t source, uint8_t *out_index);
@@ -1446,6 +1456,7 @@ void Interrupt_Disable(void *interrupt);
 void Interrupt_Enable(void *interrupt);
 void Interrupt_Init(void *interrupt, uint32_t number);
 void Interrupt_SetHandler(void *interrupt, void (*handler)(void));
+void JpegDecoder_StartPass(void *decoder, void *buffer);
 int KernelLock_Wait(int *handle);
 int Kernel_AckMessage(void *message);
 int Kernel_AckMessage_thunk(void *message);
@@ -2140,6 +2151,16 @@ int MessageQueue_Send(void *source, void *destination, void *message, int wait_f
 int MessageQueue_TryReceive(void *queue, void *out, void **out_node);
 void Model_Notify(void *model, uint32_t type, uint32_t property);
 int Movies_DispatchAction(void *controller, const char *action, uint32_t argument);
+void Mpeg4Decoder_Close(void *decoder);
+void *Mpeg4Decoder_Construct(void *decoder);
+int Mpeg4Decoder_DecodeFrame(void *decoder, const uint8_t *data, uint32_t size, void *surface);
+void Mpeg4Decoder_EnableInterrupt(void);
+void *Mpeg4Decoder_Get(void);
+void Mpeg4Decoder_OnInterrupt(void);
+int Mpeg4Decoder_Open(void *decoder, void *info);
+void Mpeg4Decoder_PrepareFrame(const void *stream_header, const void *frame_header, const uint8_t *data);
+void Mpeg4Decoder_SetPicture(int output, uint32_t luma, uint32_t chroma);
+void Mpeg4Decoder_SetSize(uint32_t x, uint32_t columns, uint32_t y, uint32_t rows);
 int MruCache_Create(uint32_t value_bytes, uint32_t count, void **out_cache);
 void MruCache_Drop(void *cache, void *entry);
 int MruCache_Find(uint32_t key, void *cache, void **out_value);
@@ -2946,6 +2967,8 @@ void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32
 int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
+void VideoCodec_Reset(void);
+void VideoCodec_StartUnit(uint32_t unit, uint32_t command);
 int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
 void View_AttachWindow(void *view, void *window);
 void View_BindGraphicsContext(void *view, void *context);
@@ -5069,6 +5092,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsManagerTask_Run 0x0815b59c
 #define ADDR_GraphicsManager_Init 0x08148a50
 #define ADDR_GraphicsManager_Update 0x08148ac4
+#define ADDR_H264Decoder_ClearRegisters 0x081b6a14
+#define ADDR_H264Decoder_Close 0x081b7120
+#define ADDR_H264Decoder_Construct 0x081b7220
+#define ADDR_H264Decoder_DecodeFrame 0x081b6ee8
+#define ADDR_H264Decoder_EnableInterrupt 0x0804b354
+#define ADDR_H264Decoder_Get 0x081b69ac
+#define ADDR_H264Decoder_GetPictureInfo 0x081b63f8
+#define ADDR_H264Decoder_OnInterrupt 0x0804b36c
+#define ADDR_H264Decoder_Open 0x081b6a80
+#define ADDR_H264Decoder_Reset 0x081b6a64
+#define ADDR_H264Decoder_RunHardware 0x081b65c4
 #define ADDR_HardwareEvent_Dispatch 0x081dc214
 #define ADDR_HardwareEvent_HandleChanges 0x080559dc
 #define ADDR_HardwareEvent_MapSource 0x080d9f18
@@ -5234,6 +5268,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_JpegDecoder_ParseQuantTables 0x080df24c
 #define ADDR_JpegDecoder_ParseScan 0x080df4b4
 #define ADDR_JpegDecoder_Run 0x0807e878
+#define ADDR_JpegDecoder_StartPass 0x08090d50
 #define ADDR_JpegThumbs_DecodeMemory 0x081583ac
 #define ADDR_JpegThumbs_DecodeToFormats 0x0815810c
 #define ADDR_KernelLock_Wait 0x08098e58
@@ -6001,6 +6036,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MessageQueue_TryReceive 0x080747b8
 #define ADDR_Model_Notify 0x08268cf8
 #define ADDR_Movies_DispatchAction 0x0821d860
+#define ADDR_Mpeg4Decoder_Close 0x081a631c
+#define ADDR_Mpeg4Decoder_Construct 0x081a63c0
+#define ADDR_Mpeg4Decoder_DecodeFrame 0x081a6058
+#define ADDR_Mpeg4Decoder_EnableInterrupt 0x08051940
+#define ADDR_Mpeg4Decoder_Get 0x081a5d38
+#define ADDR_Mpeg4Decoder_GetPictureInfo 0x081a5cbc
+#define ADDR_Mpeg4Decoder_OnInterrupt 0x08051958
+#define ADDR_Mpeg4Decoder_Open 0x081a5da0
+#define ADDR_Mpeg4Decoder_PrepareFrame 0x0806b7cc
+#define ADDR_Mpeg4Decoder_SetPicture 0x08093c00
+#define ADDR_Mpeg4Decoder_SetSize 0x0809fdf0
 #define ADDR_MruCache_Create 0x0804d2a4
 #define ADDR_MruCache_Drop 0x0804ea6c
 #define ADDR_MruCache_Find 0x08048998
@@ -6923,6 +6969,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_SubmitInTransfer 0x0828b390
 #define ADDR_USB_SubmitTransfer 0x08289dec
 #define ADDR_USB_WaitTransfer 0x0828ab6c
+#define ADDR_VideoCodec_Reset 0x08074764
+#define ADDR_VideoCodec_StartUnit 0x08083358
 #define ADDR_VideosMenu_DispatchAction 0x0822a780
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_View_ApplyPropertyBindings 0x08175b7c
@@ -9023,6 +9071,8 @@ extern const uint8_t tt_driver_class[];
 #define EQStage_history 0x14
 #define EQStage_bypass 0x34
 #define EQStage_bytes 0x38
+#define EdgeInterruptRegs_enable 0x4
+#define EdgeInterruptRegs_acknowledge 0xc
 #define Event_kind 0x4
 #define Event_notification 0x8
 #define Event_payload_method 0x14
@@ -9664,6 +9714,21 @@ extern const uint8_t tt_driver_class[];
 #define GraphicsContext_clip_left 0x38
 #define GraphicsContext_clip_bottom 0x3c
 #define GraphicsContext_clip_right 0x40
+#define H264Regs_references 0x0
+#define H264Regs_output_y 0xcc
+#define H264Regs_output_cb 0xd0
+#define H264Regs_output_cr 0xd4
+#define H264Regs_scratch 0xd8
+#define H264Regs_slices 0xdc
+#define H264Regs_size 0xe0
+#define H264Regs_strides 0xe4
+#define H264Regs_control 0xe8
+#define H264Regs_reset 0xec
+#define H264Regs_status 0xf4
+#define H264Regs_second_y 0x120
+#define H264Regs_second_cb 0x124
+#define H264Regs_second_cr 0x128
+#define H264Regs_second_enable 0x12c
 #define HeapBlock_header 0x0
 #define HeapBlock_tag 0x4
 #define HeapBlock_task 0x6
@@ -11424,6 +11489,17 @@ extern const uint8_t tt_driver_class[];
 #define UartStatus_frame_error 0x14
 #define UartStatus_autobaud_done 0x18
 #define UartStatus_bytes 0x1c
+#define VideoCodecRegs_status 0x0
+#define VideoCodecRegs_frame_start 0x1000c
+#define VideoCodecRegs_reader_status 0x60000
+#define VideoCodecRegs_reader_start 0x6000c
+#define VideoCodecRegs_data 0x60018
+#define VideoCodecRegs_data_end 0x6001c
+#define VideoCodecRegs_reference_y 0x6002c
+#define VideoCodecRegs_reference_cbcr 0x60034
+#define VideoCodecRegs_output_y 0x6003c
+#define VideoCodecRegs_output_cbcr 0x60044
+#define VideoCodecRegs_size 0x6006c
 #define View_fit_children_method 0x84
 #define View_layout_method 0x88
 #define View_parent 0x34
@@ -11773,6 +11849,7 @@ extern const uint8_t tt_driver_class[];
 #define DisplayFormat_ARGB8888 0x7
 #define DisplayFormat_RGB565 0x3
 #define DisplayFormat_YUV420 0x8
+#define DisplayFormat_YUV420Pairs 0x9
 #define DisplayGamma_Entries 0x100
 #define DisplayLayerEnable_Layer0 0x40
 #define DisplayLayerEnable_Layer1 0x20
@@ -11782,6 +11859,7 @@ extern const uint8_t tt_driver_class[];
 #define DisplayLayerEnable_Video 0x80
 #define DisplayVideoMode_YUV420 0x100
 #define DmaChannelConfig_Enable 0x1
+#define EDGE_INTERRUPT_BASE 0x38e02000
 #define EQ_PresetCount 0x17
 #define EQ_SettingsId_First 0x64
 #define EQ_SettingsId_Flat 0x6b
@@ -12033,6 +12111,7 @@ extern const uint8_t tt_driver_class[];
 #define GraphicsDrawMode_Copy 0x0
 #define GraphicsDrawMode_FadedText 0x23
 #define GraphicsDrawMode_Text 0x21
+#define H264_BASE 0x39800000
 #define HardwareSource_DiskGranted 0x9
 #define HardwareSource_DiskModeRequest 0x8
 #define HardwareSource_HeadphonesChanged 0xd
@@ -12696,6 +12775,7 @@ extern const uint8_t tt_driver_class[];
 #define UIKey_VideoStop 0xc
 #define UITask_stack_bytes 0x20000
 #define USB_Interrupt 0x13
+#define VIDEO_CODEC_BASE 0x39600000
 #define ViewBinding_ItemTable 0x3f1
 #define ViewEdgeMode_Center 0x80000042
 #define ViewEdgeMode_ContentHeight 0x80000028
