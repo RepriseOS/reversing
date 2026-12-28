@@ -323,8 +323,8 @@ MediaArtworkProvider_StopShowcases = { at = 0x081acfe8, c = "void MediaArtworkPr
 MediaArtworkProvider_CancelPaging = { at = 0x081ad15c, c = "void MediaArtworkProvider_CancelPaging(void *provider)" }
 # Under the lock; aborts while state is 0, does nothing in state 1. From state 2 or 3:
 # MediaArtworkProvider_CancelPaging, clears current_loaded, MediaArtworkProvider_StopShowcases
-# while sessions_started is set, state 1. current_slot stays. Callers FUN_0814e58c, FUN_080f422c
-# and FUN_081010d8.
+# while sessions_started is set, state 1. current_slot stays. Callers DiskModeController_Activate,
+# RemoteUI_Activate and GamesMenu_HandleSelect.
 MediaArtworkProvider_Stop = { at = 0x081ac798, c = "void MediaArtworkProvider_Stop(void *provider)" }
 # The menu highlight handlers call it after a nonzero MediaArtworkProvider_GetSlotArtwork. Under
 # the lock; nothing in state 0. Aborts when albums_total is 0 and state is not 1, or for slot > 3.

@@ -70,8 +70,7 @@ Kernel_ReceiveMessageWait = { at = 0x2200411c, c = "void *Kernel_ReceiveMessageW
 Kernel_ReceiveMessageWait_thunk = { at = 0x0802d1a8, c = "void *Kernel_ReceiveMessageWait_thunk(uint32_t mailbox, uint32_t sender)" }
 # Kernel_ReceiveMessageWait that gives up after ticks. *out_status is 0 when a message arrived and
 # nonzero otherwise; DiskHoldTask_Run treats 5 as the timeout. DiskHoldTask_Run passes
-# milliseconds from TaskMessage_PostEndAfter. The tick period is unverified (see
-# Kernel_StartTickTimer).
+# milliseconds from TaskMessage_PostEndAfter (see Kernel_StartTickTimer for the tick period).
 Kernel_ReceiveMessageTimeout = { at = 0x220040cc, c = "void *Kernel_ReceiveMessageTimeout(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
 Kernel_ReceiveMessageTimeout_thunk = { at = 0x0802d3b0, c = "void *Kernel_ReceiveMessageTimeout_thunk(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status)" }
 # Signals a numbered semaphore from a task (kernel service 2). A semaphore nobody waits on stays
@@ -128,7 +127,9 @@ Kernel_PaintStack = { at = 0x08388770, c = "void Kernel_PaintStack(void *stack, 
 Kernel_HandleTick = { at = 0x22001d74 }
 # Runs SocTimer_SetRate(1, 500), sets Kernel_HandleTick (through the branch at 0x22003b58) as the
 # timer 1 handler and starts timer 1. With the 3 MHz clock SocTimer_SetRate assumes this is 500
-# Hz; the hardware tick period is unverified.
+# Hz. The callers count a tick as 1 ms: TimeManager_Run divides microseconds by 1000 for its wait.
+# That fits a 6 MHz input, half the 12 MHz timer clock Rockbox names. The period is unverified on
+# hardware.
 Kernel_StartTickTimer = { at = 0x22003b28 }
 # Stops timer, then picks the smallest prescale p (1 to 0x400) for which 3000000 / (hertz x p) is
 # below 0x10000. It writes that count to register +8, p - 1 to +0x10 and 0x40 to +0, and sets bit

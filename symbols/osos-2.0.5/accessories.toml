@@ -46,6 +46,10 @@ RemoteUI_HandleEvent = { at = 0x0812444c, c = "int RemoteUI_HandleEvent(void *re
 RemoteUI_SetImage = { at = 0x08124134, c = "void RemoteUI_SetImage(void *remote_ui_service, void *image)" }
 RemoteUI_SwitchToDefault = { at = 0x080f42dc, c = "void RemoteUI_SwitchToDefault(void *controller)" }
 RemoteUI_SwitchToDisplayImage = { at = 0x080f4380, c = "void RemoteUI_SwitchToDisplayImage(void *controller)" }
+# TCRemoteUI's ScreenController_activate_method. When entering it also runs
+# MediaArtworkProvider_Stop, which aborts while the provider's state is 0, as during a library load.
+# The screen class calls it from its own activate method 0x08396404.
+RemoteUI_Activate = { at = 0x080f422c, c = "int RemoteUI_Activate(void *controller, int entering)" }
 # TCRemoteUI. Consumes the wheel, Play/Pause, Next, Previous and Select actions.
 RemoteUI_HandleAction = { at = 0x080f40f0, c = "int RemoteUI_HandleAction(void *controller, const char *action, void *argument)" }
 # Fills the About page's accessory fields. For an accessory whose record method +0x10 answers a value
@@ -61,6 +65,7 @@ TrainerScreen_HandleAction = { at = 0x081d6d98, c = "int TrainerScreen_HandleAct
 HeadphoneJack_ReadPin = { at = 0x080c8e94, c = "uint32_t HeadphoneJack_ReadPin(void)" }
 
 [sites]
+RemoteUI_Activate_MediaArtworkProvider_Stop_call = { at = 0x080f4250, kind = "call", in = "RemoteUI_Activate+0x24", to = "MediaArtworkProvider_Stop" }
 AccessoryEqualizer_SetPreset_slot = { at = 0x089af638, kind = "slot" }
 RemoteUI_SetActive_slot = { at = 0x0898be00, kind = "slot" }
 
