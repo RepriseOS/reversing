@@ -2939,6 +2939,7 @@ int SongRecord_GetTitleView(void *record, void **data, uint32_t *units);
 int SongRecord_IsInList(void *record, struct MediaList *list);
 void SongRecord_PostChanged(void *record, uint32_t unused, uint32_t mask_low, uint32_t mask_high);
 void SongRecord_ReleaseStrings(void *record);
+int SongRecord_SetTitle(void *record, const uint16_t *name);
 int SongRecord_StorePath(void *record, const char *path, int32_t bytes);
 int SongRecord_UpdateDerivedDisplayArtist(void *record);
 int SongText_CompareByWeight(uint32_t options, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint8_t *equal, int32_t *order);
@@ -2976,6 +2977,7 @@ void *StreamEngine_Get(void);
 int StreamEngine_GetStreamInfo(void *holder, uint32_t id, void *info);
 int StreamEngine_OpenStream(void *engine, const char *path, uint32_t *out_id, const void *params);
 int StreamEngine_WakeReadTask(void *engine);
+int StringCacheEntry_IsUsed(const void *entry);
 int StringCache_AcquireReadAccess(void *cache);
 void StringCache_Compact(void *cache, int force);
 int StringCache_CopyCountedUtf16(void *cache, uint32_t token, uint16_t *counted_out);
@@ -2992,6 +2994,7 @@ int StringCache_PeekTokenView(void *cache, uint32_t token, void **data, uint32_t
 int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes);
 int StringCache_ReleaseReadAccess(void *cache);
 int StringCache_ReleaseToken(void *cache, uint32_t token);
+int StringCache_ReplaceCountedUtf16(void *cache, const uint16_t *counted, uint32_t *token);
 int StringCache_ReplaceToken(void *cache, const void *data, uint32_t bytes, uint32_t *token);
 int StringCache_TrimData(void *cache);
 void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage);
@@ -7218,6 +7221,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongRecord_IsInList 0x0804ed9c
 #define ADDR_SongRecord_PostChanged 0x080524e8
 #define ADDR_SongRecord_ReleaseStrings 0x080bfb00
+#define ADDR_SongRecord_SetTitle 0x0805cdac
 #define ADDR_SongRecord_StorePath 0x080dc4c8
 #define ADDR_SongRecord_UpdateDerivedDisplayArtist 0x080d1c20
 #define ADDR_SongText_CompareByWeight 0x08060afc
@@ -7261,6 +7265,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StreamEngine_GetStreamInfo 0x082034f4
 #define ADDR_StreamEngine_OpenStream 0x081be33c
 #define ADDR_StreamEngine_WakeReadTask 0x081bdee8
+#define ADDR_StringCacheEntry_IsUsed 0x080a1334
 #define ADDR_StringCache_AcquireReadAccess 0x08083330
 #define ADDR_StringCache_Compact 0x0809b698
 #define ADDR_StringCache_CopyCountedUtf16 0x080b2a90
@@ -7277,6 +7282,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StringCache_ReadToken 0x080a94ec
 #define ADDR_StringCache_ReleaseReadAccess 0x08094920
 #define ADDR_StringCache_ReleaseToken 0x080bb0c8
+#define ADDR_StringCache_ReplaceCountedUtf16 0x080b39e8
 #define ADDR_StringCache_ReplaceToken 0x080aa034
 #define ADDR_StringCache_TrimData 0x0806b270
 #define ADDR_StringInputStream_Destroy 0x0829e81c
@@ -12073,6 +12079,9 @@ extern const uint8_t tt_driver_class[];
 #define StringCache_released_bytes 0x34
 #define StringCache_name 0x38
 #define StringCache_bytes 0x58
+#define StringCacheEntry_offset 0x0
+#define StringCacheEntry_length 0x4
+#define StringCacheEntry_bytes 0x8
 #define StringInputStream_next 0x24
 #define StringInputStream_end 0x28
 #define StringInputStream_bytes 0x7c
@@ -13744,6 +13753,8 @@ extern const uint8_t tt_driver_class[];
 #define SourceDestination_Title 0x1
 #define StreamFrameFlags_AfterSeek 0x2
 #define StreamFrameFlags_GaplessEnd 0x1
+#define StringCacheEntry_Free 0x80000000
+#define StringCacheEntry_Released 0x80000001
 #define StringCacheFlags_Counted 0x1
 #define StringCacheFlags_HashIndex 0x4
 #define StringCacheFlags_ReadOnly 0x40

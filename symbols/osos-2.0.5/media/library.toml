@@ -117,7 +117,10 @@ TrackData_AcquireStringCaches = { at = 0x08051370, c = "void TrackData_AcquireSt
 TrackData_ReleaseStringCaches = { at = 0x08061284, c = "void TrackData_ReleaseStringCaches(void *track_data)" }
 TrackData_DestroyStorage = { at = 0x080cfaf4, c = "void TrackData_DestroyStorage(void *track_data)" }
 # Sets up the 24 string caches and TrackData_record_pool (0x120-byte slots) and
-# TrackData_extension_pool (0x30), 100 slots per chunk.
+# TrackData_extension_pool (0x30), 100 slots per chunk. The artist, display_artist, album, grouping,
+# genre, kind, eq and series_name caches get flags 0xf; StringCache_FinalizeAll makes them
+# StringCacheFlags_ReadOnly. The other caches, title_cache among them, get flags 0. They store
+# every string under its own token and stay writable.
 TrackData_InitializeStorage = { at = 0x080c77a0, c = "int TrackData_InitializeStorage(void *track_data)" }
 # Fills TrackData_record_index from the TrackData_records list when it is null; linking a record
 # (TrackData_LinkRecord), destroying one (SongRecord_Destroy) and TrackData_DestroyStorage free it
@@ -134,6 +137,10 @@ TrackData_GetRecordIndexByDbid = { at = 0x0804a780, c = "int TrackData_GetRecord
 # Appends record to TrackData_records (tail TrackData_records_tail) and adds one to
 # TrackData_record_count.
 TrackData_LinkRecord = { at = 0x08074728, c = "void TrackData_LinkRecord(void *record)" }
+# Stores the counted UTF-16 name in TrackData_title_cache as MediaRecord_title through
+# StringCache_ReplaceCountedUtf16, then SongRecord_PostChanged with low bit 1. MediaEntry_SetName
+# calls it for an entry with a record; VoiceMemos_AddRecording reaches it for a new recording.
+SongRecord_SetTitle = { at = 0x0805cdac, c = "int SongRecord_SetTitle(void *record, const uint16_t *name)" }
 # With entries left in lists (and the TrackData not being destroyed) it runs MediaEntry_Remove on
 # each and returns. Otherwise it unlinks the record, releases its strings (skipped while the
 # TrackData is being destroyed) and returns its private extension and the record to their

@@ -99,13 +99,21 @@ StringCache_GetUsedBytes = { at = 0x080c75d0, c = "uint32_t StringCache_GetUsedB
 StringCache_ReplaceToken = { at = 0x080aa034, c = "int StringCache_ReplaceToken(void *cache, const void *data, uint32_t bytes, uint32_t *token)" }
 # HeapBuffer_Resize of StringCache_data to the end of its last live string; StringCache_free_bytes 0.
 StringCache_TrimData = { at = 0x0806b270, c = "int StringCache_TrimData(void *cache)" }
+# StringCache_ReplaceToken with a counted UTF-16 string: the first halfword is the length in units.
+# A null counted stores token 0.
+StringCache_ReplaceCountedUtf16 = { at = 0x080b39e8, c = "int StringCache_ReplaceCountedUtf16(void *cache, const uint16_t *counted, uint32_t *token)" }
+# 1 when StringCacheEntry_offset is at least 0 and StringCacheEntry_length is above 0, both signed;
+# 0 for a free or released entry.
+StringCacheEntry_IsUsed = { at = 0x080a1334, c = "int StringCacheEntry_IsUsed(const void *entry)" }
 # StringCache_ReadToken into out + 2 (up to 0x1fe bytes) and the length in UTF-16 units into the
 # first halfword: a counted UTF-16 string. Returns StringCache_ReadToken's status.
 StringCache_CopyCountedUtf16 = { at = 0x080b2a90, c = "int StringCache_CopyCountedUtf16(void *cache, uint32_t token, uint16_t *counted_out)" }
 # Called by Library_LoadDatabases after the import. For every registered cache it finalizes the
 # hash index and calls StringCache_TrimData; one with StringCacheFlags_Counted and flag 2 also loses its
 # reference counts and gets StringCacheFlags_ReadOnly in place of Counted. It then empties the
-# registration list.
+# registration list. A cache with flags 0, as TrackData_title_cache, stays writable. Later calls of
+# StringCache_Insert and StringCache_ReleaseToken change its entries, and StringCache_Insert can
+# move its data.
 StringCache_FinalizeAll = { at = 0x080d799c, c = "int StringCache_FinalizeAll(void)" }
 
 [data]
@@ -132,6 +140,11 @@ SongText_CompareByWeight_CompareWeights_call = { at = 0x08060b34, kind = "call",
 StringCacheFlags_Counted = 0x1
 StringCacheFlags_HashIndex = 0x4
 StringCacheFlags_ReadOnly = 0x40
+# StringCacheEntry_offset of an entry without a string. A Free entry holds the next free token in
+# StringCacheEntry_length, 0 for none. StringCache_ReleaseToken writes Released and keeps the
+# length; StringCache_Compact turns the entry into a Free one.
+StringCacheEntry_Free = 0x80000000
+StringCacheEntry_Released = 0x80000001
 StringInputStream_ResourceMode = 0xc
 StringInputStream_DestroyComplete = 0x2
 
@@ -141,10 +154,9 @@ count = 0x4
 # uint16.
 limit = 0x8
 
-# entries, ref_counts and data are HeapBuffers. entries holds 8 bytes per token: offset into data
-# and bytes; offset 0x80000001 once released, 0x80000000 when free with the next free token in the
-# second word. ref_counts holds 4 bytes per token (Counted caches). entry_count counts the entries,
-# free_entry heads the free ones (0 for none), free_bytes is the unused tail of the data's
+# entries, ref_counts and data are HeapBuffers. entries holds one StringCacheEntry per token, at
+# index token - 1. ref_counts holds 4 bytes per token (Counted caches). entry_count counts the
+# entries, free_entry heads the free ones (0 for none), free_bytes is the unused tail of the data's
 # HeapBuffer_length and released_bytes the bytes of released strings. hash_index and hash_index_2 are the
 # StringCacheFlags_HashIndex blocks.
 [offsets.StringCache]
@@ -164,6 +176,14 @@ readers = 0x30
 released_bytes = 0x34
 name = 0x38
 bytes = 0x58
+
+# offset is the byte offset of the string in StringCache_data, or StringCacheEntry_Free or
+# StringCacheEntry_Released. length is the length of the string in bytes. bytes is the size of an
+# entry.
+[offsets.StringCacheEntry]
+offset = 0x0
+length = 0x4
+bytes = 0x8
 
 [offsets.CppString]
 bytes = 0x4
