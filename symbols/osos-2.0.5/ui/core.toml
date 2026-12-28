@@ -2064,8 +2064,17 @@ FullScreenImage_Template = 0x0dad06b4
 About_Top_Template = 0x0dad0b24
 # BMapFormat_Indexed16, 320 x 39. The Settings_Band view (imag, top 61) in About_Top_Template shows it.
 About_Band_Image = 0x0dad0ae0
+# Apple's names are SettingsMenu_About_Screen and SettingsMenu_AboutWithAccessory_Screen.
 About_Screen = 0x0dad0b6c
 About_Accessory_Screen = 0x0dad0b70
+# The layouts of the two About screens, in the order Next and Select go through them.
+SettingsMenu_About_Screen_Capacity_Layout = 0x0dad0b6d
+SettingsMenu_About_Screen_Count_Layout = 0x0dad0b6e
+SettingsMenu_About_Screen_Basic_Layout = 0x0dad0b6f
+SettingsMenu_AboutWithAccessory_Screen_Capacity_Layout = 0x0dad0b71
+SettingsMenu_AboutWithAccessory_Screen_Count_Layout = 0x0dad0b72
+SettingsMenu_AboutWithAccessory_Screen_Basic_Layout = 0x0dad0b73
+SettingsMenu_AboutWithAccessory_Screen_Accessory_Layout = 0x0dad0b74
 # The full-screen backdrop instance most Extras row layouts share, shown through its VLyt.
 Background_Template = 0x0dad01d8
 Stopwatch_Template = 0x0dad0d1d
@@ -2133,3 +2142,34 @@ NoPhotosMenu_Items = 0x0000003b
 PhotosSettings_Screen = 0x0dad0a46
 # The layout of PhotosSettings_Screen.
 Photos_SettingsMenu = 0x0dad0a47
+# Screens with one text, under Apple's names. Each Default is the screen's layout.
+ToDo_Instructions_Screen = 0x0dad039f
+ToDo_Instructions_Screen_Default = 0x0dad03a0
+OnTheGo_Instructions_Screen = 0x0dad0814
+OnTheGo_Instructions_Screen_Default = 0x0dad0815
+GeniusMixes_Intro_Screen = 0x0dad083b
+GeniusMixes_Intro_Screen_Default = 0x0dad083c
+Genius_Intro_Screen = 0x0dad0842
+Genius_Intro_Screen_Default = 0x0dad0843
+Notes_Instructions_Screen = 0x0dad0a03
+Notes_Instructions_Screen_Default = 0x0dad0a04
+# The error page of Genius and its two layouts.
+Genius_Error_Screen = 0x0dad020a
+Genius_Error_Screen_NoGenius = 0x0dad020b
+Genius_Error_Screen_NoGeniusInfoForTrack = 0x0dad020f
+# The "No Music" page and its layouts, one for each empty kind of content.
+NoContent_Screen = 0x0dad0763
+NoContent_Screen_NoMusic = 0x0dad0764
+NoContent_Screen_NoVideos = 0x0dad0765
+NoContent_Screen_NoPodcasts = 0x0dad0766
+NoContent_Screen_NoAudiobooks = 0x0dad0767
+NoContent_Screen_NoTVShows = 0x0dad0768
+NoContent_Screen_NoMovies = 0x0dad0769
+NoContent_Screen_NoMusicVideos = 0x0dad076a
+NoContent_Screen_NoPhotos = 0x0dad076b
+NoContent_Screen_NoPlaylists = 0x0dad076c
+NoContent_Screen_NoRentals = 0x0dad076d
+# Fonts, under Apple's names.
+Calendar_Event_Heading_Font = 0x0dad000a
+Settings_LargeFont = 0x0dad001e
+Settings_SmallFontBold = 0x0dad0021

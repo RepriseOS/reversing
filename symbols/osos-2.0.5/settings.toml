@@ -39,6 +39,11 @@ SettingsModel_ToggleSoundCheck = { at = 0x081e37e0, c = "void SettingsModel_Togg
 # Settings_SoundCheckOnDetailed_String by Preference_SoundCheck).
 SettingsModel_NotifySoundCheck = { at = 0x081e33e0, c = "void SettingsModel_NotifySoundCheck(void *model)" }
 SettingsModel_GetProperty = { at = 0x081e11f4, c = "int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
+# The size as text in GB, MB, KB or bytes with a string of the interface language. Below 100 of a unit
+# it adds a decimal. Returns the text buffer at model +0x44 (0x300 bytes), which
+# SettingsModel_GetProperty uses for other texts too. Properties 0x8900 (free) and 0x8901 (used) go
+# through it.
+SettingsModel_FormatBytes = { at = 0x081e35c0, c = "const char *SettingsModel_FormatBytes(void *model, uint64_t bytes)" }
 SettingsModel_GetIndexedProperty = { at = 0x081e30ac, c = "int SettingsModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out)" }
 SettingsModel_ToggleMainMenuItem = { at = 0x081e3460, c = "void SettingsModel_ToggleMainMenuItem(void *model, uint32_t index)" }
 SettingsModel_ToggleMusicMenuItem = { at = 0x081e36ac, c = "void SettingsModel_ToggleMusicMenuItem(void *model, uint32_t index)" }

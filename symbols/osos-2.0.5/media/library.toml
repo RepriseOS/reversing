@@ -212,6 +212,18 @@ MediaDatabase_RewriteArtistPrefix = { at = 0x08039a70, c = "int MediaDatabase_Re
 SongRecord_GetDisplayArtistView = { at = 0x0804aa10, c = "int SongRecord_GetDisplayArtistView(void *record, void **data, uint32_t *units)" }
 SongRecord_GetGenreView = { at = 0x0804ab08, c = "int SongRecord_GetGenreView(void *record, void **data, uint32_t *units)" }
 Library_LoadDatabases = { at = 0x0805d6c8 }
+# Byte sums of the last library load, for the bar on the About screen (CapacityView_Draw). They are
+# 64-bit fields of the object at MediaBrowser_preferences: +0xc18 music videos, +0xc20 video, +0xc28
+# audio, +0xc30 photos. Library_LoadDatabases clears them. ITunesDB_ImportTrackDataset adds each
+# track's file size by MediaRecord_media_kind. Audio is music, podcasts, audiobooks, iTunes U
+# and kind 0x100. A podcast that also has a video kind counts as video.
+Library_GetAudioBytes = { at = 0x080470f0, c = "uint64_t Library_GetAudioBytes(void *browser)" }
+# Movies, TV shows, music videos and rentals. 0x0803d2a8 subtracts a size from it.
+Library_GetVideoBytes = { at = 0x08047168, c = "uint64_t Library_GetVideoBytes(void *browser)" }
+# The music videos alone. Library_GetVideoBytes includes them.
+Library_GetMusicVideoBytes = { at = 0x08047118, c = "uint64_t Library_GetMusicVideoBytes(void *browser)" }
+# The image sizes of the ArtworkThumb entries in the photo databases Library_LoadPhotoDatabase reads.
+Library_GetPhotoBytes = { at = 0x08047134, c = "uint64_t Library_GetPhotoBytes(void *browser)" }
 # iPod_Control/iTunes/Play Counts: an 0x60-byte header (PlayCounts_Magic, 0x60, 0x1c, count) and
 # 0x1c bytes per record in TrackData_records order: play_count - play_count_synced, last_played,
 # bookmark_ms, rating, a byte from record +0x1c bit 0x4000, a status byte, skip_count -
