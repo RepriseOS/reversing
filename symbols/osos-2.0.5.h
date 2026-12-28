@@ -3033,10 +3033,12 @@ void *TextMenuRow_Initialize(void *row, int submenu);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor);
 void TextView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void TextView_DrawString(void *view, const char *text, void *argument);
+const char *TextView_GetModelText(void *view);
 void TextView_InitOptionsFromDescriptor(const void *descriptor, void *options, void *resources);
 void TextView_LoadText(void *view);
 void TextView_Refresh(void *view);
 void TextView_SizeToText(void *view);
+void TextView_UpdateCachedText(void *view);
 int Text_DrawLine(void *context, const char *text, int count, int width, uint32_t align, uint8_t unused, void *layout);
 int Text_FitWidth(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, int width, int *out_width, uint32_t unused);
 int Text_MeasureCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, uint32_t unused);
@@ -7312,12 +7314,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_DrawString 0x082883f8
 #define ADDR_TextView_DrawTextLayout 0x082872f8
 #define ADDR_TextView_DrawTextWithColor 0x08287218
+#define ADDR_TextView_GetModelText 0x08287d54
 #define ADDR_TextView_InitOptionsFromDescriptor 0x08266ef0
 #define ADDR_TextView_LoadText 0x082881f8
 #define ADDR_TextView_PreloadDateFormatGlyphs 0x0819cf64
 #define ADDR_TextView_PreloadGlyphs 0x0817b3c0
 #define ADDR_TextView_Refresh 0x08288054
 #define ADDR_TextView_SizeToText 0x08287a64
+#define ADDR_TextView_UpdateCachedText 0x08287fdc
 #define ADDR_Text_DrawLine 0x08259b88
 #define ADDR_Text_FitWidth 0x0809cc74
 #define ADDR_Text_MeasureCharacters 0x080703b8
@@ -12095,6 +12099,9 @@ extern const uint8_t tt_driver_class[];
 #define TextView_wrapped_lines 0x1e0
 #define TextView_text_changed 0x1f0
 #define TextView_size_to_text_method 0x11c
+#define TextView_cached_text 0x10c
+#define TextView_cached_text_valid 0x1f1
+#define TextView_caches_text_method 0x120
 #define TextViewDescriptor_flags 0x5c
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
