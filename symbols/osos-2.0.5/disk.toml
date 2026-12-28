@@ -115,16 +115,21 @@ Disk_ResetDrive = { at = 0x082b3674, c = "int Disk_ResetDrive(void)" }
 # It takes the PMU and I2C locks and can switch GPIO pins to read the ADC, so it runs in a task.
 Disk_HasExternalPower = { at = 0x082b3960, c = "int Disk_HasExternalPower(void)" }
 # Disk_SetPower's second test: 1 when Battery_ReadAdc gives at least the limit. The limit is 3400 mV
-# while 0x082b2fe0 answers 1: no external supply is seen and bit 0 of PMU register 0x18 is clear. Else it
-# is 3600 mV. An ADC error answers 0. It uses the PMU bus, so it runs in a task.
+# while Power_GetSource answers PowerSource_Battery, else 3600 mV. An ADC error answers 0. It uses
+# the PMU bus, so it runs in a task.
 Disk_CheckBatteryVoltage = { at = 0x082b2ee0, c = "int Disk_CheckBatteryVoltage(void)" }
-# An endless task loop. It waits for the semaphore that Disk_SetPower and HardwareEvent_HandleChanges
-# post. It acts when Disk_PowerBlocked is set, or when bit 0 of PMU register 0x18 stays set. It then calls
-# the function at 0x089d2fbc, which System_Create sets to 0x08063640. While that word is 0 it calls
-# 0x083603b4 instead, which writes the restart tag "battislo" and ends in ResetSocAndWait.
+# The "LowBattDebounceTask" task. It waits for the semaphore that Disk_SetPower and
+# HardwareEvent_HandleChanges post, then polls PMU_IsBatteryLow every 2 ticks. It acts after 10000
+# us of low battery, or at once with Disk_PowerBlocked set. It then calls the function at
+# 0x089d2fbc, which System_Create sets to 0x08063640, and starts a 10000-tick timer. The end of the
+# timer calls PMU_RequestShutdown(0). Kernel semaphore 0x2e, signalled when power is connected,
+# stops the timer. Kernel semaphore 0x2f starts it again with the full 10000 ticks. No code that
+# signals 0x2f was found. While the word at 0x089d2fbc is 0 it calls Power_RestartForLowBattery
+# instead.
 LowBatteryTask_Run = { at = 0x0838a1ac, c = "void LowBatteryTask_Run(void)" }
-# Writes 0x6f to PMU register 0x1a and 10 to 0x1d, then on (0 or 1) to 0x1b. ATA_SetPower and
-# CEATA_SetPower are its only callers. It takes the PMU and I2C locks.
+# Writes 0x6f (3400 mV by the encoding in Rockbox) to PMU register 0x1a and 10 to 0x1d, then on (0
+# or 1) to 0x1b. ATA_SetPower and CEATA_SetPower are its only callers. It takes the PMU and I2C
+# locks.
 PMU_SetDiskSupply = { at = 0x082dc1dc, c = "void PMU_SetDiskSupply(int on)" }
 
 # Builds the disk hardware object once: powers the disk when Disk_GetPowerState reports 0, starts the ATA
@@ -179,7 +184,7 @@ Partition_QueryFirmwareExtent = { at = 0x082b3c40, c = "int Partition_QueryFirmw
 Partition_WriteFirmwareLayout = { at = 0x082b3d3c, c = "int Partition_WriteFirmwareLayout(uint32_t start, uint32_t count, void *block_buffer, uint32_t *out_free_start, uint32_t *out_free_count)" }
 
 [sites]
-# 3400 (mV), the limit while 0x082b2fe0 answers 1. The other limit, 3600, is an immediate at 0x082b2ef0.
+# 3400 (mV), the limit on PowerSource_Battery. The other limit, 3600, is an immediate at 0x082b2ef0.
 Disk_CheckBatteryVoltage_Minimum_word = { at = 0x082b2f20, kind = "word" }
 
 [data]

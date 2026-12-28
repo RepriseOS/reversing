@@ -126,7 +126,7 @@ Lingo 11 lets an accessory operate the iPod's hardware. The classic has it enabl
 | Command | Payload | Effect | State 6 |
 |---|---|---|---|
 | 1 | u8 0 or 1 | leaves the USB role in use, enters role 1 for 0 and role 0 for 1; refused over USB | yes |
-| 2 | u8 0 or 1 | mutes the audio codec for 1 (inferred) | yes |
+| 2 | u8 0 or 1 | plays the codec's analog input for 1, returns to digital playback for 0 | yes |
 | 5 | u8 0 or 1 | stops or starts the disk reader | yes |
 | 6 | u8 key, u8 down | presses or releases a `UIKey_*` button | no |
 | 7 | none | resets the iPod at once | yes |

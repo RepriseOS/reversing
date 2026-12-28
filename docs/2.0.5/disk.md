@@ -38,7 +38,7 @@ The layer above the drivers resets the drive with `Disk_ResetDrive` when a reque
 
 ## Weak battery
 
-`Disk_SetPower` needs external power that `Disk_HasExternalPower` accepts, or 3400 mV (`Disk_CheckBatteryVoltage`). It needs this to switch the disk off too. The limit is 3600 mV while an external supply is present but not accepted, or while bit 0 of PMU register 0x18 is set. Below the limit it wakes `LowBatteryTask_Run` and waits. The rule is the same for a flash adapter. TODO: observe what the task does.
+`Disk_SetPower` needs external power that `Disk_HasExternalPower` accepts, or 3400 mV (`Disk_CheckBatteryVoltage`). It needs this to switch the disk off too. The limit is 3600 mV while an external supply is present but not accepted, or while `PMU_IsBatteryLow` answers 1. Below the limit it wakes `LowBatteryTask_Run` and waits. The task turns the iPod off after a 10000-tick timer, and connecting power stops the timer. The rule is the same for a flash adapter. TODO: observe the task on an iPod.
 
 ## Partitions
 
