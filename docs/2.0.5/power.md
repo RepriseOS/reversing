@@ -15,6 +15,24 @@ After an idle-sleep wake, `PowerController_HandleIdleSleep` posts `PowerEvent_Sl
 
 Light sleep was seen only on battery or USB power. On the power adapter the iPod stays awake, so sleep hooks (site `Sleep_Idle_call` or `Sleep_Request_call`) never run there. TODO: confirm on hardware.
 
+### While music plays
+
+The media player and the radio tell the power controller when playback starts and stops. `PowerController_NotifyPlaybackStarted` and `PowerController_NotifyPlaybackStopped` post the events.
+
+| State | Display | Next on `PowerEvent_BacklightTimeout` |
+|---|---|---|
+| `PowerState_PlayingBacklightOn` | on | `PowerState_PlayingBacklightOff` |
+| `PowerState_PlayingBacklightOff` | backlight off | `PowerState_IdleClock` after 60 s |
+| `PowerState_IdleClock` | clock (`RES_NowPlaying_Idle_Screen`), backlight off | |
+
+The clock needs battery power. On external power `PowerController_HandlePlayingBacklightOff` starts no timer.
+
+### Charging screen
+
+On external power the way to sleep ends in `PowerState_Charging`. `PowerController_HandleCharging` opens the screen of `ChargingScreen_Create`. Its layout is `RES_ChargingMode_Charging_Layout` or `RES_ChargingMode_Charged_Layout`.
+
+`PowerController_screen` holds the clock or the charging screen. `PowerController_CloseScreen` closes it.
+
 ### Timers across sleep
 
 An armed `EventTimer` keeps its deadline as an absolute `Clock_GetMicroseconds` value. No code shifts or restarts the timers after a wake.

@@ -100,6 +100,34 @@ PowerController_HandleBacklightOn = { at = 0x0819b44c, c = "void PowerController
 # BacklightTimer_AlwaysOn. Unless byte 0x089d359d is set it starts PowerController_idle_timer with
 # 120000 ms, 10 ms under BacklightTimer_AlwaysOn.
 PowerController_HandleBacklightOff = { at = 0x0819af1c, c = "void PowerController_HandleBacklightOff(void *controller)" }
+# State PowerState_PlayingBacklightOff. Turns the backlight off. On battery it starts
+# PowerController_backlight_timer with 60000 ms, 200 ms while byte 0x089d35c8 is 1, whose
+# PowerEvent_BacklightTimeout leads to PowerState_IdleClock.
+PowerController_HandlePlayingBacklightOff = { at = 0x0819bc50, c = "void PowerController_HandlePlayingBacklightOff(void *controller)" }
+# State PowerState_IdleClock. Opens NowPlaying_Idle_Screen, the clock shown with the backlight off
+# while music plays, and keeps it at PowerController_screen.
+PowerController_HandleIdleClock = { at = 0x0819bf68, c = "void PowerController_HandleIdleClock(void *controller)" }
+# State PowerState_Charging. Turns the display on. With PowerController_screen 0 it opens the screen
+# of ChargingScreen_Create, or DemoMode_Screen when byte 0x089d35a8 is set. With
+# PowerController_claims_wheel_events set and no demo it opens none.
+PowerController_HandleCharging = { at = 0x0819b5fc, c = "void PowerController_HandleCharging(void *controller)" }
+# CloseScreen removes PowerController_screen from the navigator (Navigator vtable +0x8) and clears the
+# field. ForgetScreen only clears it; App_HandleDiskModeRequest calls it.
+PowerController_CloseScreen = { at = 0x0819bfe8, c = "void PowerController_CloseScreen(void *controller)" }
+PowerController_ForgetScreen = { at = 0x0819c258, c = "void PowerController_ForgetScreen(void *controller)" }
+# Post PowerEvent_PlaybackStarted and PowerEvent_PlaybackStopped. The media player and the radio call
+# them. For a video the player calls 0x0819b41c and 0x0819b444 while its byte +0x944 is set.
+PowerController_NotifyPlaybackStarted = { at = 0x0819afd8, c = "void PowerController_NotifyPlaybackStarted(void *controller)" }
+PowerController_NotifyPlaybackStopped = { at = 0x0819afe0, c = "void PowerController_NotifyPlaybackStopped(void *controller)" }
+# A controller of ChargingMode_Screen, with ChargingMode_Charged_Layout when the charge state is 3,
+# else ChargingMode_Charging_Layout.
+ChargingScreen_Create = { at = 0x081c05f8, c = "void *ChargingScreen_Create(void)" }
+# Pushes ChargingScreen_Create's controller.
+App_ShowChargingScreen = { at = 0x0810b5bc, c = "void App_ShowChargingScreen(void *app)" }
+# SystemUI_DispatchSystemEvent calls it with 1 for system event 0x6380000c and 0 for 0x6380000d.
+# Stores the byte at App +0x4d0. 1 runs App_ShowChargingScreen, 0 posts 0x6380000d again. Then
+# App_NotifyPowerStatus. No sender of 0x6380000c is identified.
+App_SetChargingMode = { at = 0x08107f94, c = "void App_SetChargingMode(void *app, uint32_t charging)" }
 # Vtable +0x10. An Event_Timer of PowerController_backlight_timer posts
 # PowerEvent_BacklightTimeout, one of PowerController_idle_timer PowerEvent_IdleTimer.
 PowerController_HandleEvent = { at = 0x0819cb2c }
@@ -142,7 +170,7 @@ App_GetChargeState = { at = 0x081098c0, c = "uint32_t App_GetChargeState(void *a
 # Runs Model_Notify on the App for AppProperty_PowerStatus, AppProperty_BatteryRange, 0x6409, 0x640a,
 # 0x808e and 0x808f. App_EnterDiskMode and App_ExitDiskMode call it.
 # SystemUI_DispatchSystemEvent calls it for system events 0x63800020 and 0x63800021. The handlers of
-# 0x6380000c to 0x63800010 end in it (0x08107f94, 0x081099e0, 0x08106b38). Two timers of the sleep
+# 0x6380000c to 0x63800010 end in it (App_SetChargingMode, 0x081099e0, 0x08106b38). Two timers of the sleep
 # service run it every 30,000 ms (0x0828051c) and 300,000 ms (0x0828055c).
 App_NotifyPowerStatus = { at = 0x0810b4a8, c = "void App_NotifyPowerStatus(void *app)" }
 # Property getter of the power controller's model. Answers Property_Bitmap for
@@ -782,9 +810,12 @@ game_running = 0xd7
 # uint8, set by FUN_0819baa8 and cleared by FUN_0819bab8 (both called from FUN_081242c4); purpose
 # unverified.
 claims_wheel_events = 0xcc
-# uint8, set by the state handler FUN_0819b5fc when it creates a screen controller and cleared by
+# uint8, set by PowerController_HandleCharging when it opens DemoMode_Screen and cleared by
 # several other state handlers and by the constructor; purpose unverified.
 skips_wheel_decode = 0xcd
+# The screen controller PowerController_HandleIdleClock or PowerController_HandleCharging opened, else
+# 0.
+screen = 0xc8
 # uint8. When set, PowerController_HandleIdleSleep answers its wake with PowerEvent_SleepAgain
 # instead of restoring the UI; PowerController_HandleRequestedSleep clears it.
 sleep_after_wake = 0xc4
@@ -852,6 +883,19 @@ PowerEvent_IdleTimer = 0xe
 PowerEvent_BacklightTimerChanged = 0x15
 PowerState_BacklightOn = 0x0
 PowerState_BacklightOff = 0x1
+# PlaybackStarted moves PowerState_BacklightOn and PowerState_BacklightOff to
+# PowerState_PlayingBacklightOn. PlaybackStopped moves PowerState_PlayingBacklightOn to
+# PowerState_BacklightOn, PowerState_PlayingBacklightOff and PowerState_IdleClock to
+# PowerState_BacklightOff.
+PowerEvent_PlaybackStarted = 0x1
+PowerEvent_PlaybackStopped = 0x2
+# The states while music plays. PowerEvent_BacklightTimeout leads from each to the next.
+PowerState_PlayingBacklightOn = 0x2
+PowerState_PlayingBacklightOff = 0x3
+PowerState_IdleClock = 0x4
+# Entered from PowerState_EnteringSleep by event 0x13, which PowerController_HandleEnteringSleep posts
+# on external power.
+PowerState_Charging = 0xe
 # Enters PowerState_EnteringSleep from states 0, 2 to 7, 9, 0x21 and 0x22, and PowerState_IdleSleep
 # from PowerState_EnteringSleep, PowerState_IdleSleep and PowerState_RequestedSleep. HandleIdleSleep
 # posts it after a wake with flag 0x200 while the hold switch is on, or with flag 0x800 when

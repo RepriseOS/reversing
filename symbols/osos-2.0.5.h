@@ -160,9 +160,11 @@ void App_RefreshLibraryCounts(void *app);
 void App_RefreshSongCount(void *app);
 int App_RemoveOnTheGoEntry(void *app, uint32_t row);
 void App_ResetLibraryRefs(void *app);
+void App_SetChargingMode(void *app, uint32_t charging);
 void App_SetDiskModeFlag(void *app, int on);
 uint32_t App_SetDiskModeState(void *app, uint32_t state);
 void App_SetVolumeLimit(void *app, uint32_t limit);
+void App_ShowChargingScreen(void *app);
 void App_ShowDiskModeScreen(void *app);
 void App_StartMusicLoading(void *app);
 void App_StartVolumeLimitTimer(void *app);
@@ -401,6 +403,7 @@ void *CatalogRecord_Destroy(void *record);
 void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
 int Catalog_ReadFolderEntry(void *catalog, uint32_t folder_id, uint16_t index, void *out_record, uint32_t *out_id, uint16_t *out_kind);
+void *ChargingScreen_Create(void);
 void Clicker_PlayClick(void);
 void Clicker_PlayClick_thunk(void);
 int ClockGate_IsOn(uint32_t gate0, uint32_t gate1, uint32_t *out);
@@ -1548,7 +1551,10 @@ uint32_t Lcd_SetPowered(int on);
 int LegacyPath_Find(const void *folder, const uint16_t *name, uint32_t chars, void *out_path);
 uint32_t LibraryBrowser_BuildAlbums(void *model);
 uint32_t LibraryBrowser_BuildArtists(void *model);
+uint32_t LibraryBrowser_BuildITunesU(void *model);
 uint32_t LibraryBrowser_BuildPodcasts(void *model);
+uint32_t LibraryBrowser_BuildSeasons(void *model);
+uint32_t LibraryBrowser_BuildSeries(void *model);
 uint32_t LibraryBrowser_BuildSongs(void *model);
 void LibraryBrowser_CopyAlbumArtistSubtitle(void *model, int index, struct NativeString *out);
 void LibraryBrowser_CopyAlbumJumpLabel(void *model, int index, struct NativeString *out);
@@ -1556,6 +1562,7 @@ void LibraryBrowser_CopyAlbumName(void *model, int index, struct NativeString *o
 void LibraryBrowser_CopyArtistName(void *model, int index, struct NativeString *out);
 void LibraryBrowser_CopyComposerName(void *model, int index, struct NativeString *out);
 void LibraryBrowser_CopyGenreName(void *model, int index, struct NativeString *out);
+void LibraryBrowser_CopyITunesUName(void *model, int index, struct NativeString *out);
 void LibraryBrowser_CopyPodcastName(void *model, int index, struct NativeString *out);
 void LibraryBrowser_CopySongJumpLabel(void *model, int index, struct NativeString *out);
 void LibraryBrowser_CopySongTitle(void *model, int index, struct NativeString *out);
@@ -1571,6 +1578,10 @@ void LibraryBrowser_GetCurrentList(void *model, void *list_view);
 void LibraryBrowser_GetGenreAlbumCount(void *model, int index, uint32_t *out);
 void LibraryBrowser_GetGenreArtistCount(void *model, int index, uint32_t *out);
 void LibraryBrowser_GetGenreValue(void *value, void *model, int index);
+int LibraryBrowser_GetITunesUEpisodeCount(void *model, int index, uint32_t *out);
+int LibraryBrowser_GetITunesUHasNewEpisodes(void *model, int index, uint8_t *out);
+int LibraryBrowser_GetITunesUHasVideo(void *model, int index, uint8_t *out);
+void LibraryBrowser_GetITunesUValue(void *value, void *model, int index);
 void LibraryBrowser_GetOnTheGoList(void *list_view, void *model);
 int LibraryBrowser_GetOrderFlag(void *model);
 void LibraryBrowser_GetOwnerAlbumArtwork(void *artwork_out, void *model, uint32_t index);
@@ -1580,6 +1591,15 @@ int LibraryBrowser_GetPodcastEpisodeCount(void *model, int index, uint32_t *out)
 int LibraryBrowser_GetPodcastHasNewEpisodes(void *model, int index, uint8_t *out);
 int LibraryBrowser_GetPodcastHasVideo(void *model, int index, uint8_t *out);
 void LibraryBrowser_GetPodcastValue(void *value, void *model, int index);
+int LibraryBrowser_GetReleaseDate(void *model, int index, struct DateTime *out);
+int LibraryBrowser_GetSeasonEpisodeCount(void *model, int index, uint32_t *out);
+uint32_t LibraryBrowser_GetSeasonNumber(void *model, int index);
+uint32_t LibraryBrowser_GetSeriesArtworkId(void *model, int index);
+int LibraryBrowser_GetSeriesEpisodeCount(void *model, int index, uint32_t *out);
+int LibraryBrowser_GetSeriesSeasonCount(void *model, int index, uint32_t *out);
+void LibraryBrowser_GetSeriesValue(void *value, void *model, int index);
+uint32_t LibraryBrowser_GetVideoPlaylistCount(void *model);
+void LibraryBrowser_GetVideoPlaylistValue(void *value, void *model, int index);
 void *LibraryBrowser_Init(void *model, uint8_t item_flags, uint32_t ownership);
 void *LibraryBrowser_InitBorrowed(void *model, uint8_t item_flags, void *browser);
 void LibraryBrowser_ReadSongItem(void *out, void *model, int index);
@@ -1588,8 +1608,11 @@ void LibraryBrowser_SelectAlbumValue(void *model, const void *value);
 void LibraryBrowser_SelectArtistValue(void *model, const void *value);
 void LibraryBrowser_SelectComposerValue(void *model, const void *value);
 void LibraryBrowser_SelectGenreValue(void *model, const void *value);
+void LibraryBrowser_SelectITunesUValue(void *model, const void *value);
 void LibraryBrowser_SelectList(void *model, void *list_view);
 void LibraryBrowser_SelectPodcastValue(void *model, const void *value);
+int LibraryBrowser_SelectSeason(void *model, int index);
+void LibraryBrowser_SelectSeriesValue(void *model, const void *value);
 void *LibraryModelRef_Assign(void *destination, void *source);
 void *LibraryModelRef_Get(void *reference);
 void *LibraryModelRef_Init(void *reference, void *model, int synchronized);
@@ -1761,7 +1784,7 @@ uint32_t MediaBrowser_BuildCompilationAlbums(void *browser);
 uint32_t MediaBrowser_BuildComposers(void *browser);
 uint32_t MediaBrowser_BuildGenres(void *browser);
 int MediaBrowser_BuildGroupedValues(void *browser, uint32_t unused, uint32_t field_low, uint32_t field_high, void *callback);
-int MediaBrowser_BuildKind22Rows(void *browser, uint32_t force);
+int MediaBrowser_BuildITunesURows(void *browser, uint32_t force);
 uint32_t MediaBrowser_BuildMergedAlbums(void *browser);
 int MediaBrowser_BuildPodcastRows(void *browser, uint32_t force);
 int MediaBrowser_BuildSongs(void *browser);
@@ -1769,7 +1792,7 @@ void MediaBrowser_ClearAlbums(void *browser);
 void MediaBrowser_ClearArtists(void *browser);
 void MediaBrowser_ClearComposers(void *browser);
 void MediaBrowser_ClearGenres(void *browser);
-void MediaBrowser_ClearKind22(void *browser);
+void MediaBrowser_ClearITunesU(void *browser);
 void MediaBrowser_ClearPodcasts(void *browser);
 void MediaBrowser_ClearSeasons(void *browser);
 void MediaBrowser_ClearSeries(void *browser);
@@ -1777,8 +1800,10 @@ void MediaBrowser_ClearSongs(void *browser);
 void MediaBrowser_CopyMatchingEntries(void *browser, struct MediaList *source, uint32_t order_mode, uint32_t reverse, struct MediaList *destination, int apply_skip_flags, uint32_t selected_index, struct MediaEntry **selected_out);
 void MediaBrowser_CopyMatchingEntry(void *browser, struct MediaList *source, uint32_t order_mode, uint32_t reverse, uint32_t filtered_index, struct MediaList *destination);
 uint32_t MediaBrowser_CountAudiobooks(void *browser);
-uint32_t MediaBrowser_CountKind22Rows(void *browser, uint32_t force);
+uint32_t MediaBrowser_CountITunesURows(void *browser, uint32_t force);
 uint32_t MediaBrowser_CountPodcastRows(void *browser, uint32_t force);
+uint32_t MediaBrowser_CountSeasons(void *browser);
+uint32_t MediaBrowser_CountSeries(void *browser);
 uint32_t MediaBrowser_CountSongs(void *browser);
 int MediaBrowser_CreateChild(void *owner, void **out);
 int MediaBrowser_CreateRoot(void *system, void **out_browser);
@@ -1804,10 +1829,21 @@ int MediaBrowser_ReadArtistJumpLabel(void *browser, int index, uint16_t *counted
 int MediaBrowser_ReadArtistName(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_ReadComposerName(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_ReadGenreName(void *browser, int index, uint16_t *counted_out);
+int MediaBrowser_ReadITunesUEpisodeCount(void *browser, int index, uint32_t *out);
+int MediaBrowser_ReadITunesUHasNewEpisodes(void *browser, int index, uint8_t *out);
+int MediaBrowser_ReadITunesUHasVideo(void *browser, int index, uint8_t *out);
+int MediaBrowser_ReadITunesUName(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_ReadPodcastEpisodeCount(void *browser, int index, uint32_t *out);
 int MediaBrowser_ReadPodcastHasNewEpisodes(void *browser, int index, uint8_t *out);
 int MediaBrowser_ReadPodcastHasVideo(void *browser, int index, uint8_t *out);
 int MediaBrowser_ReadPodcastName(void *browser, int index, uint16_t *counted_out);
+int MediaBrowser_ReadReleaseDate(void *browser, int index, struct DateTime *out);
+int MediaBrowser_ReadSeasonEpisodeCount(void *browser, int index, uint32_t *out);
+int MediaBrowser_ReadSeasonNumber(void *browser, int index, uint32_t *out);
+int MediaBrowser_ReadSeriesArtworkId(void *browser, int index, uint32_t *out);
+int MediaBrowser_ReadSeriesEpisodeCount(void *browser, int index, uint32_t *out);
+int MediaBrowser_ReadSeriesName(void *browser, int index, uint16_t *counted_out);
+int MediaBrowser_ReadSeriesSeasonCount(void *browser, int index, uint32_t *out);
 int MediaBrowser_ReadSongJumpLabel(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_ReadSongPlayed(void *browser, int index, uint8_t *played);
 int MediaBrowser_ReadSongReleaseDate(void *browser, int index, void *date);
@@ -1817,12 +1853,19 @@ int MediaBrowser_SelectArtistIndex(void *browser, int index);
 int MediaBrowser_SelectCompilations(void *browser);
 int MediaBrowser_SelectComposerIndex(void *browser, int index);
 int MediaBrowser_SelectGenreIndex(void *browser, int index);
+int MediaBrowser_SelectITunesU(void *browser);
+int MediaBrowser_SelectITunesUIndex(void *browser, int index);
 int MediaBrowser_SelectListIndex(void *browser, uint32_t index);
 int MediaBrowser_SelectPodcastIndex(void *browser, int index);
+int MediaBrowser_SelectPodcasts(void *browser);
+int MediaBrowser_SelectSeasonIndex(void *browser, int index);
+int MediaBrowser_SelectSeriesIndex(void *browser, int index);
 void MediaBrowser_SetEntryMatchState(uint32_t state, struct MediaEntry *entry, void *browser);
+void MediaBrowser_SetITunesUActive(void *browser, uint8_t active);
 int MediaBrowser_SetKindMasks(void *browser, uint32_t include_kinds, uint32_t exclude_kinds);
 void MediaBrowser_SetOrderFlag(void *browser, uint8_t flag);
 void MediaBrowser_SetOrderSelector(void *browser, uint32_t selector);
+void MediaBrowser_SetPodcastsActive(void *browser, uint8_t active);
 void MediaChunkRequest16_Construct(void *request);
 void MediaChunkRequest_Construct(void *request);
 int MediaDRM_CopyTrackCryptoSlot(void *manager, const void *info, uint32_t slot, uint32_t track);
@@ -1914,6 +1957,7 @@ uint32_t MediaItem_HasLyrics(struct MediaItem *item);
 uint32_t MediaItem_HasRecordFlag8F01(struct MediaItem *item);
 struct MediaItem *MediaItem_InitFromRecord(struct MediaItem *item, void *record, uint8_t flags);
 uint32_t MediaItem_IsCompilation(struct MediaItem *item);
+uint32_t MediaItem_IsPlayed(struct MediaItem *item);
 int MediaItem_IsValid(struct MediaItem *item);
 void MediaItem_RecordPlay(struct MediaItem *item);
 int MediaItem_RecordPlayIfNearEnd(struct MediaItem *item, uint32_t position_ms);
@@ -1944,6 +1988,7 @@ int MediaListController_ShowContextMenuDefault(void *controller, int row);
 void MediaListSelection_BuildPlaylistOrder(void *selection);
 void MediaListSelection_Delete(void *selection);
 void *MediaListSelection_Destroy(void *selection);
+int MediaListSelection_GetCurrentRow(void *selection);
 int MediaListSelection_GetIndexedProperty(void *selection, uint32_t type, uint32_t property, int row, uintptr_t *out);
 void *MediaListSelection_GetInstance(void);
 void MediaListSelection_GetPlaylist(void *out, void *selection, int index);
@@ -1952,6 +1997,7 @@ struct NativeString *MediaListSelection_GetTitle(void *selection);
 int MediaListSelection_MapVisibleRow(void *selection, int row);
 void MediaListSelection_NotifyPlaylists(void);
 uint32_t MediaListSelection_SelectArtworkSource(void *selection, uint32_t category);
+void MediaListSelection_SetCurrentRow(void *selection, int row);
 void MediaListSelection_SetList(void *selection, void *model_reference, uint32_t category, uint32_t list_option, uint8_t extra);
 void *MediaListSelection_SetTitle(void *selection, const struct NativeString *title);
 void MediaListSelection_SetTitleResource(void *selection, uint32_t service, uint32_t string_id);
@@ -2325,13 +2371,20 @@ int Podcasts_DispatchAction(void *controller, const char *action, uint32_t argum
 int Podcasts_PlayRow(void *controller, int row);
 int Podcasts_SelectRow(void *controller, int row, int changed);
 void PowerController_ApplyBacklight(void *controller, uint32_t backlight, uint32_t mode);
+void PowerController_CloseScreen(void *controller);
+void PowerController_ForgetScreen(void *controller);
 void *PowerController_Get(void);
 void PowerController_HandleBacklightOff(void *controller);
 void PowerController_HandleBacklightOn(void *controller);
+void PowerController_HandleCharging(void *controller);
 void PowerController_HandleEnteringSleep(void *controller);
 void PowerController_HandleGameStarted(void *controller);
+void PowerController_HandleIdleClock(void *controller);
 void PowerController_HandleIdleTimeout(void *controller);
+void PowerController_HandlePlayingBacklightOff(void *controller);
 void PowerController_NotifyGameStarted(void *controller);
+void PowerController_NotifyPlaybackStarted(void *controller);
+void PowerController_NotifyPlaybackStopped(void *controller);
 void PowerController_PostEvent(void *controller, uint32_t event);
 void PowerController_PostSleepEvent(void *controller);
 void PowerController_RestartIdleTimer(void *controller, uint32_t milliseconds);
@@ -3304,6 +3357,8 @@ extern int16_t Audio_OutputBuffer1[0x800];
 extern int16_t Audio_PCMBuffer0[0x2000];
 extern int16_t Audio_PCMBuffer1[0x2000];
 extern void *Audio_StreamLoader;
+extern void *const AudiobookChaptersController_vtable[];
+extern void *const AudiobookChaptersScreenController_vtable[];
 extern void *const AudiobooksController_vtable[];
 extern void *const AudiobooksScreenController_vtable[];
 extern uint8_t Backlight_state;
@@ -3411,8 +3466,10 @@ extern uint8_t IAPDigitalAudioState[];
 extern uint8_t IAPManagerState[];
 extern uint8_t IAP_AuthRecords[];
 extern uint8_t IRQ_Nesting;
+extern void *const ITunesUController_vtable[];
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
+extern void *const ITunesUScreenController_vtable[];
 extern const char *const InputEventNameWords[14];
 extern uint8_t InterruptController[];
 extern const int32_t JpegNaturalOrder[64];
@@ -3502,6 +3559,7 @@ extern volatile uint32_t MediaEngine_Registers[];
 extern const uint32_t MediaEngine_WindowBase;
 extern void *const MediaFile_vtable[];
 extern uint8_t MediaGroupAccumulator[];
+extern const char *const MediaListNavigatorKeys[5];
 extern void *const MediaListView_vtable[];
 extern uint32_t MediaObject_next_id;
 extern const uint64_t MediaOrder_TitleSortFields[];
@@ -3553,6 +3611,8 @@ extern void *const PhotosMenuModel_vtable[];
 extern void *const PhotosMenuScreenController_vtable[];
 extern void *const PlaylistsController_vtable[];
 extern void *const PlaylistsScreenController_vtable[];
+extern void *const PodcastsController_vtable[];
+extern void *const PodcastsScreenController_vtable[];
 extern void *PowerController_Instance;
 extern const uint32_t PowerController_StateHandlers[];
 extern const uint32_t PowerController_Transitions[];
@@ -3602,6 +3662,10 @@ extern void *StreamCache_wake_semaphore;
 extern void *const StreamController_vtable[];
 extern void *const TVEpisodesController_vtable[];
 extern void *const TVEpisodesScreenController_vtable[];
+extern void *const TVSeasonsController_vtable[];
+extern void *const TVSeasonsScreenController_vtable[];
+extern void *const TVShowsController_vtable[];
+extern void *const TVShowsScreenController_vtable[];
 extern void *const TemplateView_vtable[];
 extern const uint32_t TextFade_Weights[6];
 extern void *const TextMenuRow_vtable[];
@@ -3646,6 +3710,8 @@ extern void *USBRoleManager_instance;
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
 extern void *const VariableListView_vtable[];
+extern void *const VideoPlaylistsController_vtable[];
+extern void *const VideoPlaylistsScreenController_vtable[];
 extern void *const View_vtable[];
 extern void *const VolumeLimitLockScreenController_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
@@ -3804,9 +3870,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_App_RefreshSongCount 0x08106c38
 #define ADDR_App_RemoveOnTheGoEntry 0x0810c07c
 #define ADDR_App_ResetLibraryRefs 0x08109174
+#define ADDR_App_SetChargingMode 0x08107f94
 #define ADDR_App_SetDiskModeFlag 0x0810b69c
 #define ADDR_App_SetDiskModeState 0x08109cc8
 #define ADDR_App_SetVolumeLimit 0x08106bdc
+#define ADDR_App_ShowChargingScreen 0x0810b5bc
 #define ADDR_App_ShowDiskModeScreen 0x08109684
 #define ADDR_App_StartMusicLoading 0x0810b974
 #define ADDR_App_StartVolumeLimitTimer 0x0810bd2c
@@ -4068,6 +4136,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CatalogRecord_Init 0x081b55cc
 #define ADDR_Catalog_Lookup 0x0804671c
 #define ADDR_Catalog_ReadFolderEntry 0x08046b64
+#define ADDR_ChargingScreen_Create 0x081c05f8
 #define ADDR_Clicker_PlayClick 0x0806364c
 #define ADDR_Clicker_PlayClick_thunk 0x081b0d48
 #define ADDR_ClockGate_IsOn 0x083618f8
@@ -5370,7 +5439,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LegacyPath_Find 0x08051a74
 #define ADDR_LibraryBrowser_BuildAlbums 0x08130e20
 #define ADDR_LibraryBrowser_BuildArtists 0x08130e44
+#define ADDR_LibraryBrowser_BuildITunesU 0x081318b4
 #define ADDR_LibraryBrowser_BuildPodcasts 0x081314dc
+#define ADDR_LibraryBrowser_BuildSeasons 0x08130fe4
+#define ADDR_LibraryBrowser_BuildSeries 0x08131344
 #define ADDR_LibraryBrowser_BuildSongs 0x08130e3c
 #define ADDR_LibraryBrowser_CopyAlbumArtistSubtitle 0x08133168
 #define ADDR_LibraryBrowser_CopyAlbumJumpLabel 0x08132d1c
@@ -5378,6 +5450,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LibraryBrowser_CopyArtistName 0x08132718
 #define ADDR_LibraryBrowser_CopyComposerName 0x08132b30
 #define ADDR_LibraryBrowser_CopyGenreName 0x08132570
+#define ADDR_LibraryBrowser_CopyITunesUName 0x08132978
 #define ADDR_LibraryBrowser_CopyPodcastName 0x081328f4
 #define ADDR_LibraryBrowser_CopySongJumpLabel 0x08132d84
 #define ADDR_LibraryBrowser_CopySongTitle 0x081325dc
@@ -5393,6 +5466,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LibraryBrowser_GetGenreAlbumCount 0x081332e4
 #define ADDR_LibraryBrowser_GetGenreArtistCount 0x081333e4
 #define ADDR_LibraryBrowser_GetGenreValue 0x08130ea8
+#define ADDR_LibraryBrowser_GetITunesUEpisodeCount 0x0813372c
+#define ADDR_LibraryBrowser_GetITunesUHasNewEpisodes 0x08133608
+#define ADDR_LibraryBrowser_GetITunesUHasVideo 0x0813335c
+#define ADDR_LibraryBrowser_GetITunesUValue 0x08131a7c
 #define ADDR_LibraryBrowser_GetOnTheGoList 0x08132478
 #define ADDR_LibraryBrowser_GetOrderFlag 0x08291b14
 #define ADDR_LibraryBrowser_GetOwnerAlbumArtwork 0x08132c28
@@ -5402,6 +5479,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LibraryBrowser_GetPodcastHasNewEpisodes 0x08133558
 #define ADDR_LibraryBrowser_GetPodcastHasVideo 0x0813332c
 #define ADDR_LibraryBrowser_GetPodcastValue 0x08131a00
+#define ADDR_LibraryBrowser_GetReleaseDate 0x08133484
+#define ADDR_LibraryBrowser_GetSeasonEpisodeCount 0x08133588
+#define ADDR_LibraryBrowser_GetSeasonNumber 0x081313e4
+#define ADDR_LibraryBrowser_GetSeriesArtworkId 0x08132960
+#define ADDR_LibraryBrowser_GetSeriesEpisodeCount 0x081335b8
+#define ADDR_LibraryBrowser_GetSeriesSeasonCount 0x081334cc
+#define ADDR_LibraryBrowser_GetSeriesValue 0x08131404
+#define ADDR_LibraryBrowser_GetVideoPlaylistCount 0x0813390c
+#define ADDR_LibraryBrowser_GetVideoPlaylistValue 0x081339c8
 #define ADDR_LibraryBrowser_Init 0x08133ae0
 #define ADDR_LibraryBrowser_InitBorrowed 0x08133be8
 #define ADDR_LibraryBrowser_ReadSongItem 0x08130f04
@@ -5410,8 +5496,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LibraryBrowser_SelectArtistValue 0x081314e8
 #define ADDR_LibraryBrowser_SelectComposerValue 0x08132090
 #define ADDR_LibraryBrowser_SelectGenreValue 0x0813119c
+#define ADDR_LibraryBrowser_SelectITunesUValue 0x08131dac
 #define ADDR_LibraryBrowser_SelectList 0x08132240
 #define ADDR_LibraryBrowser_SelectPodcastValue 0x08131b48
+#define ADDR_LibraryBrowser_SelectSeason 0x081316d8
+#define ADDR_LibraryBrowser_SelectSeriesValue 0x081316e0
 #define ADDR_LibraryModelRef_Assign 0x08395818
 #define ADDR_LibraryModelRef_Get 0x083ccd1c
 #define ADDR_LibraryModelRef_Init 0x0839576c
@@ -5610,6 +5699,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_AcceptAllListEntries 0x08051e90
 #define ADDR_MediaBrowser_AccumulateAlbumGroup 0x080bf518
 #define ADDR_MediaBrowser_AccumulateArtistGroup 0x080c6bf0
+#define ADDR_MediaBrowser_AccumulateSeason 0x080c6f44
+#define ADDR_MediaBrowser_AccumulateSeries 0x080c7054
 #define ADDR_MediaBrowser_AddToOnTheGo 0x08056e3c
 #define ADDR_MediaBrowser_BuildAlbums 0x08048f98
 #define ADDR_MediaBrowser_BuildArtists 0x08048fe8
@@ -5618,7 +5709,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_BuildComposers 0x080490b8
 #define ADDR_MediaBrowser_BuildGenres 0x08049288
 #define ADDR_MediaBrowser_BuildGroupedValues 0x08082088
-#define ADDR_MediaBrowser_BuildKind22Rows 0x080930f0
+#define ADDR_MediaBrowser_BuildITunesURows 0x080930f0
 #define ADDR_MediaBrowser_BuildMergedAlbums 0x080490e0
 #define ADDR_MediaBrowser_BuildPodcastRows 0x08092d64
 #define ADDR_MediaBrowser_BuildSongs 0x0807b858
@@ -5626,7 +5717,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_ClearArtists 0x0804e850
 #define ADDR_MediaBrowser_ClearComposers 0x0804e970
 #define ADDR_MediaBrowser_ClearGenres 0x0804e9c0
-#define ADDR_MediaBrowser_ClearKind22 0x080b3394
+#define ADDR_MediaBrowser_ClearITunesU 0x080b3394
 #define ADDR_MediaBrowser_ClearPodcasts 0x080b3300
 #define ADDR_MediaBrowser_ClearSeasons 0x0804eacc
 #define ADDR_MediaBrowser_ClearSeries 0x0804eb54
@@ -5634,8 +5725,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_CopyMatchingEntries 0x0803bf78
 #define ADDR_MediaBrowser_CopyMatchingEntry 0x0803b2a8
 #define ADDR_MediaBrowser_CountAudiobooks 0x08049024
-#define ADDR_MediaBrowser_CountKind22Rows 0x0804940c
+#define ADDR_MediaBrowser_CountITunesURows 0x0804940c
 #define ADDR_MediaBrowser_CountPodcastRows 0x08049328
+#define ADDR_MediaBrowser_CountSeasons 0x08049374
+#define ADDR_MediaBrowser_CountSeries 0x080493ac
 #define ADDR_MediaBrowser_CountSongs 0x080493e8
 #define ADDR_MediaBrowser_CreateChild 0x0804d80c
 #define ADDR_MediaBrowser_CreateRoot 0x0804d6e4
@@ -5662,10 +5755,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_ReadArtistName 0x08047b54
 #define ADDR_MediaBrowser_ReadComposerName 0x08047dac
 #define ADDR_MediaBrowser_ReadGenreName 0x08047f64
+#define ADDR_MediaBrowser_ReadITunesUEpisodeCount 0x080487e4
+#define ADDR_MediaBrowser_ReadITunesUHasNewEpisodes 0x08048828
+#define ADDR_MediaBrowser_ReadITunesUHasVideo 0x0804886c
+#define ADDR_MediaBrowser_ReadITunesUName 0x080488b0
 #define ADDR_MediaBrowser_ReadPodcastEpisodeCount 0x08048100
 #define ADDR_MediaBrowser_ReadPodcastHasNewEpisodes 0x08048144
 #define ADDR_MediaBrowser_ReadPodcastHasVideo 0x08048188
 #define ADDR_MediaBrowser_ReadPodcastName 0x080481cc
+#define ADDR_MediaBrowser_ReadReleaseDate 0x08048738
+#define ADDR_MediaBrowser_ReadSeasonEpisodeCount 0x08048330
+#define ADDR_MediaBrowser_ReadSeasonNumber 0x08048370
+#define ADDR_MediaBrowser_ReadSeriesArtworkId 0x080483b4
+#define ADDR_MediaBrowser_ReadSeriesEpisodeCount 0x080483f8
+#define ADDR_MediaBrowser_ReadSeriesName 0x0804843c
+#define ADDR_MediaBrowser_ReadSeriesSeasonCount 0x080484ac
 #define ADDR_MediaBrowser_ReadSongJumpLabel 0x0804860c
 #define ADDR_MediaBrowser_ReadSongPlayed 0x080484f8
 #define ADDR_MediaBrowser_ReadSongReleaseDate 0x08047e6c
@@ -5675,12 +5779,19 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaBrowser_SelectCompilations 0x0805b634
 #define ADDR_MediaBrowser_SelectComposerIndex 0x0805b668
 #define ADDR_MediaBrowser_SelectGenreIndex 0x0805b6e8
+#define ADDR_MediaBrowser_SelectITunesU 0x0805bc50
+#define ADDR_MediaBrowser_SelectITunesUIndex 0x0805bbd0
 #define ADDR_MediaBrowser_SelectListIndex 0x0805b8a0
 #define ADDR_MediaBrowser_SelectPodcastIndex 0x0805b938
+#define ADDR_MediaBrowser_SelectPodcasts 0x0805b9b8
+#define ADDR_MediaBrowser_SelectSeasonIndex 0x0805ba7c
+#define ADDR_MediaBrowser_SelectSeriesIndex 0x0805bad4
 #define ADDR_MediaBrowser_SetEntryMatchState 0x0805c3a8
+#define ADDR_MediaBrowser_SetITunesUActive 0x0805cf2c
 #define ADDR_MediaBrowser_SetKindMasks 0x080c10a0
 #define ADDR_MediaBrowser_SetOrderFlag 0x0805ce00
 #define ADDR_MediaBrowser_SetOrderSelector 0x0805ce08
+#define ADDR_MediaBrowser_SetPodcastsActive 0x0805c5dc
 #define ADDR_MediaChunkRequest16_Construct 0x08156dcc
 #define ADDR_MediaChunkRequest_Construct 0x0814297c
 #define ADDR_MediaDRM_CopyTrackCryptoSlot 0x080ed1ac
@@ -5777,6 +5888,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaItem_HasRecordFlag8F01 0x0829af84
 #define ADDR_MediaItem_InitFromRecord 0x08266d20
 #define ADDR_MediaItem_IsCompilation 0x08299cf8
+#define ADDR_MediaItem_IsPlayed 0x082997c0
 #define ADDR_MediaItem_IsValid 0x0829a7dc
 #define ADDR_MediaItem_RecordPlay 0x08266880
 #define ADDR_MediaItem_RecordPlayIfNearEnd 0x08266978
@@ -5807,6 +5919,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaListSelection_BuildPlaylistOrder 0x0816cf34
 #define ADDR_MediaListSelection_Delete 0x0816d4f0
 #define ADDR_MediaListSelection_Destroy 0x0816d508
+#define ADDR_MediaListSelection_GetCurrentRow 0x0816d274
 #define ADDR_MediaListSelection_GetIndexedProperty 0x0816a04c
 #define ADDR_MediaListSelection_GetInstance 0x08169178
 #define ADDR_MediaListSelection_GetPlaylist 0x081691a8
@@ -5815,6 +5928,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaListSelection_MapVisibleRow 0x0816d23c
 #define ADDR_MediaListSelection_NotifyPlaylists 0x08210300
 #define ADDR_MediaListSelection_SelectArtworkSource 0x08169c98
+#define ADDR_MediaListSelection_SetCurrentRow 0x0816d27c
 #define ADDR_MediaListSelection_SetList 0x08169db4
 #define ADDR_MediaListSelection_SetTitle 0x08169c7c
 #define ADDR_MediaListSelection_SetTitleResource 0x08169c30
@@ -6229,17 +6343,24 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Podcasts_PlayRow 0x08227ab8
 #define ADDR_Podcasts_SelectRow 0x08227900
 #define ADDR_PowerController_ApplyBacklight 0x0819adb4
+#define ADDR_PowerController_CloseScreen 0x0819bfe8
+#define ADDR_PowerController_ForgetScreen 0x0819c258
 #define ADDR_PowerController_Get 0x0819aeec
 #define ADDR_PowerController_HandleBacklightOff 0x0819af1c
 #define ADDR_PowerController_HandleBacklightOn 0x0819b44c
+#define ADDR_PowerController_HandleCharging 0x0819b5fc
 #define ADDR_PowerController_HandleEnteringSleep 0x0819b880
 #define ADDR_PowerController_HandleEvent 0x0819cb2c
 #define ADDR_PowerController_HandleGameStarted 0x0819c6fc
+#define ADDR_PowerController_HandleIdleClock 0x0819bf68
 #define ADDR_PowerController_HandleIdleSleep 0x0819b28c
 #define ADDR_PowerController_HandleIdleTimeout 0x0819c62c
+#define ADDR_PowerController_HandlePlayingBacklightOff 0x0819bc50
 #define ADDR_PowerController_HandleRequestedSleep 0x0819bb18
 #define ADDR_PowerController_HandleWheelEvent 0x0819b5b8
 #define ADDR_PowerController_NotifyGameStarted 0x0819ae98
+#define ADDR_PowerController_NotifyPlaybackStarted 0x0819afd8
+#define ADDR_PowerController_NotifyPlaybackStopped 0x0819afe0
 #define ADDR_PowerController_ObserveInput 0x0819b10c
 #define ADDR_PowerController_PostEvent 0x081d41a0
 #define ADDR_PowerController_PostSleepEvent 0x0819b414
@@ -7317,6 +7438,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Audio_PCMBuffer0 0x08ae4e00
 #define ADDR_Audio_PCMBuffer1 0x08ae8e00
 #define ADDR_Audio_StreamLoader 0x22008d58
+#define ADDR_AudiobookChaptersController_vtable 0x089ab188
+#define ADDR_AudiobookChaptersScreenController_vtable 0x089a6a80
 #define ADDR_AudiobooksController_vtable 0x089a9dc4
 #define ADDR_AudiobooksScreenController_vtable 0x089a59d4
 #define ADDR_Backlight_state 0x089d4f48
@@ -7424,8 +7547,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPManagerState 0x089d2f94
 #define ADDR_IAP_AuthRecords 0x08a2dc3c
 #define ADDR_IRQ_Nesting 0x22008af4
+#define ADDR_ITunesUController_vtable 0x089a8574
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
+#define ADDR_ITunesUScreenController_vtable 0x089a4534
 #define ADDR_InputEventNameWords 0x089d2e48
 #define ADDR_InterruptController 0x22010200
 #define ADDR_JpegNaturalOrder 0x08a12fd0
@@ -7515,6 +7640,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaEngine_WindowBase 0x08927968
 #define ADDR_MediaFile_vtable 0x08997e94
 #define ADDR_MediaGroupAccumulator 0x089d2bcc
+#define ADDR_MediaListNavigatorKeys 0x089d84a4
 #define ADDR_MediaListView_vtable 0x089ae504
 #define ADDR_MediaObject_next_id 0x089d831c
 #define ADDR_MediaOrder_TitleSortFields 0x083ea7b0
@@ -7566,6 +7692,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PhotosMenuScreenController_vtable 0x0899f3c0
 #define ADDR_PlaylistsController_vtable 0x089a959c
 #define ADDR_PlaylistsScreenController_vtable 0x089a5214
+#define ADDR_PodcastsController_vtable 0x089a8fc0
+#define ADDR_PodcastsScreenController_vtable 0x089a4cbc
 #define ADDR_PowerController_Instance 0x089d4e18
 #define ADDR_PowerController_StateHandlers 0x083ed3bc
 #define ADDR_PowerController_Transitions 0x083ed4ec
@@ -7615,6 +7743,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StreamController_vtable 0x0899bbcc
 #define ADDR_TVEpisodesController_vtable 0x089a9f38
 #define ADDR_TVEpisodesScreenController_vtable 0x089a5b4c
+#define ADDR_TVSeasonsController_vtable 0x089a9710
+#define ADDR_TVSeasonsScreenController_vtable 0x089a538c
+#define ADDR_TVShowsController_vtable 0x089a8400
+#define ADDR_TVShowsScreenController_vtable 0x089a43bc
 #define ADDR_TemplateView_vtable 0x08997824
 #define ADDR_TextFade_Weights 0x083fa30c
 #define ADDR_TextMenuRow_vtable 0x0899b904
@@ -7659,6 +7791,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
 #define ADDR_VariableListView_vtable 0x089944d4
+#define ADDR_VideoPlaylistsController_vtable 0x089aa640
+#define ADDR_VideoPlaylistsScreenController_vtable 0x089a6094
 #define ADDR_View_vtable 0x089ad8ec
 #define ADDR_VolumeLimitLockScreenController_vtable 0x089a1d40
 #define ADDR_VolumeLockRecord 0x08a7f76c
@@ -8029,12 +8163,12 @@ extern const uint8_t tt_driver_class[];
 #define SITE_MediaBrowser_ExcludeKinds_state 0x080d7df8
 #define SITE_MediaBrowser_FindSongRowByDbid_BuildSongs_call 0x0804a060
 #define SITE_MediaBrowser_GenreFilterEmptyBranch_word 0x080d7b3c
+#define SITE_MediaBrowser_ITunesUGroupFilterEmptyBranch_word 0x080d7d78
+#define SITE_MediaBrowser_ITunesUList_field 0x080d7d60
+#define SITE_MediaBrowser_ITunesUList_state 0x080d7d4c
 #define SITE_MediaBrowser_IncludeKindsEmptyBranch_word 0x080d7dd0
 #define SITE_MediaBrowser_IncludeKinds_field 0x080d7dc8
 #define SITE_MediaBrowser_IncludeKinds_state 0x080d7db4
-#define SITE_MediaBrowser_Kind22GroupFilterEmptyBranch_word 0x080d7d78
-#define SITE_MediaBrowser_Kind22List_field 0x080d7d60
-#define SITE_MediaBrowser_Kind22List_state 0x080d7d4c
 #define SITE_MediaBrowser_PodcastGroupFilterEmptyBranch_word 0x080d7d24
 #define SITE_MediaBrowser_PodcastListBranch_word 0x080d7d14
 #define SITE_MediaBrowser_ReadAlbumJumpLabel_entry 0x08047aa0
@@ -8779,6 +8913,9 @@ extern const uint8_t tt_driver_class[];
 #define AudioVoice_format_mix_method 0x9c
 #define AudioWorker_wake_semaphore 0x20
 #define AudioWorker_idle 0x26
+#define AudiobookChaptersController_resume_row 0xd4
+#define AudiobookChaptersScreenController_screen_definition 0xd8
+#define AudiobookChaptersScreenController_layout 0x108
 #define AudiobooksScreenController_screen_definition 0xd8
 #define AudiobooksScreenController_layout 0x108
 #define BMap_format 0x0
@@ -9792,6 +9929,8 @@ extern const uint8_t tt_driver_class[];
 #define ITunesReader_swapped 0x400e3
 #define ITunesUEpisodesScreenController_screen_definition 0xd0
 #define ITunesUEpisodesScreenController_layout 0x100
+#define ITunesUScreenController_screen_definition 0xd8
+#define ITunesUScreenController_layout 0x108
 #define ImageViewDescriptor_source 0x74
 #define ImportedSysInfo_firewire_guid 0x38
 #define InputEvent_kind 0x4
@@ -9925,6 +10064,26 @@ extern const uint8_t tt_driver_class[];
 #define LibraryBrowser_podcast_episode_count_method 0x258
 #define LibraryBrowser_podcast_video_method 0x25c
 #define LibraryBrowser_podcast_new_episodes_method 0x260
+#define LibraryBrowser_build_itunes_u_method 0x12c
+#define LibraryBrowser_select_itunes_u_method 0x1f0
+#define LibraryBrowser_itunes_u_value_method 0x238
+#define LibraryBrowser_itunes_u_name_method 0x268
+#define LibraryBrowser_itunes_u_episode_count_method 0x26c
+#define LibraryBrowser_itunes_u_video_method 0x270
+#define LibraryBrowser_itunes_u_new_episodes_method 0x274
+#define LibraryBrowser_build_series_method 0x11c
+#define LibraryBrowser_build_seasons_method 0x120
+#define LibraryBrowser_select_series_method 0x50
+#define LibraryBrowser_select_season_method 0x58
+#define LibraryBrowser_series_value_method 0x150
+#define LibraryBrowser_season_number_method 0x158
+#define LibraryBrowser_series_season_count_method 0x18c
+#define LibraryBrowser_series_episode_count_method 0x190
+#define LibraryBrowser_season_episode_count_method 0x194
+#define LibraryBrowser_series_artwork_id_method 0x254
+#define LibraryBrowser_release_date_method 0x1a4
+#define LibraryBrowser_video_playlist_count_method 0x1cc
+#define LibraryBrowser_video_playlist_value_method 0x1d0
 #define LibraryBrowser_order_flag_method 0x100
 #define LibraryBrowser_get_order_flag_method 0x104
 #define LibraryBrowser_build_artists_method 0x10c
@@ -10279,15 +10438,23 @@ extern const uint8_t tt_driver_class[];
 #define MediaBrowser_filtered_playlists 0xf6c
 #define MediaBrowser_filtered_playlist_count 0xf70
 #define MediaBrowser_podcast_group_filter 0x82c
-#define MediaBrowser_kind22_group_filter 0xa2c
+#define MediaBrowser_itunes_u_group_filter 0xa2c
 #define MediaBrowser_series_name_filter 0xc2c
 #define MediaBrowser_season_filter 0xe2c
 #define MediaBrowser_podcast_rows 0xebc
 #define MediaBrowser_podcast_rows_end 0xec0
 #define MediaBrowser_podcast_rows_capacity 0xec4
-#define MediaBrowser_kind22_rows 0xec8
-#define MediaBrowser_kind22_rows_end 0xecc
-#define MediaBrowser_kind22_rows_capacity 0xed0
+#define MediaBrowser_itunes_u_rows 0xec8
+#define MediaBrowser_itunes_u_rows_end 0xecc
+#define MediaBrowser_itunes_u_rows_capacity 0xed0
+#define MediaBrowser_series_rows 0xed4
+#define MediaBrowser_series_rows_end 0xed8
+#define MediaBrowser_series_rows_capacity 0xedc
+#define MediaBrowser_season_rows 0xee0
+#define MediaBrowser_season_rows_end 0xee4
+#define MediaBrowser_season_rows_capacity 0xee8
+#define MediaBrowser_podcasts_active 0xf4c
+#define MediaBrowser_itunes_u_active 0xf4d
 #define MediaBrowser_track_data 0xf60
 #define MediaBrowser_artwork_database 0xf9c
 #define MediaBrowser_artists 0xe64
@@ -10319,6 +10486,9 @@ extern const uint8_t tt_driver_class[];
 #define MediaBrowser_selected_genre 0xc
 #define MediaBrowser_selected_composer 0x14
 #define MediaBrowser_selected_podcast 0x1c
+#define MediaBrowser_selected_itunes_u 0x20
+#define MediaBrowser_selected_series 0x24
+#define MediaBrowser_selected_season 0x28
 #define MediaBrowser_genre_filter 0x2c
 #define MediaBrowser_artist_filter 0x22c
 #define MediaBrowser_composer_filter 0x42c
@@ -10484,9 +10654,14 @@ extern const uint8_t tt_driver_class[];
 #define MediaListController_hilite_row_method 0x138
 #define MediaListController_add_to_on_the_go_method 0x13c
 #define MediaListController_play_row_method 0x140
+#define MediaListNavigatorKeys_library_to_use 0x4
+#define MediaListNavigatorKeys_reset_selection 0x8
+#define MediaListNavigatorKeys_show_track_artwork 0xc
+#define MediaListNavigatorKeys_in_video_hierarchy 0x10
 #define MediaListSelection_model 0x18
 #define MediaListSelection_all_row 0x25
 #define MediaListSelection_category 0x24
+#define MediaListSelection_current_row 0x2c
 #define MediaListSelection_extra 0x26
 #define MediaListSelection_status_icon 0x258
 #define MediaListSelection_title 0x1c
@@ -10829,6 +11004,8 @@ extern const uint8_t tt_driver_class[];
 #define PodcastRow_new_episodes 0xc
 #define PodcastRow_video 0xd
 #define PodcastRow_bytes 0x10
+#define PodcastsScreenController_screen_definition 0xd8
+#define PodcastsScreenController_layout 0x108
 #define PowerController_state 0x4
 #define PowerController_events 0x8
 #define PowerController_event_count 0x28
@@ -10845,6 +11022,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerController_game_running 0xd7
 #define PowerController_claims_wheel_events 0xcc
 #define PowerController_skips_wheel_decode 0xcd
+#define PowerController_screen 0xc8
 #define PowerController_sleep_after_wake 0xc4
 #define Preferences_object 0x378
 #define Preferences_get_method 0xdc
@@ -11100,6 +11278,9 @@ extern const uint8_t tt_driver_class[];
 #define SearchService_rows 0x4c
 #define SearchService_request 0x64
 #define SearchService_busy 0x6c
+#define SeasonRow_number 0x0
+#define SeasonRow_episode_count 0x4
+#define SeasonRow_bytes 0x8
 #define SelectionModel_current_index_method 0x168
 #define SelectionModel_current_item_index_method 0x16c
 #define SelectionModel_scroll_view_method 0x140
@@ -11131,6 +11312,11 @@ extern const uint8_t tt_driver_class[];
 #define SerialTransport_manager 0x10
 #define SerialTransport_serial_port 0x14
 #define SerialTransport_bytes 0x18
+#define SeriesRow_name 0x0
+#define SeriesRow_season_count 0x4
+#define SeriesRow_episode_count 0x8
+#define SeriesRow_artwork_id 0xc
+#define SeriesRow_bytes 0x10
 #define Service_interface_method 0x14
 #define SettingsLanguage_name 0x0
 #define SettingsLanguage_code 0x4
@@ -11159,6 +11345,7 @@ extern const uint8_t tt_driver_class[];
 #define SongRecordExtension_series_name 0xc
 #define SongRecordExtension_episode_number 0x10
 #define SongRecordExtension_release_date 0x18
+#define SongRecordExtension_season_number 0x20
 #define SongRecordExtension_bytes 0x2c
 #define SongTextWeights_entries 0x0
 #define SongTextWeights_count 0x4
@@ -11242,6 +11429,10 @@ extern const uint8_t tt_driver_class[];
 #define TT_Face_bytes 0x308
 #define TVEpisodesScreenController_screen_definition 0xd0
 #define TVEpisodesScreenController_layout 0x100
+#define TVSeasonsScreenController_screen_definition 0xdc
+#define TVSeasonsScreenController_layout 0x10c
+#define TVShowsScreenController_screen_definition 0xd8
+#define TVShowsScreenController_layout 0x108
 #define TemplateOwner_context 0x38
 #define TemplateOwner_bounds 0x80
 #define TemplateOwner_templates 0xa8
@@ -11500,6 +11691,8 @@ extern const uint8_t tt_driver_class[];
 #define VideoCodecRegs_output_y 0x6003c
 #define VideoCodecRegs_output_cbcr 0x60044
 #define VideoCodecRegs_size 0x6006c
+#define VideoPlaylistsScreenController_screen_definition 0xd4
+#define VideoPlaylistsScreenController_layout 0x104
 #define View_fit_children_method 0x84
 #define View_layout_method 0x88
 #define View_parent 0x34
@@ -12306,7 +12499,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaListFlags_Shuffled 0x1
 #define MediaListFlags_Unlisted 0x80
 #define MediaListKindFlags_GeniusMix 0x40
-#define MediaListKindFlags_Kind22 0x20
+#define MediaListKindFlags_ITunesU 0x20
 #define MediaListKindFlags_Podcasts 0x10
 #define MediaListKindFlags_Smart 0x1
 #define MediaListOrderFlags_Restricted 0x40
@@ -12363,9 +12556,11 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecordFlags1C_HasArtwork 0x40
 #define MediaRecordFlags8F_HasLyrics 0x10
 #define MediaRecordFlags8F_PlaceholderAlbum 0x80
+#define MediaRecordFlags8F_Played 0x8
 #define MediaRecordFlags8F_Podcast 0x1
 #define MediaRecordFlags8F_RemembersPosition 0x4
 #define MediaRecordFlags8F_Unplayable 0x40
+#define MediaRecordFlags8F_Video 0x20
 #define MediaRecordPath_MaxChars 0x23
 #define MediaRepeat_All 0x1
 #define MediaRepeat_One 0x2
@@ -12430,6 +12625,8 @@ extern const uint8_t tt_driver_class[];
 #define PowerEvent_BacklightTimerChanged 0x15
 #define PowerEvent_GameStarted 0x6
 #define PowerEvent_IdleTimer 0xe
+#define PowerEvent_PlaybackStarted 0x1
+#define PowerEvent_PlaybackStopped 0x2
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
 #define PowerGate0_ATA 0x20
@@ -12442,8 +12639,12 @@ extern const uint8_t tt_driver_class[];
 #define PowerProperty_LockWhite 0x8c02
 #define PowerState_BacklightOff 0x1
 #define PowerState_BacklightOn 0x0
+#define PowerState_Charging 0xe
 #define PowerState_EnteringSleep 0xa
+#define PowerState_IdleClock 0x4
 #define PowerState_IdleSleep 0xb
+#define PowerState_PlayingBacklightOff 0x3
+#define PowerState_PlayingBacklightOn 0x2
 #define PowerState_RequestedSleep 0xc
 #define PowerStatusChild_Charge 0x19
 #define PowerStatusChild_ChargeDisk 0x18
@@ -12487,7 +12688,10 @@ extern const uint8_t tt_driver_class[];
 #define Property_AlbumName 0x780c
 #define Property_AlbumSongCount 0x780f
 #define Property_ArtistName 0x7814
+#define Property_AudiobookAuthor 0x7829
+#define Property_AudiobookTitle 0x7827
 #define Property_Bitmap 0x424d6170
+#define Property_ChapterTitle 0x782a
 #define Property_ComposerName 0x7812
 #define Property_Control 0x436e746c
 #define Property_Count 0x564d6178
@@ -12500,6 +12704,11 @@ extern const uint8_t tt_driver_class[];
 #define Property_GeniusSongTitle 0x7819
 #define Property_GenreDetail 0x7818
 #define Property_GenreName 0x7816
+#define Property_ITunesUEpisodeCount 0x7839
+#define Property_ITunesUGroupStatus 0x783a
+#define Property_ITunesUGroupStatusSelected 0x783b
+#define Property_ITunesUName 0x7837
+#define Property_ITunesUNameAlt 0x7838
 #define Property_ITunesUStatus 0x783c
 #define Property_ITunesUStatusSelected 0x783d
 #define Property_ItemChanged 0x4c697445
@@ -12513,6 +12722,8 @@ extern const uint8_t tt_driver_class[];
 #define Property_NestedPlaylistIcon 0x781f
 #define Property_NestedPlaylistIconSelected 0x7820
 #define Property_NestedPlaylistRow 0x7804
+#define Property_NestedVideoPlaylistDetail 0x7852
+#define Property_NestedVideoPlaylistRow 0x7851
 #define Property_PlayStateBlack 0x7f0d
 #define Property_PlayStateTVOut 0x7f0e
 #define Property_PlayStateWhite 0x7f0c
@@ -12539,6 +12750,10 @@ extern const uint8_t tt_driver_class[];
 #define Property_SongArtist 0x7805
 #define Property_SongTitle 0x7802
 #define Property_String 0x53747220
+#define Property_TVSeasonEpisodeCount 0x784d
+#define Property_TVSeasonName 0x784c
+#define Property_TVShowDetail 0x784b
+#define Property_TVShowName 0x784a
 #define Property_VideoPlaylistCount 0x7823
 #define Property_VideoPlaylistName 0x7822
 #define Property_Visible 0x56566973
@@ -12938,6 +13153,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_Caption_LeftEndcapTop_Image 0x0dad08a5
 #define RES_Caption_RightEndcapBottom_Image 0x0dad08a8
 #define RES_Caption_RightEndcapTop_Image 0x0dad08a7
+#define RES_ChargingMode_Charged_Layout 0x0dad0e3e
+#define RES_ChargingMode_Charging_Layout 0x0dad0e3d
 #define RES_ChargingMode_Image_Critical 0x0dad0e35
 #define RES_ChargingMode_Image_Empty_CapLeft 0x0dad0e2c
 #define RES_ChargingMode_Image_Empty_CapRight 0x0dad0e2d
@@ -12948,6 +13165,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_ChargingMode_Image_Green_Middle_Cap 0x0dad0e32
 #define RES_ChargingMode_Image_ToggleCharged 0x0dad0e34
 #define RES_ChargingMode_Image_ToggleCharging 0x0dad0e33
+#define RES_ChargingMode_Screen 0x0dad0e3c
 #define RES_Clock_Africa_City_Screen 0x0dad04f3
 #define RES_Clock_Asia_City_Screen 0x0dad0514
 #define RES_Clock_Atlantic_City_Screen 0x0dad054f
@@ -13076,6 +13294,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_DateTimePicker_Value3 0x0dad0266
 #define RES_DateTimePicker_Well 0x0dad0256
 #define RES_DemoMode_Icon 0x0dad0636
+#define RES_DemoMode_Screen 0x0dad063b
+#define RES_DemoMode_Screen_Default 0x0dad063c
 #define RES_DialogNotice_DetailView 0x0dad0c44
 #define RES_DialogNotice_SettingsOptions 0x0dad0c45
 #define RES_DialogNotice_View 0x0dad0c43
@@ -13334,11 +13554,15 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_ArtistCount_String 0x0dad06df
 #define RES_MediaLists_Artists_Screen 0x0dad07f0
 #define RES_MediaLists_Artists_Screen_Default 0x0dad07f1
+#define RES_MediaLists_AudiobookChapters_Plain_Layout 0x0dad07e4
+#define RES_MediaLists_AudiobookChapters_Resume_Item 0x0dad07e5
+#define RES_MediaLists_AudiobookChapters_Screen 0x0dad07e3
 #define RES_MediaLists_Audiobooks_Screen 0x0dad07e1
 #define RES_MediaLists_Audiobooks_WithAuthorName_Layout 0x0dad07e2
 #define RES_MediaLists_ClearPlaylist_String 0x0dad06f8
 #define RES_MediaLists_Composers_Screen 0x0dad07f4
 #define RES_MediaLists_Composers_Screen_Default 0x0dad07f5
+#define RES_MediaLists_EpisodeCount_String 0x0dad06e1
 #define RES_MediaLists_GeniusMixes_Screen 0x0dad07e6
 #define RES_MediaLists_GeniusMixes_Screen_Default 0x0dad07e7
 #define RES_MediaLists_GeniusMixes_SingleMix_Layout 0x0dad07e8
@@ -13362,9 +13586,11 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_NestedPlaylists_Screen 0x0dad0808
 #define RES_MediaLists_NestedPlaylists_Screen_Default 0x0dad080c
 #define RES_MediaLists_NestedPlaylists_Screen_OTGDialog 0x0dad080d
+#define RES_MediaLists_NoSeason_String 0x0dad06e6
 #define RES_MediaLists_OnTheGo_String 0x0dad06f6
 #define RES_MediaLists_OneAlbum_String 0x0dad06de
 #define RES_MediaLists_OneArtist_String 0x0dad06e0
+#define RES_MediaLists_OneEpisode_String 0x0dad06e2
 #define RES_MediaLists_OneSong_String 0x0dad06d5
 #define RES_MediaLists_Playlists_Screen 0x0dad0806
 #define RES_MediaLists_Playlists_Screen_Default 0x0dad0807
@@ -13376,7 +13602,10 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_Refresh_String 0x0dad0710
 #define RES_MediaLists_Rentals_Screen 0x0dad0810
 #define RES_MediaLists_Rentals_Screen_Default 0x0dad0811
+#define RES_MediaLists_Resume_String 0x0dad06c8
 #define RES_MediaLists_SavePlaylist_String 0x0dad06f7
+#define RES_MediaLists_SeasonCount_String 0x0dad06e3
+#define RES_MediaLists_Season_String 0x0dad06e5
 #define RES_MediaLists_SongCount_String 0x0dad06d4
 #define RES_MediaLists_Songs_Plain_Layout 0x0dad07ea
 #define RES_MediaLists_Songs_Screen 0x0dad07e9
@@ -13384,12 +13613,15 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_Songs_WithArtist_Layout 0x0dad07eb
 #define RES_MediaLists_TVEpisodes_Plain_Layout 0x0dad0803
 #define RES_MediaLists_TVEpisodes_Screen 0x0dad0802
+#define RES_MediaLists_TVSeasons_Screen 0x0dad0800
+#define RES_MediaLists_TVSeasons_Screen_Default 0x0dad0801
 #define RES_MediaLists_TVShows_Screen 0x0dad07fe
 #define RES_MediaLists_TVShows_WithEpisodeCount_Layout 0x0dad07ff
 #define RES_MediaLists_UnknownAlbum_String 0x0dad06ef
 #define RES_MediaLists_UnknownArtist_String 0x0dad06ee
 #define RES_MediaLists_UnknownReleaseDate_String 0x0dad06e7
 #define RES_MediaLists_UnknownTrack_String 0x0dad06f0
+#define RES_MediaLists_Unknown_String 0x0dad06e8
 #define RES_MediaLists_VariousArtists_String 0x0dad06f4
 #define RES_MediaLists_VideoPlaylists_Screen 0x0dad080e
 #define RES_MediaLists_VideoPlaylists_Screen_Default 0x0dad080f
@@ -13518,9 +13750,11 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_Idle_Digit_7_Image 0x0dad0895
 #define RES_NowPlaying_Idle_Digit_8_Image 0x0dad0896
 #define RES_NowPlaying_Idle_Digit_9_Image 0x0dad0897
+#define RES_NowPlaying_Idle_Layout 0x0dad098a
 #define RES_NowPlaying_Idle_Lock_Image 0x0dad08a1
 #define RES_NowPlaying_Idle_Play_Image 0x0dad08a2
 #define RES_NowPlaying_Idle_Radio_Image 0x0dad08a3
+#define RES_NowPlaying_Idle_Screen 0x0dad0989
 #define RES_NowPlaying_Idle_Template 0x0dad0925
 #define RES_NowPlaying_Large_Blue_Star_Image 0x0dad0888
 #define RES_NowPlaying_Large_Shuffle_Image 0x0dad087f

@@ -24,6 +24,9 @@ MediaItem_HasKind8 = { at = 0x0829a9d4, c = "uint32_t MediaItem_HasKind8(struct 
 # Apple's playback code uses kind mask 0x8062 to tell video from audio.
 MediaItem_HasKind8062 = { at = 0x0829aad8, c = "uint32_t MediaItem_HasKind8062(struct MediaItem *item)" }
 MediaItem_HasKind200000 = { at = 0x0829afb4, c = "uint32_t MediaItem_HasKind200000(struct MediaItem *item)" }
+# MediaRecordFlags8F_Played of the item's record, 0 for an invalid item. The status icons of the
+# episode lists show the new dot while it is 0.
+MediaItem_IsPlayed = { at = 0x082997c0, c = "uint32_t MediaItem_IsPlayed(struct MediaItem *item)" }
 MediaItem_GetPath = { at = 0x0829a1d8, c = "void MediaItem_GetPath(struct NativeString *out, struct MediaItem *item)" }
 MediaItem_GetFileSizeBytes = { at = 0x0829a27c, c = "uint32_t MediaItem_GetFileSizeBytes(struct MediaItem *item)" }
 MediaItem_GetBitrateKbps = { at = 0x0829aa34, c = "uint16_t MediaItem_GetBitrateKbps(struct MediaItem *item)" }
@@ -316,6 +319,10 @@ MediaListSelection_SelectArtworkSource = { at = 0x08169c98, c = "uint32_t MediaL
 MediaListSelection_SetList = { at = 0x08169db4, c = "void MediaListSelection_SetList(void *selection, void *model_reference, uint32_t category, uint32_t list_option, uint8_t extra)" }
 # The shared selection behind the media lists, created on first use (0x850 bytes).
 MediaListSelection_GetInstance = { at = 0x08169178, c = "void *MediaListSelection_GetInstance(void)" }
+# MediaListSelection_current_row. The setter also hands the row to the ListArtworkSession when it
+# differs. The chapter and playback screens read the row of the book or video from it.
+MediaListSelection_GetCurrentRow = { at = 0x0816d274, c = "int MediaListSelection_GetCurrentRow(void *selection)" }
+MediaListSelection_SetCurrentRow = { at = 0x0816d27c, c = "void MediaListSelection_SetCurrentRow(void *selection, int row)" }
 # Status-bar title of the next pushed media list; the Albums list sets the album name before pushing Songs.
 MediaListSelection_SetTitle = { at = 0x08169c7c, c = "void *MediaListSelection_SetTitle(void *selection, const struct NativeString *title)" }
 # Fills MediaListSelection_playlist_order from the model's LibraryBrowser_playlist_value_method
@@ -579,6 +586,8 @@ model = 0x18
 all_row = 0x25
 # The MediaListCategory value MediaListSelection_SetList stores.
 category = 0x24
+# The row MediaListSelection_SetCurrentRow stored.
+current_row = 0x2c
 # The extra byte MediaListSelection_SetList stores, from controller +0xc4.
 extra = 0x26
 status_icon = 0x258
@@ -722,9 +731,9 @@ MediaKind_TVShow = 0x40
 MediaKind_Rental = 0x8000
 MediaKind_ITunesU = 0x200000
 # MediaList_kind_flags bits from the mhyp: Podcasts from +0x2a; GeniusMix when the byte +0x52 is
-# 0x20, Kind22 when it is 0x22 (purpose unverified). Library_LoadDatabases keeps the Genius Mix
-# lists in MediaBrowser_genius_mixes and the Kind22 list at MediaBrowser +0xf48.
+# 0x20, ITunesU when it is 0x22. Library_LoadDatabases keeps the Genius Mix
+# lists in MediaBrowser_genius_mixes and the iTunes U list at MediaBrowser +0xf48.
 MediaListKindFlags_Smart = 0x1
 MediaListKindFlags_Podcasts = 0x10
-MediaListKindFlags_Kind22 = 0x20
+MediaListKindFlags_ITunesU = 0x20
 MediaListKindFlags_GeniusMix = 0x40

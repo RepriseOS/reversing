@@ -91,4 +91,3 @@ The file time is `ITunesDB_GetFileTime`, the iTunesDB modification time as `Date
 
 - What iTunes stores in each metadata slot, and the meaning of the constraint words.
 - How Genius Mix artwork is chosen.
-- What mhyp byte +0x52 value 0x22 (`MediaListKindFlags_Kind22`) marks. Library_LoadDatabases keeps that one list at MediaBrowser +0xf48, which `MediaBrowser_GetCurrentList` returns when the browser has no list and there is no Podcasts list.
