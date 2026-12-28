@@ -718,6 +718,9 @@ TimeZone_IsDSTActive_GetOffsetMinutes_call = { at = 0x080f50b4, kind = "call", i
 Runtime_ReportUncaughtException_slot = { at = 0x08a18260, kind = "slot" }
 # The 10000 ms not-busy wait in ATA_Open after power-up.
 ATA_Open_WaitNotBusy_call = { at = 0x08362e00, kind = "call", in = "ATA_Open+0xe8", to = "ATA_WaitNotBusy" }
+# FileVolume_DrainAndFlush before it sets FileVolume_draining and takes the lock. FileVolume_Flush is
+# its only caller, for every volume. It runs in the caller's task and sleeps.
+FileVolume_DrainAndFlush_entry = { at = 0x0828dc30, kind = "entry" }
 # The back edge of FileVolume_DrainAndFlush's wait loop; r5 is the volume.
 FileVolume_DrainAndFlush_Retry_branch = { at = 0x0828dce4, kind = "branch", in = "FileVolume_DrainAndFlush+0xb4" }
 Array_GetAt_entry = { at = 0x0829b720, kind = "entry" }

@@ -46,6 +46,10 @@ A file can stay open across both kinds of sleep. The sleep code unmounts no volu
 
 Close the file before `System_PrepareDiskMode_ReleaseVolumes_call` and before a restart that calls `FileVolume_Flush`.
 
+`FileVolume_DrainAndFlush_entry` is one place for all of these callers. It runs before the volume is marked as draining, so another task can still open a file there. Block opens of the file before you close it, and keep them blocked until the function returns. The function runs for every volume, so compare `r0` with `FileVolumeTable_Lookup` of `FileVolume_Disk`.
+
+The file system is unmounted when the function returns. Opening a file does not mount it. `FileVolume_MountFileSystem` does.
+
 A shutdown or a reset loses the memory. The next start is a cold start. `AlarmTask_Run` shuts the iPod down when the sleep timeout ends while byte 0x089d359f is set. TODO: find what sets that byte.
 
 ## Write completion
