@@ -7771,6 +7771,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_MenuItem_SetVisible_branch 0x0827e3a8
 #define SITE_MenuRowBitmapView_Blit_call 0x081913b8
 #define SITE_MenuRowBitmapView_TileBlit_call 0x0819136c
+#define SITE_Model_Notify_entry 0x08268cf8
 #define SITE_Movies_Action_slot 0x089a3a94
 #define SITE_Movies_SecondaryContextMenu_slot 0x089a7b14
 #define SITE_Movies_ShowContextMenu_slot 0x089a3ac8
@@ -7975,6 +7976,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TextView_DrawTextLayout_call 0x082884a8
 #define SITE_TextView_DrawTextWithColor_call 0x08288514
 #define SITE_TextView_Draw_slot 0x089af0f0
+#define SITE_TextView_EngravedColor_call 0x0828844c
 #define SITE_Text_DrawLine_entry 0x08259b88
 #define SITE_Text_FitWidth_entry 0x0809cc74
 #define SITE_Text_MeasureCharacters_entry 0x080703b8
@@ -10789,6 +10791,7 @@ extern const uint8_t tt_driver_class[];
 #define TextView_wrapped_lines 0x1e0
 #define TextView_text_changed 0x1f0
 #define TextView_size_to_text_method 0x11c
+#define TextViewDescriptor_flags 0x5c
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
 #define TextViewDescriptor_color 0x70
@@ -12087,6 +12090,7 @@ extern const uint8_t tt_driver_class[];
 #define TextTruncation_End 0x4
 #define TextTruncation_None 0x0
 #define TextTruncation_Start 0x1
+#define TextViewDescriptorFlags_Engraved 0x10
 #define TimeZoneOffset_Count 0x20
 #define TimeZoneRegion_Africa 0x1
 #define TimeZoneRegion_Asia 0x2
@@ -13311,6 +13315,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarWhite_Text_Color 0x0dad00ce
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
+#define RES_StatusBar_Title_Text_Color 0x0dad084c
 #define RES_Stopwatch_Caps_Image 0x0dad0cdb
 #define RES_Stopwatch_Clock_Image 0x0dad0cdc
 #define RES_Stopwatch_Menu_Screen 0x0dad0d49

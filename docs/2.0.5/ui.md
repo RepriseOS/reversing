@@ -834,7 +834,11 @@ A kind-8 screen pushed with `Transition_Standard` from a kind-4 list animates fu
 
 Under `RES_StatusBarWhite_Template_HalfWidth` every right edge is 160 less. The left edges of the battery, play state and lock are 160 less too. A view without a picture is 0 wide and keeps its gap. The title then ends at 259 with only the play state, at 260 with only the lock and at 273 with neither. The forward and rewind pictures are 15 wide. Play and pause are 14 wide.
 
-The title uses `RES_Font_BoldSmall` and `RES_StatusBarWhite_Text_Color`. `TextViewDescriptor_align` is 1 (left) in this template and in `RES_NowPlaying_StatusBarWhite_Template`. It is 3 (centred) in `RES_StatusBar_Template`, the black bar, and in template 0x0dad0757. The black bar's title runs from x = 55 to 265 and starts at y = 4.
+The title uses `RES_Font_BoldSmall` and `RES_StatusBarWhite_Text_Color`. `TextViewDescriptor_align` is 1 (left) in this template and in `RES_NowPlaying_StatusBarWhite_Template`. It is 3 (centred) in `RES_StatusBar_Template`, the black bar, and in template 0x0dad0757. The black bar's title runs from x = 55 to 265 and starts at y = 4. Its colour is `RES_StatusBar_Title_Text_Color`, a light grey.
+
+**Black bar background.** `RES_StatusBar_Template` has one background picture, `RES_NowPlaying_StatusBar_Image`. It is 320 × 24 and has alpha, about 90 % in the top 22 rows. The last two rows are a fading shadow. The screen content shows through, with no fill between. No template shows `RES_StatusBarBlack_Background_Image`.
+
+**Title shadow.** The white bars draw the title twice. `TextView_DrawString` first draws the text in #dddddd one pixel lower. Then it draws the text in its own colour. `TextViewDescriptorFlags_Engraved` in `TextViewDescriptor_flags` turns this on. It is set in `RES_StatusBarWhite_Template` and `RES_NowPlaying_StatusBarWhite_Template`. The black bar's title has no shadow. The shadow colour is a constant in the code and is set at `SITE_TextView_EngravedColor_call`. `SITE_TextView_DrawColor_call` sees the second pass only. A view with `ViewFlags_Highlighted` draws no shadow.
 
 The layouts use the bars this often:
 
@@ -861,6 +865,8 @@ The layouts use the bars this often:
 
 The black bar has the same children with the `RES_StatusBarBlack_...` pictures.
 
+`App_GetBatteryLevel` returns 0 to `PowerStatusChild_LevelMax` for a level. It returns 23 while there is no first reading, and 257 for a failed read. A call reads the battery and stores the level, except in the calls that hold it (see `Battery_GetChargeFraction`). With `allow_drop` 0 the stored level falls by one step per call at most. Extra calls make the shown level fall sooner. `BatteryGauge_level` in `BatteryGauge_State` holds the stored level and can be read without a call.
+
 The battery view refreshes on `Model_Notify` for the App with `Notify_None` and `AppProperty_PowerStatus`. An observer of the App gets the same notification as an `Event_ModelChange`. `App_NotifyPowerStatus` sends it for power events and from timers every 30 and 300 seconds. 0x0810a444 sends it around disk mode.
 
 **Play state.** `NowPlayingModel_GetProperty` with `Property_Bitmap` and `Property_PlayStateWhite` returns 1 and the bitmap, or 0 for no picture. It works without a view. The first match wins:
@@ -877,6 +883,8 @@ The battery view refreshes on `Model_Notify` for the App with `Notify_None` and 
 `NowPlayingModel_HandlePlayState` and `NowPlayingModel_NotifyPlayStateImages` notify the model's `Property_PlayStateWhite`, `Property_PlayStateBlack` and `Property_PlayStateTVOut` with type `Property_Drawable`.
 
 **Lock.** The lock shows the hold switch. `StatusBarLock_GetBitmapProperty` on `PowerController_model` answers `Property_Bitmap` for `PowerProperty_LockWhite` or `PowerProperty_LockBlack` while hold is on. `PowerController_HandleEvent` notifies both with type `Property_Drawable` for event 0x50006.
+
+**Following all three.** The battery, play state and lock notifications all pass `SITE_Model_Notify_entry`. No sender in an interrupt was found. The task of each sender is not traced, so a hook there should only record the change.
 
 ### Split and full-width layouts
 

@@ -470,6 +470,10 @@ PowerStatusView_DrawClipped_slot = { at = 0x08992994, kind = "slot" }
 PowerStatusView_FitChildren_slot = { at = 0x089929a8, kind = "slot" }
 # PowerStatusView_vtable + View_refresh_method.
 PowerStatusView_Refresh_slot = { at = 0x089929f8, kind = "slot" }
+# The colour of the engraved pass, drawn before the text while TextView_text_flags has
+# TextFlags_Engraved. r0 is TextView_context of the view in r4, r1 an RGBA on the stack (#dddddd).
+# This pass does not reach TextView_DrawColor_call.
+TextView_EngravedColor_call = { at = 0x0828844c, kind = "call", in = "TextView_DrawString+0x54", to = "GraphicsContext_SetColor" }
 TextView_DrawColor_call = { at = 0x082872a8, kind = "call", in = "TextView_DrawTextWithColor+0x90", to = "GraphicsContext_SetColor" }
 View_BackgroundFill_call = { at = 0x082636b4, kind = "call", in = "View_DrawBackgroundAndBorder+0x184", to = "GraphicsContext_FillRect" }
 # Copies the selection bar from SelectionGradient_Bitmap to a highlighted view: r0 is the view's
@@ -812,6 +816,8 @@ type = 0x4c
 options_bytes = 0x5c
 
 [offsets.TextViewDescriptor]
+# uint32, TextViewDescriptorFlags_*.
+flags = 0x5c
 source = 0x64
 font = 0x68
 color = 0x70
@@ -895,8 +901,8 @@ context = 0xa4
 align = 0xe9
 # The mode word TextView_DrawString passes to TextView_DrawTextLayout and TextView_DrawTextWithColor.
 # Its low three bits are a TextTruncation mode. The TextView constructor copies it from the view
-# options; TextView_CreateFromDescriptor starts it at 0x808 (0x848 with bit 0x2 of the descriptor
-# word at +0x5c) and adds TextFlags_Engraved for bit 0x10 of that word.
+# options; TextView_CreateFromDescriptor starts it at 0x808 (0x848 with bit 0x2 of
+# TextViewDescriptor_flags) and adds TextFlags_Engraved for TextViewDescriptorFlags_Engraved.
 text_flags = 0xf0
 # RGBA the text is drawn in. A highlighted view with bit 0x100 and without bit 0x200 in
 # TextView_text_flags uses the selection palette. TextView_CreateFromDescriptor copies the RGB of
@@ -1034,6 +1040,9 @@ ViewFlags_FrameStyle = 0xe00000
 # the text in #dddddd one pixel lower (draw mode 0x21), then the text itself in TextView_color.
 # Wrapped text (View_flags 0x8000000) draws both passes at the same position.
 TextFlags_Engraved = 0x1000
+# In TextViewDescriptor_flags: sets TextFlags_Engraved. Of the View resources only the two
+# StatusBarWhite_Text views have it.
+TextViewDescriptorFlags_Engraved = 0x10
 ViewType_Image = 0x696d6167
 # 'aclk', TAnalogClockView: asks its source service for Property_DateTime with the SORC's property
 # and redraws when the 10-byte record changes.
