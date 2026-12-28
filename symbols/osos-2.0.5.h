@@ -953,13 +953,13 @@ void *GameMetadata_GetTrackers(void);
 int32_t GameMetadata_ImageCountThumbs(int32_t image, int16_t format_id);
 void GameMetadata_ImageDataDestroy(int32_t image_data);
 uint32_t GameMetadata_ImageDataGetByteCount(int32_t image_data);
-uint32_t GameMetadata_ImageDataGetDimensions(int32_t image_data);
 int GameMetadata_ImageDataGetFileExtent(int32_t image_data, const char *scratch_path, uint32_t *out_offset, uint32_t *out_bytes);
 void GameMetadata_ImageDataGetFormat(struct GameImageFormat *out, int32_t image_data);
 const void *GameMetadata_ImageDataGetLoadedHeader(int32_t image_data);
 const void *GameMetadata_ImageDataGetPixels(int32_t image_data);
+uint32_t GameMetadata_ImageDataGetTime(int32_t image_data);
 void GameMetadata_ImageDataLoad(int32_t image_data);
-uint32_t GameMetadata_ImageDataReadDimensions(int32_t image_data);
+uint32_t GameMetadata_ImageDataReadTime(int32_t image_data);
 void GameMetadata_ImageDestroy(int32_t image);
 void GameMetadata_ImageGetDate(struct DateTime *out, int32_t image);
 uint32_t GameMetadata_ImageGetId(int32_t image);
@@ -4619,13 +4619,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameMetadata_ImageCountThumbs 0x082be834
 #define ADDR_GameMetadata_ImageDataDestroy 0x082be220
 #define ADDR_GameMetadata_ImageDataGetByteCount 0x082beae0
-#define ADDR_GameMetadata_ImageDataGetDimensions 0x082bea5c
 #define ADDR_GameMetadata_ImageDataGetFileExtent 0x082bea80
 #define ADDR_GameMetadata_ImageDataGetFormat 0x082be9fc
 #define ADDR_GameMetadata_ImageDataGetLoadedHeader 0x082be914
 #define ADDR_GameMetadata_ImageDataGetPixels 0x082beb24
+#define ADDR_GameMetadata_ImageDataGetTime 0x082bea5c
 #define ADDR_GameMetadata_ImageDataLoad 0x082beb04
-#define ADDR_GameMetadata_ImageDataReadDimensions 0x082be930
+#define ADDR_GameMetadata_ImageDataReadTime 0x082be930
 #define ADDR_GameMetadata_ImageDestroy 0x082be204
 #define ADDR_GameMetadata_ImageGetDate 0x082beb48
 #define ADDR_GameMetadata_ImageGetId 0x082beb98

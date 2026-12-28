@@ -72,14 +72,14 @@ GameMetadata_ImageGetThumbBeforeAbove = { at = 0x082be954, c = "int32_t GameMeta
 # ImageData: one thumb (ArtworkThumb). Load reads ArtworkThumb_size bytes from the thumb's .ithmb
 # file synchronously on the calling task into a default-heap buffer, under a TaskMessage hold for
 # client 0x1a, once. GetLoadedHeader is 0 until then; GetPixels (header + 0x1c) and GetByteCount
-# (header + 0x18) do not check and answer 0x1c or read address 0x18 before Load. Both dimension
-# entries answer ArtworkThumb_time. GetFileExtent writes ArtworkThumb_offset and
+# (header + 0x18) do not check and answer 0x1c or read address 0x18 before Load. GetTime and
+# ReadTime answer ArtworkThumb_time. GetFileExtent writes ArtworkThumb_offset and
 # ArtworkThumb_size and answers 1 when the thumb has a file path, else 0 (a stale handle zeroes only
 # *out_bytes); it writes the path into a copy of scratch_path and drops it.
 GameMetadata_ImageDataDestroy = { at = 0x082be220, c = "void GameMetadata_ImageDataDestroy(int32_t image_data)" } # Metadata 33
 GameMetadata_ImageDataLoad = { at = 0x082beb04, c = "void GameMetadata_ImageDataLoad(int32_t image_data)" } # Metadata 34
-GameMetadata_ImageDataGetDimensions = { at = 0x082bea5c, c = "uint32_t GameMetadata_ImageDataGetDimensions(int32_t image_data)" } # Metadata 35
-GameMetadata_ImageDataReadDimensions = { at = 0x082be930, c = "uint32_t GameMetadata_ImageDataReadDimensions(int32_t image_data)" } # Metadata 36
+GameMetadata_ImageDataGetTime = { at = 0x082bea5c, c = "uint32_t GameMetadata_ImageDataGetTime(int32_t image_data)" } # Metadata 35
+GameMetadata_ImageDataReadTime = { at = 0x082be930, c = "uint32_t GameMetadata_ImageDataReadTime(int32_t image_data)" } # Metadata 36
 GameMetadata_ImageDataGetLoadedHeader = { at = 0x082be914, c = "const void *GameMetadata_ImageDataGetLoadedHeader(int32_t image_data)" } # Metadata 37
 GameMetadata_ImageDataGetFormat = { at = 0x082be9fc, c = "void GameMetadata_ImageDataGetFormat(struct GameImageFormat *out, int32_t image_data)" } # Metadata 38
 GameMetadata_ImageDataGetPixels = { at = 0x082beb24, c = "const void *GameMetadata_ImageDataGetPixels(int32_t image_data)" } # Metadata 39

@@ -181,10 +181,12 @@ database = 0x10
 next = 0x0
 image = 0x4
 format = 0x8
-# From ArtworkDB mhni +0x24; 0 on a test database. The time in the track the picture belongs to:
-# ArtworkImage_FindThumbAtTime and ArtworkValue_GetThumbImage pick the thumb by it, and the iAP
-# artwork replies send it as the artwork time. ArtworkImage_FindThumb takes 0 and 0xffffffff.
-# Values of a track with chapter pictures and the unit are unverified.
+# From ArtworkDB mhni +0x24; 0 on a test database. The time in the track from which the picture is
+# shown, in milliseconds: in track mode the artwork session of the player picks the latest thumb
+# whose time is at most the playback position (0x0819e79c), the position 0x081712dc compares with
+# MediaItem_GetChapterStartMs. ArtworkImage_FindThumbAtTime and ArtworkValue_GetThumbImage pick the
+# thumb by it, and the iAP artwork replies send it as the artwork time. ArtworkImage_FindThumb takes
+# 0 and 0xffffffff. Values of a track with chapter pictures are unverified.
 time = 0xc
 # int16 at +0x10 from mhni +0x1c and int16 at +0x12 from mhni +0x1e (libgpod's vertical and
 # horizontal padding, unverified).
