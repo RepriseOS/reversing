@@ -12,6 +12,12 @@
 
 A request nobody accepts stalls. `USB_StartControlTransfer` starts the data stage on an endpoint. For a write with data, `USB_RunDeviceLoop` passes each completed EP0 OUT packet to `USB_ContinueControlWrite` (site `USB_ContinueControlWrite_call`), which starts the next packet into the buffer from `USB_GetControlWriteBuffer` and, after the last, calls the class interface's handler through its vtable. A vendor write therefore stalls unless both sites are hooked. Apple's path limits `USBDevice_length` only by the buffer the handler returns. `USB_IsAccessoryMode` reports whether the device runs as an accessory rather than mass storage.
 
+`USB_HandleSetupPacket` passes the buffer and length a read handler returns to `USB_StartControlTransfer`, which sends at most `USBDevice_max_packet` bytes (64). `USB_RunDeviceLoop` starts the next packet each time one completes on endpoint 0x80. The data stage ends when no bytes are left.
+
+- The firmware adds no zero-length packet after the last bytes. A reply shorter than `USBDevice_length` whose size is a multiple of `USBDevice_max_packet` therefore gives the host no end marker, and the host waits for more. USB Debug makes such a reply 4 bytes longer. A reply of length 0 is sent as one zero-length packet.
+- The controller reads each packet by DMA from the handler's buffer, after the handler has returned. The buffer must stay valid and unchanged until the last packet is sent or the next setup packet arrives. The next setup packet cancels a reply in progress before its handler runs.
+- This path does not clean the data cache. The buffers for Apple's standard and vendor replies are addressed through `DRAM_UNCACHED_ALIAS`. A handler that returns a cached buffer has to clean its cache lines first. The transfer start clears bit 31 of the address, so both mappings work.
+
 ## Disk mode
 
 The storage arbiter (`StorageArbiter_Get`, `StorageArbiter_*` offsets) gives the data volume to one owner at a time. `StorageArbiter_Activate` enables arbitration, chooses the initial owner and notifies registered clients. At boot the owner is `DiskClient`, the OS side. USB mass storage uses a `ScsiDiskClient` from `ScsiDiskClient_Create`.
