@@ -221,7 +221,12 @@ VolumePolicy_SaveWarning = { at = 0x08155ba4, c = "void VolumePolicy_SaveWarning
 # Audio_GetVolumeExposureSeconds to "iPod_Control/Device/high volume time". System_SaveAll calls it.
 VolumePolicy_Save = { at = 0x0815594c, c = "void VolumePolicy_Save(void *volume)" }
 Audio_GetVolumeExposureSeconds = { at = 0x081a6880, c = "uint32_t Audio_GetVolumeExposureSeconds(void)" }
-MediaPlayer_FinishCurrentTrack = { at = 0x081731d8 }
+# Under MediaPlayer_mutex: when MediaPlayer_current_track is set, calls MediaTrack_RecordStop with the
+# player position, frees the track, clears the pointer and applies MediaPlayer_finish_flags. Then,
+# with or without a track, it resets the volume warning past 18 hours of exposure
+# (VolumeExposure_TrackFinishTest_word). Returns Mutex_Unlock's result, which its callers
+# MediaPlayer_SetCurrentIndex and MediaPlayer_Stop ignore.
+MediaPlayer_FinishCurrentTrack = { at = 0x081731d8, c = "int MediaPlayer_FinishCurrentTrack(void *player)" }
 # Moves MediaTrack_state 1 to 2 and Started to StartedLoaded; MediaPlayer_PrepareNextTrack runs it
 # for the current track on player event 0 before it prepares the next one.
 MediaTrack_AdvanceLoadState = { at = 0x081737f0, c = "void MediaTrack_AdvanceLoadState(struct MediaTrack *track)" }

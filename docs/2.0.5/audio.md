@@ -28,6 +28,10 @@ The player hands playback to the task of `AudioWorkerTask_Run` through the `Audi
 
 `AudioWorker_QueuePlay` turns the music output on once the stream has started. `AudioWorker_QueueLoad` loads the same track and leaves the output as it is. The output is off after `MediaPlayer_Stop` or a pause, so a load is silent. `MediaTrack_StartPaused` queues a load, then a seek to the start position with `AudioWorker_QueueSeek`. On the first song after boot this crashes (seen in the emulator). The load is only stored at that point, so the seek fails with end code 5, and `MeCCA_HandleEndOfStream` calls through `Audio_StreamLoader`, which is null until the first stream starts. A load without the seek avoids it: `MediaPlaybackSource_SetPendingStart`, then `AudioWorker_QueueLoad`. `MeCCATrackLoader_PlayIndex` reads the start position when it takes the load and keeps it with a stored load.
 
+`AudioWorker_QueuePlay` and `AudioWorker_QueueLoad` carry an index into the playback list. The worker looks the item up later, in `MeCCATrackLoader_PlayIndex` through `MediaPlaybackSource_GetItem`. `TrackLoader_OpenUpcoming` looks it up again when it opens the file. Neither takes `MediaPlayer_mutex`. If the list changes between `MediaPlayer_PlayIndex` and these lookups, another song can play (seen in the emulator).
+
+`MediaPlayer_SetCurrentIndex` calls `MediaPlayer_FinishCurrentTrack` before it stores the new index. With bit 0 of `MediaPlayer_finish_flags` set, that call removes the finished entry from the list. The new index is stored as it was passed. If the removed entry came before it, the index then points one entry too far (read from code).
+
 `AudioWorker_QueueResume` turns the output on. `MediaPlayer_Resume` queues it while `MediaPlayer_play_state` is 2.
 
 `AudioWorker_WaitUntilIdle` can run with `MediaPlayer_mutex` held. `MediaPlayer_AdvanceTrack` does so at the end of a list, through `MediaPlayer_Stop`. The worker, the track loader and the decoder and read tasks have no path to a function that takes this mutex. This is read from code. The wait has no timeout. The calling task stands still until the worker has applied its commands.

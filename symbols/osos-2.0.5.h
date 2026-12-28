@@ -2150,6 +2150,7 @@ struct MediaItem *MediaPlayer_CopyCurrentItem(void *player);
 int MediaPlayer_CreatePlaybackList(void *player, void *browse_context, void **out_list);
 struct MediaEntry *MediaPlayer_FindNextPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed);
 struct MediaEntry *MediaPlayer_FindPreviousPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed);
+int MediaPlayer_FinishCurrentTrack(void *player);
 void MediaPlayer_FollowPlayedOutTrack(void *player);
 uint8_t MediaPlayer_GetAudiobookSpeedPreference(void *player);
 void MediaPlayer_GetCurrentArtwork(void *player, void *out_image, uint8_t *out_available, int format);
