@@ -35,6 +35,24 @@ The LCD root window and the windows of TV-out views get a back bitmap. A window 
 
 The OpenGL ES window surface draws into its own two buffers on display layer 1. `DisplayLayer_SetSurface` only stores the surface. `GraniteLayerManager_Update` commits it at the end of the UI tick, together with the windows of that tick. `DisplaySurface_released` is 0 while the display holds a surface.
 
+## Own layers
+
+1. `GraniteLayerManager_GetLayer` returns the layer.
+2. `DisplayLayerConfig_Init` fills a `DisplayLayerConfig`. Set format, place, size and stride. Clear the bytes from `DisplayLayerConfig_has_aspect` on, which it leaves unset.
+3. `DisplayLayer_Configure` copies it into the layer.
+4. Create the surface and test its pixel address with `DisplaySurface_GetPlane`: `DisplaySurfacePlane_ARGB8888` for a 32-bit layer, `DisplaySurfacePlane_RGB565` for a 16-bit one. It is NULL when memory ran out. Stop there: such a surface has no working lock, and showing or freeing it uses that lock.
+   - With `DisplayLayerBuffers_One`, `DisplayLayer_AllocateSurfaces` creates the surface and has to answer 0. Test the surface at `DisplayLayer_draw_surface`.
+   - With `DisplayLayerBuffers_Caller`, create the surfaces with `DisplaySurface_Create`, two for double buffering. Test each one.
+5. With `DisplayLayerBuffers_One`, `DisplayLayer_GetDrawSurface` then returns the surface with a reference. Call it once and keep the surface.
+6. `DisplayLayer_SetSurface` enables the layer and shows the surface at the next `GraniteLayerManager_Update`.
+7. `DisplayLayer_Disable` hides it at the next `GraniteLayerManager_Update`. Drop the reference from `DisplayLayer_GetDrawSurface` or `DisplaySurface_Create` through surface vtable +4, then call `DisplayLayer_ReleaseSurfaces`.
+
+On a layer that stock screens use, call `DisplayLayer_PushState` first and `DisplayLayer_PopState` last. Each function takes `DisplayLayer_lock` itself.
+
+The stock main loop shows an 8-line bar on layer 4 this way (`UI_DrawStatsBar`).
+
+The firmware has no function that reads the composed picture back. A screenshot takes `DisplayLayer_committed_surface` of each enabled layer and blends the surfaces with their place and alpha in the order of `DisplayPipe_order`. When `DisplayLayer_committed_surface` is NULL, `DisplayLayer_planes` holds the addresses.
+
 ## Video window
 
 The video window shows a planar YUV picture through a scaler, programmed by `DisplayPipe_ConfigureWindow` (window 5) and `DisplayPipe_SetWindowSource`:
@@ -90,6 +108,28 @@ A slideshow (`SlideshowModel_OpenScreen`) and a video both follow the TV Out set
 
 The question screens bind one event, `button.select.up`. It runs `TVOutSlideshowAsk_HandleSelect` or `NowPlayingTVOutAsk_HandleSelect`. A held button sends no such event, so holding Select for half a second or longer does nothing there (seen with the slideshow question; a short press works on both).
 
+## TV signal
+
+| Connection | Scan | Copy level |
+|---|---|---|
+| `TVConnection_Composite`, `TVConnection_SVideo` | interlaced | 0 |
+| `TVConnection_Component` | progressive | 3 |
+
+Composite and S-video get the same encoder set-up. The accessory authentication picks the connection (`AccessoryStatus_SetTVConnection`). NTSC has 480 lines and PAL 576.
+
+`GraniteLayerManager_SetTVStandard` and `GraniteLayerManager_SetTVConnection` take effect at the next start of TV out.
+
+## Own picture on TV
+
+1. `TVOut_ApplyPictureSettings` sets standard, fit and aspect.
+2. `GraniteLayerManager_SetLayerInUse` for layer 5 and each RGB layer in use starts TV out. Showing a layer also does this.
+3. Set the layers of `GraniteLayerManager_Get(1)` up as under "Own layers". The slideshow uses a YUV surface 720 pixels wide with 480 or 576 rows.
+4. Commit layer 5 once, also for a picture made of RGB layers only. `TVOut_ConfigureWindow` turns the DACs on with that window. TODO: confirm in the emulator.
+5. `GraniteLayerManager_Update` shows the layers.
+6. `DisplayLayer_Disable` on every layer and one more `GraniteLayerManager_Update` stop TV out. Clear marks from step 2 with `GraniteLayerManager_SetLayerInUse(manager, layer, 0)`.
+
+The windows 0 to 3 share one pixel format, one alpha and one enable bit, so hiding one hides all four. Their stride has to equal their width.
+
 ## Gamma
 
-The pipe has three gamma tables, one per channel, at `DisplayPipe_gamma_red`, `DisplayPipe_gamma_green` and `DisplayPipe_gamma_blue`, each `DisplayGamma_Entries` words. `DisplayPipe_SetGammaTables` copies all three. `DisplayPipe_Init` loads the identity ramp (index × 4) at `DisplayPipe_Init_SetGammaTables_call`, at the display's first use and again on every wake from a requested sleep, so tables set by other code are lost then unless that call is redirected.
+The pipe has three gamma tables, one per channel, at `DisplayPipe_gamma_red`, `DisplayPipe_gamma_green` and `DisplayPipe_gamma_blue`, each `DisplayGamma_Entries` words. `DisplayPipe_SetGammaTables` copies all three. `DisplayPipe_Init` loads the identity ramp (index × 4) at `DisplayPipe_Init_SetGammaTables_call`, at the display's first use and on every wake from a requested sleep. `Power_EnterLightSleep` saves the pipe registers and the gamma tables before that sleep (`DisplayPipe_SaveRegisters`) and writes them back after `DisplayPipe_Init` (`DisplayPipe_RestoreRegisters`). TODO: confirm on an iPod that own tables survive the sleep.

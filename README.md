@@ -40,6 +40,7 @@ The Ghidra project is not in the repository. You rebuild it from your own [decry
 - [Matteo Sandrin](https://github.com/matteosandrin) identified [headphone remote click sites](https://github.com/RepriseOS/repriseos/pull/196).
 - [zandercodes](https://github.com/zandercodes) shared [research on language settings](https://github.com/RepriseOS/repriseos/pull/28).
 - [Rockbox](https://www.rockbox.org) (GPL-2.0-or-later) documents S5L8702 registers. Comments that use a fact from it name it.
+- [Linux](https://www.kernel.org) (GPL-2.0) documents Samsung's TV output registers. Comments that use a fact from it name it.
 
 ## License
 

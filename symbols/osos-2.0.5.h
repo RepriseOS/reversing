@@ -85,7 +85,11 @@ void *AccessoryManager_Get(void);
 void AccessoryManager_OnNotification(void *observer, uint32_t topic, uint32_t arg, const uint8_t *data, uint32_t bytes);
 void *AccessoryStatus_Get(void);
 uint8_t AccessoryStatus_IsVideoAccepted(void *status);
+void AccessoryStatus_SetTVConnection(void *status, uint32_t connection);
+void AccessoryStatus_SetTVStandard(void *status, uint32_t standard);
 void AccessoryStatus_SetVideoAccepted(void *status, uint8_t accepted);
+void AccessoryStatus_SetVideoFit(void *status, uint32_t fit);
+void AccessoryStatus_SetWideScreen(void *status, uint32_t wide);
 int Accessory_SetPowerMode(int mode);
 uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering);
 uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
@@ -687,30 +691,48 @@ int Disk_SelectDriver(void);
 int Disk_SetPower(int on);
 int Disk_Standby(int reopen);
 int Disk_WriteBlocks(const void *buffer, uint32_t block, uint32_t count);
+void DisplayLayerConfig_Init(void *config);
+int DisplayLayer_AllocateSurfaces(void *layer, int clear);
+int DisplayLayer_Configure(void *layer, void *config);
 void DisplayLayer_Disable(void *layer);
 void DisplayLayer_Enable(void *layer);
+void *DisplayLayer_GetDrawSurface(void *layer);
 void DisplayLayer_HoldSurface(void *layer);
 void *DisplayLayer_Lock(void *layer);
 int DisplayLayer_PopState(void *layer);
 int DisplayLayer_PushState(void *layer);
 void DisplayLayer_ReleaseHeldSurface(void *layer);
+int DisplayLayer_ReleaseSurfaces(void *layer);
 void DisplayLayer_SetAlpha(void *layer, uint8_t alpha);
 void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3);
 void *DisplayLayer_SetRects(void *layer, int x, int y, int source_y, int source_x, int width, int height, int source_width, int source_height);
 int DisplayLayer_SetSurface(void *layer, void *surface);
+int DisplayLayer_ShowPlanes(void *layer, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3);
 void *DisplayLayer_Unlock(void *layer);
 void DisplayLayer_UseLayerAlpha(void *layer);
 void DisplayLayer_UsePixelAlpha(void *layer);
+void DisplayPipe_FitVideoWindow(void *display, int full_screen, uint32_t source_x, uint32_t source_y, uint32_t source_width, uint32_t source_height, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int has_aspect, uint32_t aspect_width, uint32_t aspect_height);
 void *DisplayPipe_Get(void);
+int DisplayPipe_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes);
 void DisplayPipe_HandleSyncInterrupt(void *display);
 int DisplayPipe_Init(void *display);
 void DisplayPipe_OnSyncInterrupt(void *display);
 int DisplayPipe_Open(void *display);
 void DisplayPipe_RequestFrame(void *display);
+void DisplayPipe_RestoreRegisters(void);
+void DisplayPipe_SaveRegisters(void);
 int DisplayPipe_SetBackgroundColor(void *display, uint32_t color);
 int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green, const uint32_t *blue);
 void DisplayPipe_SetSyncInterrupt(void *display, void *semaphore);
+int DisplayPipe_SetVideoFit(void *display, uint8_t fit);
+int DisplayPipe_SetVideoFullScreen(void *display, int on);
 int DisplayPipe_StartFrame(void *display, int from_interrupt);
+int DisplayPipe_WriteBlendRegister(uint32_t index, uint32_t high, uint32_t second_alpha, uint32_t low, uint32_t alpha);
+int DisplayPipe_WriteVideoTransform(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t swap_axes);
+void *DisplaySurface_Create(uint32_t format, uint32_t rows, uint32_t width, uint32_t stride, uint32_t alignment_shift, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3);
+void DisplaySurface_Fill(void *surface, const void *color);
+void *DisplaySurface_GetPlane(void *surface, uint32_t plane);
+void DisplaySurface_SetPlanes(void *surface, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3);
 void DisplaySurface_SetReleased(void *surface, uint8_t released);
 void DisplaySurface_WaitReleased(void *surface);
 void DmaChannel_SetBurst(void *channel, uint8_t burst_index);
@@ -1419,12 +1441,19 @@ void *GraniteLayerManager_Get(uint32_t output);
 void *GraniteLayerManager_GetLayer(void *manager, uint32_t layer);
 int GraniteLayerManager_IsUnused(void *manager);
 void GraniteLayerManager_LockLayers(void *manager);
+void GraniteLayerManager_PopOrder(void *manager);
 void GraniteLayerManager_PushOrder(void *manager);
 int GraniteLayerManager_Resume(void *manager);
+void GraniteLayerManager_SetBackgroundColor(void *manager, uint32_t color);
 void GraniteLayerManager_SetDriverCallback(void *manager, void *callback);
 void GraniteLayerManager_SetLayerInUse(void *manager, uint32_t layer, int in_use);
 void GraniteLayerManager_SetLayerOrder(void *manager, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth);
 void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument);
+int GraniteLayerManager_SetTVConnection(void *manager, uint8_t connection);
+void GraniteLayerManager_SetTVOrder(void *manager, uint32_t video, const uint8_t *priorities);
+int GraniteLayerManager_SetTVStandard(void *manager, uint8_t standard);
+int GraniteLayerManager_SetTVWideScreen(void *manager, uint8_t wide);
+int GraniteLayerManager_SetVideoFit(void *manager, uint8_t fit);
 void GraniteLayerManager_StartTVOut(void *manager);
 void GraniteLayerManager_StopTVOut(void *manager);
 int GraniteLayerManager_Suspend(void *manager);
@@ -2935,8 +2964,11 @@ char *SettingsModel_GetLanguageName(void *model, uint32_t index);
 int SettingsModel_GetPackedLanguageCode(void *model);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out);
 int SettingsModel_GetTVOut(void *settings);
+int SettingsModel_GetTVSignal(void *settings);
 void SettingsModel_InitMainMenuRows(void *model);
 void SettingsModel_InitMusicMenuRows(void *model);
+int SettingsModel_IsTVWideScreen(void *settings);
+int SettingsModel_IsVideoFit(void *settings);
 void SettingsModel_NotifyBrightness(void *model);
 void SettingsModel_NotifyClicker(void *model);
 void SettingsModel_NotifyRepeat(void *model);
@@ -3089,15 +3121,32 @@ int TVOutSlideshowAsk_HandleSelect(void *controller, const void *event);
 void TVOutSlideshow_Enter(void *controller);
 void TVOutSlideshow_FinishFade(void *controller);
 void TVOutSlideshow_Leave(void *controller);
+void TVOut_ApplyPictureSettings(void *manager, uint32_t standard, uint32_t fit, uint32_t full_screen);
+int TVOut_ConfigureWindow(void *display, uint32_t window, void *config);
+void TVOut_DisableFieldInterrupt(void);
+void TVOut_EnableFieldInterrupt(void);
+void *TVOut_Get(void);
+int TVOut_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes);
 void TVOut_OnFieldInterrupt(void);
 void TVOut_ResetWindows(void *display);
+int TVOut_SetBackgroundColor(void *display, uint32_t color);
+int TVOut_SetConnection(void *display, uint32_t connection);
+int TVOut_SetCopyLevel(void *display, uint8_t level);
 int TVOut_SetPower(void *display, int on);
+int TVOut_SetScan(void *display, uint32_t scan);
+int TVOut_SetStandard(void *display, uint32_t standard);
+int TVOut_SetVideoFit(void *display, uint32_t fit);
+int TVOut_SetWideScreen(void *display, uint32_t wide);
+int TVOut_SetWindowBlendMode(void *display, uint32_t window, uint32_t mode);
 int TVOut_SetWindowEnable(void *display, uint32_t window, int enable);
+int TVOut_SetWindowFormat(void *display, uint32_t format);
 int TVOut_SetWindowPosition(void *display, uint32_t window, uint32_t x, uint32_t y);
 int TVOut_SetWindowPriority(void *display, uint32_t window, uint32_t priority);
+int TVOut_SetWindowRect(void *display, uint32_t window, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 int TVOut_SetWindowSource(void *display, uint32_t window, const uint32_t *planes);
-int TVOut_Start(void *display, uint8_t argument1, uint8_t argument2, uint8_t connection);
+int TVOut_Start(void *display, uint8_t standard, uint8_t unused, uint8_t connection);
 int TVOut_Stop(void *display);
+void TVOut_WriteSignalling(void);
 void TaskMessage_PostBegin(uint32_t client, uint32_t flag);
 void TaskMessage_PostBeginFlagged(uint32_t client);
 int TaskMessage_PostBeginIfPowered(uint32_t client);
@@ -3214,6 +3263,7 @@ void *UI_CreateScreenController(void *registry, uint32_t screen_id, uint32_t lay
 void *UI_CreateTemplateFromResource(void *context, void *owner, void *event_target, const void *options, uint32_t view_id, uint32_t argument);
 void *UI_CreateTransitionAnimation(void *manager, void *view, void *window, uint32_t duration_ms, uint32_t delay_ms, int ease_out);
 void UI_DisplayPreparedLayout(void *manager, void *layout);
+int UI_DrawStatsBar(uint16_t *pixels, uint32_t stride);
 int UI_EmitControllerEvent(void *controller, void *event_name);
 void *UI_FindServiceById(uint32_t service_id);
 void *UI_FindTemplateView(void *owner, uint32_t template_id);
@@ -3737,6 +3787,8 @@ extern volatile uint32_t Disk_PowerBlocked;
 extern const uint32_t DisplayBlendRegisters[];
 extern const uint8_t DisplayLayerOrders[];
 extern uint8_t DisplayPipe_instance[];
+extern const uint32_t DisplayPipe_register_ranges[14];
+extern uint32_t DisplayPipe_saved_registers[0x5d0];
 extern const uint8_t EGL_ProcedureTable[];
 extern const uint32_t EQ_PresetIds[];
 extern const uint32_t EQ_PresetNameIds[];
@@ -4003,6 +4055,7 @@ extern void *StreamCache_wake_semaphore;
 extern void *const StreamController_vtable[];
 extern void *const TVEpisodesController_vtable[];
 extern void *const TVEpisodesScreenController_vtable[];
+extern uint8_t TVOut_state[0x34];
 extern void *const TVSeasonsController_vtable[];
 extern void *const TVSeasonsScreenController_vtable[];
 extern void *const TVShowsController_vtable[];
@@ -4131,7 +4184,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AccessoryManager_OnNotification 0x082a0a10
 #define ADDR_AccessoryStatus_Get 0x082502b4
 #define ADDR_AccessoryStatus_IsVideoAccepted 0x0825079c
+#define ADDR_AccessoryStatus_SetTVConnection 0x082502fc
+#define ADDR_AccessoryStatus_SetTVStandard 0x08250360
 #define ADDR_AccessoryStatus_SetVideoAccepted 0x082507a4
+#define ADDR_AccessoryStatus_SetVideoFit 0x0825062c
+#define ADDR_AccessoryStatus_SetWideScreen 0x082505c8
 #define ADDR_Accessory_SetPowerMode 0x080d7714
 #define ADDR_AlarmPropertiesScreen_Activate 0x0839edd4
 #define ADDR_AlarmPropertiesScreen_Deactivate 0x0839efec
@@ -4784,37 +4841,55 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Disk_SetPower 0x082b3754
 #define ADDR_Disk_Standby 0x082b3874
 #define ADDR_Disk_WriteBlocks 0x082b38e0
+#define ADDR_DisplayLayerConfig_Init 0x08115920
+#define ADDR_DisplayLayer_AllocateSurfaces 0x08115454
 #define ADDR_DisplayLayer_Commit 0x08114be4
+#define ADDR_DisplayLayer_Configure 0x08115c94
 #define ADDR_DisplayLayer_Disable 0x08115c24
 #define ADDR_DisplayLayer_Enable 0x08115bd8
+#define ADDR_DisplayLayer_GetDrawSurface 0x0811506c
 #define ADDR_DisplayLayer_HoldSurface 0x08115a60
 #define ADDR_DisplayLayer_Lock 0x08115bc0
 #define ADDR_DisplayLayer_PopState 0x081152a8
 #define ADDR_DisplayLayer_PushState 0x081157bc
 #define ADDR_DisplayLayer_ReleaseHeldSurface 0x08115a1c
+#define ADDR_DisplayLayer_ReleaseSurfaces 0x081153b0
 #define ADDR_DisplayLayer_SetAlpha 0x081150b4
 #define ADDR_DisplayLayer_SetPlanes 0x081151d4
 #define ADDR_DisplayLayer_SetRects 0x081150c4
 #define ADDR_DisplayLayer_SetSurface 0x08114f68
+#define ADDR_DisplayLayer_ShowPlanes 0x08114fe0
 #define ADDR_DisplayLayer_Unlock 0x08115c0c
 #define ADDR_DisplayLayer_UseLayerAlpha 0x08115b9c
 #define ADDR_DisplayLayer_UsePixelAlpha 0x08115bac
 #define ADDR_DisplayPipe_ConfigureWindow 0x08143c30
+#define ADDR_DisplayPipe_FitVideoWindow 0x08144854
 #define ADDR_DisplayPipe_Get 0x0814435c
+#define ADDR_DisplayPipe_GetWindowPlanes 0x081444bc
 #define ADDR_DisplayPipe_HandleSyncInterrupt 0x08144488
 #define ADDR_DisplayPipe_Init 0x08144158
 #define ADDR_DisplayPipe_OnSyncInterrupt 0x080cc2b4
 #define ADDR_DisplayPipe_Open 0x08144e04
 #define ADDR_DisplayPipe_RequestFrame 0x08144d44
+#define ADDR_DisplayPipe_RestoreRegisters 0x081443b8
+#define ADDR_DisplayPipe_SaveRegisters 0x08143bd8
 #define ADDR_DisplayPipe_SetBackgroundColor 0x08144818
 #define ADDR_DisplayPipe_SetGammaTables 0x08088abc
 #define ADDR_DisplayPipe_SetOrder 0x0814482c
 #define ADDR_DisplayPipe_SetSyncInterrupt 0x08144d50
+#define ADDR_DisplayPipe_SetVideoFit 0x08144848
+#define ADDR_DisplayPipe_SetVideoFullScreen 0x08144db4
 #define ADDR_DisplayPipe_SetWindowAlpha 0x08144410
 #define ADDR_DisplayPipe_SetWindowBlendMode 0x0814472c
 #define ADDR_DisplayPipe_SetWindowEnable 0x081440b8
 #define ADDR_DisplayPipe_SetWindowSource 0x081445cc
 #define ADDR_DisplayPipe_StartFrame 0x08144d38
+#define ADDR_DisplayPipe_WriteBlendRegister 0x080ca2f0
+#define ADDR_DisplayPipe_WriteVideoTransform 0x080d6f90
+#define ADDR_DisplaySurface_Create 0x080fb888
+#define ADDR_DisplaySurface_Fill 0x080fb8fc
+#define ADDR_DisplaySurface_GetPlane 0x0828e2c8
+#define ADDR_DisplaySurface_SetPlanes 0x080fb7bc
 #define ADDR_DisplaySurface_SetReleased 0x080fb85c
 #define ADDR_DisplaySurface_WaitReleased 0x080fb8c8
 #define ADDR_DmaChannel_Configure 0x080eceb4
@@ -5590,13 +5665,20 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraniteLayerManager_GetLayer 0x081cef94
 #define ADDR_GraniteLayerManager_IsUnused 0x081ced34
 #define ADDR_GraniteLayerManager_LockLayers 0x081ce8d8
+#define ADDR_GraniteLayerManager_PopOrder 0x081ceff4
 #define ADDR_GraniteLayerManager_PushOrder 0x081cf120
 #define ADDR_GraniteLayerManager_Resume 0x081ce99c
 #define ADDR_GraniteLayerManager_RunDriverUpdate 0x081ceeb4
+#define ADDR_GraniteLayerManager_SetBackgroundColor 0x081cec2c
 #define ADDR_GraniteLayerManager_SetDriverCallback 0x081cef04
 #define ADDR_GraniteLayerManager_SetLayerInUse 0x081ce85c
 #define ADDR_GraniteLayerManager_SetLayerOrder 0x082837e8
 #define ADDR_GraniteLayerManager_SetOrder 0x081cf068
+#define ADDR_GraniteLayerManager_SetTVConnection 0x081ced60
+#define ADDR_GraniteLayerManager_SetTVOrder 0x081cec3c
+#define ADDR_GraniteLayerManager_SetTVStandard 0x081cea18
+#define ADDR_GraniteLayerManager_SetTVWideScreen 0x081cee00
+#define ADDR_GraniteLayerManager_SetVideoFit 0x081cece8
 #define ADDR_GraniteLayerManager_StartDriverTask 0x081ce6c8
 #define ADDR_GraniteLayerManager_StartTVOut 0x081cf07c
 #define ADDR_GraniteLayerManager_StopTVOut 0x081cf1a0
@@ -7290,8 +7372,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_GetPackedLanguageCode 0x081e3b4c
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
 #define ADDR_SettingsModel_GetTVOut 0x081e1e3c
+#define ADDR_SettingsModel_GetTVSignal 0x081e223c
 #define ADDR_SettingsModel_InitMainMenuRows 0x081e23e0
 #define ADDR_SettingsModel_InitMusicMenuRows 0x081e2bac
+#define ADDR_SettingsModel_IsTVWideScreen 0x081e3fc8
+#define ADDR_SettingsModel_IsVideoFit 0x081e3a74
 #define ADDR_SettingsModel_LoadPreferences 0x081e3f00
 #define ADDR_SettingsModel_NotifyBrightness 0x081e3388
 #define ADDR_SettingsModel_NotifyClicker 0x081e22f8
@@ -7462,15 +7547,32 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TVOutSlideshow_FinishFade 0x081901bc
 #define ADDR_TVOutSlideshow_Leave 0x081900e0
 #define ADDR_TVOutSlideshow_ShowPhoto 0x0818f1a8
+#define ADDR_TVOut_ApplyPictureSettings 0x0828416c
+#define ADDR_TVOut_ConfigureWindow 0x0815e3d4
+#define ADDR_TVOut_DisableFieldInterrupt 0x080bc584
+#define ADDR_TVOut_EnableFieldInterrupt 0x080b392c
+#define ADDR_TVOut_Get 0x0815e904
+#define ADDR_TVOut_GetWindowPlanes 0x0815ef88
 #define ADDR_TVOut_OnFieldInterrupt 0x0808b66c
 #define ADDR_TVOut_ResetWindows 0x0815ff2c
+#define ADDR_TVOut_SetBackgroundColor 0x0815f3d4
+#define ADDR_TVOut_SetConnection 0x0815fce8
+#define ADDR_TVOut_SetCopyLevel 0x0815fe40
 #define ADDR_TVOut_SetPower 0x0815e7a8
+#define ADDR_TVOut_SetScan 0x0815fc5c
+#define ADDR_TVOut_SetStandard 0x0815fb9c
+#define ADDR_TVOut_SetVideoFit 0x0815f55c
+#define ADDR_TVOut_SetWideScreen 0x0815f4cc
+#define ADDR_TVOut_SetWindowBlendMode 0x0815f2cc
 #define ADDR_TVOut_SetWindowEnable 0x0815e730
+#define ADDR_TVOut_SetWindowFormat 0x0815fb04
 #define ADDR_TVOut_SetWindowPosition 0x0815f15c
 #define ADDR_TVOut_SetWindowPriority 0x0815f1e8
+#define ADDR_TVOut_SetWindowRect 0x0815f414
 #define ADDR_TVOut_SetWindowSource 0x0815f030
 #define ADDR_TVOut_Start 0x0815fe6c
 #define ADDR_TVOut_Stop 0x0815ff18
+#define ADDR_TVOut_WriteSignalling 0x0806be80
 #define ADDR_TaskMessage_PostBegin 0x0803d124
 #define ADDR_TaskMessage_PostBeginFlagged 0x0803d188
 #define ADDR_TaskMessage_PostBeginIfPowered 0x0803ceb4
@@ -7602,6 +7704,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_CreateTemplateFromResource 0x081df580
 #define ADDR_UI_CreateTransitionAnimation 0x081769b8
 #define ADDR_UI_DisplayPreparedLayout 0x08174464
+#define ADDR_UI_DrawStatsBar 0x08288d04
 #define ADDR_UI_EmitControllerEvent 0x0812a150
 #define ADDR_UI_FindServiceById 0x081c7d44
 #define ADDR_UI_FindTemplateView 0x081af514
@@ -8158,6 +8261,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DisplayBlendRegisters 0x083f35e0
 #define ADDR_DisplayLayerOrders 0x083f35ec
 #define ADDR_DisplayPipe_instance 0x08acf384
+#define ADDR_DisplayPipe_register_ranges 0x089d4fd4
+#define ADDR_DisplayPipe_saved_registers 0x08acf570
 #define ADDR_EGL_ProcedureTable 0x083e3ed0
 #define ADDR_EQ_PresetIds 0x083e4110
 #define ADDR_EQ_PresetNameIds 0x083e40b4
@@ -8424,6 +8529,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StreamController_vtable 0x0899bbcc
 #define ADDR_TVEpisodesController_vtable 0x089a9f38
 #define ADDR_TVEpisodesScreenController_vtable 0x089a5b4c
+#define ADDR_TVOut_state 0x089d500c
 #define ADDR_TVSeasonsController_vtable 0x089a9710
 #define ADDR_TVSeasonsScreenController_vtable 0x089a538c
 #define ADDR_TVShowsController_vtable 0x089a8400
@@ -9368,6 +9474,10 @@ extern const uint8_t tt_driver_class[];
 #define AVSManager_lock 0x44
 #define AVSManager_output 0x9c
 #define AccessoryStatus_video_accepted 0x66
+#define AccessoryStatus_tv_standard 0x5c
+#define AccessoryStatus_video_fit 0x5d
+#define AccessoryStatus_wide_screen 0x5e
+#define AccessoryStatus_tv_connection 0x61
 #define Alarm_label 0x4
 #define Alarm_fire_time 0x8
 #define Alarm_event_time 0xc
@@ -10030,12 +10140,30 @@ extern const uint8_t tt_driver_class[];
 #define DisplayLayer_stride 0x30
 #define DisplayLayer_enabled 0x41
 #define DisplayLayer_blend_mode 0x49
+#define DisplayLayer_draw_surface 0x4c
 #define DisplayLayer_pending_surface 0x50
 #define DisplayLayer_held_surface 0x60
 #define DisplayLayer_committed_surface 0x64
 #define DisplayLayer_lock 0x78
 #define DisplayLayer_dirty 0x1bc
 #define DisplayLayer_planes 0x1c8
+#define DisplayLayerConfig_format 0x0
+#define DisplayLayerConfig_buffers 0x1
+#define DisplayLayerConfig_x 0x4
+#define DisplayLayerConfig_y 0x8
+#define DisplayLayerConfig_width 0xc
+#define DisplayLayerConfig_height 0x10
+#define DisplayLayerConfig_stride 0x14
+#define DisplayLayerConfig_rows 0x18
+#define DisplayLayerConfig_source_width 0x1c
+#define DisplayLayerConfig_source_height 0x20
+#define DisplayLayerConfig_source_y 0x24
+#define DisplayLayerConfig_source_x 0x28
+#define DisplayLayerConfig_full_screen 0x2c
+#define DisplayLayerConfig_fill_color 0x30
+#define DisplayLayerConfig_has_aspect 0x34
+#define DisplayLayerConfig_aspect_width 0x38
+#define DisplayLayerConfig_aspect_height 0x3c
 #define DisplayPipe_background_color 0x24
 #define DisplayPipe_control 0x8
 #define DisplayPipe_video_mode 0x28
@@ -10055,7 +10183,10 @@ extern const uint8_t tt_driver_class[];
 #define DisplayPipe_gamma_red 0x400
 #define DisplayPipe_gamma_green 0x800
 #define DisplayPipe_gamma_blue 0xc00
+#define DisplayPipe_video_transform 0x3ac
 #define DisplayPipeDriver_frame_pending 0x1e8
+#define DisplayPipeDriver_video_full_screen 0x1e5
+#define DisplayPipeDriver_video_fit 0x1e6
 #define DisplaySlot_stride 0x0
 #define DisplaySlot_format 0x4
 #define DisplaySlot_source 0x8
@@ -10065,6 +10196,27 @@ extern const uint8_t tt_driver_class[];
 #define DisplaySurface_released 0x3d
 #define DisplaySurface_lock 0x40
 #define DisplaySurface_condition 0x48
+#define DisplaySurface_references 0x4
+#define DisplaySurface_format 0x8
+#define DisplaySurface_height 0xc
+#define DisplaySurface_width 0x10
+#define DisplaySurface_stride 0x14
+#define DisplaySurface_plane0 0x24
+#define DisplaySurface_plane1 0x28
+#define DisplaySurface_plane2 0x2c
+#define DisplayWindowConfig_enabled 0x5
+#define DisplayWindowConfig_stride 0x8
+#define DisplayWindowConfig_rows 0xc
+#define DisplayWindowConfig_width 0x10
+#define DisplayWindowConfig_height 0x14
+#define DisplayWindowConfig_x 0x18
+#define DisplayWindowConfig_y 0x1c
+#define DisplayWindowConfig_source_x 0x20
+#define DisplayWindowConfig_source_y 0x24
+#define DisplayWindowConfig_source_width 0x28
+#define DisplayWindowConfig_source_height 0x2c
+#define DisplayWindowConfig_format 0x3c
+#define DisplayWindowConfig_planes 0x40
 #define DmaChannel_source 0x0
 #define DmaChannel_destination 0x4
 #define DmaChannel_burst_index 0xd
@@ -10726,6 +10878,9 @@ extern const uint8_t tt_driver_class[];
 #define GraniteLayerManager_output 0x90
 #define GraniteLayerManager_display 0x94
 #define GraniteLayerManager_suspended 0xa5
+#define GraniteLayerManager_background_color 0x20
+#define GraniteLayerManager_tv_standard 0x99
+#define GraniteLayerManager_tv_connection 0x9b
 #define GraphicsContext_bytes 0x44
 #define GraphicsContext_pen_x 0x0
 #define GraphicsContext_pen_y 0x4
@@ -12410,8 +12565,32 @@ extern const uint8_t tt_driver_class[];
 #define TT_Face_kern_avail_bits 0x2e8
 #define TT_Face_kern_order_bits 0x2ec
 #define TT_Face_bytes 0x308
+#define TVEncoderRegs_clock 0x0
+#define TVEncoderRegs_config 0x8
+#define TVEncoderRegs_dac_power 0x3c
+#define TVEncoderRegs_copy_protection 0x100
+#define TVEncoderRegs_field_interrupt 0x280
+#define TVEncoderRegs_field_interrupt_mask 0x284
+#define TVEncoderRegs_closed_caption 0x3c0
 #define TVEpisodesScreenController_screen_definition 0xd0
 #define TVEpisodesScreenController_layout 0x100
+#define TVMixerRegs_control 0x0
+#define TVMixerRegs_config 0x4
+#define TVMixerRegs_video_blend 0x8
+#define TVMixerRegs_window_blend 0xc
+#define TVMixerRegs_window0 0x10
+#define TVMixerRegs_window_step 0xc
+#define TVMixerRegs_priority 0x40
+#define TVMixerRegs_background_color 0x48
+#define TVOutState_video_fit 0x0
+#define TVOutState_wide_screen 0x1
+#define TVOutState_standard 0x2
+#define TVOutState_scan 0x3
+#define TVOutState_connection 0x4
+#define TVOutState_copy_level 0x7
+#define TVOutState_needs_video_setup 0x8
+#define TVOutState_width 0x24
+#define TVOutState_lines 0x20
 #define TVSeasonsScreenController_screen_definition 0xdc
 #define TVSeasonsScreenController_layout 0x10c
 #define TVShowsScreenController_screen_definition 0xd8
@@ -13161,12 +13340,22 @@ extern const uint8_t tt_driver_class[];
 #define DisplayFormat_YUV420 0x8
 #define DisplayFormat_YUV420Pairs 0x9
 #define DisplayGamma_Entries 0x100
+#define DisplayLayerBuffers_Caller 0x3
+#define DisplayLayerBuffers_One 0x0
+#define DisplayLayerBuffers_Three 0x2
+#define DisplayLayerBuffers_Two 0x1
 #define DisplayLayerEnable_Layer0 0x40
 #define DisplayLayerEnable_Layer1 0x20
 #define DisplayLayerEnable_Layer2 0x10
 #define DisplayLayerEnable_Layer3 0x8
 #define DisplayLayerEnable_Layer4 0x4
 #define DisplayLayerEnable_Video 0x80
+#define DisplaySurfacePlane_ARGB8888 0x5
+#define DisplaySurfacePlane_Cb 0x2
+#define DisplaySurfacePlane_ChromaPairs 0x1
+#define DisplaySurfacePlane_Cr 0x3
+#define DisplaySurfacePlane_Luma 0x0
+#define DisplaySurfacePlane_RGB565 0x4
 #define DisplayVideoMode_YUV420 0x100
 #define DmaChannelConfig_Enable 0x1
 #define EDGE_INTERRUPT_BASE 0x38e02000
@@ -13572,8 +13761,23 @@ extern const uint8_t tt_driver_class[];
 #define LayoutKind_Page 0x9
 #define LayoutKind_SplitList 0x4
 #define LayoutKind_System 0xa
+#define LcdDcs_Columns 0x2a
+#define LcdDcs_PictureOff 0x28
+#define LcdDcs_PictureOn 0x29
+#define LcdDcs_PixelFormat 0x3a
+#define LcdDcs_Pixels 0x2c
+#define LcdDcs_Rows 0x2b
+#define LcdDcs_SleepIn 0x10
+#define LcdDcs_SleepOut 0x11
+#define LcdDcs_SyncOutputOn 0x35
 #define LcdPanelMode_Idle 0xb
 #define LcdPanelMode_Normal 0x3d
+#define LcdPanelReg_IdleMode 0xb
+#define LcdPanelReg_Pixels 0x202
+#define LcdPanelReg_StartX 0x200
+#define LcdPanelReg_StartY 0x201
+#define LcdPanelReg_WindowFirst 0x210
+#define LcdResetGpio 0x36
 #define LcdSyncGpio 0x37
 #define LcdTypeGpio0 0x34
 #define LcdTypeGpio1 0x35
@@ -14088,6 +14292,17 @@ extern const uint8_t tt_driver_class[];
 #define StringCacheFlags_ReadOnly 0x40
 #define StringInputStream_DestroyComplete 0x2
 #define StringInputStream_ResourceMode 0xc
+#define TVConnection_Component 0x2
+#define TVConnection_Composite 0x0
+#define TVConnection_SVideo 0x1
+#define TVOut_Interrupt 0x1e
+#define TVScan_Interlaced 0x1
+#define TVScan_Progressive 0x0
+#define TVStandard_NTSC 0x0
+#define TVStandard_PAL 0x1
+#define TV_ENCODER_BASE 0x39300000
+#define TV_MIXER_BASE 0x39200000
+#define TV_SCALER_BASE 0x39100000
 #define TaskMessageClient_GlyphBuild 0x21
 #define TaskMessageClient_Unused 0x29
 #define TemplateKind_List 0x2

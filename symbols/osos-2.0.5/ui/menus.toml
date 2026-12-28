@@ -3,6 +3,15 @@
 [functions]
 # The TV Out setting: 0 off, 1 on, 2 ask. The photo and the video player both read it.
 SettingsModel_GetTVOut = { at = 0x081e1e3c, c = "int SettingsModel_GetTVOut(void *settings)" }
+# The TV signal setting, preference 0x60f0, as the stored signed byte. Its callers read 1 as PAL and
+# all else as NTSC.
+SettingsModel_GetTVSignal = { at = 0x081e223c, c = "int SettingsModel_GetTVSignal(void *settings)" }
+# 1 when preference 0x60bd holds resource 0x602e. The video player passes it as fit to
+# TVOut_ApplyPictureSettings.
+SettingsModel_IsVideoFit = { at = 0x081e3a74, c = "int SettingsModel_IsVideoFit(void *settings)" }
+# The same test for preference 0x60be. The video player passes the inverse as full_screen to
+# TVOut_ApplyPictureSettings.
+SettingsModel_IsTVWideScreen = { at = 0x081e3fc8, c = "int SettingsModel_IsTVWideScreen(void *settings)" }
 # Opens the slideshow: TVOutSlideshowAsk_Screen when the setting is ask and the model holds no answer,
 # Slideshow_Screen_TVOut_ConnectCable for TV out without an accepted accessory, else
 # TVOutSlideshow_Screen or Slideshow_Screen. The answer is byte +0x29 and +0x28 marks it as given; the

@@ -336,14 +336,14 @@ GameRuntime_DestroyGraphicsContext = { at = 0x0828c464 }
 # GameRuntime_CreateGraphicsContext runs it first. It takes LCD display layer 1
 # (GraniteLayerManager_GetLayer(GraniteLayerManager_Get(0), 1)) and saves that layer's
 # configuration with DisplayLayer_PushState. It sets the layer to 320 x 240 at 0,0, sets layer
-# byte +0x49 to 1 (FUN_08115b9c) and alpha 0xff. Then it saves the display's layer order with
-# GraniteLayerManager_PushOrder and sets order 4 (GraniteLayerManager_SetOrder with 4, 0). The
-# eApp surface presents into this layer (GameGraphics_PresentAndSwapSurface).
+# byte +0x49 to 1 (DisplayLayer_UseLayerAlpha) and alpha 0xff. Then it saves the display's layer
+# order with GraniteLayerManager_PushOrder and sets order 4 (GraniteLayerManager_SetOrder with 4, 0).
+# The eApp surface presents into this layer (GameGraphics_PresentAndSwapSurface).
 GameDisplay_Acquire = { at = 0x0828cd68, c = "void GameDisplay_Acquire(void)" }
 # GameRuntime_DestroyGraphicsContext tail-branches to it. It disables layer 1
 # (DisplayLayer_Disable) and runs GraniteLayerManager_Update on the LCD. It releases the layer's
-# surfaces (0x081153b0), restores the saved configuration (DisplayLayer_PopState) and restores the
-# saved layer order.
+# surfaces (DisplayLayer_ReleaseSurfaces), restores the saved configuration (DisplayLayer_PopState)
+# and restores the saved layer order.
 GameDisplay_Release = { at = 0x0828cc9c, c = "void GameDisplay_Release(void)" }
 # Fills a GameImageFormat: format_code BMapFormat_RGB565 gives GameImagePixelFormat_RGB565,
 # BMapFormat_RGB565 | BMapFormat_ByteSwapped gives RGB565ByteSwapped, any other calls Runtime_Abort.
