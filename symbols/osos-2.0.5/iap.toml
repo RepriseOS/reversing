@@ -82,6 +82,12 @@ NotificationCenter_Get = { at = 0x0824e32c, c = "void *NotificationCenter_Get(vo
 NotificationCenter_Broadcast = { at = 0x0824e35c, c = "int NotificationCenter_Broadcast(void *center, uint32_t topic, uint32_t arg, const void *data, uint32_t bytes)" }
 # NotificationCenter_Broadcast on NotificationCenter_Get.
 NotificationCenter_Post = { at = 0x0824e4ec, c = "void NotificationCenter_Post(uint32_t topic, uint32_t arg, const void *data, uint32_t bytes)" }
+# Every lingo object keeps a list of open requests under the mutex at +0x2ac. Add opens one with a
+# time limit. Take looks one up by accessory, transaction and command, removes it and returns 0, or
+# 0x52 without a match. 0xffff matches any transaction or command, and Take stores the found value.
+IAPLingo_AddOpenRequest = { at = 0x0812e628, c = "int IAPLingo_AddOpenRequest(void *lingo, uint32_t accessory, uint32_t transaction, uint32_t command, uint32_t value, uint32_t milliseconds)" }
+IAPLingo_TakeOpenRequest = { at = 0x0812e56c, c = "int IAPLingo_TakeOpenRequest(void *lingo, uint32_t accessory, uint16_t *transaction, uint16_t *command, uint32_t *out_value)" }
+
 [sites]
 IAPArtwork_SendTrackArtworkData_ExtendedInterface_call = { at = 0x081a3230, kind = "call", in = "IAPExtendedInterface_GetTrackArtworkData+0xc0", to = "IAPArtwork_SendTrackArtworkData" }
 IAPArtwork_SendTrackArtworkData_DisplayRemote_call = { at = 0x081f3d20, kind = "call", in = "IAPDisplayRemote_HandleCommand+0x5b8", to = "IAPArtwork_SendTrackArtworkData" }

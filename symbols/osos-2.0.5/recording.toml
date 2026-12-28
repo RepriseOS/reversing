@@ -1,0 +1,145 @@
+# Microphones, voice recording and the headset remote ("Mikey") on the headphone jack.
+
+[functions]
+# Creates the 0xbc-byte object at MicrophoneManager_instance on first use. It keeps the attached
+# microphones by input (MicrophoneInput_*) and runs a recording.
+MicrophoneManager_Get = { at = 0x0824fec0, c = "void *MicrophoneManager_Get(void)" }
+# Adds a microphone on input and posts 0xe0001. type is a Mikey_IdentifyHeadset value.
+MicrophoneManager_AttachHeadset = { at = 0x0824ee14, c = "int MicrophoneManager_AttachHeadset(void *manager, uint32_t input, uint32_t type)" }
+# The same for MicrophoneInput_Dock.
+MicrophoneManager_AttachDock = { at = 0x0824eeec, c = "int MicrophoneManager_AttachDock(void *manager)" }
+# Remove the microphone on input, or on MicrophoneInput_Dock, and post 0xe0004.
+MicrophoneManager_DetachHeadset = { at = 0x0824eb30, c = "int MicrophoneManager_DetachHeadset(void *manager, uint32_t input)" }
+MicrophoneManager_DetachDock = { at = 0x0824eb7c, c = "int MicrophoneManager_DetachDock(void *manager)" }
+# 1 while a microphone is attached.
+MicrophoneManager_HasMicrophone = { at = 0x0824f18c, c = "int MicrophoneManager_HasMicrophone(void *manager)" }
+MicrophoneManager_GetActiveInput = { at = 0x0824efcc, c = "uint32_t MicrophoneManager_GetActiveInput(void *manager)" }
+# Selects an attached input and posts 0xe0005. Returns 0 when nothing is attached there.
+MicrophoneManager_SetActiveInput = { at = 0x0824f064, c = "int MicrophoneManager_SetActiveInput(void *manager, uint32_t input)" }
+# Prepares the path in the recording folder and stores the format. continues goes to Recorder_Start.
+MicrophoneManager_PrepareRecording = { at = 0x0824ebd0, c = "void MicrophoneManager_PrepareRecording(void *manager, const char *name, uint32_t channels, uint32_t rate, uint32_t sample_bytes, uint8_t continues)" }
+# Sets the Recordings folder and starts the prepared recording from the active input. Returns 0
+# without a microphone.
+MicrophoneManager_StartRecording = { at = 0x0824ea30, c = "int MicrophoneManager_StartRecording(void *manager)" }
+# Pauses a running recording, resumes a paused one.
+MicrophoneManager_TogglePause = { at = 0x0824f01c, c = "int MicrophoneManager_TogglePause(void *manager)" }
+# Voice_StopRecording(keep_input), then MicrophoneManager_state 2.
+MicrophoneManager_StopRecording = { at = 0x0824f3dc, c = "int MicrophoneManager_StopRecording(void *manager, int keep_input)" }
+
+# Recorder_* on Recorder_Get.
+Voice_StartRecording = { at = 0x081a6540, c = "void Voice_StartRecording(const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues)" }
+Voice_StopRecording = { at = 0x081a6500, c = "void Voice_StopRecording(int keep_input)" }
+Voice_PauseRecording = { at = 0x081a6518, c = "void Voice_PauseRecording(void)" }
+Voice_ResumeRecording = { at = 0x081a65d4, c = "void Voice_ResumeRecording(void)" }
+
+# The recorder writes a WAV file from the blocks of RecordingBuffer.
+Recorder_Get = { at = 0x082740dc, c = "void *Recorder_Get(void)" }
+# Opens the file, writes a block of silence, resets the buffer and reserves its memory. With
+# continues 0 it also sets the mixer rate and turns the audio device's input on (vtable +0x38) for
+# the dock (0) or the headset (1). Reports status 1 to the callback when the file fails.
+Recorder_Start = { at = 0x082745ac, c = "void Recorder_Start(void *recorder, const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues)" }
+# Clears Recorder_recording and wakes the writer. With keep_input 0 it then turns the audio input
+# off and sets Recorder_release_buffer. That store comes last. A Recorder_WritePending pass that
+# ends before it leaves the buffer reserved, and playback stays at 0:00. Seen in the emulator with a
+# fast disk.
+Recorder_Stop = { at = 0x0827453c, c = "void Recorder_Stop(void *recorder, int keep_input)" }
+Recorder_Pause = { at = 0x08274598, c = "void Recorder_Pause(void *recorder)" }
+# Posts the semaphore Recorder_RunTask waits on.
+Recorder_WakeWriter = { at = 0x082747a0, c = "void Recorder_WakeWriter(void)" }
+# The writer task: waits for the semaphore, then runs Recorder_WritePending.
+Recorder_RunTask = { at = 0x0807b1a8, c = "int Recorder_RunTask(void)" }
+# One pass of the writer. Converts the full blocks to the file's channels and bits and writes them.
+# After a stop it also writes the last partial block and closes the file. Then it gives the buffer
+# back (RecordingBuffer_Release) when Recorder_release_buffer is set. A full file goes on in the
+# next one when the next-file callback is set.
+Recorder_WritePending = { at = 0x08274150, c = "void Recorder_WritePending(void *recorder)" }
+
+# The ring of 0x80000-byte blocks between the audio input and the writer, a client of BlockCache
+# named "MeCCA RecordingBuffer".
+RecordingBuffer_Get = { at = 0x0815d440, c = "void *RecordingBuffer_Get(void)" }
+# Reserves the memory: all of BlockCache but 0xa00000 bytes, at least 0x600000. Does nothing while
+# reserved.
+RecordingBuffer_Reserve = { at = 0x0815d4b4, c = "int RecordingBuffer_Reserve(void *buffer)" }
+# Gives the memory back to BlockCache.
+RecordingBuffer_Release = { at = 0x0815da28, c = "void RecordingBuffer_Release(void *buffer)" }
+# Empties all blocks. With keep_count 0 it also clears the block count.
+RecordingBuffer_Reset = { at = 0x0815d7dc, c = "void RecordingBuffer_Reset(void *buffer, int keep_count)" }
+# Copies samples in and wakes the writer when little room is left. Returns bytes, or 0 when
+# full or without memory.
+RecordingBuffer_Append = { at = 0x0815d814, c = "uint32_t RecordingBuffer_Append(void *buffer, uint32_t bytes, const void *samples)" }
+# The oldest full block; with partial set also one that is not full. Returns its bytes, 0 for none.
+# The writer passes 0x80000 as block_bytes, which is unused.
+RecordingBuffer_PeekBlock = { at = 0x0815d768, c = "uint32_t RecordingBuffer_PeekBlock(void *buffer, uint32_t block_bytes, void **out_data, int partial)" }
+# Empties the block PeekBlock returned and moves to the next.
+RecordingBuffer_FreeBlock = { at = 0x0815d990, c = "void RecordingBuffer_FreeBlock(void *buffer)" }
+
+# The two together decide whether the Voice Memos row shows. The argument of the first is unused.
+VoiceMemos_HasMicrophone = { at = 0x08199bfc, c = "int VoiceMemos_HasMicrophone(void *memos)" }
+VoiceMemos_GetRecordingCount = { at = 0x08198b64, c = "uint32_t VoiceMemos_GetRecordingCount(void *memos)" }
+
+# The "HPhoneDetTask" task. Posts HardwareSource_HeadphonesChanged when the jack changed and then
+# stayed the same for 1000 ms.
+HPhoneDetTask_Run = { at = 0x08389e8c, c = "void HPhoneDetTask_Run(void)" }
+# The "MikeyTask" task. Sets up the GPIO 0x76 interrupt, then identifies the headset and handles its
+# buttons on the messages 0x3f to 0x43.
+MikeyTask_Run = { at = 0x08389f50, c = "void MikeyTask_Run(void)" }
+# Sets up the chip and enables its interrupt.
+Mikey_Init = { at = 0x080e9d9c, c = "void Mikey_Init(void)" }
+# The headset type: 0 for none, else 2 to 11. Types 3, 4, 5, 8 and 10 have a microphone. 0x082d00b0
+# and MicrophoneManager_AttachHeadset treat these five alike.
+Mikey_IdentifyHeadset = { at = 0x08079718, c = "uint32_t Mikey_IdentifyHeadset(void)" }
+# Reads the button state and posts each change. With initial set it only stores the state.
+Mikey_UpdateButtons = { at = 0x08079d48, c = "void Mikey_UpdateButtons(int initial)" }
+# Posts a press or a release of button for the two state bits. Equal states post nothing, except 3.
+Mikey_PostButtonChange = { at = 0x0809dfe4, c = "void Mikey_PostButtonChange(uint32_t button, uint32_t state, uint32_t previous)" }
+# One register of the chip on I2C0 under I2C0_Lock. Return the I2C status, 0 for success.
+Mikey_ReadRegister = { at = 0x08364da0, c = "int Mikey_ReadRegister(uint8_t reg, uint8_t *out)" }
+Mikey_WriteRegister = { at = 0x08364dfc, c = "int Mikey_WriteRegister(uint8_t reg, uint8_t value)" }
+
+[data]
+MicrophoneManager_instance = { at = 0x089d4fb8, c = "void *MicrophoneManager_instance" }
+MicrophoneManager_vtable = { at = 0x089af508, c = "void *const MicrophoneManager_vtable[]" }
+Recorder_object = { at = 0x08ad9e18, c = "uint8_t Recorder_object[]" }
+RecordingBuffer_object = { at = 0x08ada288, c = "uint8_t RecordingBuffer_object[]" }
+
+[offsets.MicrophoneManager]
+# uint8 MicrophoneInput_*.
+active_input = 0x44
+# The attached microphones by input.
+microphones = 0x48
+# uint8: 0 records, 1 paused, 2 stopped.
+state = 0x9c
+# uint8, what MicrophoneManager_HasMicrophone returns.
+has_microphone = 0x9e
+
+[offsets.Recorder]
+recording = 0x0
+paused = 0x1
+file_open = 0x2
+release_buffer = 0x3
+lock = 0x8
+channels = 0x40
+rate = 0x44
+bits = 0x48
+# void (*)(int status, void *context): 1 open or write error, 2 write stopped early (disk full,
+# unverified), 3 file at its size limit.
+status_callback = 0x454
+status_context = 0x458
+next_file_callback = 0x45c
+next_file_context = 0x460
+
+[offsets.RecordingBuffer]
+lock = 0x14
+reserved = 0x1d
+# 64 records {data, unknown, bytes}.
+blocks = 0x30
+write_index = 0x330
+read_index = 0x334
+last_index = 0x338
+# Bytes recorded so far.
+total_bytes = 0x33c
+
+[constants]
+MicrophoneInput_Headset = 0
+MicrophoneInput_Dock = 1
+Mikey_I2CAddress = 0x39
