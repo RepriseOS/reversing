@@ -712,7 +712,9 @@ Preferences_SetLanguageIndex = { at = 0x0805c230, c = "void Preferences_SetLangu
 # (en_US). Other fields unverified.
 PreferencesService_Start = { at = 0x08167bb8, c = "void PreferencesService_Start(void *service)" }
 # Copies changed preference file fields into the service and posts their changes. A changed
-# language runs SettingsModel_ApplyLanguage. Fields other than the language are unverified.
+# language runs SettingsModel_ApplyLanguage. A changed PreferencesService_time_format_24 also sets
+# 'Bool' LanguageResource_TimeFormat24 on Service_String. An equal field sends nothing. Fields other
+# than these two are unverified.
 PreferencesService_SyncFromFile = { at = 0x0816859c, c = "void PreferencesService_SyncFromFile(void *service)" }
 # Service vtable +0x64 and +0x68: get and set by preference id. GetResource answers computed
 # values through PreferencesService_scratch, so *out is valid only until the next call. A 'prID'
@@ -773,6 +775,8 @@ Heap_AllocateBlock_UnlinkNext_word = { at = 0x08192b4c, kind = "word", in = "Hea
 Heap_AllocateBlock_UnlinkNextSecond_word = { at = 0x08192b50, kind = "word", in = "Heap_AllocateBlock+0x11c" }
 Heap_AllocateBlock_NextUnlinked_label = { at = 0x08192b6c, kind = "label", in = "Heap_AllocateBlock+0x138" }
 System_Create_MountFileSystem_call = { at = 0x0804da28, kind = "call", in = "System_Create+0x80", to = "FileVolume_MountFileSystem" }
+# The only direct call of PreferencesService_SyncFromFile. r0 is the service.
+PreferencesService_SyncFromFile_call = { at = 0x0810c10c, kind = "call", in = "App_ApplyPreferences+0x18", to = "PreferencesService_SyncFromFile" }
 Preferences_LoadFile_call = { at = 0x08058808, kind = "call", in = "Preferences_LoadAndMigrate+0x14", to = "Preferences_LoadFile" }
 HeapRegionBase_literal = { at = 0x0804b478, kind = "literal" }
 RuntimeHeapBase_literal = { at = 0x0807c048, kind = "literal" }
@@ -870,7 +874,11 @@ sort_by = 0x4e
 # int8, Preference_Language minus Preference_LanguageFirst. PreferencesService_Start sets it to 0.
 language_index = 0x40
 # uint8, nonzero for the 24-hour clock: PreferencesService_GetResource answers
-# Preference_TimeFormat24 for Preference_TimeFormat, else Preference_TimeFormat12.
+# Preference_TimeFormat24 for Preference_TimeFormat, else Preference_TimeFormat12. The service comes
+# from Runtime_OperatorNew, which does not clear it, and neither the constructor nor
+# PreferencesService_Start writes this byte or time_in_title. With a leftover 1 here and the saved
+# flag on, PreferencesService_SyncFromFile sees no change and LanguageResourceService_time_format_24
+# stays 0: the setting reads on and the clocks show 12 hours (seen in the emulator).
 time_format_24 = 0x44
 # uint8, Preference_TimeInTitle.
 time_in_title = 0x45

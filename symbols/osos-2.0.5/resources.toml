@@ -49,8 +49,9 @@ BankResourceService_RegisterBank = { at = 0x08193e6c, c = "void BankResourceServ
 # The Service_String service UI_InitResourceProviders builds, and the service UI_GetResourceService
 # returns. Its parent (ResourceService +0x14) is the UI bank provider registered as service 0x7e00,
 # a BankResourceService with code 'SLVR' and the UI bank selected. Lookups of any type (Str, FONT,
-# BMap) reach the selected language bank first and the UI bank second. GetResource answers id 0xa9
-# of any type with the byte at +0x4c8 and passes every other id to BankResourceService_GetResource.
+# BMap) reach the selected language bank first and the UI bank second. GetResource answers id
+# LanguageResource_TimeFormat24 of any type with LanguageResourceService_time_format_24 and passes
+# every other id to BankResourceService_GetResource.
 # SelectLanguage runs BankResourceService_SelectBank, then reloads
 # LanguageResourceService_date_strings from ResourceService_GetResource(service, 'LDTm', 0x80). With
 # no LDTm in the chain it logs and copies the built-in default table at 0x083ee84d. Vtable +0x54
@@ -142,6 +143,8 @@ ResourceBank_InitOverrides_call = { at = 0x081c7ea8, kind = "call", in = "UI_Ini
 ResourceBank_NextTemplate_call = { at = 0x081af75c, kind = "call", in = "UI_InitializeViewTemplates+0x1a8", to = "ResourceBank_NextResource" }
 
 [constants]
+# A 'Bool' of the Service_String service, 1 for the 24-hour clock.
+LanguageResource_TimeFormat24 = 0xa9
 Resource_BMap = 0x424d6170
 Resource_Draw = 0x44726177
 Resource_SORC = 0x534f5243
@@ -222,6 +225,9 @@ register_method = 0x7c
 # provider chain.
 [offsets.LanguageResourceService]
 date_strings = 0x48
+# uint8, 1 for the 24-hour clock, 0 after construction. set_resource_method (0x08122d24) stores id
+# LanguageResource_TimeFormat24 here and selects the language again when the byte changes.
+time_format_24 = 0x4c8
 
 # The LDTm resource 0x80 ("TLocaleDateTimeResource" in its not-found log): Resource_String ids
 # that LocaleDateTime_Load resolves through the provider chain at selection time. month_names holds
