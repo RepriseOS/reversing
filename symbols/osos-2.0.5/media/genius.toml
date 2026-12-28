@@ -29,6 +29,16 @@ GeniusDatabase_Get = { at = 0x081eaf84, c = "void *GeniusDatabase_Get(void)" }
 # Returns "iPod_Control/iTunes/Extras.itdb", the SQLite file holding genius_config,
 # genius_metadata and genius_similarities.
 ExtrasDatabase_GetPath = { at = 0x08295764, c = "const char *ExtrasDatabase_GetPath(void *database)" }
+# Sets Sqlite_SoftHeapLimit to 0x80000 and opens Extras.itdb read only. Returns the SQLite code.
+# Library_LoadDatabases calls it.
+GeniusDatabase_Open = { at = 0x08114a98, c = "int GeniusDatabase_Open(void)" }
+# Closes Extras.itdb. System_PrepareDiskMode calls it.
+GeniusDatabase_Close = { at = 0x08114a88, c = "int GeniusDatabase_Close(void)" }
+# A second SqliteDatabase object, created once. Its path is PrimaryDatabase_GetPath. No firmware
+# function opens it.
+PrimaryDatabase_Get = { at = 0x081cf418, c = "void *PrimaryDatabase_Get(void)" }
+# Returns "iPod_Control/iTunes/primary.db".
+PrimaryDatabase_GetPath = { at = 0x08294b98, c = "const char *PrimaryDatabase_GetPath(void *database)" }
 # Prepares the three Genius statements on GeniusDatabase_Get at +0 (genius_config), +0x15c
 # (genius_metadata by genius_id) and +0x2b8 (genius_similarities by genius_id).
 GeniusQueries_Create = { at = 0x0814f254, c = "void *GeniusQueries_Create(void *queries)" }
@@ -46,6 +56,9 @@ GeniusHost_Create = { at = 0x0814f32c, c = "void *GeniusHost_Create(void)" }
 # (GeniusLib_CreateMixPlaylist) when the builder's mix flag is set, else GeniusLib_CreatePlaylist
 # from its seed, then the destination playlist.
 GeniusPlaylistBuilder_Start = { at = 0x0816435c }
+# Frees the builder's generator, session, host table and queries, then sets Sqlite_SoftHeapLimit to
+# 0x80000.
+GeniusPlaylistBuilder_Release = { at = 0x0816445c, c = "void GeniusPlaylistBuilder_Release(void *builder)" }
 # Calls GeniusPlaylistBuilder_AddNext until the playlist holds the target count or the generator
 # runs out; returns 0 after 1000 ticks.
 GeniusPlaylistBuilder_Fill = { at = 0x08164574 }
@@ -71,6 +84,9 @@ GeniusLib_CreatePlaylist = { at = 0x082c1720 }
 GeniusLib_CreateMixPlaylist = { at = 0x082c13c0 }
 GeniusLib_NextTrack = { at = 0x082c1730, c = "uint64_t GeniusLib_NextTrack(void *generator)" }
 GeniusLib_GetVersionLimits = { at = 0x082c1744, c = "int GeniusLib_GetVersionLimits(uint32_t *limits)" }
+# The caller frees the result with Runtime_Free. An inflate error returns NULL without Zlib_InflateEnd and
+# leaks the decoder memory. A failed Runtime_Realloc is not checked. Input that
+# is cut off returns the part decoded so far, and the caller gets no length.
 GeniusLib_Inflate = { at = 0x082c1548, c = "void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth)" }
 # Reads the genius_config blob (docs/2.0.5/genius.md) into constraint objects.
 GeniusSession_ParseConfig = { at = 0x0825f3d0 }

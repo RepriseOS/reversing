@@ -1,0 +1,23 @@
+# MD5, SHA-1 and base64 in software. No locks, no hardware. ARM code.
+
+[functions]
+# context is 0x5c bytes. The three Md5 functions return 1.
+Md5_Init = { at = 0x080515a0, c = "int Md5_Init(void *context)" }
+Md5_Update = { at = 0x080515e8, c = "int Md5_Update(void *context, const void *data, uint32_t bytes)" }
+# Writes 16 bytes.
+Md5_Final = { at = 0x08051448, c = "int Md5_Final(uint8_t *digest, void *context)" }
+# context is 0x60 bytes. The three Sha1 functions return 1. The similar functions 0x0805a7fc,
+# 0x0805a850 and 0x0805a680 lack the rotation in the message schedule and compute SHA-0.
+Sha1_Init = { at = 0x0805a334, c = "int Sha1_Init(void *context)" }
+Sha1_Update = { at = 0x0805a388, c = "int Sha1_Update(void *context, const void *data, uint32_t bytes)" }
+# Writes 20 bytes.
+Sha1_Final = { at = 0x0805a1b8, c = "int Sha1_Final(uint8_t *digest, void *context)" }
+# Digest of one buffer. digest NULL uses one static buffer. Returns the digest.
+Sha1_Digest = { at = 0x0805a0c4, c = "uint8_t *Sha1_Digest(const void *data, uint32_t bytes, uint8_t *digest)" }
+# Decodes over text and returns the byte count. bytes 0 uses the text up to its NUL. Other
+# characters are skipped; '=' ends the data. ContactsModel_LoadPicture uses it.
+Base64_DecodeInPlace = { at = 0x0826ae68, c = "uint32_t Base64_DecodeInPlace(char *text, uint32_t bytes)" }
+# Returns new text with a newline after every 64 characters, or NULL without memory. The buffer is
+# too small for many sizes: from 384 input bytes on the function can write past its heap block. Pass
+# at most 383 bytes per call. The caller frees it with Runtime_OperatorDelete.
+Base64_Encode = { at = 0x0826af2c, c = "char *Base64_Encode(const void *data, uint32_t bytes)" }

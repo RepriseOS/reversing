@@ -22,9 +22,16 @@ struct MediaEntry;
 struct MediaItem;
 struct MediaList;
 struct MediaTrack;
+struct Mem;
 struct NativePath;
 struct NativeString;
 struct ThreeBandEQ;
+struct sqlite3;
+struct sqlite3_blob;
+struct sqlite3_context;
+struct sqlite3_stmt;
+struct sqlite3_vfs;
+struct z_stream_s;
 
 int AIFFParser_Close(void *parser);
 void *AIFFParser_Construct(void *parser);
@@ -380,6 +387,8 @@ int BankResourceService_GetResource(void *service, uint32_t type, uint32_t id, v
 void BankResourceService_RegisterBank(void *service, uint32_t code, void *bank, int select);
 void BankResourceService_SelectBank(void *service, uint32_t code);
 int BankResourceService_SetResource(void *service, uint32_t type, uint32_t id, const void *data, uint32_t bytes);
+uint32_t Base64_DecodeInPlace(char *text, uint32_t bytes);
+char *Base64_Encode(const void *data, uint32_t bytes);
 uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop);
 uint16_t Battery_AdcToMillivolts(uint32_t raw);
 uint32_t Battery_GetChargeFraction(void);
@@ -897,6 +906,7 @@ int FileVolume_Unmount(uint32_t index);
 int FileVolume_WriteSectors(void *volume, uint32_t sector, uint32_t count, const void *buffer, uint32_t flags);
 int File_CloseLegacyHandle(void *handle);
 int File_DeleteLegacyPath(void *path);
+int File_DeleteUtf8(const char *path, uint32_t volume);
 int File_DiscardBytes(void *file, int bytes);
 int File_GetLegacyHandlePosition(void *handle, uint32_t *out_position);
 int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes);
@@ -1400,13 +1410,16 @@ void GamesService_RequestSelectedGameLaunch(void *service);
 void GamesService_ResetAfterGame(void *service);
 void GamesService_ScanRoot(void *service, void *list, uint32_t volume, const char *root);
 void GamesService_StopGame(void *service);
+int GeniusDatabase_Close(void);
 void *GeniusDatabase_Get(void);
+int GeniusDatabase_Open(void);
 void *GeniusHost_Create(void);
 int GeniusLib_GetVersionLimits(uint32_t *limits);
 void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth);
 uint64_t GeniusLib_NextTrack(void *generator);
 void *GeniusMix_GetInstance(void);
 int GeniusMix_IsPlaying(void *mix);
+void GeniusPlaylistBuilder_Release(void *builder);
 void *GeniusQueries_Create(void *queries);
 void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes, uint32_t *out_version);
 void GeniusSliderView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -1933,6 +1946,9 @@ void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
 int MainMenu_Activate(void *controller, int entering);
 void MarqueeTextView_SetText(void *view, const char *text);
 int MarqueeTextView_UpdateText(void *view, const char *text);
+int Md5_Final(uint8_t *digest, void *context);
+int Md5_Init(void *context);
+int Md5_Update(void *context, const void *data, uint32_t bytes);
 void MeCCADecoder_Close(void *decoder);
 int MeCCADecoder_CommitEmptyBlock(void *decoder, uint32_t flags);
 int MeCCADecoder_Configure(void *decoder, const uint8_t *format);
@@ -2626,11 +2642,34 @@ int PlayCounts_Write(void *browser);
 struct MediaEntry *PlaybackList_GetEntryByIndex(void *list, uint32_t index);
 int PlaylistsController_Activate(void *controller, int entering);
 int PlaylistsController_SelectRow(void *controller, int index, int reset_selection);
+int PlistCursor_FindKey(void *cursor, void *key);
+int PlistCursor_GetArray(void *cursor, int index, void *out_cursor);
+uint32_t PlistCursor_GetCount(void *cursor);
+int32_t PlistCursor_GetInteger(void *cursor, int index, int32_t fallback);
+int64_t PlistCursor_GetInteger64ByKey(void *cursor, void *key, int64_t fallback);
+void PlistCursor_GetString(void *out, void *cursor, int index, const char *fallback);
+void PlistCursor_Init(void *cursor);
+void PlistDocument_Destroy(void *document);
+void *PlistDocument_Load(void *document, struct NativePath *path, uint32_t volume);
+void PlistWriter_AddInteger64(void *writer, int64_t value, uint32_t indent);
+void PlistWriter_AddUnsigned(void *writer, uint32_t value, uint32_t indent);
+void PlistWriter_Append(void *writer, const char *text);
+void PlistWriter_Begin(void *writer);
+void PlistWriter_CloseArray(void *writer, uint32_t indent);
 void PlistWriter_CloseDict(void *writer, uint32_t indent);
+void *PlistWriter_Construct(void *writer, char *buffer, uint32_t bytes, uint32_t indent_kind);
+void PlistWriter_End(void *writer);
+void PlistWriter_OpenArray(void *writer, const char *key, uint32_t indent);
+void PlistWriter_OpenBareDict(void *writer, uint32_t indent);
 void PlistWriter_OpenDict(void *writer, const char *key, uint32_t indent);
+void PlistWriter_Reset(void *writer);
 void PlistWriter_WriteBool(void *writer, const char *key, uint32_t value, uint32_t indent);
+void PlistWriter_WriteData(void *writer, const char *key, const char *value, uint32_t indent);
 void PlistWriter_WriteInteger(void *writer, const char *key, int32_t value, uint32_t indent);
+void PlistWriter_WriteInteger64(void *writer, const char *key, int64_t value, uint32_t indent);
+void PlistWriter_WriteReal(void *writer, const char *key, const char *value, uint32_t indent);
 void PlistWriter_WriteString(void *writer, const char *key, const char *value, uint32_t indent);
+void PlistWriter_WriteUnsigned(void *writer, const char *key, uint32_t value, uint32_t indent);
 int PodcastEpisodes_BuildAndShowContextualMenu(void *controller);
 int PodcastEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
 int Podcasts_AddRowToOnTheGo(void *controller, int row);
@@ -2717,6 +2756,8 @@ void Preferences_SetTimeFlags(void *browser, uint32_t flags);
 int Preferences_SetTimeZoneId(void *browser, uint32_t zone_id);
 void Preferences_SetVolumeLimit(void *browser, uint32_t limit);
 void Preferences_StoreClockOffset(void *browser);
+void *PrimaryDatabase_Get(void);
+const char *PrimaryDatabase_GetPath(void *database);
 void *Process_GetCurrent(void);
 void *Process_GetCurrentContext(void);
 void *Process_Spawn(const char *name, int (*main)(int argc, char **argv), const char *arguments, uint32_t priority, uint32_t stack_bytes, int with_queue, uint32_t queue_entries);
@@ -3011,6 +3052,10 @@ void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
 int Settings_ShowBacklightTimer(void *controller);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
 int Settings_UpdateRadioItems(void);
+uint8_t *Sha1_Digest(const void *data, uint32_t bytes, uint8_t *digest);
+int Sha1_Final(uint8_t *digest, void *context);
+int Sha1_Init(void *context);
+int Sha1_Update(void *context, const void *data, uint32_t bytes);
 void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
 void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller);
 int SilverGlobalController_HandleNext(void *controller);
@@ -3055,6 +3100,89 @@ int SpeakersMenu_Show(void *menu, void *event);
 int Speakers_CycleBacklight(void);
 int Speakers_CycleLargeAlbumArt(void);
 int Speakers_HandleAction(void *controller, const char *action, void *argument);
+int SqliteDatabase_BindInt64(void *database, struct sqlite3_stmt *stmt, int index, int64_t value);
+int SqliteDatabase_Close(void *database);
+void *SqliteDatabase_Construct(void *database);
+int SqliteDatabase_Finalize(void *database, struct sqlite3_stmt *stmt);
+int SqliteDatabase_Open(void *database, int read_only);
+int SqliteDatabase_Prepare(void *database, struct sqlite3_stmt **out, const char *sql);
+int SqliteDatabase_Reset(void *database, struct sqlite3_stmt *stmt);
+int SqliteDatabase_Run(void *database, struct sqlite3_stmt *stmt, void *row_reader);
+int SqliteVfs_Access(struct sqlite3_vfs *vfs, const char *path, int flags);
+int SqliteVfs_FullPathname(struct sqlite3_vfs *vfs, const char *path, int bytes, char *out);
+int SqliteVfs_Open(struct sqlite3_vfs *vfs, const char *path, void *file, int flags, int *out_flags);
+int Sqlite_BindBlob(struct sqlite3_stmt *stmt, int index, const void *data, int bytes, void (*destructor)(void *data));
+int Sqlite_BindDouble(struct sqlite3_stmt *stmt, int index, double value);
+int Sqlite_BindInt(struct sqlite3_stmt *stmt, int index, int value);
+int Sqlite_BindInt64(struct sqlite3_stmt *stmt, int index, int64_t value);
+int Sqlite_BindNull(struct sqlite3_stmt *stmt, int index);
+int Sqlite_BindParameterCount(struct sqlite3_stmt *stmt);
+int Sqlite_BindParameterIndex(struct sqlite3_stmt *stmt, const char *name);
+int Sqlite_BindText(struct sqlite3_stmt *stmt, int index, const char *text, int bytes, void (*destructor)(void *data));
+int Sqlite_BlobBytes(struct sqlite3_blob *blob);
+int Sqlite_BlobClose(struct sqlite3_blob *blob);
+int Sqlite_BlobOpen(struct sqlite3 *db, const char *database, const char *table, const char *column, int64_t rowid, int flags, struct sqlite3_blob **out);
+int Sqlite_BlobRead(struct sqlite3_blob *blob, void *out, int bytes, int offset);
+int Sqlite_BlobWrite(struct sqlite3_blob *blob, const void *data, int bytes, int offset);
+int Sqlite_BusyHandler(struct sqlite3 *db, int (*handler)(void *arg, int count), void *arg);
+int Sqlite_BusyTimeout(struct sqlite3 *db, int milliseconds);
+int Sqlite_Changes(struct sqlite3 *db);
+int Sqlite_ClearBindings(struct sqlite3_stmt *stmt);
+int Sqlite_Close(struct sqlite3 *db);
+const void *Sqlite_ColumnBlob(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnBytes(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnCount(struct sqlite3_stmt *stmt);
+double Sqlite_ColumnDouble(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnInt(struct sqlite3_stmt *stmt, int column);
+int64_t Sqlite_ColumnInt64(struct sqlite3_stmt *stmt, int column);
+const char *Sqlite_ColumnName(struct sqlite3_stmt *stmt, int column);
+const unsigned char *Sqlite_ColumnText(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnType(struct sqlite3_stmt *stmt, int column);
+int Sqlite_CreateFunction(struct sqlite3 *db, const char *name, int args, int encoding, void *user, void (*function)(struct sqlite3_context *context, int count, struct Mem **values), void (*step)(struct sqlite3_context *context, int count, struct Mem **values), void (*final)(struct sqlite3_context *context));
+struct sqlite3 *Sqlite_DbHandle(struct sqlite3_stmt *stmt);
+int Sqlite_Errcode(struct sqlite3 *db);
+const char *Sqlite_Errmsg(struct sqlite3 *db);
+int Sqlite_Exec(struct sqlite3 *db, const char *sql, int (*callback)(void *arg, int columns, char **values, char **names), void *arg, char **error);
+int Sqlite_Finalize(struct sqlite3_stmt *stmt);
+void Sqlite_Free(void *data);
+void Sqlite_FreeTable(char **table);
+int Sqlite_GetAutocommit(struct sqlite3 *db);
+int Sqlite_GetTable(struct sqlite3 *db, const char *sql, char ***table, int *rows, int *columns, char **error);
+void Sqlite_Interrupt(struct sqlite3 *db);
+int64_t Sqlite_LastInsertRowid(struct sqlite3 *db);
+const char *Sqlite_Libversion(void);
+int Sqlite_LibversionNumber(void);
+void *Sqlite_Malloc(int bytes);
+int64_t Sqlite_MemoryHighwater(int reset);
+int64_t Sqlite_MemoryUsed(void);
+char *Sqlite_Mprintf(const char *format, ...);
+int Sqlite_Open(const char *path, struct sqlite3 **out);
+int Sqlite_OpenV2(const char *path, struct sqlite3 **out, int flags, const char *vfs);
+int Sqlite_Prepare(struct sqlite3 *db, const char *sql, int bytes, struct sqlite3_stmt **out, const char **tail);
+int Sqlite_PrepareV2(struct sqlite3 *db, const char *sql, int bytes, struct sqlite3_stmt **out, const char **tail);
+void Sqlite_ProgressHandler(struct sqlite3 *db, int steps, int (*handler)(void *arg), void *arg);
+void *Sqlite_Realloc(void *data, int bytes);
+int Sqlite_ReleaseMemory(int bytes);
+int Sqlite_Reset(struct sqlite3_stmt *stmt);
+void Sqlite_ResultDouble(struct sqlite3_context *context, double value);
+void Sqlite_ResultInt(struct sqlite3_context *context, int value);
+void Sqlite_ResultInt64(struct sqlite3_context *context, int64_t value);
+void Sqlite_ResultNull(struct sqlite3_context *context);
+void Sqlite_ResultText(struct sqlite3_context *context, const char *text, int bytes, void (*destructor)(void *data));
+int Sqlite_Sleep(int milliseconds);
+char *Sqlite_Snprintf(int bytes, char *out, const char *format, ...);
+void Sqlite_SoftHeapLimit(int bytes);
+int Sqlite_Step(struct sqlite3_stmt *stmt);
+int Sqlite_Threadsafe(void);
+int Sqlite_TotalChanges(struct sqlite3 *db);
+void *Sqlite_Trace(struct sqlite3 *db, void (*callback)(void *arg, const char *sql), void *arg);
+void *Sqlite_UserData(struct sqlite3_context *context);
+int Sqlite_ValueInt(struct Mem *value);
+const unsigned char *Sqlite_ValueText(struct Mem *value);
+int Sqlite_ValueType(struct Mem *value);
+struct sqlite3_vfs *Sqlite_VfsFind(const char *name);
+int Sqlite_VfsRegister(struct sqlite3_vfs *vfs, int make_default);
+int Sqlite_VfsUnregister(struct sqlite3_vfs *vfs);
 void StarView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void StarView_InitOptionsFromDescriptor(const void *descriptor, void *options);
 int StatusBarLock_GetBitmapProperty(void *model, uint32_t type, uint32_t property, void **out);
@@ -3500,6 +3628,17 @@ int Window_TakeDirtyRect(void *window, int32_t *out_rect);
 void *WorldClockService_Get(void);
 void WorldClockService_PushTriggeredAlarm(void *service);
 int WorldClockService_SyncFile(void *service, int save);
+int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume);
+void *XmlNode_Construct(void *node);
+void XmlNode_Destroy(void *node);
+uint32_t XmlNode_GetChildCount(void *node);
+uint32_t Zlib_Adler32(uint32_t adler, const uint8_t *data, uint32_t bytes);
+uint32_t Zlib_Crc32(uint32_t crc, const uint8_t *data, uint32_t bytes);
+int Zlib_Inflate(struct z_stream_s *stream, int flush);
+int Zlib_InflateEnd(struct z_stream_s *stream);
+int Zlib_InflateInit(struct z_stream_s *stream, const char *version, int stream_bytes);
+int Zlib_InflateInit2(struct z_stream_s *stream, int window_bits, const char *version, int stream_bytes);
+int Zlib_InflateReset(struct z_stream_s *stream);
 uint32_t eglBindTexImage(void *display, void *surface, int32_t buffer);
 uint32_t eglChooseConfig(void *display, const int32_t *attrib_list, void **configs, int32_t config_size, int32_t *num_config);
 uint32_t eglCopyBuffers(void *display, void *surface, void *target);
@@ -4024,6 +4163,7 @@ extern const uint32_t ResourceNameTable[];
 extern const uint8_t ResourceRomImage[];
 extern void *const ResourceScreenController_vtable[];
 extern void *const RootView_vtable[];
+extern uint8_t SQLite_iPod_VFS[];
 extern void *const SbitFont_vtable[];
 extern void *const ScalableFont_vtable[];
 extern uint8_t ScreenBitmap[];
@@ -4049,6 +4189,11 @@ extern const uint32_t SongText_WeightEntries[256];
 extern uint32_t SongText_Weights[3];
 extern void *const SongsController_vtable[];
 extern void *const SportTimerChosenDispatcher_vtable[];
+extern const void *const SqliteFile_methods[];
+extern const void *const Sqlite_apis[150];
+extern int Sqlite_auto_extension_count;
+extern void **Sqlite_auto_extensions;
+extern char *Sqlite_temp_directory;
 extern void *const StarView_vtable[];
 extern uint8_t StorageArbiter[];
 extern void *StreamCache_wake_semaphore;
@@ -4503,6 +4648,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BankResourceService_RegisterBank 0x08193e6c
 #define ADDR_BankResourceService_SelectBank 0x08193f34
 #define ADDR_BankResourceService_SetResource 0x08193edc
+#define ADDR_Base64_DecodeInPlace 0x0826ae68
+#define ADDR_Base64_Encode 0x0826af2c
 #define ADDR_BatteryGauge_GetLevel 0x081dc03c
 #define ADDR_Battery_AdcToMillivolts 0x082dbf80
 #define ADDR_Battery_GetChargeFraction 0x08046624
@@ -5075,6 +5222,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FileVolume_WriteSectors 0x0828d880
 #define ADDR_File_CloseLegacyHandle 0x0804f6e4
 #define ADDR_File_DeleteLegacyPath 0x0804f99c
+#define ADDR_File_DeleteUtf8 0x08079eec
 #define ADDR_File_DiscardBytes 0x080929e4
 #define ADDR_File_GetLegacyHandlePosition 0x0829bdac
 #define ADDR_File_GetLegacyHandleSize 0x0829be28
@@ -5605,7 +5753,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GamesService_ResetAfterGame 0x080f6918
 #define ADDR_GamesService_ScanRoot 0x080f5b48
 #define ADDR_GamesService_StopGame 0x080f591c
+#define ADDR_GeniusDatabase_Close 0x08114a88
 #define ADDR_GeniusDatabase_Get 0x081eaf84
+#define ADDR_GeniusDatabase_Open 0x08114a98
 #define ADDR_GeniusHost_Create 0x0814f32c
 #define ADDR_GeniusLib_CreateMixPlaylist 0x082c13c0
 #define ADDR_GeniusLib_CreatePlaylist 0x082c1720
@@ -5618,6 +5768,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GeniusMix_Start 0x081abc00
 #define ADDR_GeniusPlaylistBuilder_AddNext 0x08164760
 #define ADDR_GeniusPlaylistBuilder_Fill 0x08164574
+#define ADDR_GeniusPlaylistBuilder_Release 0x0816445c
 #define ADDR_GeniusPlaylistBuilder_Start 0x0816435c
 #define ADDR_GeniusPlaylist_RestoreFromFile 0x080a02f4
 #define ADDR_GeniusPlaylist_WriteFile 0x080aa4c0
@@ -6239,6 +6390,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
 #define ADDR_MarqueeTextView_SetText 0x081a8a14
 #define ADDR_MarqueeTextView_UpdateText 0x081a8d4c
+#define ADDR_Md5_Final 0x08051448
+#define ADDR_Md5_Init 0x080515a0
+#define ADDR_Md5_Update 0x080515e8
 #define ADDR_MeCCADecodeTask_Run 0x22002f9c
 #define ADDR_MeCCADecoder_Close 0x220065c8
 #define ADDR_MeCCADecoder_CommitEmptyBlock 0x2200604c
@@ -6992,11 +7146,34 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PlaybackList_GetEntryByIndex 0x0829cab8
 #define ADDR_PlaylistsController_Activate 0x08228ccc
 #define ADDR_PlaylistsController_SelectRow 0x08229144
+#define ADDR_PlistCursor_FindKey 0x08292aa8
+#define ADDR_PlistCursor_GetArray 0x08292c10
+#define ADDR_PlistCursor_GetCount 0x0815cf94
+#define ADDR_PlistCursor_GetInteger 0x08292b94
+#define ADDR_PlistCursor_GetInteger64ByKey 0x08292cb0
+#define ADDR_PlistCursor_GetString 0x08292d60
+#define ADDR_PlistCursor_Init 0x0815cfd8
+#define ADDR_PlistDocument_Destroy 0x081bddd8
+#define ADDR_PlistDocument_Load 0x081bdd68
+#define ADDR_PlistWriter_AddInteger64 0x08118ed0
+#define ADDR_PlistWriter_AddUnsigned 0x08118dc0
+#define ADDR_PlistWriter_Append 0x08118f74
+#define ADDR_PlistWriter_Begin 0x08118f54
+#define ADDR_PlistWriter_CloseArray 0x08118d30
 #define ADDR_PlistWriter_CloseDict 0x08118cf0
+#define ADDR_PlistWriter_Construct 0x08118fd0
+#define ADDR_PlistWriter_End 0x08118f30
+#define ADDR_PlistWriter_OpenArray 0x08118a74
+#define ADDR_PlistWriter_OpenBareDict 0x08118e1c
 #define ADDR_PlistWriter_OpenDict 0x08118a14
+#define ADDR_PlistWriter_Reset 0x08118f3c
 #define ADDR_PlistWriter_WriteBool 0x08118c78
+#define ADDR_PlistWriter_WriteData 0x081189a0
 #define ADDR_PlistWriter_WriteInteger 0x0811891c
+#define ADDR_PlistWriter_WriteInteger64 0x08118ad4
+#define ADDR_PlistWriter_WriteReal 0x08118e5c
 #define ADDR_PlistWriter_WriteString 0x08118b50
+#define ADDR_PlistWriter_WriteUnsigned 0x08118bfc
 #define ADDR_PodcastEpisodes_BuildAndShowContextualMenu 0x082309d0
 #define ADDR_PodcastEpisodes_DispatchAction 0x0823077c
 #define ADDR_Podcasts_AddRowToOnTheGo 0x08227a10
@@ -7090,6 +7267,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Preferences_SetTimeZoneId 0x0805cc84
 #define ADDR_Preferences_SetVolumeLimit 0x0805cec4
 #define ADDR_Preferences_StoreClockOffset 0x0805ae6c
+#define ADDR_PrimaryDatabase_Get 0x081cf418
+#define ADDR_PrimaryDatabase_GetPath 0x08294b98
 #define ADDR_Process_AddMessageHandler 0x081217a0
 #define ADDR_Process_AddMessageHandlers 0x08121854
 #define ADDR_Process_GetCurrent 0x080c09f4
@@ -7422,6 +7601,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Settings_ShowBacklightTimer 0x0821e504
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
 #define ADDR_Settings_UpdateRadioItems 0x082851cc
+#define ADDR_Sha1_Digest 0x0805a0c4
+#define ADDR_Sha1_Final 0x0805a1b8
+#define ADDR_Sha1_Init 0x0805a334
+#define ADDR_Sha1_Update 0x0805a388
 #define ADDR_SilverGlobalController_HandleMikeyCenterDoubleClick 0x081c6314
 #define ADDR_SilverGlobalController_HandleMikeyCenterTripleClick 0x081c6348
 #define ADDR_SilverGlobalController_HandleNext 0x081c39b8
@@ -7470,6 +7653,89 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Speakers_CycleLargeAlbumArt 0x080f464c
 #define ADDR_Speakers_HandleAction 0x080f4420
 #define ADDR_SportTimerChosenDispatcher_Activate 0x0821abc4
+#define ADDR_SqliteDatabase_BindInt64 0x0820c018
+#define ADDR_SqliteDatabase_Close 0x08134170
+#define ADDR_SqliteDatabase_Construct 0x081341ac
+#define ADDR_SqliteDatabase_Finalize 0x0820be3c
+#define ADDR_SqliteDatabase_Open 0x0813412c
+#define ADDR_SqliteDatabase_Prepare 0x0820bde0
+#define ADDR_SqliteDatabase_Reset 0x0820bdd8
+#define ADDR_SqliteDatabase_Run 0x0820be44
+#define ADDR_SqliteVfs_Access 0x0822d5a8
+#define ADDR_SqliteVfs_FullPathname 0x0822d1dc
+#define ADDR_SqliteVfs_Open 0x0822d244
+#define ADDR_Sqlite_BindBlob 0x08385944
+#define ADDR_Sqlite_BindDouble 0x0838596c
+#define ADDR_Sqlite_BindInt 0x083859b0
+#define ADDR_Sqlite_BindInt64 0x083859b8
+#define ADDR_Sqlite_BindNull 0x083859fc
+#define ADDR_Sqlite_BindParameterCount 0x08385a00
+#define ADDR_Sqlite_BindParameterIndex 0x08385a0c
+#define ADDR_Sqlite_BindText 0x08385ab0
+#define ADDR_Sqlite_BlobBytes 0x08385b90
+#define ADDR_Sqlite_BlobClose 0x08385b98
+#define ADDR_Sqlite_BlobOpen 0x08385bbc
+#define ADDR_Sqlite_BlobRead 0x083860bc
+#define ADDR_Sqlite_BlobWrite 0x083860dc
+#define ADDR_Sqlite_BusyHandler 0x083860fc
+#define ADDR_Sqlite_BusyTimeout 0x08386114
+#define ADDR_Sqlite_Changes 0x08386144
+#define ADDR_Sqlite_ClearBindings 0x0838614c
+#define ADDR_Sqlite_Close 0x08386198
+#define ADDR_Sqlite_ColumnBlob 0x083863e4
+#define ADDR_Sqlite_ColumnBytes 0x08386408
+#define ADDR_Sqlite_ColumnCount 0x08386450
+#define ADDR_Sqlite_ColumnDouble 0x0838647c
+#define ADDR_Sqlite_ColumnInt 0x083864a8
+#define ADDR_Sqlite_ColumnInt64 0x083864cc
+#define ADDR_Sqlite_ColumnName 0x083864f8
+#define ADDR_Sqlite_ColumnText 0x08386518
+#define ADDR_Sqlite_ColumnType 0x08386560
+#define ADDR_Sqlite_CreateFunction 0x08386a18
+#define ADDR_Sqlite_DbHandle 0x08386b10
+#define ADDR_Sqlite_Errcode 0x08386c40
+#define ADDR_Sqlite_Errmsg 0x08386c80
+#define ADDR_Sqlite_Exec 0x08386d80
+#define ADDR_Sqlite_Finalize 0x08387108
+#define ADDR_Sqlite_Free 0x08387128
+#define ADDR_Sqlite_FreeTable 0x08387168
+#define ADDR_Sqlite_GetAutocommit 0x083871a8
+#define ADDR_Sqlite_GetTable 0x083871dc
+#define ADDR_Sqlite_Interrupt 0x08387504
+#define ADDR_Sqlite_LastInsertRowid 0x08387520
+#define ADDR_Sqlite_Libversion 0x08387530
+#define ADDR_Sqlite_LibversionNumber 0x0838753c
+#define ADDR_Sqlite_Malloc 0x08387548
+#define ADDR_Sqlite_MemoryHighwater 0x08387658
+#define ADDR_Sqlite_MemoryUsed 0x08387688
+#define ADDR_Sqlite_Mprintf 0x083876a0
+#define ADDR_Sqlite_Open 0x083876bc
+#define ADDR_Sqlite_OpenV2 0x0838777c
+#define ADDR_Sqlite_Prepare 0x08387800
+#define ADDR_Sqlite_PrepareV2 0x0838786c
+#define ADDR_Sqlite_ProgressHandler 0x083878a4
+#define ADDR_Sqlite_Realloc 0x08387920
+#define ADDR_Sqlite_ReleaseMemory 0x08387a40
+#define ADDR_Sqlite_Reset 0x08387ad8
+#define ADDR_Sqlite_ResultDouble 0x08387b70
+#define ADDR_Sqlite_ResultInt 0x08387c34
+#define ADDR_Sqlite_ResultInt64 0x08387c44
+#define ADDR_Sqlite_ResultNull 0x08387c4c
+#define ADDR_Sqlite_ResultText 0x08387c54
+#define ADDR_Sqlite_Sleep 0x08387dc0
+#define ADDR_Sqlite_Snprintf 0x08387de8
+#define ADDR_Sqlite_SoftHeapLimit 0x08387e3c
+#define ADDR_Sqlite_Step 0x08387ea4
+#define ADDR_Sqlite_Threadsafe 0x08388058
+#define ADDR_Sqlite_TotalChanges 0x08388060
+#define ADDR_Sqlite_Trace 0x08388068
+#define ADDR_Sqlite_UserData 0x0838813c
+#define ADDR_Sqlite_ValueInt 0x083881ac
+#define ADDR_Sqlite_ValueText 0x083881d0
+#define ADDR_Sqlite_ValueType 0x08388204
+#define ADDR_Sqlite_VfsFind 0x0838820c
+#define ADDR_Sqlite_VfsRegister 0x08388270
+#define ADDR_Sqlite_VfsUnregister 0x083882c8
 #define ADDR_StarView_Construct 0x0817bac4
 #define ADDR_StarView_CreateFromDescriptor 0x081f12fc
 #define ADDR_StarView_Draw 0x0817b96c
@@ -7975,6 +8241,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WorldClockService_Get 0x0827b824
 #define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
 #define ADDR_WorldClockService_SyncFile 0x0827c100
+#define ADDR_XmlDocument_LoadFile 0x08252b5c
+#define ADDR_XmlNode_Construct 0x082530dc
+#define ADDR_XmlNode_Destroy 0x0825311c
+#define ADDR_XmlNode_GetChildCount 0x082985d4
+#define ADDR_Zlib_Adler32 0x082a99bc
+#define ADDR_Zlib_Crc32 0x082bbbf4
+#define ADDR_Zlib_Inflate 0x082cb8bc
+#define ADDR_Zlib_InflateEnd 0x082cceb8
+#define ADDR_Zlib_InflateInit 0x082ccff8
+#define ADDR_Zlib_InflateInit2 0x082ccf04
+#define ADDR_Zlib_InflateReset 0x082cd008
 #define ADDR_eglBindTexImage 0x082c17a8
 #define ADDR_eglChooseConfig 0x082c17b0
 #define ADDR_eglCopyBuffers 0x082c17c4
@@ -8498,6 +8775,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ResourceRomImage 0x084020dc
 #define ADDR_ResourceScreenController_vtable 0x0899d3fc
 #define ADDR_RootView_vtable 0x0898a99c
+#define ADDR_SQLite_iPod_VFS 0x08a12dac
 #define ADDR_SbitFont_vtable 0x089af018
 #define ADDR_ScalableFont_vtable 0x0898baec
 #define ADDR_ScreenBitmap 0x08a80294
@@ -8523,6 +8801,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongText_Weights 0x08aed440
 #define ADDR_SongsController_vtable 0x089a6eec
 #define ADDR_SportTimerChosenDispatcher_vtable 0x089a72dc
+#define ADDR_SqliteFile_methods 0x0890d5b0
+#define ADDR_Sqlite_apis 0x08902794
+#define ADDR_Sqlite_auto_extension_count 0x08a11f94
+#define ADDR_Sqlite_auto_extensions 0x08a11f98
+#define ADDR_Sqlite_temp_directory 0x08a11f80
 #define ADDR_StarView_vtable 0x08991190
 #define ADDR_StorageArbiter 0x08a7e8f8
 #define ADDR_StreamCache_wake_semaphore 0x08a123d0
@@ -12088,6 +12371,18 @@ extern const uint8_t tt_driver_class[];
 #define PixelBuffer_bytes 0x8
 #define PlaylistsScreenController_screen_definition 0xd4
 #define PlaylistsScreenController_layout 0x104
+#define PlistCursor_node 0x0
+#define PlistCursor_kind 0x4
+#define PlistDocument_root 0x0
+#define PlistDocument_cursor 0x28
+#define PlistDocument_status 0x30
+#define PlistWriter_buffer 0x4
+#define PlistWriter_capacity 0x8
+#define PlistWriter_used 0xc
+#define PlistWriter_missing 0x10
+#define PlistWriter_indent_kind 0x14
+#define PlistWriter_line 0x15
+#define PlistWriter_indent_text 0x215
 #define PodcastEpisodesScreenController_screen_definition 0xd0
 #define PodcastEpisodesScreenController_layout 0x100
 #define PodcastRow_name 0x0
@@ -12488,6 +12783,20 @@ extern const uint8_t tt_driver_class[];
 #define SourceBinding_service 0x0
 #define SourceBinding_property 0x4
 #define SourceBinding_destination 0x8
+#define SqliteDatabase_db 0x4
+#define SqliteDatabase_is_open 0x8
+#define SqliteDatabase_lock 0xc
+#define SqliteFile_methods 0x0
+#define SqliteFile_file 0x4
+#define SqliteFile_is_open 0x8
+#define SqliteFile_delete_on_close 0x9
+#define SqliteFile_flags 0xc
+#define SqliteRowReader_column_kind_method 0x18
+#define SqliteRowReader_text_method 0x20
+#define SqliteRowReader_int_method 0x40
+#define SqliteRowReader_int64_method 0x44
+#define SqliteRowReader_double_method 0x48
+#define SqliteRowReader_blob_method 0x4c
 #define SsinInstance_view_bindings 0x0
 #define SsinInstance_template 0x4
 #define SsinInstance_layout_events_id 0x8
@@ -13039,6 +13348,25 @@ extern const uint8_t tt_driver_class[];
 #define Window_on_lcd 0xf8
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
+#define XmlNode_name 0x0
+#define XmlNode_attributes 0x4
+#define XmlNode_text 0x10
+#define XmlNode_children_begin 0x14
+#define XmlNode_children_end 0x18
+#define XmlNode_children_capacity 0x1c
+#define z_stream_next_in 0x0
+#define z_stream_avail_in 0x4
+#define z_stream_total_in 0x8
+#define z_stream_next_out 0xc
+#define z_stream_avail_out 0x10
+#define z_stream_total_out 0x14
+#define z_stream_msg 0x18
+#define z_stream_state 0x1c
+#define z_stream_zalloc 0x20
+#define z_stream_zfree 0x24
+#define z_stream_opaque 0x28
+#define z_stream_data_type 0x2c
+#define z_stream_adler 0x30
 
 #define ATA_BASE 0x38700000
 #define AccessoryEvent_Attached 0x10001
