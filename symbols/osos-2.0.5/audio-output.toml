@@ -164,6 +164,10 @@ MeCCAIOTask_Entry = { at = 0x0806b958 }
 # channel, so the loop runs once per 0x400 frames played (23.2 ms at 44100 Hz). In capture mode it
 # alternates the capture buffers on the receive device and calls the capture callback.
 MeCCAIOTask_Run = { at = 0x081ea8a4 }
+# Codec operation +0xc of codec id 0x4253: sets the inputs and outputs from a set of
+# AudioCodecRoute bits. 0 turns them off. It writes codec registers 2, 3, 8, 0xb, 0xf, 0x10 and
+# 0x11, drives GPIO 0x77 with AudioCodecRoute_HeadsetMicrophone and waits 750 ms for it. Returns 0.
+AudioCodec_SetRoute = { at = 0x08088b00, c = "int AudioCodec_SetRoute(uint32_t route)" }
 
 [sites]
 # The address AudioMixer_SetOutputRate_thunk jumps to.
@@ -233,3 +237,8 @@ DMA_ChannelCount = 8
 DmaChannelConfig_Enable = 0x1
 # 7-bit address; I2C0_Write shifts it left by 1.
 AudioCodec_I2CAddress = 0x4a
+# AudioCodec_SetRoute bits. Seen in the emulator: 0x201 records from the dock, 0x601 records from
+# the headset and 0x10f plays the radio.
+AudioCodecRoute_Record = 0x200
+AudioCodecRoute_HeadsetMicrophone = 0x400
+AudioCodecRoute_AnalogInput = 0x100

@@ -242,6 +242,7 @@ void AudioCodec_ReadRegister(uint8_t reg, uint16_t *out);
 uint32_t AudioCodec_RoundRate(uint32_t rate);
 int AudioCodec_SetRate(uint32_t *rate);
 int AudioCodec_SetRateViaOps(uint32_t *rate);
+int AudioCodec_SetRoute(uint32_t route);
 void AudioCodec_UpdateBits(uint8_t reg, uint32_t mask, uint32_t value);
 void AudioCodec_WriteRegister(uint8_t reg, uint8_t value);
 int AudioDecoderSlot_Pause(void *slot);
@@ -1345,6 +1346,7 @@ void H264Decoder_OnInterrupt(void);
 int H264Decoder_Open(void *decoder, const void *info);
 void H264Decoder_Reset(void *decoder);
 int H264Decoder_RunHardware(void *decoder, void *surface, void *second_surface);
+void HPhoneDetTask_Run(void);
 int HardwareEvent_Dispatch(uint32_t index, uint32_t *argument);
 void HardwareEvent_HandleChanges(uint32_t changes);
 int HardwareEvent_MapSource(uint32_t source, uint8_t *out_index);
@@ -1411,11 +1413,14 @@ int IAPExtendedInterface_GetTrackArtworkTimes(void *lingo, void *packet);
 int IAPExtendedInterface_HandleCommand(void *lingo, void *packet);
 void *IAPIncomingThread_Create(void *manager);
 void IAPIncoming_PostPacket(void *thread, void *packet);
+int IAPLingo_AddOpenRequest(void *lingo, uint32_t accessory, uint32_t transaction, uint32_t command, uint32_t value, uint32_t milliseconds);
+int IAPLingo_TakeOpenRequest(void *lingo, uint32_t accessory, uint16_t *transaction, uint16_t *command, uint32_t *out_value);
 void *IAPManager_Get(void);
 void IAPManager_GetModes(void *manager, uint8_t *mode, uint8_t *previous_mode);
 void *IAPPorts_GetTransport(void *ports, int port);
 void IAPPorts_ResetPort(void *ports, int port);
 void IAPPorts_SetTransport(void *ports, int port, void *transport);
+int IAPTuner_HandlePacket(void *lingo, void *packet);
 uint32_t IAP_GetPacketAccessoryId(void *packet);
 void *IAP_GetPacketPayload(void *packet);
 uint16_t IAP_GetPacketPayloadLength(void *packet);
@@ -2202,6 +2207,25 @@ int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node);
 int MessageQueue_ReleaseNode(void *node);
 int MessageQueue_Send(void *source, void *destination, void *message, int wait_for_node, int synchronous, int drop_when_pending);
 int MessageQueue_TryReceive(void *queue, void *out, void **out_node);
+int MicrophoneManager_AttachDock(void *manager);
+int MicrophoneManager_AttachHeadset(void *manager, uint32_t input, uint32_t type);
+int MicrophoneManager_DetachDock(void *manager);
+int MicrophoneManager_DetachHeadset(void *manager, uint32_t input);
+void *MicrophoneManager_Get(void);
+uint32_t MicrophoneManager_GetActiveInput(void *manager);
+int MicrophoneManager_HasMicrophone(void *manager);
+void MicrophoneManager_PrepareRecording(void *manager, const char *name, uint32_t channels, uint32_t rate, uint32_t sample_bytes, uint8_t continues);
+int MicrophoneManager_SetActiveInput(void *manager, uint32_t input);
+int MicrophoneManager_StartRecording(void *manager);
+int MicrophoneManager_StopRecording(void *manager, int keep_input);
+int MicrophoneManager_TogglePause(void *manager);
+void MikeyTask_Run(void);
+uint32_t Mikey_IdentifyHeadset(void);
+void Mikey_Init(void);
+void Mikey_PostButtonChange(uint32_t button, uint32_t state, uint32_t previous);
+int Mikey_ReadRegister(uint8_t reg, uint8_t *out);
+void Mikey_UpdateButtons(int initial);
+int Mikey_WriteRegister(uint8_t reg, uint8_t value);
 void Model_Notify(void *model, uint32_t type, uint32_t property);
 int Movies_DispatchAction(void *controller, const char *action, uint32_t argument);
 void Mpeg4Decoder_Close(void *decoder);
@@ -2504,7 +2528,34 @@ void RadioModel_ApplyRegion(void *model, uint32_t code);
 void *RadioModel_Get(void);
 int RadioModel_IsTunerAttached(void *model);
 void RadioModel_SelectRegion(void *model, uint32_t row);
+void *RadioTuner_Get(void);
+uint32_t RadioTuner_GetFrequency(void *tuner);
+void RadioTuner_GetRdsText(void *out, void *tuner, uint32_t kind);
+uint32_t RadioTuner_GetRegion(void *tuner);
+void RadioTuner_HandleAccessoryEvent(void *tuner, const uint8_t *event);
+int RadioTuner_IsAttached(void *tuner);
+void RadioTuner_OnPacket(void *observer, uint32_t topic, uint32_t arg, const uint8_t *data, uint32_t bytes);
+int RadioTuner_Seek(void *tuner, int direction, uint32_t threshold);
+int RadioTuner_SetFrequency(void *tuner, uint32_t kilohertz);
+void RadioTuner_SetPower(void *tuner, int on);
+void RadioTuner_SetRegion(void *tuner, uint32_t code);
+int RadioTuner_StoreFrequency(void *tuner, uint32_t kilohertz);
+int RadioTuner_StoreRdsRecord(void *tuner, const void *packet);
 int Receiver_Init(void *receiver, void *callback, void *context);
+void *Recorder_Get(void);
+void Recorder_Pause(void *recorder);
+int Recorder_RunTask(void);
+void Recorder_Start(void *recorder, const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues);
+void Recorder_Stop(void *recorder, int keep_input);
+void Recorder_WakeWriter(void);
+void Recorder_WritePending(void *recorder);
+uint32_t RecordingBuffer_Append(void *buffer, uint32_t bytes, const void *samples);
+void RecordingBuffer_FreeBlock(void *buffer);
+void *RecordingBuffer_Get(void);
+uint32_t RecordingBuffer_PeekBlock(void *buffer, uint32_t block_bytes, void **out_data, int partial);
+void RecordingBuffer_Release(void *buffer);
+int RecordingBuffer_Reserve(void *buffer);
+void RecordingBuffer_Reset(void *buffer, int keep_count);
 void Rect_Intersect(int32_t *rect, const int32_t *other);
 int Rect_IsEmpty(const int32_t *rect);
 void Rect_Offset(int32_t *rect, int dx, int dy);
@@ -3082,6 +3133,12 @@ void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
 int View_WidthFollowsContent(void *view);
 int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms);
+uint32_t VoiceMemos_GetRecordingCount(void *memos);
+int VoiceMemos_HasMicrophone(void *memos);
+void Voice_PauseRecording(void);
+void Voice_ResumeRecording(void);
+void Voice_StartRecording(const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues);
+void Voice_StopRecording(int keep_input);
 void *VolumeAccess_Destroy(void *access);
 void *VolumeAccess_Init(void *access, uint32_t index);
 void VolumePolicy_AcknowledgeWarning(void *volume);
@@ -3593,6 +3650,8 @@ extern const int32_t MenuRow_RightOffsets[2];
 extern const int32_t MenuRow_ScrollingTitleRightOffsets[2];
 extern void *const MenuViewQuickScrollModel_vtable[];
 extern void *const MenuView_vtable[];
+extern void *MicrophoneManager_instance;
+extern void *const MicrophoneManager_vtable[];
 extern void *const MoviesController_vtable[];
 extern void *const MoviesScreenController_vtable[];
 extern void *const MusicLoadingTask_vtable[];
@@ -3641,6 +3700,10 @@ extern void *const QuickScrollModel_vtable[];
 extern void *RadioModel_instance;
 extern void *const RadioModel_vtable[];
 extern const uint32_t RadioRegions[5][2];
+extern void *RadioTuner_instance;
+extern void *const RadioTuner_vtable[];
+extern uint8_t Recorder_object[];
+extern uint8_t RecordingBuffer_object[];
 extern uint8_t ResistorAccessoryState[];
 extern uint8_t ResourceNameMap[];
 extern const uint32_t ResourceNameTable[];
@@ -3973,6 +4036,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioCodec_RoundRate 0x080d9370
 #define ADDR_AudioCodec_SetRate 0x080a78e4
 #define ADDR_AudioCodec_SetRateViaOps 0x080b0640
+#define ADDR_AudioCodec_SetRoute 0x08088b00
 #define ADDR_AudioCodec_UpdateBits 0x080ca33c
 #define ADDR_AudioCodec_WriteRegister 0x080a7a68
 #define ADDR_AudioDecoderSlot_Pause 0x22005e34
@@ -5195,6 +5259,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_H264Decoder_Open 0x081b6a80
 #define ADDR_H264Decoder_Reset 0x081b6a64
 #define ADDR_H264Decoder_RunHardware 0x081b65c4
+#define ADDR_HPhoneDetTask_Run 0x08389e8c
 #define ADDR_HardwareEvent_Dispatch 0x081dc214
 #define ADDR_HardwareEvent_HandleChanges 0x080559dc
 #define ADDR_HardwareEvent_MapSource 0x080d9f18
@@ -5279,6 +5344,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPExtendedInterface_HandleCommand 0x0819ea00
 #define ADDR_IAPIncomingThread_Create 0x081cc820
 #define ADDR_IAPIncoming_PostPacket 0x081ccf24
+#define ADDR_IAPLingo_AddOpenRequest 0x0812e628
+#define ADDR_IAPLingo_TakeOpenRequest 0x0812e56c
 #define ADDR_IAPManager_Create 0x0815af58
 #define ADDR_IAPManager_Get 0x0815ae0c
 #define ADDR_IAPManager_GetModes 0x0815ae44
@@ -5287,6 +5354,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPPorts_GetTransport 0x081898a8
 #define ADDR_IAPPorts_ResetPort 0x081899a0
 #define ADDR_IAPPorts_SetTransport 0x08189880
+#define ADDR_IAPTuner_HandlePacket 0x08189cf8
 #define ADDR_IAP_GetPacketAccessoryId 0x080ebd1c
 #define ADDR_IAP_GetPacketPayload 0x080ebd34
 #define ADDR_IAP_GetPacketPayloadLength 0x080ec040
@@ -6171,6 +6239,25 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MessageQueue_ReleaseNode 0x080e2b38
 #define ADDR_MessageQueue_Send 0x08093d34
 #define ADDR_MessageQueue_TryReceive 0x080747b8
+#define ADDR_MicrophoneManager_AttachDock 0x0824eeec
+#define ADDR_MicrophoneManager_AttachHeadset 0x0824ee14
+#define ADDR_MicrophoneManager_DetachDock 0x0824eb7c
+#define ADDR_MicrophoneManager_DetachHeadset 0x0824eb30
+#define ADDR_MicrophoneManager_Get 0x0824fec0
+#define ADDR_MicrophoneManager_GetActiveInput 0x0824efcc
+#define ADDR_MicrophoneManager_HasMicrophone 0x0824f18c
+#define ADDR_MicrophoneManager_PrepareRecording 0x0824ebd0
+#define ADDR_MicrophoneManager_SetActiveInput 0x0824f064
+#define ADDR_MicrophoneManager_StartRecording 0x0824ea30
+#define ADDR_MicrophoneManager_StopRecording 0x0824f3dc
+#define ADDR_MicrophoneManager_TogglePause 0x0824f01c
+#define ADDR_MikeyTask_Run 0x08389f50
+#define ADDR_Mikey_IdentifyHeadset 0x08079718
+#define ADDR_Mikey_Init 0x080e9d9c
+#define ADDR_Mikey_PostButtonChange 0x0809dfe4
+#define ADDR_Mikey_ReadRegister 0x08364da0
+#define ADDR_Mikey_UpdateButtons 0x08079d48
+#define ADDR_Mikey_WriteRegister 0x08364dfc
 #define ADDR_Model_Notify 0x08268cf8
 #define ADDR_Movies_DispatchAction 0x0821d860
 #define ADDR_Mpeg4Decoder_Close 0x081a631c
@@ -6508,7 +6595,34 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_Get 0x081105dc
 #define ADDR_RadioModel_IsTunerAttached 0x08110c78
 #define ADDR_RadioModel_SelectRegion 0x08110f64
+#define ADDR_RadioTuner_Get 0x0824e8c0
+#define ADDR_RadioTuner_GetFrequency 0x08250b28
+#define ADDR_RadioTuner_GetRdsText 0x08250b30
+#define ADDR_RadioTuner_GetRegion 0x08250e84
+#define ADDR_RadioTuner_HandleAccessoryEvent 0x08250dc4
+#define ADDR_RadioTuner_IsAttached 0x08250e74
+#define ADDR_RadioTuner_OnPacket 0x082a0dac
+#define ADDR_RadioTuner_Seek 0x08250e1c
+#define ADDR_RadioTuner_SetFrequency 0x08250b9c
+#define ADDR_RadioTuner_SetPower 0x08250cfc
+#define ADDR_RadioTuner_SetRegion 0x08250e8c
+#define ADDR_RadioTuner_StoreFrequency 0x08250bb0
+#define ADDR_RadioTuner_StoreRdsRecord 0x08250be0
 #define ADDR_Receiver_Init 0x0803c7e0
+#define ADDR_Recorder_Get 0x082740dc
+#define ADDR_Recorder_Pause 0x08274598
+#define ADDR_Recorder_RunTask 0x0807b1a8
+#define ADDR_Recorder_Start 0x082745ac
+#define ADDR_Recorder_Stop 0x0827453c
+#define ADDR_Recorder_WakeWriter 0x082747a0
+#define ADDR_Recorder_WritePending 0x08274150
+#define ADDR_RecordingBuffer_Append 0x0815d814
+#define ADDR_RecordingBuffer_FreeBlock 0x0815d990
+#define ADDR_RecordingBuffer_Get 0x0815d440
+#define ADDR_RecordingBuffer_PeekBlock 0x0815d768
+#define ADDR_RecordingBuffer_Release 0x0815da28
+#define ADDR_RecordingBuffer_Reserve 0x0815d4b4
+#define ADDR_RecordingBuffer_Reset 0x0815d7dc
 #define ADDR_Rect_Intersect 0x08262b54
 #define ADDR_Rect_IsEmpty 0x08298ce8
 #define ADDR_Rect_Offset 0x08262f00
@@ -7169,6 +7283,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_UpdatePendingBounds 0x08263f98
 #define ADDR_View_WidthFollowsContent 0x08298f2c
 #define ADDR_VoiceMemos_AddRecording 0x08030fc8
+#define ADDR_VoiceMemos_GetRecordingCount 0x08198b64
+#define ADDR_VoiceMemos_HasMicrophone 0x08199bfc
+#define ADDR_Voice_PauseRecording 0x081a6518
+#define ADDR_Voice_ResumeRecording 0x081a65d4
+#define ADDR_Voice_StartRecording 0x081a6540
+#define ADDR_Voice_StopRecording 0x081a6500
 #define ADDR_VolumeAccess_Destroy 0x081fcf88
 #define ADDR_VolumeAccess_Init 0x081fcf5c
 #define ADDR_VolumeLimitLockScreen_HandleSelect 0x082049d8
@@ -7689,6 +7809,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MenuRow_ScrollingTitleRightOffsets 0x089092d4
 #define ADDR_MenuViewQuickScrollModel_vtable 0x0898f268
 #define ADDR_MenuView_vtable 0x089ae9b8
+#define ADDR_MicrophoneManager_instance 0x089d4fb8
+#define ADDR_MicrophoneManager_vtable 0x089af508
 #define ADDR_MoviesController_vtable 0x089a79cc
 #define ADDR_MoviesScreenController_vtable 0x089a3980
 #define ADDR_MusicLoadingTask_vtable 0x08994174
@@ -7737,6 +7859,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_instance 0x089d4964
 #define ADDR_RadioModel_vtable 0x08989994
 #define ADDR_RadioRegions 0x089d496c
+#define ADDR_RadioTuner_instance 0x089d88f8
+#define ADDR_RadioTuner_vtable 0x089afb84
+#define ADDR_Recorder_object 0x08ad9e18
+#define ADDR_RecordingBuffer_object 0x08ada288
 #define ADDR_ResistorAccessoryState 0x089d3570
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceNameTable 0x083fa38c
@@ -10970,6 +11096,10 @@ extern const uint8_t tt_driver_class[];
 #define MessageQueue_arrival 0x34
 #define MessageQueue_messages 0x40
 #define MessageQueue_bytes 0x48
+#define MicrophoneManager_active_input 0x44
+#define MicrophoneManager_microphones 0x48
+#define MicrophoneManager_state 0x9c
+#define MicrophoneManager_has_microphone 0x9e
 #define Model_notify_method 0x58
 #define MoviesScreenController_screen_definition 0xd4
 #define MoviesScreenController_layout 0x104
@@ -11175,13 +11305,43 @@ extern const uint8_t tt_driver_class[];
 #define QuickScrollModel_visible 0x24
 #define QuickScrollModel_text 0x28
 #define QuickScrollModel_digits_image 0x30
+#define RadioModel_frequency 0x20
+#define RadioModel_play_state 0x2c
 #define RadioModel_region 0x2d
 #define RadioModel_tuner 0x88
+#define RadioModel_radio_text 0x8c
 #define RadioModel_bytes 0xa0
 #define RadioModel_select_region_method 0xac
 #define RadioRegion_name 0x0
 #define RadioRegion_code 0x4
 #define RadioRegion_bytes 0x8
+#define RadioTuner_lingo 0x44
+#define RadioTuner_capabilities 0x48
+#define RadioTuner_attached 0x4c
+#define RadioTuner_powered 0x4e
+#define RadioTuner_frequency 0x50
+#define RadioTuner_region 0x54
+#define RadioTuner_seeking 0x55
+#define RadioTuner_rds_records 0x56
+#define Recorder_recording 0x0
+#define Recorder_paused 0x1
+#define Recorder_file_open 0x2
+#define Recorder_release_buffer 0x3
+#define Recorder_lock 0x8
+#define Recorder_channels 0x40
+#define Recorder_rate 0x44
+#define Recorder_bits 0x48
+#define Recorder_status_callback 0x454
+#define Recorder_status_context 0x458
+#define Recorder_next_file_callback 0x45c
+#define Recorder_next_file_context 0x460
+#define RecordingBuffer_lock 0x14
+#define RecordingBuffer_reserved 0x1d
+#define RecordingBuffer_blocks 0x30
+#define RecordingBuffer_write_index 0x330
+#define RecordingBuffer_read_index 0x334
+#define RecordingBuffer_last_index 0x338
+#define RecordingBuffer_total_bytes 0x33c
 #define Rect_top 0x0
 #define Rect_left 0x4
 #define Rect_bottom 0x8
@@ -12001,6 +12161,9 @@ extern const uint8_t tt_driver_class[];
 #define AudibleCodecTag_8kHz 0xc010
 #define AudibleCodecTag_MP3 0xc00d
 #define AudibleParser_ReadBufferBytes 0x1900
+#define AudioCodecRoute_AnalogInput 0x100
+#define AudioCodecRoute_HeadsetMicrophone 0x400
+#define AudioCodecRoute_Record 0x200
 #define AudioCodec_I2CAddress 0x4a
 #define AudioDecoder_WaitTimeout 0xbb8
 #define AudioMixer_FullMusicLevel 0x7fff
@@ -12644,6 +12807,9 @@ extern const uint8_t tt_driver_class[];
 #define MenuRowStyle_Text 0x2
 #define MenuRowStyle_TwoLine 0x6
 #define MenuRowStyle_TwoLineSubmenu 0x7
+#define MicrophoneInput_Dock 0x1
+#define MicrophoneInput_Headset 0x0
+#define Mikey_I2CAddress 0x39
 #define MusicMenuSettings_row_count 0xd
 #define Mutex_bytes 0x1c
 #define NavigatorPopFlags_Standard 0x10

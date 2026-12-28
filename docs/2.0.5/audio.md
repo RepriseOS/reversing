@@ -71,3 +71,21 @@ Volume runs from 0 to 256. `Platform_HasRegionalVolumeLimit` tests bit 0 of the 
 `VolumePolicy_IsWarningAcknowledged` reports acknowledged when the policy test fails (`VolumePolicy_WarningPolicyTest_word`). `VolumePolicy_AcknowledgeWarning` and `VolumePolicy_ClearWarningAcknowledgment` change the answer. `VolumePolicy_Save` keeps it on the disk as the file `iPod_Control/Device/allow high volume`. `Preferences_LoadAndMigrate` clamps the saved volume only under the policy (`Volume_StartupClampTest_word`).
 
 `MediaPlayer_FinishCurrentTrack`, on track change and stop, resets the warning once exposure passes 18 hours (`VolumeExposure_TrackFinishTest_word` is the policy branch). `MediaPlayer_PostVolumeExposureLimitEvent`, the exposure callback after 20 hours, posts event 5, which lowers the volume. Neither depends on the EU Volume Limit setting.
+
+## Voice recording
+
+`MicrophoneManager_Get` keeps the attached microphones. A headset uses input `MicrophoneInput_Headset`, a microphone on the dock connector uses `MicrophoneInput_Dock`. The Voice Memos row shows while `VoiceMemos_HasMicrophone` or `VoiceMemos_GetRecordingCount` returns a value other than 0.
+
+A recording goes through these steps:
+
+1. `MicrophoneManager_StartRecording` calls `Recorder_Start`. It opens the file, reserves the memory of `RecordingBuffer` and turns the audio input on.
+2. `RecordingBuffer_Append` collects the samples in blocks of 0x80000 bytes and wakes the writer when little room is left.
+3. The writer task runs `Recorder_WritePending`, which converts the blocks and writes them to the file.
+4. `Recorder_Stop` wakes the writer for the rest, turns the input off and sets `Recorder_release_buffer`.
+5. The writer closes the file and gives the memory back when `Recorder_release_buffer` is set.
+
+Step 4 has a race. The writer can finish before `Recorder_Stop` sets `Recorder_release_buffer`. The memory then stays reserved, and songs and memos stay at 0:00 without sound until a restart. This was seen in the emulator with a fast disk. TODO: test it on an iPod with flash storage.
+
+## FM radio
+
+The radio never passes through the iPod's digital audio. `AudioCodec_SetRoute` sends the codec's analog input to the headphones. `RadioTuner_*` controls the tuner over iAP lingo 7. A command counts as done when the tuner answers. `IAPTuner_HandlePacket` drops an answer that no request is waiting for.
