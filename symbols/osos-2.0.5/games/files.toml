@@ -9,6 +9,11 @@ GameFiles_BuildPath = { at = 0x08096f58, c = "void GameFiles_BuildPath(struct Na
 GameFiles_GetStorageDirectoryName = { at = 0x0808cfc8, c = "const char *GameFiles_GetStorageDirectoryName(uint32_t directory_kind)" }
 # The directory listing an image requests through the AsyncFileIO service, not the Games menu.
 GameDirectory_BuildList = { at = 0x081e46a0, c = "void *GameDirectory_BuildList(void *out_result, void *request)" }
+# Frees every GameDirectoryEntry and returns list. GameFileService_PerformList deletes the list
+# afterwards when no list slot is free.
+GameDirectoryList_Destroy = { at = 0x081e4850, c = "void *GameDirectoryList_Destroy(void *list)" }
+# Copies name. GameDirectory_BuildList passes GameDirectoryEntry_bytes from Runtime_OperatorNew.
+GameDirectoryEntry_Construct = { at = 0x081e4678, c = "void *GameDirectoryEntry_Construct(void *entry, struct NativeString *name, uint8_t is_directory, void *next)" }
 # AsyncFileIO: the Queue functions take a GameFileRequest whose type field must match (see
 # GameFileRequest_*), build the path with GameFiles_BuildPath under the current game, and answer 1
 # when queued. Writing, deleting and renaming need a writable directory kind (not Package or 4).
@@ -95,6 +100,11 @@ GameSaveSlot_Free = { at = 0x0813ebc8, c = "void GameSaveSlot_Free(void *slot)" 
 
 [sites]
 GameFiles_BuildPath_entry = { at = 0x08096f58, kind = "entry" }
+# Every open, size and seek of a game file, and every directory listing.
+GameFileService_PerformOpen_Open_call = { at = 0x081e4ee4, kind = "call", in = "GameFileService_PerformOpen+0x44", to = "FileHandle_Open" }
+GameFileService_PerformOpen_StoreSize_call = { at = 0x081e4f24, kind = "call", in = "GameFileService_PerformOpen+0x84", to = "File_StoreLegacyHandleSize" }
+GameFileService_PerformSeek_Seek_call = { at = 0x081e4fb8, kind = "call", in = "GameFileService_PerformSeek+0x38", to = "File_SeekLegacyHandle64" }
+GameFileService_PerformList_BuildList_call = { at = 0x081e5370, kind = "call", in = "GameFileService_PerformList+0x18", to = "GameDirectory_BuildList" }
 
 # The request a game hands to AsyncFileIO. The worker fills result, transferred, size and handle;
 # completion, when set, receives the size (file size, or entry count of a listing) at +8. next
@@ -111,6 +121,21 @@ result = 0x28
 transferred = 0x2c
 size = 0x30
 handle = 0x34
+
+# What GameDirectory_BuildList fills: a chain of GameDirectoryEntry, the entry the next read answers
+# and the FileStatus_* of the listing.
+[offsets.GameDirectoryList]
+first = 0x0
+cursor = 0x4
+status = 0x8
+bytes = 0xc
+
+# name is a NativeString, is_directory a uint8.
+[offsets.GameDirectoryEntry]
+name = 0x0
+is_directory = 0x8
+next = 0xc
+bytes = 0x10
 
 # A GameSaveFile slot.
 [offsets.GameSaveSlot]

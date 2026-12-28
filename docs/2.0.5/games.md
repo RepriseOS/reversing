@@ -63,7 +63,23 @@ The worker task (`eAppAsyncIO`) performs the operation and stores `result`, `tra
 
 A failed `Open` still returns a handle and keeps its `FileHandle` registered on the path until the game queues `Close`. A leaked read handle makes a later write open of the same path fail in `FileHandle_OpenNative` with a sharing conflict that leaves `FileHandle_status` unwritten, so the request can report success with a garbage size and a dead handle. Close every handle an `Open` returns, success or not.
 
-Seek takes `offset` and `whence` 0, 1 or 2. Directory lists stop at 500 entries with result 0x14.
+Seek takes `offset` and `whence` 0, 1 or 2. A target outside the file gives `FileStatus_EndOfFile`. Directory lists stop at 500 entries with result 0x14.
+
+### Serving a file from inside another file
+
+`FileHandle_Read` stops at `FileHandle_size` and reads from `FileHandle_position`. A hook can open the outer file read-only, seek to the part and set the size to the end of the part. These sites cover the files a game or the player opens:
+
+| Files | Sites |
+|---|---|
+| game files | `SITE_GameFileService_PerformOpen_Open_call`, `SITE_GameFileService_PerformOpen_StoreSize_call`, `SITE_GameFileService_PerformSeek_Seek_call` |
+| folder listings | `SITE_GameFileService_PerformList_BuildList_call` |
+| music | `SITE_MediaFile_Open_Open_call`, `SITE_MediaFile_Seek_Seek_call`, `SITE_MediaFile_GetSize_GetSize_call`, `SITE_MediaFile_GetPosition_GetPosition_call` |
+| music added by path | `SITE_TrackData_CreateFileRecord_GetStat_call` |
+| icons in the Games list | `SITE_GameArtworkProvider_GetImageLocation_entry` |
+
+`FileHandle_buffer` is used while the handle is constructed. The file handle functions do not read it later. The game file service and `MediaFile` do not read it either.
+
+A track added by path keeps at most `MediaRecordPath_MaxChars` (35) characters of the path. A longer path is cut. Keep the path of such a track at 34 characters or less.
 
 `GameSaveFile_*` is a write-behind store of four files (`GameSave_MaxSlots`, `GameSave_MaxBytes` in total). `Open` binds a slot to a path without reading the disk, `Write` replaces the contents in memory and `Read` copies from memory. The files are written at `System_SaveAll` and in `GameRuntime_LoadManifestAndLaunch` before the next game's init entry, not when a game ends.
 

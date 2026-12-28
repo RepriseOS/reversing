@@ -46,8 +46,14 @@ SongRecord_CompareField = { at = 0x0803a63c, c = "int SongRecord_CompareField(vo
 # MediaRecord_length_ms and names it (MediaEntry_SetName). -50 for bad arguments, -20 on failure.
 VoiceMemos_AddRecording = { at = 0x08030fc8, c = "int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms)" }
 # Allocates a 'FILE' record for a regular file at path through FUN_080cc374, which posts it on
-# TrackData_notifier; null otherwise.
+# TrackData_notifier; null otherwise. The path goes through MediaRecordPath_Set with in_music 0.
 TrackData_CreateFileRecord = { at = 0x0805f798, c = "void *TrackData_CreateFileRecord(void *track_data, void *path, uint32_t flags)" }
+# Stores a LegacyPath as a MediaRecord_path and in_music as the byte at +0x24. It copies at most
+# MediaRecordPath_MaxChars bytes. A path of that length or more gets no zero byte. in_music
+# 1 skips the first 19 characters and answers -50 for a path of 35 characters or less, after the
+# copy. A path in the built-in volume (FUN_0809d594) goes through FUN_080c1c94. Returns 0, or -50
+# for a null argument.
+MediaRecordPath_Set = { at = 0x0804fe08, c = "int MediaRecordPath_Set(const void *legacy_path, char *out_path, int in_music)" }
 # A copy of record in track_data's TrackData_record_pool: new MediaRecord_id, the default or a
 # private extension copy, chain fields and track_id cleared, TrackData_LinkRecord,
 # SongRecord_CopyStrings. For another TrackData it returns null while bit 0 of the source
@@ -219,6 +225,7 @@ ITunesDB_ImportLocation_call = { at = 0x0808ae0c, kind = "call", in = "ITunesDB_
 SongRecord_StorePath_call = { at = 0x080da144, kind = "call", in = "ITunesDB_ImportLocation+0xe4", to = "SongRecord_StorePath" }
 # In FUN_0804825c, which takes entry N of MediaBrowser_voice_memos (record +0x16 == 1).
 SongRecord_GetFullPath_VoiceMemo_call = { at = 0x080482a8, kind = "call", to = "SongRecord_GetFullPath" }
+TrackData_CreateFileRecord_GetStat_call = { at = 0x0805f7b8, kind = "call", in = "TrackData_CreateFileRecord+0x20", to = "File_GetStat" }
 SongRecord_GetFullPath_CreateFileRecord_call = { at = 0x080cc3e0, kind = "call", to = "SongRecord_GetFullPath" }
 # In FUN_080d7ff4 (from MediaItem_GetPath through FUN_0806060c), the branches for kind
 # words 'FILE' and 'MFIL'.
@@ -425,6 +432,8 @@ genius_playlist_size = 0x90c
 genius_playlist_min = 0x90e
 
 [constants]
+# The most characters MediaRecordPath_Set copies.
+MediaRecordPath_MaxChars = 0x23
 TrackData_Magic = 0x74646174
 # As uint32_t, -0xd0: the iTunesDB and ArtworkDB importers' answer for a bad header.
 # ITunesDB_ImportLibrary answers it for an mhbd or mhsd magic that does not match, for a header

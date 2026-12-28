@@ -103,8 +103,8 @@ Platform_InitMicrosecondCounter = { at = 0x083619c4, c = "int Platform_InitMicro
 SystemUI_HandleHoldChange = { at = 0x08108c14, c = "void SystemUI_HandleHoldChange(void *system, int locked)" }
 Platform_HasRegionalVolumeLimit = { at = 0x0804b17c }
 File_OpenLegacyPath = { at = 0x0804f784, c = "int File_OpenLegacyPath(void *path, uint32_t fork, int mode, void **out_handle)" }
-# Fills a 0x48-byte stat block for a legacy path; +8 is the modification time from the volume's
-# vtable +0x6c (create, modify, access), as DateTime_ToUnixSeconds.
+# Zeroes and fills a FileStat for a LegacyPath. FileStat_modified comes from the volume's vtable
+# +0x6c (create, modify, access), as DateTime_ToUnixSeconds.
 File_GetStat = { at = 0x0804fa34, c = "int File_GetStat(void *path, void *stat, uint16_t *out)" }
 # Appends name (UTF-16, chars long) to the LegacyPath folder, turns each ':' of it into a backslash
 # and writes the result to out_path when that file exists. Returns 0 or the error of File_GetStat, and
@@ -197,8 +197,12 @@ File_ReadLegacyHandle = { at = 0x0804f838, c = "int File_ReadLegacyHandle(void *
 File_WriteLegacyHandle = { at = 0x0804ff68, c = "int File_WriteLegacyHandle(void *handle, const void *buffer, uint32_t bytes, uint32_t flags, uint32_t *out_written)" }
 File_CloseLegacyHandle = { at = 0x0804f6e4, c = "int File_CloseLegacyHandle(void *handle)" }
 File_SeekLegacyHandle = { at = 0x0804f88c, c = "int File_SeekLegacyHandle(void *handle, uint64_t offset)" }
-# What File_SeekLegacyHandle wraps: returns a native status, 0 on success.
+# What File_SeekLegacyHandle wraps: returns a native status, 0 on success. FileStatus_EndOfFile for
+# a target before 0 or past FileHandle_size, 6 for an unknown whence; both leave the position.
 File_SeekLegacyHandle64 = { at = 0x0826f1b0, c = "int File_SeekLegacyHandle64(void *handle, int64_t offset, int whence)" }
+# Stores FileHandle_position. FileStatus_VolumeUnavailable for a lost volume, FileHandle_status for a
+# closed handle; both leave out_position alone.
+File_GetLegacyHandlePosition = { at = 0x0829bdac, c = "int File_GetLegacyHandlePosition(void *handle, uint32_t *out_position)" }
 File_GetLegacyHandleSize = { at = 0x0829be28, c = "int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes)" }
 BufferedFile_GetPosition = { at = 0x08037f98, c = "int BufferedFile_GetPosition(void *file, uint64_t *position)" }
 Preferences_LoadFile = { at = 0x0809c69c, c = "void Preferences_LoadFile(void *preferences)" }
@@ -566,6 +570,7 @@ Timer_Stop = { at = 0x081219d0, c = "void Timer_Stop(void *timer)" }
 # result in FileHandle_status. A sharing conflict returns before FileHandle_status is written, so
 # the field keeps whatever the heap held while FileHandle_descriptor stays -1; Read and Write then
 # answer that stale status without touching the buffer. Close a handle even when its open failed.
+# argument is the caller's memory for the buffers, or 0 to allocate them (FileHandle_buffer).
 FileHandle_Open = { at = 0x0826f7bc, c = "void *FileHandle_Open(void *handle, const char *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument)" }
 FileVolumeTable_Get = { at = 0x0813f6f8, c = "void *FileVolumeTable_Get(void)" }
 FileVolumeTable_IsMounted = { at = 0x0813f788, c = "int FileVolumeTable_IsMounted(void *table, uint32_t index)" }
@@ -914,6 +919,15 @@ bytes = 0x8
 volume = 0x0
 text = 0x2
 
+# What File_GetStat fills. A folder has no size.
+[offsets.FileStat]
+is_folder = 0x0
+# uint8, 1 for an empty path.
+is_root = 0x1
+modified = 0x8
+size = 0x18
+bytes = 0x48
+
 # VolumeAccess_Init: a FileVolumeRef (FileVolumeRef_Init) with vtable 0x08999604 and lock pointing
 # at FileVolume_lock of the volume, held until VolumeAccess_Destroy.
 [offsets.VolumeAccess]
@@ -1064,6 +1078,8 @@ FileError_EndOfFile = 0xffffffd9
 FileStatus_Ok = 0
 FileStatus_VolumeUnavailable = 2
 FileStatus_BadHandle = 4
+# A read at the end of the file, or a seek outside it.
+FileStatus_EndOfFile = 5
 FileStatus_NotFound = 7
 FileStatus_OpenForRead = 9
 FileStatus_OpenForWrite = 10
@@ -1176,6 +1192,10 @@ WarmBootMode_DiskScan = 2
 WarmBootMode_SoftwareUpdate = 3
 WarmBootMode_RetailOS = 4
 
+# Only the constructors (FileHandle_Open, FileHandle_OpenString) use buffer. They round it up to 32
+# bytes, set it to 0 when buffer_bytes is too small, and hand it to the buffer records.
+# FileHandle_Read, Write, Flush and Close and the File_*LegacyHandle functions do not read it.
+# FileHandle_Read stops at size.
 [offsets.FileHandle]
 filesystem = 0x4
 writable = 0x9
@@ -1184,5 +1204,9 @@ read_only = 0x14
 descriptor = 0x18
 status = 0x1c
 size = 0x20
+buffer = 0x28
+buffer_bytes = 0x2c
+buffer_count = 0x30
 position = 0x34
 buffered = 0x38
+bytes = 0x54
