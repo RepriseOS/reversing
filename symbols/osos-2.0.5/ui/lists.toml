@@ -175,6 +175,20 @@ SongsController_vtable = { at = 0x089a6eec, c = "void *const SongsController_vta
 GenresController_vtable = { at = 0x089a7858, c = "void *const GenresController_vtable[]" }
 ComposersController_vtable = { at = 0x089a9428, c = "void *const ComposersController_vtable[]" }
 PlaylistsController_vtable = { at = 0x089a959c, c = "void *const PlaylistsController_vtable[]" }
+GenresScreenController_vtable = { at = 0x089a3808, c = "void *const GenresScreenController_vtable[]" }
+ComposersScreenController_vtable = { at = 0x089a509c, c = "void *const ComposersScreenController_vtable[]" }
+PlaylistsScreenController_vtable = { at = 0x089a5214, c = "void *const PlaylistsScreenController_vtable[]" }
+# Keys of the media lists in NavigatorProperties, C strings for CppString_Init.
+# PlaylistPtr is a MediaList pointer: PlaylistsController_SelectRow and
+# NestedPlaylistsController_SelectRow store it, NestedPlaylistsController_LayoutShown takes it.
+# MediaListController_EmitNavigationEvent stores LibraryToUse, ShowTrackArtwork
+# (MediaListController_show_artwork) and InVideoHierarchy (MediaListController_in_videos).
+# MediaListController_SelectRow stores 1 under ResetSelection.
+NavigatorKey_PlaylistPtr = { at = 0x089cd5a4, c = "const char NavigatorKey_PlaylistPtr[]" }
+NavigatorKey_LibraryToUse = { at = 0x089b1362, c = "const char NavigatorKey_LibraryToUse[]" }
+NavigatorKey_ShowTrackArtwork = { at = 0x089b137e, c = "const char NavigatorKey_ShowTrackArtwork[]" }
+NavigatorKey_ResetSelection = { at = 0x089b139e, c = "const char NavigatorKey_ResetSelection[]" }
+NavigatorKey_InVideoHierarchy = { at = 0x089b13bc, c = "const char NavigatorKey_InVideoHierarchy[]" }
 AudiobooksController_vtable = { at = 0x089a9dc4, c = "void *const AudiobooksController_vtable[]" }
 ITunesUEpisodesController_vtable = { at = 0x089aaeb8, c = "void *const ITunesUEpisodesController_vtable[]" }
 MoviesController_vtable = { at = 0x089a79cc, c = "void *const MoviesController_vtable[]" }
@@ -289,16 +303,25 @@ label_id = 0x1a0
 # Set to 1 by MediaListController_Init when it had no model to take and created one over the main
 # browser, else 0; no reader of it is identified.
 created_model = 0xb2
+# Bytes taken from NavigatorKey_ShowTrackArtwork and NavigatorKey_InVideoHierarchy when the
+# controller is entered. With show_artwork set, ArtistsController_SelectRow emits
+# ArtistSelected_HasOneAlbum_ShowArtwork for every row.
+show_artwork = 0xb0
+in_videos = 0xb1
 show_context_menu_method = 0x148
 map_visible_row_method = 0x130
 model = 0xb4
 # Stored by MediaListController_InitList; MediaListController_LayoutShown passes category and
 # list_option to MediaListSelection_SetList. A nonzero list_option gives the list an All row.
+# category is a MediaListCategory value.
 category = 0xc7
 list_option = 0xc8
 # Byte: the first row is Genius. ScreenController_activate_method of Playlists (0x08228ccc) sets it;
 # MediaListController_InitList clears it.
 genius_row = 0xc4
+# Byte: the LibraryBrowser_get_order_flag_method result MediaListController_LayoutShown stores with
+# restoring 0. With restoring it gives the byte back through LibraryBrowser_order_flag_method.
+order_flag = 0xc5
 # NativeString: the title of the list, stored by MediaListController_LayoutShown.
 title = 0xbc
 # (controller, restoring), for Notification_LayoutShown: MediaListController_LayoutShown or the
@@ -339,6 +362,18 @@ screen_definition = 0xf0
 layout = 0x120
 
 [offsets.ArtistsScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.GenresScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.ComposersScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.PlaylistsScreenController]
 screen_definition = 0xd4
 layout = 0x104
 
@@ -394,6 +429,30 @@ row_offset = 0xc
 bytes = 0x10
 
 [constants]
+# MediaListController_category: the category each list class passes to MediaListController_InitList.
+# MediaListSelection_SetList can turn Songs into 2.
+MediaListCategory_Songs = 1
+MediaListCategory_Albums = 3
+MediaListCategory_Composers = 4
+MediaListCategory_Artists = 5
+MediaListCategory_Genres = 6
+MediaListCategory_Playlists = 7
+MediaListCategory_NestedPlaylists = 8
+MediaListCategory_Audiobooks = 9
+MediaListCategory_AudiobookChapters = 0xa
+MediaListCategory_TVShows = 0xb
+# TV, podcast and iTunes U episodes.
+MediaListCategory_Episodes = 0xc
+MediaListCategory_Podcasts = 0xd
+MediaListCategory_iTunesU = 0xe
+MediaListCategory_Movies = 0xf
+MediaListCategory_TVSeasons = 0x10
+MediaListCategory_NestedVideoPlaylists = 0x11
+MediaListCategory_VideoPlaylists = 0x12
+MediaListCategory_PlaylistChooser = 0x14
+MediaListCategory_Rentals = 0x15
+MediaListCategory_Genius = 0x16
+MediaListCategory_GeniusMixes = 0x17
 # QuickScrollModel properties; the QuickScroll_Template views bind 0x281..0x283, which
 # QuickScrollModel forwards to these.
 QuickScrollProperty_Visible = 0x284
@@ -447,15 +506,24 @@ MediaLists_Playlists_Screen_Default = 0x0dad0807
 # Playlists screen opens it, and so does a playlist or folder inside a folder.
 MediaLists_NestedPlaylists_Screen = 0x0dad0808
 MediaLists_NestedPlaylists_Screen_Default = 0x0dad080c
+# The rows of MediaLists_NestedPlaylists_Screen in order: the two On-The-Go actions, which
+# NestedPlaylistsController_LayoutShown shows for the On-The-Go list alone, and the list's rows.
+MediaLists_NestedPlaylists_Save_Item = 0x0dad0809
+MediaLists_NestedPlaylists_Clear_Item = 0x0dad080a
+MediaLists_NestedPlaylists_Rows_Item = 0x0dad080b
 # The question before the On-The-Go playlist is cleared.
 MediaLists_NestedPlaylists_Screen_OTGDialog = 0x0dad080d
 MediaLists_VideoPlaylists_Screen = 0x0dad080e
 MediaLists_VideoPlaylists_Screen_Default = 0x0dad080f
 MediaLists_Genius_Screen = 0x0dad0844
 MediaLists_Genius_Screen_Default = 0x0dad0845
+MediaLists_Genius_Refresh_Item = 0x0dad0846
+MediaLists_Genius_Save_Item = 0x0dad0847
 # The contents of a Genius playlist, also of class TSilverMediaListCntlr_NestedPlaylists.
 MediaLists_GeniusPlaylist_Screen = 0x0dad0848
 MediaLists_GeniusPlaylist_Screen_Default = 0x0dad0849
+# The first row of a Genius playlist.
+MediaLists_GeniusPlaylist_Refresh_Item = 0x0dad084a
 MediaLists_GeniusMixes_Screen = 0x0dad07e6
 MediaLists_GeniusMixes_Screen_Default = 0x0dad07e7
 # The layout for a library with one Genius Mix.
@@ -466,6 +534,8 @@ MediaLists_Rentals_Screen = 0x0dad0810
 MediaLists_Rentals_Screen_Default = 0x0dad0811
 MediaLists_Artists_Screen = 0x0dad07f0
 # Row texts of the media lists. The All rows and Genius are the first rows of their lists.
+# The title PlaylistsController sets in its ScreenController_activate_method (0x08228ccc).
+MediaLists_Playlists_String = 0x0dad06c3
 MediaLists_Genius_String = 0x0dad06ca
 MediaLists_AllArtists_String = 0x0dad06cc
 MediaLists_AllAlbums_String = 0x0dad06cd
@@ -479,6 +549,11 @@ MediaLists_OneArtist_String = 0x0dad06e0
 MediaLists_UnknownArtist_String = 0x0dad06ee
 MediaLists_UnknownAlbum_String = 0x0dad06ef
 MediaLists_OnTheGo_String = 0x0dad06f6
+MediaLists_SavePlaylist_String = 0x0dad06f7
+MediaLists_ClearPlaylist_String = 0x0dad06f8
+MediaLists_Refresh_String = 0x0dad0710
+MediaLists_UnknownTrack_String = 0x0dad06f0
+MediaLists_UnknownReleaseDate_String = 0x0dad06e7
 MediaLists_VariousArtists_String = 0x0dad06f4
 MediaLists_Artists_Screen_Default = 0x0dad07f1
 MediaLists_Genres_Screen = 0x0dad07f2

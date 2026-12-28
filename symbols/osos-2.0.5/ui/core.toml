@@ -1465,6 +1465,37 @@ Property_ArtistName = 0x7814
 Property_GenreName = 0x7816
 Property_PlaylistName = 0x781c
 Property_NestedPlaylistRow = 0x7804
+# The other texts of the rows, each an indexed Property_String. docs/2.0.5/ui.md lists what each
+# list binds. Property_NestedPlaylistDetail is the song count of a list in a folder and the artist
+# of a song. Property_PlaylistDetail is the song count, for a Genius playlist the artist of its
+# seed song. Property_GenreDetail is the artist and album counts in one text.
+Property_SongTitle = 0x7802
+Property_SongArtist = 0x7805
+Property_NestedPlaylistDetail = 0x7806
+Property_AlbumName = 0x780c
+Property_AlbumArtist = 0x780e
+Property_AlbumSongCount = 0x780f
+Property_GenreDetail = 0x7818
+Property_GeniusSongTitle = 0x7819
+Property_GeniusSongArtist = 0x781a
+Property_PlaylistDetail = 0x7821
+Property_VideoPlaylistName = 0x7822
+Property_VideoPlaylistCount = 0x7823
+Property_RentalTitle = 0x7824
+# The time left to watch, from the rental expiry of the record.
+Property_RentalTimeLeft = 0x7825
+# Rows of the Podcast, iTunes U and TV episode lists: the title and the release date.
+Property_EpisodeTitle = 0x782b
+Property_EpisodeDate = 0x782c
+Property_MovieTitle = 0x784e
+# MediaRecord_length_ms as minutes and seconds, or hours, minutes and seconds.
+Property_MovieLength = 0x784f
+# Property_Bitmap of a row: its artwork, and the playlist icon in its normal and selected state.
+Property_RowArtwork = 0x7811
+Property_PlaylistIcon = 0x781d
+Property_PlaylistIconSelected = 0x781e
+Property_NestedPlaylistIcon = 0x781f
+Property_NestedPlaylistIconSelected = 0x7820
 # MediaListSelection properties of the Podcasts root rows, bound by SORC 0x441 through ITEM 0x26
 # of MediaLists_Podcasts_WithEpisodeCount_Layout. Property_Count of Property_PodcastName is the
 # row count; its indexed Property_String is the podcast name.

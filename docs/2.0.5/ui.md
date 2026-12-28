@@ -228,6 +228,29 @@ The name methods give an empty text for a row that is not built. Artists and alb
 
 All models of `LibraryBrowserOwnership_Main` share `App_browser`. A selection made through one model changes the rows of all of them. `MediaListController_layout_shown_method` of Artists, Genres and Composers first clears the selection of its own group.
 
+#### Row texts
+
+`MediaListSelection_GetIndexedProperty` gives the finished texts of the rows, with the counts and the unknown names filled in. It answers `Property_String` and reads the list the shared `MediaListSelection` holds, so `MediaListSelection_SetList` has to come first. Its `row` counts from 0 and includes the All and Genius rows. The action rows inside a playlist are items of their own and are left out.
+
+| Layout | Title | Second line |
+|---|---|---|
+| `RES_MediaLists_Artists_Screen_Default` | `Property_ArtistName` | |
+| `RES_MediaLists_Composers_Screen_Default` | `Property_ComposerName` | |
+| `RES_MediaLists_Genres_Screen_Default` | `Property_GenreName` | `Property_GenreDetail` |
+| `RES_MediaLists_Albums_WithArtistName_Layout` | `Property_AlbumName` | `Property_AlbumArtist` |
+| `RES_MediaLists_Albums_WithTrackCount_Layout` | `Property_AlbumName` | `Property_AlbumSongCount` |
+| `RES_MediaLists_Songs_Plain_Layout` | `Property_SongTitle` | |
+| `RES_MediaLists_Songs_WithArtist_Layout` | `Property_SongTitle` | `Property_SongArtist` |
+| `RES_MediaLists_Playlists_Screen_Default` | `Property_PlaylistName` | `Property_PlaylistDetail` |
+| `RES_MediaLists_NestedPlaylists_Screen_Default`, `RES_MediaLists_GeniusPlaylist_Screen_Default` | `Property_NestedPlaylistRow` | `Property_NestedPlaylistDetail` |
+| `RES_MediaLists_Genius_Screen_Default` | `Property_GeniusSongTitle` | `Property_GeniusSongArtist` |
+| `RES_MediaLists_PodcastEpisodes_Plain_Layout`, `RES_MediaLists_iTunesUEpisodes_Plain_Layout`, `RES_MediaLists_TVEpisodes_Plain_Layout` | `Property_EpisodeTitle` | `Property_EpisodeDate` |
+| `RES_MediaLists_Movies_WithTime_Layout` | `Property_MovieTitle` | `Property_MovieLength` |
+| `RES_MediaLists_Rentals_Screen_Default` | `Property_RentalTitle` | `Property_RentalTimeLeft` |
+| `RES_MediaLists_VideoPlaylists_Screen_Default` | `Property_VideoPlaylistName` | `Property_VideoPlaylistCount` |
+
+The Playlists and NestedPlaylists screens use `MenuRowStyle_ModelLayout` for these rows, so `Property_Layout` gives the style of each row.
+
 #### First row
 
 `MediaListController_list_option` is nonzero for a list with an All row: Artists and Composers (All Albums), Genres (All Artists) and Albums (All Songs). Playlists starts with Genius and sets `MediaListController_genius_row` in its `ScreenController_activate_method`. Visible row 0 is then index -1 and row n is index n - 1.
@@ -247,7 +270,15 @@ The name is `MediaListView_GetName`, and `RES_MediaLists_OnTheGo_String` for the
 - A folder has a nonzero `MediaListView_GetChildCount`. Every row is a list, read with `MediaListView_GetChild`. A row is a folder itself when it has children.
 - Every row of any other list is a song. `LibraryBrowser_build_songs_method` gives their number and `LibraryBrowser_song_item_method` the item.
 
-The On-The-Go list has two action rows above the songs and a Genius playlist has one. `NestedPlaylists_MapVisibleRow` returns negative indices for them. `NestedPlaylistsController_SelectRow` treats a negative index as a song to play.
+The On-The-Go list has two action rows above the songs and a Genius playlist has one.
+
+| Row | Title | Chosen |
+|---|---|---|
+| `RES_MediaLists_NestedPlaylists_Save_Item` | `RES_MediaLists_SavePlaylist_String` | `HandleSaveOTGPlaylist`, then `navigator.PopToScreen` with `RES_MediaLists_Playlists_Screen` |
+| `RES_MediaLists_NestedPlaylists_Clear_Item` | `RES_MediaLists_ClearPlaylist_String` | `navigator.SwitchLayout` to `RES_MediaLists_NestedPlaylists_Screen_OTGDialog`, whose Select runs `HandleClearOTGPlaylist` |
+| `RES_MediaLists_GeniusPlaylist_Refresh_Item` | `RES_MediaLists_Refresh_String` | `HandleRefreshPlaylist` |
+
+`HandleStartGenius` comes from the context menu. `NestedPlaylists_MapVisibleRow` returns negative indices for them. `NestedPlaylistsController_SelectRow` treats a negative index as a song to play.
 
 #### Covers
 
