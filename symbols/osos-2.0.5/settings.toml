@@ -134,9 +134,11 @@ SettingsReset_HandleAction = { at = 0x08212764, c = "int SettingsReset_HandleAct
 SettingsReset_HandleLanguage = { at = 0x08212944, c = "int SettingsReset_HandleLanguage(void *controller)" }
 SettingsMainMenu_HandleAction = { at = 0x081d2144, c = "int SettingsMainMenu_HandleAction(void *controller, const char *action, uint32_t argument)" }
 SettingsEQ_HandleEvent = { at = 0x08398e78, c = "int SettingsEQ_HandleEvent(void *controller, void *event)" }
-SettingsEQ_SelectCurrentRow = { at = 0x08134750, c = "int SettingsEQ_SelectCurrentRow(void *controller, uint32_t deferred)" }
+# Selects the row of the current preset when show_reason is ShowReason_Push. SettingsEQ_HandleEvent
+# passes the ScreenDefinition_show_reason of the controller.
+SettingsEQ_SelectCurrentRow = { at = 0x08134750, c = "int SettingsEQ_SelectCurrentRow(void *controller, uint32_t show_reason)" }
 # A TCEQSetting method; the SettingsEQ_* functions belong to TCSettings_EQ.
-EQSetting_SelectCurrentRow = { at = 0x08100d88, c = "int EQSetting_SelectCurrentRow(void *controller, uint32_t deferred)" }
+EQSetting_SelectCurrentRow = { at = 0x08100d88, c = "int EQSetting_SelectCurrentRow(void *controller, uint32_t show_reason)" }
 SettingsMusicMenu_HandleAction = { at = 0x081dd60c, c = "int SettingsMusicMenu_HandleAction(void *controller, const char *action, uint32_t argument)" }
 SettingsModel_AdjustBrightness = { at = 0x081e2ee8, c = "void SettingsModel_AdjustBrightness(void *model, int delta)" }
 # ResourceService_SetResource(model Preferences_object, 'prID', Preference_BacklightTimer, &value, 0),

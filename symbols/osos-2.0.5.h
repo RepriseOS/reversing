@@ -574,7 +574,7 @@ int EAppBlockManager_HandleMessage(void *manager, void *message);
 void EAppBlocks_Acquire(void *manager);
 void EAppBlocks_Release(void *manager);
 void EGL_StoreSurfaceWord(void *surface, uint32_t value);
-int EQSetting_SelectCurrentRow(void *controller, uint32_t deferred);
+int EQSetting_SelectCurrentRow(void *controller, uint32_t show_reason);
 uint32_t EQ_GetPresetCount(void);
 struct ThreeBandEQ *EQ_InitThreeBiquadState(struct ThreeBandEQ *eq);
 void EQ_LoadPresetCoefficients(struct ThreeBandEQ *eq);
@@ -2421,6 +2421,7 @@ int ResourceOverrides_Find(void *map, uint32_t type, uint32_t id, uint32_t **ent
 uint32_t ResourceScreen_Activate(void *controller, uint32_t entering);
 uint32_t ResourceScreen_Deactivate(void *controller, uint32_t leaving);
 int ResourceScreen_HandleEvent(void *controller, void *event);
+void *ResourceService_FindResource(void *service, uint32_t type, uint32_t id, uint8_t *out_found);
 void *ResourceService_GetBitmap(void *service, uint32_t id);
 void *ResourceService_GetIndexedResource(void *service, uint32_t type, uint32_t property, uint32_t index);
 void *ResourceService_GetResource(void *service, uint32_t type, uint32_t id);
@@ -2452,6 +2453,7 @@ int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
 int ScalableFont_Init(void *font, void *entry);
 int ScalableFont_RenderGlyph(void *font, uint32_t unused, uint32_t index, uint8_t *dest, uint32_t stride);
 void Scheduler_YieldOrDelay(uint32_t delay);
+void ScreenController_BuildEventName(void *out, void *controller, void *event);
 void *ScreenController_Construct(void *controller, const char *name);
 uint32_t ScreenController_Cover(void *controller);
 void *ScreenController_CreateNamed(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
@@ -2532,7 +2534,7 @@ int SettingsBacklight_ShowPreview(void *controller);
 int SettingsEQ_ApplySelection(void *controller);
 int SettingsEQ_HandleAction(void *controller, const char *action, uint32_t argument);
 int SettingsEQ_HandleEvent(void *controller, void *event);
-int SettingsEQ_SelectCurrentRow(void *controller, uint32_t deferred);
+int SettingsEQ_SelectCurrentRow(void *controller, uint32_t show_reason);
 int SettingsEQ_ShowPreview(void *controller);
 int SettingsMainMenu_HandleAction(void *controller, const char *action, uint32_t argument);
 uint32_t SettingsMenuListScreenController_Activate(void *controller, uint32_t entering);
@@ -6279,6 +6281,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ResourceScreen_HandleEvent 0x08398bdc
 #define ADDR_ResourceScreen_ShowLayout 0x08398a94
 #define ADDR_ResourceScreen_SwitchLayout 0x08398a70
+#define ADDR_ResourceService_FindResource 0x08268bb8
 #define ADDR_ResourceService_GetBitmap 0x08268d84
 #define ADDR_ResourceService_GetIndexedResource 0x08138dd8
 #define ADDR_ResourceService_GetResource 0x08268b64
@@ -6317,6 +6320,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ScaledFontEntry_Close 0x0818eb0c
 #define ADDR_ScaledFontEntry_Construct 0x0818eb24
 #define ADDR_Scheduler_YieldOrDelay 0x0804ba3c
+#define ADDR_ScreenController_BuildEventName 0x08291974
 #define ADDR_ScreenController_Construct 0x0812a40c
 #define ADDR_ScreenController_Cover 0x08103254
 #define ADDR_ScreenController_CreateNamed 0x0812a0d8
@@ -8917,6 +8921,7 @@ extern const uint8_t tt_driver_class[];
 #define Event_kind 0x4
 #define Event_notification 0x8
 #define Event_payload_method 0x14
+#define Event_build_name_method 0x18
 #define EventManager_port 0x0
 #define EventManager_timer_port 0x4
 #define EventManager_events 0x8
@@ -10615,6 +10620,7 @@ extern const uint8_t tt_driver_class[];
 #define NowPlayingModel_cover_bitmap 0x18c
 #define NowPlayingModel_cover_artwork_id 0x3b4
 #define NowPlayingModel_current_item 0x1c
+#define Object_interface_method 0x14
 #define OptionBarSegment_model 0x0
 #define OptionBarSegment_string 0x4
 #define OptionBarSegment_width 0x8
@@ -10888,6 +10894,7 @@ extern const uint8_t tt_driver_class[];
 #define ScreenController_cover_method 0x7c
 #define ScreenController_leave_method 0x80
 #define ScreenDefinition_layout 0x30
+#define ScreenDefinition_show_reason 0x34
 #define ScreenDefinition_transition 0x36
 #define ScreenDefinition_screen 0x4
 #define ScreenDefinition_layout_cache 0xc
@@ -10917,8 +10924,10 @@ extern const uint8_t tt_driver_class[];
 #define SearchService_request 0x64
 #define SearchService_busy 0x6c
 #define SelectionModel_current_index_method 0x168
+#define SelectionModel_current_item_index_method 0x16c
 #define SelectionModel_scroll_view_method 0x140
 #define SelectionModel_find_view_method 0xf8
+#define SelectionModel_find_view_below_method 0x100
 #define SelectionModel_focused_view 0x38
 #define SelectionModel_focused_view_method 0xe4
 #define SelectionModel_flash_row_method 0x18c
@@ -12283,6 +12292,7 @@ extern const uint8_t tt_driver_class[];
 #define Property_ComposerName 0x7812
 #define Property_Control 0x436e746c
 #define Property_Count 0x564d6178
+#define Property_CurrentIndex 0x494e4478
 #define Property_DateTime 0x4474546d
 #define Property_Drawable 0x44726177
 #define Property_EpisodeDate 0x782c
@@ -12391,6 +12401,7 @@ extern const uint8_t tt_driver_class[];
 #define Service_DiskMode 0x8c80
 #define Service_Games 0x6600
 #define Service_MediaArtwork 0x7f80
+#define Service_MediaListSelection 0x7800
 #define Service_NowPlaying 0x7f00
 #define Service_PhotoBrowse 0x8480
 #define Service_Preferences 0x6000
@@ -12726,7 +12737,12 @@ extern const uint8_t tt_driver_class[];
 #define RES_ChargingMode_Image_Green_Middle_Cap 0x0dad0e32
 #define RES_ChargingMode_Image_ToggleCharged 0x0dad0e34
 #define RES_ChargingMode_Image_ToggleCharging 0x0dad0e33
+#define RES_Clock_Africa_City_Screen 0x0dad04f3
+#define RES_Clock_Asia_City_Screen 0x0dad0514
+#define RES_Clock_Atlantic_City_Screen 0x0dad054f
+#define RES_Clock_Australia_City_Screen 0x0dad0554
 #define RES_Clock_CenterCap_Image 0x0dad048e
+#define RES_Clock_Europe_City_Screen 0x0dad055e
 #define RES_Clock_Hours_Image_0 0x0dad0490
 #define RES_Clock_Hours_Image_1 0x0dad0491
 #define RES_Clock_Hours_Image_10 0x0dad049a
@@ -12774,6 +12790,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_Clock_Mins_Image_7 0x0dad04b5
 #define RES_Clock_Mins_Image_8 0x0dad04b6
 #define RES_Clock_Mins_Image_9 0x0dad04b7
+#define RES_Clock_NorthAmerica_City_Screen 0x0dad0582
+#define RES_Clock_Pacific_City_Screen 0x0dad05b6
+#define RES_Clock_Region_Screen 0x0dad04e9
 #define RES_Clock_Screen 0x0dad05d0
 #define RES_Clock_Secs_Image_0 0x0dad04be
 #define RES_Clock_Secs_Image_1 0x0dad04bf
@@ -12794,6 +12813,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Clock_Shadow_Image 0x0dad048f
 #define RES_Clock_Small_Image 0x0dad048b
 #define RES_Clock_Small_Night_Image 0x0dad048c
+#define RES_Clock_SouthAmerica_City_Screen 0x0dad05bd
 #define RES_ContextMenu_AddToOnTheGo_String 0x0dad011b
 #define RES_ContextMenu_BrowseAlbum_String 0x0dad0119
 #define RES_ContextMenu_BrowseArtist_String 0x0dad0118
@@ -13827,6 +13847,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_VoiceMemosImage_Reflect_7 0x0dad0d8a
 #define RES_VoiceMemosImage_Reflect_8 0x0dad0d8b
 #define RES_VoiceMemosImage_Reflect_9 0x0dad0d8c
+#define RES_VoiceMemos_Context_Menu_Screen 0x0dad0dbe
 #define RES_VolumeLimitLockScreen_TumblerDigit0_View 0x0dad0698
 #define RES_VolumeLimitLockScreen_TumblerDigit1_View 0x0dad0699
 #define RES_VolumeLimitLockScreen_TumblerDigit2_View 0x0dad069a
