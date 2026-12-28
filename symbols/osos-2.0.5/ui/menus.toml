@@ -166,6 +166,9 @@ ListView_DrawRow = { at = 0x0827c6f4, c = "void ListView_DrawRow(void *view, voi
 # ListViewOptions_SpreadRest is set and the rows leave a rest. The marked rect of a row with extra
 # pixels is one pixel higher than the row height.
 ListView_InvalidateRow = { at = 0x0827df18, c = "void ListView_InvalidateRow(void *view, int row)" }
+# vtable +0x194. Flashes row with ListView_flash_timer: each of the 6 expiries runs the method at
+# +0x1bc, and the last one sends Notification_RowFlashed with the row to the list's observers.
+ListView_FlashRow = { at = 0x0827c4a4, c = "void ListView_FlashRow(void *view, int row)" }
 # The wheel method, vtable +0x1b8. event is an InputEvent_Wheel event. It returns 1 without decoding
 # the event when the list has no rows or UI_IsListSliding is 1. Otherwise it feeds the motion to
 # ListView_wheel_accumulator, which it creates at the first event, and passes the steps to the
@@ -323,6 +326,11 @@ row_end = 0x104
 # ListViewOptions_*. A 'list' record gives 0x20008, or 8 when its byte +0x61 is set, plus
 # ListViewOptions_Stripes from its byte +0x62.
 options = 0x124
+# The flashing row, the uint8 count of expiries left and the timer of ListView_FlashRow.
+flash_row = 0x154
+flash_count = 0x158
+flash_timer = 0x128
+flash_row_method = 0x194
 # uint8, set to 1 by the constructor.
 use_selected_row_view = 0x159
 # The list's WheelAccumulator, null before the first wheel event, and the threshold

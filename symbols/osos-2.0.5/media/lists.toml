@@ -399,7 +399,30 @@ Id3File_ReadLyrics = { at = 0x0815cb9c, c = "int Id3File_ReadLyrics(void *file, 
 # Assigns null refs to the LibraryModelRefs at App +0x540/+0x544 and notifies (Model notify_method)
 # 'Draw' 0x63c8 and 0x63c9.
 App_ResetLibraryRefs = { at = 0x08109174, c = "void App_ResetLibraryRefs(void *app)" }
-# Calls OnTheGo_AddBrowserSelection at +0xa8; seven callers.
+# The event_method of the media list controllers. A Notification_RowFlashed goes to
+# MediaListController_row_flashed_method first.
+MediaListController_HandleEvent = { at = 0x0821067c, c = "int MediaListController_HandleEvent(void *controller, void *event)" }
+# MediaListController_row_flashed_method. Removes the flashed row from the On-The-Go list:
+# - maps the row of the notification with MediaListController_map_visible_row_method
+# - unless the player is stopped, compares the dbid of the current item with that of the row's item
+#   and calls MediaPlayer_Stop when they match, whichever list is playing
+# - App_RemoveOnTheGoEntry and MediaListController_InvalidateOnTheGoCounts
+# - ends the subscription to SelectionModel_focused_view
+# - emits controller.ShowOnTheGoInstructions when the list is empty
+# - MediaListSelection_NotifyPlaylists
+# It uses the copy of the current item without a null check. Returns 1.
+MediaListController_RemoveFlashedRow = { at = 0x0820fa34, c = "int MediaListController_RemoveFlashedRow(void *controller, void *event)" }
+# MediaListView_InvalidateKindCounts on the On-The-Go list of the controller's model.
+MediaListController_InvalidateOnTheGoCounts = { at = 0x0820fea8, c = "void MediaListController_InvalidateOnTheGoCounts(void *controller)" }
+# Model_Notify of MediaListSelection with Property_Count for the playlist rows: 0x7804
+# (Property_NestedPlaylistRow), 0x7806, 0x7821 (Property_PlaylistDetail), 0x7843 and 0x7842. Its
+# callers pass a controller, which it ignores.
+MediaListSelection_NotifyPlaylists = { at = 0x08210300, c = "void MediaListSelection_NotifyPlaylists(void)" }
+# MediaListView vtable +0x4c. Sets MediaList_kind_counts_dirty of the list.
+MediaListView_InvalidateKindCounts = { at = 0x0827aa2c, c = "void MediaListView_InvalidateKindCounts(void *list_view)" }
+# On any list but On-The-Go it calls OnTheGo_AddBrowserSelection at +0xa8 and flashes the row when
+# that succeeds. On the On-The-Go list it subscribes the controller to SelectionModel_focused_view
+# and flashes the row; MediaListController_RemoveFlashedRow removes it afterwards. Seven callers.
 MediaListController_AddBrowserToOnTheGo = { at = 0x0820f924, c = "void MediaListController_AddBrowserToOnTheGo(void *controller, int row, int save)" }
 # Copies the matching entry at filtered row of source_list (MediaBrowser_CopyMatchingEntry), or all
 # of them for row -1 (MediaBrowser_CopyMatchingEntries), walked in order_mode and reverse, into the

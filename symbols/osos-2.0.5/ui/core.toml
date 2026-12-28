@@ -1621,6 +1621,8 @@ Interface_Template = 0x3b80
 # Object_GetInterface before OptionBarView_SetSelected.
 Interface_OptionBar = 0x9080
 Event_Notification = 0x16
+# From a list view to its observers after ListView_FlashRow. The payload is the row.
+Notification_RowFlashed = 0
 # Posted by UI_EmitControllerEvent as "controller.<name>" and by the context menu
 # (ContextMenuController_ForwardAction and 0x081d4764) as "contextualMenu.<name>".
 Notification_ControllerEvent = 0x2a
