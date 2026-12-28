@@ -340,11 +340,12 @@ MediaListSelection_SetTitleResource = { at = 0x08169c30, c = "void MediaListSele
 MediaListSelection_GetIndexedProperty = { at = 0x0816a04c, c = "int MediaListSelection_GetIndexedProperty(void *selection, uint32_t type, uint32_t property, int row, uintptr_t *out)" }
 # MediaListSelection_Property_slot. Answers Property_Count, Property_Minimum (0),
 # Property_LayoutSet and type 0x426f514e for most 0x78xx properties through methods of
-# LibraryModelRef_Get on MediaListSelection_model; 0x7801, 0x7809 to 0x780b and 0x7810 answer a
-# string whatever the type. Without a model it answers only Property_LayoutSet and property
-# 0x7801. Property_Count of Property_PodcastName is LibraryBrowser_build_podcasts_method. It adds
-# 1 to every Property_Count answer while MediaListSelection_all_row is set, and 0x781c also while
-# MediaListSelection_extra is set. Returns 1 when it answered.
+# LibraryModelRef_Get on MediaListSelection_model; Property_MediaListTitle, 0x7809 to 0x780b and
+# 0x7810 answer a string whatever the type. Without a model it answers only Property_LayoutSet and
+# property Property_MediaListTitle. Property_Count of Property_PodcastName is
+# LibraryBrowser_build_podcasts_method. It adds 1 to every Property_Count answer while
+# MediaListSelection_all_row is set, and 0x781c also while MediaListSelection_extra is set.
+# Returns 1 when it answered.
 MediaListSelection_GetProperty = { at = 0x08169278, c = "int MediaListSelection_GetProperty(void *selection, uint32_t type, uint32_t property, uintptr_t *out)" }
 # Returns row - 1 while MediaListSelection_all_row or MediaListSelection_extra is set, else row.
 MediaListSelection_MapVisibleRow = { at = 0x0816d23c, c = "int MediaListSelection_MapVisibleRow(void *selection, int row)" }
@@ -591,7 +592,7 @@ current_row = 0x2c
 # The extra byte MediaListSelection_SetList stores, from controller +0xc4.
 extra = 0x26
 status_icon = 0x258
-# NativeString. The select methods store the name of the chosen row here (Property 0x7801).
+# NativeString. The select methods store the name of the chosen row here (Property_MediaListTitle).
 title = 0x1c
 # U32 vector of indices into the LibraryBrowser_playlist_value_method order, and a byte set by
 # MediaListSelection_BuildPlaylistOrder.

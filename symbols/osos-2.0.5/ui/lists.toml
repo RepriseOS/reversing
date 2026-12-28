@@ -121,6 +121,12 @@ AlbumsController_SelectRow = { at = 0x0821bc7c, c = "int AlbumsController_Select
 # Selects the genre row with LibraryBrowser_select_genre_method, index -1 for All Artists, and
 # sets the title. It emits no event.
 GenresController_SelectRow = { at = 0x0821d4d8, c = "int GenresController_SelectRow(void *controller, int index, int reset_selection)" }
+# ScreenController_activate_method of the two playlist lists. Each sets the title of the shared
+# MediaListSelection, MediaLists_Playlists_String or MediaLists_VideoPlaylists_String. With
+# "StartGenius" pending in NavigatorProperties the playlists screen takes MediaLists_Genius_String
+# and emits GotoGenius.
+PlaylistsController_Activate = { at = 0x08228ccc, c = "int PlaylistsController_Activate(void *controller, int entering)" }
+VideoPlaylistsController_Activate = { at = 0x0822d700, c = "int VideoPlaylistsController_Activate(void *controller, int entering)" }
 # Index -1 is the Genius row. Otherwise it takes MediaListSelection_GetPlaylist, so it reads the
 # model and the order of the shared selection. It stores the MediaList in the navigator property
 # "MediaListCntlr_PlaylistPtr", sets the title and emits PlaylistSelected,
@@ -617,9 +623,25 @@ MediaLists_iTunesU_WithEpisodeCount_Layout = 0x0dad07fb
 MediaLists_Rentals_Screen = 0x0dad0810
 MediaLists_Rentals_Screen_Default = 0x0dad0811
 MediaLists_Artists_Screen = 0x0dad07f0
-# Row texts of the media lists. The All rows and Genius are the first rows of their lists.
-# The title PlaylistsController sets in its ScreenController_activate_method (0x08228ccc).
+# Titles. The layouts of the Podcasts and iTunes U screens bind RES_StatusBarWhite_Text to their
+# string. The space in "iTunes U" is U+00A0. Code passes the others to
+# MediaListSelection_SetTitleResource.
+MediaLists_Podcasts_String = 0x0dad06c6
+MediaLists_iTunesU_String = 0x0dad06c7
+MediaLists_Artists_String = 0x0dad06ba
+MediaLists_Albums_String = 0x0dad06bb
+MediaLists_Songs_String = 0x0dad06bc
+MediaLists_Genres_String = 0x0dad06bd
+MediaLists_Composers_String = 0x0dad06be
+MediaLists_TVShows_String = 0x0dad06bf
+MediaLists_Movies_String = 0x0dad06c0
+MediaLists_Music_Videos_String = 0x0dad06c1
 MediaLists_Playlists_String = 0x0dad06c3
+MediaLists_VideoPlaylists_String = 0x0dad06c4
+MediaLists_Audiobooks_String = 0x0dad06c5
+MediaLists_Rentals_String = 0x0dad06c9
+MediaLists_GeniusMixes_String = 0x0dad06cb
+# Row texts of the media lists. The All rows and Genius are the first rows of their lists.
 MediaLists_Genius_String = 0x0dad06ca
 MediaLists_AllArtists_String = 0x0dad06cc
 MediaLists_AllAlbums_String = 0x0dad06cd

@@ -234,6 +234,17 @@ The name methods give an empty text for a row that is not built. Artists and alb
 
 All models of `LibraryBrowserOwnership_Main` share `App_browser`. A selection made through one model changes the rows of all of them. `MediaListController_layout_shown_method` of Artists, Genres and Composers first clears the selection of its own group.
 
+#### Titles
+
+`RES_StatusBarWhite_Text` shows the title. The layouts of two media lists bind it to a fixed string:
+
+| Layout | String |
+|---|---|
+| `RES_MediaLists_Podcasts_WithEpisodeCount_Layout` | `RES_MediaLists_Podcasts_String` |
+| `RES_MediaLists_iTunesU_WithEpisodeCount_Layout` | `RES_MediaLists_iTunesU_String` |
+
+The two Genius Mixes layouts have a template of their own without this view. Every other layout of the media lists binds it to `Property_MediaListTitle`, which answers `MediaListSelection_title`. The code that opens a list sets this title first, with `MediaListSelection_SetTitleResource` for a stock text or `MediaListSelection_SetTitle` for the name of a row. Movies, TV Shows, Music Videos, Rentals and Audiobooks get theirs in the handler of their menu row. Playlists and Video Playlists set theirs in `PlaylistsController_Activate` and `VideoPlaylistsController_Activate`, so the title is set again when the user returns to the screen.
+
 #### Row texts
 
 `MediaListSelection_GetIndexedProperty` gives the finished texts of the rows, with the counts and the unknown names filled in. It answers `Property_String` and reads the list the shared `MediaListSelection` holds, so `MediaListSelection_SetList` has to come first. Its `row` counts from 0 and includes the All and Genius rows. The action rows inside a playlist are items of their own and are left out.
