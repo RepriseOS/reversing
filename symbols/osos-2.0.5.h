@@ -333,6 +333,7 @@ int Battery_ReadAdc(uint32_t *out_raw);
 void *BitSet_AddUtf8(void *set, const char *text);
 void BitSet_Clear(void *set);
 int BitSet_Contains(const void *set, uint32_t word, uint32_t bit);
+void *BitSet_Destroy(void *set);
 void *BitSet_Init(void *set, uint32_t capacity, uint32_t tag);
 void BitSet_Set(void *set, uint32_t bit, int value);
 void BitmapCache_Draw(void *cache, void *context, const int32_t *source_rect, const int32_t *rect, uint32_t alpha);
@@ -752,6 +753,7 @@ uint32_t FontCache_BuildAllGlyphs(uint32_t kind);
 void FontCache_CloseAll(void);
 void FontCache_CloseOpenFonts(void);
 void *FontCache_GetOpenFonts(void);
+void *FontFallback_Find(uint32_t character, uint32_t size, uint32_t test, int32_t test_adjust, uint32_t *out, uint16_t *out_glyph);
 void *FontFileRecord_Create(uint32_t volume, struct NativeString *directory, struct NativeString *name, long face_index);
 void FontScaler_Init(void);
 void FontStream_Close(void *stream);
@@ -2440,7 +2442,10 @@ void Runtime_ReportUncaughtException(int kind, const char *what);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
 void SCSI_AcquireMedium(void *out_result, void *context, int set_sense);
 void SCSI_RequestMedium(void *context);
+int SbitFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count);
+int SbitFont_BuildStrike(void *font, void *glyph_indices, uint32_t kind);
 uint32_t SbitFont_GetBuiltGlyph(void *font, uint32_t character);
+int ScalableFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count);
 uint32_t ScalableFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
 int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
@@ -3299,6 +3304,7 @@ extern uint32_t Fat_sector_clock;
 extern uint8_t Fat_task_contexts[8][0x38];
 extern void *FileVolumeTable_Instance;
 extern uint32_t FontCache_Instance[3];
+extern const uint32_t FontFallback_GlyphIndexTest[];
 extern const uint32_t FontFallback_Table[];
 extern const uint32_t *FontFallback_TablePointer;
 extern void *FontFile_slots[3];
@@ -3922,6 +3928,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BitSet_AddUtf8 0x0826b294
 #define ADDR_BitSet_Clear 0x0826b1b0
 #define ADDR_BitSet_Contains 0x0829b908
+#define ADDR_BitSet_Destroy 0x0826b26c
 #define ADDR_BitSet_Init 0x0826b22c
 #define ADDR_BitSet_Set 0x0826b0ec
 #define ADDR_BitmapCache_Draw 0x0828fbb0
@@ -6295,6 +6302,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Runtime_UDiv64 0x08024024
 #define ADDR_SCSI_AcquireMedium 0x080ed98c
 #define ADDR_SCSI_RequestMedium 0x080f30e8
+#define ADDR_SbitFont_BuildGlyphs 0x0829d560
+#define ADDR_SbitFont_BuildStrike 0x0829d49c
 #define ADDR_SbitFont_GetBuiltGlyph 0x0829d848
 #define ADDR_ScalableFont_BuildGlyphs 0x08291240
 #define ADDR_ScalableFont_Close 0x08123670
@@ -7238,6 +7247,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_task_contexts 0x08ae3ce4
 #define ADDR_FileVolumeTable_Instance 0x089d3848
 #define ADDR_FontCache_Instance 0x089d4f2c
+#define ADDR_FontFallback_GlyphIndexTest 0x083fa37c
 #define ADDR_FontFallback_Table 0x083fa358
 #define ADDR_FontFallback_TablePointer 0x089d87d0
 #define ADDR_FontFile_slots 0x08adfeb8
@@ -8054,6 +8064,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Runtime_ReportUncaughtException_entry 0x0825de34
 #define SITE_Runtime_ReportUncaughtException_slot 0x08a18260
 #define SITE_SCSI_RequestMedium_call 0x08156610
+#define SITE_SbitFont_BuildGlyphs_slot 0x089af034
+#define SITE_ScalableFont_BuildGlyphs_slot 0x0898bb08
 #define SITE_ScalableFont_Close_entry 0x08123670
 #define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
 #define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
@@ -8641,6 +8653,8 @@ extern const uint8_t tt_driver_class[];
 #define BitSet_capacity 0x0
 #define BitSet_count 0x4
 #define BitSet_bits 0x8
+#define BitSet_tag 0xc
+#define BitSet_bytes 0x10
 #define Bitmap_pixels 0x4
 #define Bitmap_stride 0x8
 #define Bitmap_bits_per_pixel 0xc
@@ -9143,6 +9157,7 @@ extern const uint8_t tt_driver_class[];
 #define Font_glyph_set_method 0x28
 #define Font_uses_glyph_set_method 0x14
 #define Font_build_glyphs_method 0x1c
+#define Font_build_strike_method 0x18
 #define Font_open_method 0x2c
 #define Font_close_method 0x30
 #define Font_glyph_index_method 0x8
@@ -11695,6 +11710,7 @@ extern const uint8_t tt_driver_class[];
 #define FixedPool_Magic 0x46697841
 #define FontStyle_Bold 0x1
 #define FontStyle_Italic 0x2
+#define Font_GlyphSetCapacity 0xffff
 #define GLShaderFlags_Kept 0x1
 #define GLShaderFlags_Registered 0x2
 #define GLShaderKind_CoverSpans 0x4
@@ -11896,7 +11912,9 @@ extern const uint8_t tt_driver_class[];
 #define HeapBlockFlag_PreviousFree 0x2
 #define HeapBlock_SizeMask 0x3ffffffc
 #define HeapBuffer_Magic 0x4d656d48
+#define HeapTag_CharacterSet 0x31
 #define HeapTag_GlyphCache 0x2d
+#define HeapTag_GlyphIndexSet 0x32
 #define Hfs_PlusSignature 0x482b
 #define HibernateHeader_Magic 0x68696265
 #define I2C_ByteDone 0x100
