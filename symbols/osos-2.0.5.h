@@ -7494,6 +7494,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Controller_DispatchResourceEvent_NavigatorAction_call 0x08129f20
 #define SITE_CoverFlowCover_Draw_SmoothCenter_call 0x08148030
 #define SITE_CoverFlowCover_Draw_SmoothSide_call 0x08148054
+#define SITE_CoverFlowEdges_SmoothCenter_entry 0x0826a44c
+#define SITE_CoverFlowEdges_SmoothSide_entry 0x0826a4d0
 #define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
 #define SITE_CoverFlowView_DrawList_call 0x081380fc
 #define SITE_CoverFlowView_RenderFrame_ClearColor_call 0x081380b8
