@@ -280,6 +280,16 @@ The On-The-Go list has two action rows above the songs and a Genius playlist has
 
 `HandleStartGenius` comes from the context menu. `NestedPlaylists_MapVisibleRow` returns negative indices for them. `NestedPlaylistsController_SelectRow` treats a negative index as a song to play.
 
+On the On-The-Go list `MediaListController_AddBrowserToOnTheGo` removes the song of the row. It flashes the row first, and `MediaListController_RemoveFlashedRow` runs when the flash ends. A screen without a list view can do the same work directly, in this order:
+
+1. Get the player with `MediaPlayer_GetItemInterface`. Skip step 2 when `MediaPlayerItemInterface_is_stopped_method` answers 1.
+2. Take the current item with `MediaPlayerItemInterface_copy_current_item_method`, which can answer NULL. When its dbid is that of the song in the row, call `MediaPlayerItemInterface_stop_method`. Playback ends there and the next song stays silent. Apple's code compares the dbid alone, so it also stops the same song playing from another list. Free the copy.
+3. Call `App_RemoveOnTheGoEntry(App, row)`. The row counts songs from 0, without the two action rows. It also removes the song from the playback list while that list came from On-The-Go.
+4. Set `MediaList_kind_counts_dirty` on the On-The-Go list, as `MediaListView_InvalidateKindCounts` does.
+5. Call `MediaListSelection_NotifyPlaylists` to refresh the playlist rows of Apple's screens.
+
+`MediaPlayer_Stop` waits for the audio worker and clears `MediaPlayer_plays_on_the_go`, so step 3 leaves the playback list alone after a stop. This order is read from the code and is unverified on a running iPod.
+
 #### Covers
 
 - Album: `LibraryBrowser_album_artwork_method`, or the id from `LibraryBrowser_album_artwork_id_method`.

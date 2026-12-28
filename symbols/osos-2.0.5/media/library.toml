@@ -84,6 +84,14 @@ OnTheGo_WriteSavedPlaylistInfo = { at = 0x080b4048, c = "int OnTheGo_WriteSavedP
 # Saves the On-The-Go list as a new 'file' playlist named name (copied entries, browser receiver,
 # Library_AddList) and clears PreferencesFile_on_the_go_dirty. 1 on success.
 OnTheGo_SaveAsPlaylist = { at = 0x0805ad58, c = "int OnTheGo_SaveAsPlaylist(void *browser, const void *name, uint32_t index)" }
+# Removes the entry at row, counted in MediaOrderMode_Database order, from MediaBrowser_on_the_go of
+# browser's owner. While MediaPlayer_IsPlayingOnTheGo answers 1 it also removes that index from the
+# playback list (MediaPlayer_remove_entry_method). Then it runs MediaBrowser_ClearSongs and
+# MediaBrowser_InvalidateEntryMatches on browser and sets PreferencesFile_on_the_go_dirty. Returns 0.
+OnTheGo_RemoveEntry = { at = 0x0803d5c8, c = "int OnTheGo_RemoveEntry(void *browser, uint32_t row)" }
+# OnTheGo_RemoveEntry on App_browser, then App_RefreshSongCount. app is App, the object
+# OnTheGo_AddBrowserSelection takes as otg. Returns 1.
+App_RemoveOnTheGoEntry = { at = 0x0810c07c, c = "int App_RemoveOnTheGoEntry(void *app, uint32_t row)" }
 OnTheGo_AddBrowserSelection = { at = 0x081095f8, c = "int OnTheGo_AddBrowserSelection(void *otg, int row, void *browser, int save)" }
 # The first song record whose MediaRecord_genius_id equals genius_id, null for 0 or none.
 TrackData_FindRecordByGeniusId = { at = 0x08045db8, c = "void *TrackData_FindRecordByGeniusId(void *track_data, uint32_t unused, uint64_t genius_id)" }

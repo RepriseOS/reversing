@@ -310,6 +310,9 @@ LibraryBrowser_GetPlaylistValue = { at = 0x08133918, c = "void LibraryBrowser_Ge
 # MediaBrowser_filtered_playlists. It looks for the persistent id, and when that is 0 for equal
 # 0x0829cdd0 and Genius seed answers too. No match selects nothing.
 LibraryBrowser_SelectList = { at = 0x08132240, c = "void LibraryBrowser_SelectList(void *model, void *list_view)" }
+# LibraryBrowser_on_the_go_list_method: walks the lists of the owner's library and leaves the first
+# one MediaListView_IsOnTheGo accepts in list_view.
+LibraryBrowser_GetOnTheGoList = { at = 0x08132478, c = "void LibraryBrowser_GetOnTheGoList(void *list_view, void *model)" }
 # Assigns a view of MediaBrowser_GetCurrentList to list_view, an initialized MediaListView.
 LibraryBrowser_GetCurrentList = { at = 0x08132f10, c = "void LibraryBrowser_GetCurrentList(void *model, void *list_view)" }
 LibraryModelRef_Init = { at = 0x0839576c, c = "void *LibraryModelRef_Init(void *reference, void *model, int synchronized)" }
@@ -625,6 +628,8 @@ playlist_count_method = 0x1bc
 playlist_value_method = 0x1c0
 select_list_method = 0x1ec
 current_list_method = 0x1f4
+# LibraryBrowser_GetOnTheGoList.
+on_the_go_list_method = 0x23c
 # (model): the number of lists, list 0 included. (list_view, model, index): one of them.
 list_count_method = 0x1b4
 list_method = 0x288

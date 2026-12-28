@@ -58,6 +58,11 @@ MediaPlayer_TogglePlayback = { at = 0x08170304, c = "void MediaPlayer_TogglePlay
 # The player's base at +0x14, or NULL; its vtable +0xe8 returns a heap copy of the current
 # MediaItem, or NULL.
 MediaPlayer_GetItemInterface = { at = 0x0824ff20, c = "void *MediaPlayer_GetItemInterface(void)" }
+# MediaPlayer_vtable +0x164: a heap copy of the current MediaItem, NULL without one. The caller
+# frees it with Runtime_OperatorDelete.
+MediaPlayer_CopyCurrentItem = { at = 0x0817187c, c = "struct MediaItem *MediaPlayer_CopyCurrentItem(void *player)" }
+# MediaPlayer_vtable +0x1b8: MediaPlayer_plays_on_the_go.
+MediaPlayer_IsPlayingOnTheGo = { at = 0x0816ea08, c = "int MediaPlayer_IsPlayingOnTheGo(void *player)" }
 MediaPlayer_GetInstance = { at = 0x08172824, c = "void *MediaPlayer_GetInstance(void)" }
 MediaPlayer_ClearPreparedTrack = { at = 0x0817190c, c = "int MediaPlayer_ClearPreparedTrack(void *player)" }
 MediaPlayer_RebuildArtwork = { at = 0x08170238, c = "int MediaPlayer_RebuildArtwork(void *player)" }
@@ -411,6 +416,18 @@ bytes = 0x8
 count = 0xc
 entries = 0x10
 
+# Methods in MediaPlayer_ListenerList_vtable, the vtable of the object MediaPlayer_GetItemInterface
+# returns. Each is a jump that takes 0x14 off r0 and enters the MediaPlayer function.
+[offsets.MediaPlayerItemInterface]
+# MediaPlayer_Stop.
+stop_method = 0xa8
+# MediaPlayer_CopyCurrentItem.
+copy_current_item_method = 0xe8
+# MediaPlayer_IsPaused, MediaPlayer_IsPlaying and MediaPlayer_IsStopped.
+is_paused_method = 0x110
+is_playing_method = 0x10c
+is_stopped_method = 0x120
+
 [offsets.MediaPlayer]
 # A ListenerList inside MediaPlayer. Most callers of MediaPlayer_PostEvent also notify it.
 listeners = 0x14
@@ -426,6 +443,9 @@ play_state = 0x93d
 # sets 2 and +0xfc clears it, each posting MediaPlayerEvent_PlayStateChanged; +0x198 answers
 # whether it is 1, and FUN_08172660 steps the position forward or back by that answer.
 scan_direction = 0x93e
+# uint8, 1 while the playback list was made from the On-The-Go list. MediaPlayer_PlayBrowserSelection
+# stores it, MediaPlayer_ResetPlaybackList clears it.
+plays_on_the_go = 0x93f
 # uint8. MediaPlayer_SetRepeatMode and MediaPlayer_SetPlaybackOrder do nothing while theirs is
 # nonzero. Only writes of 0 were found.
 repeat_locked = 0x940
