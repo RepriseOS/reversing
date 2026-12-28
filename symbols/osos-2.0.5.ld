@@ -3027,6 +3027,7 @@ TextView_Draw = 0x08288370;
 TextView_DrawString = 0x082883f8;
 TextView_DrawTextLayout = 0x082872f8;
 TextView_DrawTextWithColor = 0x08287218;
+TextView_InitOptionsFromDescriptor = 0x08266ef0;
 TextView_LoadText = 0x082881f8;
 TextView_PreloadDateFormatGlyphs = 0x0819cf64;
 TextView_PreloadGlyphs = 0x0817b3c0;

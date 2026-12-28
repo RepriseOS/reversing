@@ -207,6 +207,11 @@ View_HandleModelNotification = { at = 0x08265a2c, c = "int View_HandleModelNotif
 # stored at +0x68, it calls PowerController_PostEvent(helper + 0x18, 0) and the first vtable method
 # of that object. Returns 0. Purpose unverified.
 TextViewTimer_ObserveInput = { at = 0x0819cdd8 }
+# View_InitOptionsFromDescriptor, then the text fields of a TextViewDescriptor. The word at options
+# +0x18 becomes View_flags: it gets the TextViewFlags_* of TextViewDescriptor_vertical_align, and
+# TextViewFlags_Wrapped for TextViewDescriptorFlags_Wrapped. resources is UI_GetResourceService().
+# TextView_CreateFromDescriptor is the only caller.
+TextView_InitOptionsFromDescriptor = { at = 0x08266ef0, c = "void TextView_InitOptionsFromDescriptor(const void *descriptor, void *options, void *resources)" }
 TextView_CreateFromDescriptor = { at = 0x0817b238, c = "void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor)" }
 TextView_DrawTextWithColor = { at = 0x08287218 }
 # The set-text method (vtable +0x128) of SelectedRowTextView_vtable, the marquee text view: copies
@@ -317,9 +322,10 @@ TemplateView_HandleWheel = { at = 0x08123e8c, c = "int TemplateView_HandleWheel(
 # SelectionModel_scroll_view_method(UI_GetSelectionModel(), View_id of View_parent, -delta).
 TemplateView_ScrollParent = { at = 0x08123db4, c = "int TemplateView_ScrollParent(void *view, int delta)" }
 TextView_DrawString = { at = 0x082883f8, c = "void TextView_DrawString(void *view, const char *text, void *argument)" }
-# Draws the text on one line, or wrapped when View_flags has 0x8000000. 0x1000000 centres wrapped
-# text vertically, 0x2000000 and 0x4000000 put it at the bottom. With any of the three, every draw
-# first measures the whole wrapped text (TextView_DrawTextLayout_MeasureWrapped_call).
+# Draws the text on one line, or wrapped with TextViewFlags_Wrapped in View_flags. The three
+# TextViewFlags_Vertical* place it vertically; without them it starts at the top. With any of the
+# three, every draw first measures the whole wrapped text
+# (TextView_DrawTextLayout_MeasureWrapped_call).
 TextView_DrawTextLayout = { at = 0x082872f8 }
 # View_draw_method of TextView_vtable, SelectedRowTextView_vtable and the vtable whose slot is at
 # 0x0898d924. Calls TextView_LoadText, which reloads TextView_text when the byte at +0xe8 is 0 and
@@ -509,7 +515,7 @@ Window_SwapBuffers_CopyFrame_branch = { at = 0x082830f4, kind = "branch", in = "
 Window_Present_CopyChild_call = { at = 0x082845f4, kind = "call", in = "Window_Present+0xec", to = "GraphicsContext_CopyRect" }
 TextView_DrawTextWithColor_call = { at = 0x08288514, kind = "call", in = "TextView_DrawString+0x11c", to = "TextView_DrawTextWithColor" }
 TextView_DrawTextLayout_call = { at = 0x082884a8, kind = "call", in = "TextView_DrawString+0xb0", to = "TextView_DrawTextLayout" }
-# Runs on every draw of wrapped text with View_flags 0x1000000, 0x2000000 or 0x4000000. r1 is the
+# Runs on every draw of wrapped text with one of the TextViewFlags_Vertical* in View_flags. r1 is the
 # whole text, r2 the content width.
 TextView_DrawTextLayout_MeasureWrapped_call = { at = 0x08287384, kind = "call", in = "TextView_DrawTextLayout+0x8c", to = "GraphicsContext_MeasureWrappedUtf8" }
 TextView_DrawString_entry = { at = 0x082883f8, kind = "entry" }
@@ -837,6 +843,8 @@ font = 0x68
 color = 0x70
 # uint32: 1 left, 2 right, 3 centred. TextView_align gets the matching TextAlign_*.
 align = 0x78
+# uint32, a TextVerticalAlign value.
+vertical_align = 0x7c
 
 # An 'imag' view's SORC id; its entry names the BMap (Service_String, the bitmap id).
 [offsets.ImageViewDescriptor]
@@ -1052,11 +1060,29 @@ ViewFlags_FrameColor = 0x1c0000
 ViewFlags_FrameStyle = 0xe00000
 # In TextView_text_flags. Unless the view is ViewFlags_Highlighted, TextView_DrawString first draws
 # the text in #dddddd one pixel lower (draw mode 0x21), then the text itself in TextView_color.
-# Wrapped text (View_flags 0x8000000) draws both passes at the same position.
+# Wrapped text (TextViewFlags_Wrapped) draws both passes at the same position.
 TextFlags_Engraved = 0x1000
 # In TextViewDescriptor_flags: sets TextFlags_Engraved. Of the View resources only the two
 # StatusBarWhite_Text views have it.
 TextViewDescriptorFlags_Engraved = 0x10
+# In TextViewDescriptor_flags: sets TextViewFlags_Wrapped.
+TextViewDescriptorFlags_Wrapped = 0x20
+# TextViewDescriptor_vertical_align. Center gives TextViewFlags_VerticalCenter, and so does any value
+# that is not listed. CenterAscent gives TextViewFlags_VerticalCenterAscent, Bottom gives
+# TextViewFlags_VerticalBottom. Top gives none: the text starts at the top, and wrapped text is not
+# measured before each draw.
+TextVerticalAlign_Center = 3
+TextVerticalAlign_CenterAscent = 4
+TextVerticalAlign_Top = 5
+TextVerticalAlign_Bottom = 6
+# In View_flags of a text view; other view classes use the same bits for other things. VerticalCenter
+# centres one line by ascent plus descent, and wrapped text by its height. VerticalCenterAscent
+# centres one line by its ascent. VerticalBottom puts the baseline of one line the descent above the
+# bottom. Wrapped text ends at the bottom with either of the last two.
+TextViewFlags_VerticalCenter = 0x1000000
+TextViewFlags_VerticalCenterAscent = 0x2000000
+TextViewFlags_VerticalBottom = 0x4000000
+TextViewFlags_Wrapped = 0x8000000
 ViewType_Image = 0x696d6167
 # 'aclk', TAnalogClockView: asks its source service for Property_DateTime with the SORC's property
 # and redraws when the 10-byte record changes.
