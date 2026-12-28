@@ -57,7 +57,7 @@ GameMetadata_ArtworkLibraryGetTrackImage = { at = 0x082be79c, c = "int32_t GameM
 # ArtworkDB mhii +0x28 (libgpod's original date of a photo; meaning unverified); an invalid image or
 # one without an artwork entry answers a zeroed DateTime. IsSame compares ids. The thumbs of a
 # format: CountThumbs (0 for an image without an artwork entry), GetThumbAt the index-th;
-# GetThumbBeforeAbove walks the thumbs of the format and wraps the last one whose dimensions word is
+# GetThumbBeforeAbove walks the thumbs of the format and wraps the last one whose ArtworkThumb_time is
 # at most limit once the next one exceeds it (a null thumb when the first already does, -1 when none
 # does; purpose unverified). Both answer an image data handle and with load set read the pixels at
 # once.
@@ -73,7 +73,7 @@ GameMetadata_ImageGetThumbBeforeAbove = { at = 0x082be954, c = "int32_t GameMeta
 # file synchronously on the calling task into a default-heap buffer, under a TaskMessage hold for
 # client 0x1a, once. GetLoadedHeader is 0 until then; GetPixels (header + 0x1c) and GetByteCount
 # (header + 0x18) do not check and answer 0x1c or read address 0x18 before Load. Both dimension
-# entries answer ArtworkThumb_dimensions. GetFileExtent writes ArtworkThumb_offset and
+# entries answer ArtworkThumb_time. GetFileExtent writes ArtworkThumb_offset and
 # ArtworkThumb_size and answers 1 when the thumb has a file path, else 0 (a stale handle zeroes only
 # *out_bytes); it writes the path into a copy of scratch_path and drops it.
 GameMetadata_ImageDataDestroy = { at = 0x082be220, c = "void GameMetadata_ImageDataDestroy(int32_t image_data)" } # Metadata 33

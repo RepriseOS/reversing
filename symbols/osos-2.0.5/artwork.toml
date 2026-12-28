@@ -25,9 +25,14 @@ ArtworkDatabase_ReadImageList = { at = 0x08074db8, c = "int ArtworkDatabase_Read
 # thumbs), 500 per chunk.
 ArtworkDatabase_Create = { at = 0x08053298, c = "void *ArtworkDatabase_Create(void *argument)" }
 ArtworkThumb_Destroy = { at = 0x0803e16c, c = "void ArtworkThumb_Destroy(void *thumb)" }
-# Takes a thumb from ArtworkDatabase_thumb_pool, sets image, format and dimensions, links it into
+# Takes a thumb from ArtworkDatabase_thumb_pool, sets image, format and time, links it into
 # the image's thumbs and counts it in the image and ArtworkDatabase_thumb_count.
-ArtworkImage_AddThumb = { at = 0x08053234, c = "void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t dimensions)" }
+ArtworkImage_AddThumb = { at = 0x08053234, c = "void *ArtworkImage_AddThumb(void *image, uint32_t format, uint32_t time)" }
+# The image's first thumb of format whose ArtworkThumb_time is 0 or 0xffffffff, else 0.
+ArtworkImage_FindThumb = { at = 0x08045824, c = "void *ArtworkImage_FindThumb(void *image, uint32_t format)" }
+# The image's thumb of format whose ArtworkThumb_time equals time, else the one with the latest time
+# before it; 0 when none matches. With time 0 a thumb with time 0xffffffff matches too.
+ArtworkImage_FindThumbAtTime = { at = 0x080464d8, c = "void *ArtworkImage_FindThumbAtTime(void *image, uint32_t format, uint32_t time)" }
 # A 0x48-byte album for database (id 0 takes the next id), linked at +0x18 and counted at +0x14.
 PhotoAlbum_Create = { at = 0x080530d4, c = "void *PhotoAlbum_Create(void *database, uint32_t id)" }
 # A 0x178-byte record with an "ImageLibrary::ThumbLocationCache" StringCache at +0x10;
@@ -78,13 +83,20 @@ ArtworkLibrary_Create = { at = 0x0825099c, c = "void *ArtworkLibrary_Create(void
 # Vtable +0x34: a new 12-byte ArtworkValue for the track's image
 # (MediaBrowser_FindArtworkForTrackDbid).
 ArtworkLibrary_GetTrackArtwork = { at = 0x0815e318, c = "void *ArtworkLibrary_GetTrackArtwork(void *library, uint32_t unused, uint64_t track_dbid)" }
+# Where the pixels of an artwork id lie in format: the path of the thumb's file, ArtworkThumb_offset
+# and ArtworkThumb_size. The thumb comes from ArtworkImage_FindThumb. Returns 1, or 0 with the outputs
+# untouched when the id, the thumb or its path is missing.
+ArtworkLibrary_GetImageLocation = { at = 0x08133ec4, c = "int ArtworkLibrary_GetImageLocation(void *library, uint32_t artwork_id, uint32_t format, void *out_path, uint32_t *out_offset, uint32_t *out_bytes)" }
+# ArtworkThumb_width and ArtworkThumb_height less the two ArtworkThumb_padding values, for the same
+# thumb. Returns 1, or 0 without one.
+ArtworkLibrary_GetImageSize = { at = 0x08133e64, c = "int ArtworkLibrary_GetImageSize(void *library, uint32_t artwork_id, uint32_t format, int32_t *out_width, int32_t *out_height)" }
 ArtworkLibrary_DescribeFormat = { at = 0x08134004, c = "void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, int16_t format_id)" }
 ArtworkValue_IsValid = { at = 0x082665a0, c = "int ArtworkValue_IsValid(const void *value)" }
-# Lists ArtworkThumb_dimensions of each thumb of format; the iAP GetTrackArtworkTimes replies
+# Lists ArtworkThumb_time of each thumb of format; the iAP GetTrackArtworkTimes replies
 # send these as artwork times.
 ArtworkValue_ListThumbTimes = { at = 0x082663f8, c = "int ArtworkValue_ListThumbTimes(void *value, uint32_t format, void *out_vector)" }
 # Vtable +0x20. Walks the thumbs of format and returns, as a new ArtworkImageData, the one before
-# the first whose ArtworkThumb_dimensions exceeds limit; 0 when the first already does or none
+# the first whose ArtworkThumb_time exceeds limit; 0 when the first already does or none
 # matches. Loaded at once when load is set. IAPArtwork_SendTrackArtworkData passes the requested
 # artwork time as limit.
 ArtworkValue_GetThumbImage = { at = 0x0826627c, c = "void *ArtworkValue_GetThumbImage(void *value, uint32_t format, int load, uint32_t limit)" }
@@ -148,9 +160,15 @@ thumb_pool = 0x30
 # The LegacyPath of the artwork folder (copied in by ArtworkDatabase_Create);
 # ArtworkThumb_ResolveFilePath starts from it for a file token that begins with ':'.
 base_path = 0x7c4
+# The lock of ids_sorted.
+ids_lock = 0x9d0
+# The image table sorted by id. ArtworkDatabase_FindById builds it on its first call.
+ids_sorted = 0x9d4
 
 [offsets.ArtworkImage]
 next = 0x0
+# ArtworkImage_IsValid passes it to ArtworkDatabase_IsValid.
+database = 0x8
 id = 0xc
 dbid = 0x10
 thumb_count = 0x22
@@ -163,9 +181,11 @@ database = 0x10
 next = 0x0
 image = 0x4
 format = 0x8
-# From ArtworkDB mhni +0x24; 0 on a test database. ArtworkValue_GetThumbImage compares it with
-# its limit, and the iAP artwork replies treat it as a time (meaning unverified).
-dimensions = 0xc
+# From ArtworkDB mhni +0x24; 0 on a test database. The time in the track the picture belongs to:
+# ArtworkImage_FindThumbAtTime and ArtworkValue_GetThumbImage pick the thumb by it, and the iAP
+# artwork replies send it as the artwork time. ArtworkImage_FindThumb takes 0 and 0xffffffff.
+# Values of a track with chapter pictures and the unit are unverified.
+time = 0xc
 # int16 at +0x10 from mhni +0x1c and int16 at +0x12 from mhni +0x1e (libgpod's vertical and
 # horizontal padding, unverified).
 padding = 0x10

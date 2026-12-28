@@ -143,7 +143,8 @@ GLAlbumArtView_UpdateActiveState = { at = 0x081641b8 }
 # hold their own. NowPlaying_BuildAndShowContextualMenu, _ViewAlbum and _ViewArtist are reached
 # only from it.
 MusicNowPlaying_DispatchAction = { at = 0x08212dbc, c = "int MusicNowPlaying_DispatchAction(void *controller, const char *action, uint32_t argument)" }
-NowPlaying_BuildAndShowContextualMenu = { at = 0x0821505c }
+# Returns 1.
+NowPlaying_BuildAndShowContextualMenu = { at = 0x0821505c, c = "int NowPlaying_BuildAndShowContextualMenu(void *controller, uint32_t argument)" }
 NowPlaying_ViewAlbum = { at = 0x082138d8 }
 NowPlaying_ViewArtist = { at = 0x08213af0 }
 # The Now Playing Next handler; returns 1. It calls FUN_0820d820, FUN_0820d194 when controller byte

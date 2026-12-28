@@ -603,6 +603,9 @@ VideosMenu_MusicVideos_Item = 0x0dad081a
 VideosMenu_VideoPlaylists_Item = 0x0dad081b
 VideosMenu_Settings_Item = 0x0dad081c
 VideosMenu_Layout = 0x0dad081d
+# Videos > Settings: the screen and its layout.
+Video_Settings_Screen = 0x0dad0825
+Video_Settings_Screen_Default = 0x0dad0826
 VideosMenu_Movies_Layout = 0x0dad0820
 MusicMenu_Layout = 0x0dad07d5
 MusicMenu_Songs_Layout = 0x0dad07dc
@@ -678,7 +681,15 @@ MainMenu_Games_Item = 0x0dad078b
 MainMenu_Notes_Item = 0x0dad078c
 MainMenu_ScreenLock_Item = 0x0dad078d
 MainMenu_Stopwatch_Item = 0x0dad078e
+# 0x08155390 shows VoiceMemos. 0x0812ab24 shows Speakers and 0x0812aac4 hides it.
+MainMenu_NikePlus_Item = 0x0dad078f
+MainMenu_VoiceMemos_Item = 0x0dad0790
+MainMenu_Speakers_Item = 0x0dad0791
+MainMenu_Settings_Item = 0x0dad0793
 MainMenu_ShuffleSongs_Item = 0x0dad0794
+MainMenu_Backlight_Item = 0x0dad0795
+# NowPlayingModel_HandlePlayState shows it while the player's is_stopped_method answers 0.
+MainMenu_NowPlaying_Item = 0x0dad0797
 MainMenu_Sleep_Item = 0x0dad0796
 MusicMenu_CoverFlow_Item = 0x0dad07c9
 MusicMenu_GeniusMixes_Item = 0x0dad07ca
@@ -700,4 +711,6 @@ ExtrasMenu_Games_Item = 0x0dad01d1
 ExtrasMenu_Notes_Item = 0x0dad01d2
 ExtrasMenu_ScreenLock_Item = 0x0dad01d3
 ExtrasMenu_Stopwatch_Item = 0x0dad01d4
+# DebugMenu_CreateProvider hides it.
+ExtrasMenu_Debug_Item = 0x0dad01d5
 ExtrasMenu_Items = 0x00000002

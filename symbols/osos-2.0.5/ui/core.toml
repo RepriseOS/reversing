@@ -1920,3 +1920,5 @@ PhotosMenu_Album_Item = 0x0dad0a43
 # No_Photos_Screen alone uses this table.
 NoPhotosMenu_Items = 0x0000003b
 PhotosSettings_Screen = 0x0dad0a46
+# The layout of PhotosSettings_Screen.
+Photos_SettingsMenu = 0x0dad0a47
