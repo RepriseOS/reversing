@@ -2922,8 +2922,22 @@ void Runtime_Panic(void);
 void *Runtime_Realloc(void *allocation, uint32_t byte_count);
 void Runtime_ReportUncaughtException(int kind, const char *what);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
+void SCSIResult_SetSense(void *result, uint32_t status, uint32_t sense_key, uint32_t asc_ascq);
 void SCSI_AcquireMedium(void *out_result, void *context, int set_sense);
+void SCSI_BeginFirmwareTransfer(void *out_result, void *context);
+void SCSI_CheckMedium(void *out_result, void *context, int wait);
+void SCSI_DispatchCommand(void *out_result, void *context, void *transport);
+void SCSI_FinishFirmwareTransfer(void *out_result, void *context);
+void SCSI_HandleCommandD5(void *out_result, void *context, void *transport);
+void SCSI_HandleInquiry(void *out_result, void *context, void *transport);
+void SCSI_HandleReadBuffer(void *out_result, void *context, void *transport);
+void SCSI_HandleReceiveDiagnostic(void *out_result, void *context, void *transport);
+void SCSI_HandleSendDiagnostic(void *out_result, void *context, void *transport);
+void SCSI_HandleStartStopUnit(void *out_result, void *context, void *transport);
+void SCSI_HandleWriteBuffer(void *out_result, void *context, void *transport);
 void SCSI_RequestMedium(void *context);
+void SCSI_RestartIfUpdatePending(void *context);
+void SCSI_WriteFirmwareBlocks(void *out_result, void *context, void *transport);
 int SbitFont_BuildGlyphs(void *font, uint32_t kind, uint32_t *count);
 int SbitFont_BuildStrike(void *font, void *glyph_indices, uint32_t kind);
 uint32_t SbitFont_GetBuiltGlyph(void *font, uint32_t character);
@@ -3488,11 +3502,35 @@ int USBAudioStream_HandleSetInterface(void *stream, const uint8_t *setup);
 int USBAudioStream_Start(void);
 int USBAudioStream_Stop(void);
 void USBAudioTask_Run(void);
+void USBController_AbortTransfer(void *controller, uint32_t endpoint);
+void USBController_ApplyTestMode(void *controller);
+int USBController_AreBothLinesHigh(void);
+void USBController_DeactivateEndpoint(void *controller, uint32_t endpoint);
+void USBController_DisconnectAndReset(void *controller, uint8_t *out_lines_low);
+void USBController_FlushTxFifo(uint32_t fifo, int phase);
+uint32_t USBController_GetFrameNumber(void);
 void USBController_HandleInterrupt(void);
+void *USBController_Init(void *controller);
+int USBController_IsEndpointStalled(void *controller, uint32_t endpoint);
 int USBController_IsHighSpeed(void);
 int USBController_IsSessionValid(void *controller);
+int USBController_IsSuspended(void);
+uint32_t USBController_PickTxFifo(void *controller, uint32_t endpoint, uint32_t type);
+int USBController_QueueIsoPackets(void *controller, uint32_t endpoint, void *packets, uint32_t count, int last);
+int USBController_RequestTestMode(void *controller, uint32_t selector);
+void USBController_ResetDataToggles(void);
+void USBController_SetAddress(void *controller, uint32_t address, int apply);
+void USBController_SetEndpointStall(void *controller, uint32_t endpoint, int stall);
 void USBController_Shutdown(void *controller);
 int USBController_Start(void *controller);
+int USBController_StartNextIsoPacket(void);
+void USBController_StartPhyClock(void);
+int USBController_StartTransfer(void *controller, uint32_t endpoint, void *buffer, uint32_t length);
+void USBController_StopInEndpoint(uint32_t endpoint);
+void USBController_StopPhyClock(void);
+int USBController_TakeReset(void *controller);
+int USBController_TakeSetupPacket(void *controller, uint8_t *out_setup);
+int USBController_WaitEvent(void *controller, uint32_t timeout);
 void *USBDeviceTask_Create(void *task);
 int USBDeviceTask_IsPowered(void *task);
 int USBDeviceTask_RequestStop(void *task);
@@ -3509,6 +3547,12 @@ int USBHID_ReceiveReport(void *hid, const uint8_t *report, uint32_t length);
 void USBHID_ResumeReceive(void *hid, int resume);
 uint32_t USBHID_SendFramedBytes(void *hid, const uint8_t *data, uint32_t byte_count, int transfer_mode);
 int USBMSC_ProcessCommandBlockWrapper(void *msc, uint8_t *cbw);
+uint32_t USBMSC_Receive(void *msc, void *buffer, uint32_t bytes);
+uint32_t USBMSC_Send(void *msc, const void *buffer, uint32_t bytes);
+uint32_t USBPhy_IsSessionValid(void);
+void USBPhy_PowerDown(void);
+void USBPhy_PowerUp(void);
+void USBPhy_SetMode(int mode);
 uint16_t USBReportMap_FindInReport(void *map, uint32_t bytes, uint32_t *out_size);
 uint32_t USBReportMap_GetLargestReport(void *map, int in);
 void USBReportMap_SetSpeed(void *map, uint32_t high_speed);
@@ -3519,12 +3563,15 @@ uint8_t USBRoleManager_GetRole(void *manager);
 void *USBRoleManager_Init(void *manager);
 int USBRoleManager_Leave(void *manager, uint32_t role);
 int USBRoleManager_Register(void *manager, void *client);
+void USB_AbortEndpoint(void *usb, uint32_t endpoint);
+void *USB_BuildConfigurationDescriptor(void *usb, uint32_t *inout_length, int other_speed, uint32_t index);
 int USB_ConfigureEndpoint(void *usb, uint32_t endpoint, uint32_t type, uint32_t max_packet, uint32_t unknown4, uint32_t unknown5);
 void USB_DeactivateConfiguration(void *usb);
 void *USB_DispatchControlRead(void *usb, uint32_t *inout_length);
 int USB_DispatchNoDataRequest(void *usb);
 void USB_EnableEndpoint(void *usb, uint32_t endpoint);
 int USB_FindEndpointSlot(void *usb, uint32_t endpoint);
+void *USB_FindInterfaceByEndpoint(void *usb, uint32_t endpoint);
 void *USB_GetControlWriteBuffer(void *usb, uint32_t length);
 int USB_HandleAppleVendorCommand(void *usb, uint32_t setup0, uint32_t setup1);
 void *USB_HandleGetDescriptor(void *usb, uint32_t *inout_length);
@@ -3533,11 +3580,17 @@ void *USB_HandleStandardDeviceRead(void *usb, uint32_t *inout_length);
 void *USB_HandleVendorDeviceRead(void *usb, uint32_t *inout_length);
 void *USB_InitDevice(void *usb, void *mass_storage, void *controller);
 int USB_IsAccessoryMode(void);
+int USB_QueueIsoPackets(void *usb, uint32_t endpoint, uint32_t count, void *packets);
+uint32_t USB_ReadLineState(void);
 void USB_ReleaseEndpoint(void *usb, uint32_t endpoint);
 int USB_RequestStop(void *usb);
 int USB_SelectConfigurationOrder(void *usb, uint32_t mode);
+void USB_SetClocks(int on);
+int USB_SetEndpointStall(void *usb, uint32_t endpoint, int stall);
+void USB_SetHostCurrent(void *usb, uint32_t milliamps);
 void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32_t length);
 int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
+int USB_SubmitOutTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_received, int no_wait);
 int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
 uint8_t UsbPower_DetectCharger(void);
@@ -4282,6 +4335,7 @@ extern uint8_t UI_SlideEaseExponent[];
 extern int32_t UI_WaitingControllerEvents;
 extern uint8_t UI_finishing_animations;
 extern uint32_t UI_transition_counter;
+extern void *const USBAudioControl_vtable[];
 extern uint8_t USBAudioState[];
 extern void *const USBAudioStream_vtable[];
 extern void (*USBAudio_PcmCallback)(uint32_t frames, void **buffer);
@@ -4291,8 +4345,11 @@ extern void *const USBDeviceTask_vtable[];
 extern uint8_t USBEndpointSlots[];
 extern void *const USBHIDTransport_vtable[];
 extern void *const USBHID_vtable[];
+extern void *const USBMSC_vtable[];
+extern volatile uint32_t USBPhy_Registers[];
 extern void *const USBRoleClient_vtable[];
 extern void *USBRoleManager_instance;
+extern const uint8_t *USB_ConfigurationInterfaces[2];
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
 extern const uint32_t UsbCharger_LineThresholds[3];
@@ -7499,8 +7556,34 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Runtime_Realloc 0x08023f14
 #define ADDR_Runtime_ReportUncaughtException 0x0825de34
 #define ADDR_Runtime_UDiv64 0x08024024
+#define ADDR_SCSIResult_Clear 0x08279b4c
+#define ADDR_SCSIResult_Initialize 0x08279b60
+#define ADDR_SCSIResult_IsSuccess 0x08279b3c
+#define ADDR_SCSIResult_SetSense 0x08279b2c
 #define ADDR_SCSI_AcquireMedium 0x080ed98c
+#define ADDR_SCSI_ApplyModePages 0x080f09c0
+#define ADDR_SCSI_BeginFirmwareTransfer 0x080f0688
+#define ADDR_SCSI_BuildSerialNumberPage 0x080f2c74
+#define ADDR_SCSI_CheckMedium 0x080f1c78
+#define ADDR_SCSI_DispatchCommand 0x080eda30
+#define ADDR_SCSI_Eject 0x080edd84
+#define ADDR_SCSI_FinishFirmwareTransfer 0x080f10a8
+#define ADDR_SCSI_HandleCommandD5 0x080f1550
+#define ADDR_SCSI_HandleInquiry 0x080ee540
+#define ADDR_SCSI_HandleReadBuffer 0x080efa24
+#define ADDR_SCSI_HandleReceiveDiagnostic 0x080f28b8
+#define ADDR_SCSI_HandleSendDiagnostic 0x080f1778
+#define ADDR_SCSI_HandleStartStopUnit 0x080f1124
+#define ADDR_SCSI_HandleVpdPage 0x080f19b4
+#define ADDR_SCSI_HandleWriteBuffer 0x080eff88
+#define ADDR_SCSI_InitContext 0x080f3228
+#define ADDR_SCSI_ReadFirmwarePartitionSize 0x080f1d64
+#define ADDR_SCSI_ReleaseMedium 0x080f0c6c
 #define ADDR_SCSI_RequestMedium 0x080f30e8
+#define ADDR_SCSI_ResizeFirmwarePartition 0x080f1ed4
+#define ADDR_SCSI_RestartIfUpdatePending 0x080eef90
+#define ADDR_SCSI_SendModePages 0x080f00a0
+#define ADDR_SCSI_WriteFirmwareBlocks 0x080f1394
 #define ADDR_SbitFont_BuildGlyphs 0x0829d560
 #define ADDR_SbitFont_BuildStrike 0x0829d49c
 #define ADDR_SbitFont_GetBuiltGlyph 0x0829d848
@@ -8124,13 +8207,41 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBAudioStream_Start 0x080fa144
 #define ADDR_USBAudioStream_Stop 0x080fa100
 #define ADDR_USBAudioTask_Run 0x080fa060
+#define ADDR_USBController_AbortTransfer 0x080fc5d8
+#define ADDR_USBController_ApplyTestMode 0x080fd1c0
+#define ADDR_USBController_AreBothLinesHigh 0x080fc5bc
+#define ADDR_USBController_ArmSetup 0x080e4d74
 #define ADDR_USBController_ConfigureEndpoint 0x080fc3cc
+#define ADDR_USBController_ConfigureFifos 0x080fd810
+#define ADDR_USBController_DeactivateEndpoint 0x080fc8e0
+#define ADDR_USBController_DisconnectAndReset 0x080fd694
+#define ADDR_USBController_FlushTxFifo 0x080e9b98
+#define ADDR_USBController_GetFrameNumber 0x0807dc70
 #define ADDR_USBController_HandleInterrupt 0x08076854
+#define ADDR_USBController_Init 0x080fd984
+#define ADDR_USBController_IsEndpointStalled 0x080fc544
 #define ADDR_USBController_IsHighSpeed 0x080fd0e4
 #define ADDR_USBController_IsSessionValid 0x080fcb7c
+#define ADDR_USBController_IsSuspended 0x080fc8d0
+#define ADDR_USBController_PickTxFifo 0x080fd5e4
+#define ADDR_USBController_QueueIsoPackets 0x080fc76c
+#define ADDR_USBController_ReadHardwareConfig 0x0817e574
+#define ADDR_USBController_RequestTestMode 0x080fd0d8
+#define ADDR_USBController_ResetCore 0x080fd4f8
+#define ADDR_USBController_ResetDataToggles 0x080fcba8
+#define ADDR_USBController_SetAddress 0x080fc398
+#define ADDR_USBController_SetEndpointStall 0x080fd7b0
 #define ADDR_USBController_Shutdown 0x080fd460
 #define ADDR_USBController_Start 0x080fd3b4
+#define ADDR_USBController_StartNextIsoPacket 0x0809c910
+#define ADDR_USBController_StartPhyClock 0x080b081c
+#define ADDR_USBController_StartTransfer 0x080fcd08
+#define ADDR_USBController_StopInEndpoint 0x080a3a94
+#define ADDR_USBController_StopPhyClock 0x080a6d10
 #define ADDR_USBController_TakeCompletion 0x080fd200
+#define ADDR_USBController_TakeReset 0x080fd1a4
+#define ADDR_USBController_TakeSetupPacket 0x080fc930
+#define ADDR_USBController_WaitEvent 0x080fca48
 #define ADDR_USBDeviceTask_Create 0x0813e644
 #define ADDR_USBDeviceTask_IsPowered 0x0813e558
 #define ADDR_USBDeviceTask_RequestStop 0x0813e578
@@ -8147,8 +8258,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBHID_ReceiveReport 0x081d7660
 #define ADDR_USBHID_ResumeReceive 0x081d7898
 #define ADDR_USBHID_SendFramedBytes 0x081d7b4c
+#define ADDR_USBMSC_Activate 0x081564c8
+#define ADDR_USBMSC_Deactivate 0x08156494
 #define ADDR_USBMSC_ProcessCommandBlockWrapper 0x08156174
+#define ADDR_USBMSC_Receive 0x081566c0
 #define ADDR_USBMSC_Run 0x081565f4
+#define ADDR_USBMSC_Send 0x08156710
+#define ADDR_USBPhy_IsSessionValid 0x08364b98
+#define ADDR_USBPhy_PowerDown 0x08364ba8
+#define ADDR_USBPhy_PowerUp 0x08364bdc
+#define ADDR_USBPhy_ResetAndTune 0x08087580
+#define ADDR_USBPhy_SetMode 0x08364b4c
 #define ADDR_USBReportMap_FindInReport 0x0815b7b4
 #define ADDR_USBReportMap_GetLargestReport 0x0815b758
 #define ADDR_USBReportMap_SetSpeed 0x0815b82c
@@ -8160,9 +8280,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBRoleManager_Leave 0x081568ec
 #define ADDR_USBRoleManager_Register 0x08156b5c
 #define ADDR_USBRoleManager_Run 0x08060b60
+#define ADDR_USB_AbortEndpoint 0x08289bf0
 #define ADDR_USB_ActivateInterfaces 0x0828b5d8
 #define ADDR_USB_AdvanceIsoQueue 0x0828a304
 #define ADDR_USB_ApplyConfiguration 0x0828a4dc
+#define ADDR_USB_BuildConfigurationDescriptor 0x0828ae0c
 #define ADDR_USB_ConfigureEndpoint 0x0828a1cc
 #define ADDR_USB_ContinueControlWrite 0x0828acd4
 #define ADDR_USB_DeactivateConfiguration 0x0828b4a0
@@ -8172,21 +8294,31 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_EnableEndpoint 0x08289d28
 #define ADDR_USB_FindEndpointSlot 0x08289a54
 #define ADDR_USB_FindInterface 0x0828abb4
+#define ADDR_USB_FindInterfaceByEndpoint 0x0828aabc
 #define ADDR_USB_GetControlWriteBuffer 0x0828a8f8
 #define ADDR_USB_HandleAppleVendorCommand 0x0828a054
+#define ADDR_USB_HandleBusReset 0x0828b458
 #define ADDR_USB_HandleGetDescriptor 0x0828abf0
+#define ADDR_USB_HandleResume 0x0828b53c
 #define ADDR_USB_HandleSetConfiguration 0x0828adac
 #define ADDR_USB_HandleSetupPacket 0x0828a404
 #define ADDR_USB_HandleStandardDeviceRead 0x08289bac
+#define ADDR_USB_HandleSuspend 0x0828b72c
 #define ADDR_USB_HandleVendorDeviceRead 0x0828a27c
 #define ADDR_USB_InitDevice 0x0828b8e0
 #define ADDR_USB_IsAccessoryMode 0x0813e560
+#define ADDR_USB_QueueIsoPackets 0x0828b7b4
+#define ADDR_USB_ReadLineState 0x080d08c4
 #define ADDR_USB_ReleaseEndpoint 0x08289d90
 #define ADDR_USB_RequestStop 0x0828b330
 #define ADDR_USB_RunDeviceLoop 0x0828afd8
 #define ADDR_USB_SelectConfigurationOrder 0x0828b668
+#define ADDR_USB_SetClocks 0x080bd9a0
+#define ADDR_USB_SetEndpointStall 0x082899a8
+#define ADDR_USB_SetHostCurrent 0x08289ca8
 #define ADDR_USB_StartControlTransfer 0x0828a3b4
 #define ADDR_USB_SubmitInTransfer 0x0828b390
+#define ADDR_USB_SubmitOutTransfer 0x0828b300
 #define ADDR_USB_SubmitTransfer 0x08289dec
 #define ADDR_USB_WaitTransfer 0x0828ab6c
 #define ADDR_UsbPower_DetectCharger 0x080c8eac
@@ -8942,6 +9074,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_WaitingControllerEvents 0x089d4e48
 #define ADDR_UI_finishing_animations 0x089d4c98
 #define ADDR_UI_transition_counter 0x089d4c9c
+#define ADDR_USBAudioControl_vtable 0x089886b0
 #define ADDR_USBAudioState 0x089d8bac
 #define ADDR_USBAudioStream_vtable 0x089886e8
 #define ADDR_USBAudio_PcmCallback 0x08a123b0
@@ -8951,8 +9084,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBEndpointSlots 0x089d8b1c
 #define ADDR_USBHIDTransport_vtable 0x08996b64
 #define ADDR_USBHID_vtable 0x08996b20
+#define ADDR_USBMSC_vtable 0x089af338
+#define ADDR_USBPhy_Registers 0x3c400000
 #define ADDR_USBRoleClient_vtable 0x089adf60
 #define ADDR_USBRoleManager_instance 0x089d2f08
+#define ADDR_USB_ConfigurationInterfaces 0x089d8b14
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
 #define ADDR_UsbCharger_LineThresholds 0x083ea75c
@@ -12722,6 +12858,22 @@ extern const uint8_t tt_driver_class[];
 #define RootView_compositor 0xe8
 #define RootView_compositing 0x100
 #define RootView_invalidate_suspended 0x101
+#define SCSIContext_media 0x0
+#define SCSIContext_disk_client 0x8
+#define SCSIContext_buffer 0x30
+#define SCSIContext_prevent_removal 0x50
+#define SCSIContext_medium_started 0x51
+#define SCSIContext_last_result 0x5c
+#define SCSIContext_firmware_cursor 0x454
+#define SCSIContext_firmware_start_block 0x458
+#define SCSIContext_firmware_changed 0x45c
+#define SCSIContext_restart_pending 0x45d
+#define SCSIResult_status 0x0
+#define SCSIResult_sense_key 0x1
+#define SCSIResult_asc_ascq 0x2
+#define SCSITransport_get_command_method 0x8
+#define SCSITransport_receive_method 0xc
+#define SCSITransport_send_method 0x10
 #define SbitFont_glyph_set 0xa0
 #define ScalableFont_path 0x58
 #define ScalableFont_loaded_glyph 0x60
@@ -13185,6 +13337,15 @@ extern const uint8_t tt_driver_class[];
 #define USBAudioStream_deactivate_method 0x1c
 #define USBAudioStream_set_interface_method 0x24
 #define USBAudioStream_control_write_method 0x2c
+#define USBController_endpoint_directions 0x4
+#define USBController_dynamic_fifos 0x17
+#define USBController_endpoint_count 0x1a
+#define USBController_fifo_words 0x20
+#define USBController_dedicated_tx_fifos 0x2b
+#define USBController_control_endpoint_count 0x31
+#define USBController_test_mode 0x88
+#define USBController_saved_interrupt_mask 0x8c
+#define USBController_setup_buffer 0x94
 #define USBControllerRegisters_dsts 0x808
 #define USBControllerRegisters_daint 0x818
 #define USBControllerRegisters_doepctl0 0xb00
@@ -13192,6 +13353,25 @@ extern const uint8_t tt_driver_class[];
 #define USBControllerRegisters_doeptsiz0 0xb10
 #define USBControllerRegisters_doepdma0 0xb14
 #define USBControllerRegisters_endpoint_stride 0x20
+#define USBControllerRegisters_session_control 0x0
+#define USBControllerRegisters_bus_config 0x8
+#define USBControllerRegisters_phy_interface_config 0xc
+#define USBControllerRegisters_reset_control 0x10
+#define USBControllerRegisters_interrupt_status 0x14
+#define USBControllerRegisters_interrupt_mask 0x18
+#define USBControllerRegisters_receive_fifo_size 0x24
+#define USBControllerRegisters_transmit_fifo0_size 0x28
+#define USBControllerRegisters_transmit_fifo1_size 0x104
+#define USBControllerRegisters_core_id 0x40
+#define USBControllerRegisters_hardware_config1 0x44
+#define USBControllerRegisters_host_port 0x440
+#define USBControllerRegisters_device_config 0x800
+#define USBControllerRegisters_device_control 0x804
+#define USBControllerRegisters_in_control0 0x900
+#define USBControllerRegisters_in_interrupt0 0x908
+#define USBControllerRegisters_in_transfer_size0 0x910
+#define USBControllerRegisters_in_dma_address0 0x914
+#define USBControllerRegisters_phy_clock_gate 0xe00
 #define USBDevice_controller 0x34
 #define USBDevice_interfaces 0x38
 #define USBDevice_hid 0x44
@@ -13213,9 +13393,19 @@ extern const uint8_t tt_driver_class[];
 #define USBDevice_device_state 0xc1
 #define USBDevice_configuration 0xc4
 #define USBDevice_bytes 0xd0
+#define USBDevice_iso_batch_packets 0xc
+#define USBDevice_iso_batch_counts 0x1c
+#define USBDevice_iso_batch_write 0x2c
+#define USBDevice_iso_batch_read 0x30
+#define USBDevice_pending_address 0xc0
+#define USBDevice_suspended 0xcc
 #define USBDeviceState_stop_requested 0x1
 #define USBDeviceState_device 0x10
 #define USBDeviceState_endpoint_slots 0x28
+#define USBDeviceState_suspended_configured 0x0
+#define USBDeviceState_suspend_extra_milliamps 0x2
+#define USBDeviceState_extra_milliamps 0x4
+#define USBDeviceState_address 0xc
 #define USBDeviceTask_state 0x6
 #define USBDeviceTask_lock 0x8
 #define USBDeviceTask_event 0x10
@@ -13260,6 +13450,16 @@ extern const uint8_t tt_driver_class[];
 #define USBInterface_no_data_request_method 0x24
 #define USBInterface_write_buffer_method 0x28
 #define USBInterface_control_write_method 0x2c
+#define USBInterface_alternate_setting 0x4
+#define USBInterface_get_descriptors_method 0x8
+#define USBInterface_get_class_descriptor_method 0xc
+#define USBInterface_set_device_method 0x10
+#define USBInterface_owns_endpoint_method 0x14
+#define USBPhyRegisters_power 0x0
+#define USBPhyRegisters_clock 0x4
+#define USBPhyRegisters_reset 0x8
+#define USBPhyRegisters_mode 0x18
+#define USBPhyRegisters_status 0x28
 #define USBReportMap_high_speed 0x0
 #define USBReportMap_hs_in_count 0x2
 #define USBReportMap_fs_in_count 0x4
@@ -14697,6 +14897,12 @@ extern const uint8_t tt_driver_class[];
 #define Resource_VLyt 0x564c7974
 #define Resource_VSlt 0x56536c74
 #define Resource_View 0x56696577
+#define SCSICommand_Firmware 0xc6
+#define SCSIFirmwareCommand_Begin 0x90
+#define SCSIFirmwareCommand_Finish 0x92
+#define SCSIFirmwareCommand_ReadSize 0x95
+#define SCSIFirmwareCommand_Resize 0x94
+#define SCSIFirmwareCommand_Write 0x91
 #define ScreenLockState_Locked 0x1
 #define ScreenLockState_NewCombination 0x2
 #define ScreenLockState_NotLoaded 0x3
