@@ -201,12 +201,33 @@ View_DrawBackgroundAndBorder = { at = 0x08263530, c = "void View_DrawBackgroundA
 View_Draw = { at = 0x0826576c, c = "void View_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 View_DrawClipped = { at = 0x08265388, c = "void View_DrawClipped(void *view, void *draw_argument, const int32_t *clip)" }
 View_HandleModelNotification = { at = 0x08265a2c, c = "int View_HandleModelNotification(void *view, void *event)" }
-# Input observer of a helper object TextView_CreateFromDescriptor builds for descriptor flag 0x80
-# (timers at +0x6c and +0x98). Every InputEvent_Wheel is decoded (WheelEvent_DecodeMotion). On
-# InputEvent_ButtonDown, or an InputEvent_Wheel whose WheelTouch_Down bit differs from the one
-# stored at +0x68, it calls PowerController_PostEvent(helper + 0x18, 0) and the first vtable method
-# of that object. Returns 0. Purpose unverified.
-TextViewTimer_ObserveInput = { at = 0x0819cdd8 }
+# Makes model the View_model of view and invalidates the view. An old model is first asked through
+# its vtable +0x60 (old, model). When that answers 0 the view keeps the old model, as with a TitleClock.
+# The view subscribes to the notifications of model in both cases.
+View_SetModel = { at = 0x08265914, c = "void View_SetModel(void *view, void *model)" }
+# Time in Title. TextView_CreateFromDescriptor builds one for TextViewDescriptorFlags_TitleClock.
+# memory holds TitleClock_bytes. It takes the place of the View_model of view, keeps the old one in
+# TitleClock_model and starts the title timer.
+TitleClock_Construct = { at = 0x0819d01c, c = "void *TitleClock_Construct(void *memory, void *view)" }
+# Vtable +0x60: stores model in TitleClock_model and returns 0.
+TitleClock_SetModel = { at = 0x0819cda8, c = "int TitleClock_SetModel(void *clock, void *model)" }
+# Vtable +0x64. For Property_String with TitleClock_showing_time set and Time in Title on, *out is
+# the formatted time, whatever property is. In all other cases it passes the call to
+# TitleClock_model, or returns 0 without one.
+TitleClock_GetResource = { at = 0x0819ce88, c = "int TitleClock_GetResource(void *clock, uint32_t type, uint32_t property, void **out)" }
+# Vtable +0x34. A key press and the first touch or the release of the wheel bring the title back:
+# InputEvent_ButtonDown, and an InputEvent_Wheel whose WheelTouch_Down bit differs from
+# TitleClock_wheel_touch. Returns 0.
+TitleClock_ObserveInput = { at = 0x0819cdd8, c = "int TitleClock_ObserveInput(void *clock, void *event)" }
+# Vtable +0x30. Turns the two timer events into state changes.
+TitleClock_HandleEvent = { at = 0x0819cf94, c = "int TitleClock_HandleEvent(void *clock, void *event)" }
+# The actions of the states. ShowTime runs when the title timer fires. ShowTitle runs on input while
+# the time shows, and RestartTitleTimer on input while the title shows. RefreshTime runs when the
+# refresh timer fires. All but RestartTitleTimer invalidate the view.
+TitleClock_ShowTime = { at = 0x0819cdb4, c = "void TitleClock_ShowTime(void *clock)" }
+TitleClock_ShowTitle = { at = 0x0819ce5c, c = "void TitleClock_ShowTitle(void *clock)" }
+TitleClock_RefreshTime = { at = 0x0819d000, c = "void TitleClock_RefreshTime(void *clock)" }
+TitleClock_RestartTitleTimer = { at = 0x0819cf48, c = "void TitleClock_RestartTitleTimer(void *clock)" }
 # View_InitOptionsFromDescriptor, then the text fields of a TextViewDescriptor. The word at options
 # +0x18 becomes View_flags: it gets the TextViewFlags_* of TextViewDescriptor_vertical_align, and
 # TextViewFlags_Wrapped for TextViewDescriptorFlags_Wrapped. resources is UI_GetResourceService().
@@ -452,6 +473,8 @@ View_vtable = { at = 0x089ad8ec, c = "void *const View_vtable[]" }
 BitmapView_vtable = { at = 0x08988900, c = "void *const BitmapView_vtable[]" }
 TemplateView_vtable = { at = 0x08997824, c = "void *const TemplateView_vtable[]" }
 TextView_vtable = { at = 0x089af07c, c = "void *const TextView_vtable[]" }
+# TitleClock_vtable_bytes. The table of the state machine at TitleClock_states follows at +0x80.
+TitleClock_vtable = { at = 0x08993124, c = "void *const TitleClock_vtable[]" }
 SelectedRowTextView_vtable = { at = 0x08993504, c = "void *const SelectedRowTextView_vtable[]" }
 GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_vtable[]" }
 StarView_vtable = { at = 0x08991190, c = "void *const StarView_vtable[]" }
@@ -529,6 +552,7 @@ BitmapView_Blit_call = { at = 0x081002e4, kind = "call", in = "BitmapView_Draw+0
 KeyboardView_DrawColor_call = { at = 0x08203f2c, kind = "call", in = "KeyboardView_DrawKey+0xa0", to = "GraphicsContext_SetColor" }
 # TemplateView_vtable + View_show_method. It runs for each TemplateView of every screen.
 TemplateView_SetShown_slot = { at = 0x089978c4, kind = "slot" }
+TitleClock_GetResource_slot = { at = 0x08993188, kind = "slot", to = "TitleClock_GetResource" }
 KeyboardView_Draw_Well_call = { at = 0x082041a8, kind = "call", in = "KeyboardView_Draw+0x38", to = "KeyboardView_DrawWell" }
 OptionBarView_Draw_Well_call = { at = 0x081e08a4, kind = "call", in = "OptionBarView_Draw+0x1d4", to = "OptionBarView_DrawWell" }
 OptionBarView_Draw_Thumb_call = { at = 0x081e08b4, kind = "call", in = "OptionBarView_Draw+0x1e4", to = "OptionBarView_DrawThumb" }
@@ -835,6 +859,24 @@ id = 0x30
 type = 0x4c
 options_bytes = 0x5c
 
+[offsets.TitleClock]
+# The state machine: title or time.
+states = 0x18
+view = 0x5c
+# The model of the title.
+model = 0x60
+# uint8, 1 while the time shows. It follows the timers with Time in Title off as well.
+showing_time = 0x64
+# uint32, the WheelTouch_Down bit of the last wheel event.
+wheel_touch = 0x68
+# EventTimer objects of 2000 ms and 10000 ms.
+title_timer = 0x6c
+refresh_timer = 0x98
+# NativeString.
+time_text = 0xc4
+bytes = 0xd8
+vtable_bytes = 0x78
+
 [offsets.TextViewDescriptor]
 # uint32, TextViewDescriptorFlags_*.
 flags = 0x5c
@@ -1074,6 +1116,8 @@ TextFlags_KeepText = 0x10
 TextViewDescriptorFlags_Engraved = 0x10
 # In TextViewDescriptor_flags: sets TextViewFlags_Wrapped.
 TextViewDescriptorFlags_Wrapped = 0x20
+# In TextViewDescriptor_flags: the view gets a TitleClock.
+TextViewDescriptorFlags_TitleClock = 0x80
 # TextViewDescriptor_vertical_align. Center gives TextViewFlags_VerticalCenter, and so does any value
 # that is not listed. CenterAscent gives TextViewFlags_VerticalCenterAscent, Bottom gives
 # TextViewFlags_VerticalBottom. Top gives none: the text starts at the top, and wrapped text is not

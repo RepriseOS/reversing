@@ -328,6 +328,8 @@ Preferences_SetAudiobookSpeed = { at = 0x0805bf18, c = "void Preferences_SetAudi
 # NowPlaying_BuildAndShowContextualMenu, MediaPlayer_GetAudiobookSpeedPreference and 0x080f5d6c
 # call it.
 PreferencesService_GetAudiobookSpeed = { at = 0x0816736c, c = "int PreferencesService_GetAudiobookSpeed(void *service)" }
+# 1 for Preference_On.
+PreferencesService_GetTimeInTitle = { at = 0x0816833c, c = "int PreferencesService_GetTimeInTitle(void *service)" }
 # Stores speed through Preferences_set_typed_method as PreferenceType_Uint32, which reaches
 # Preferences_SetAudiobookSpeed. MusicNowPlaying_DispatchAction passes -1 for
 # "HandleAudiobookSlower" and 1 for "HandleAudiobookFaster". The games service stores 0 before a
