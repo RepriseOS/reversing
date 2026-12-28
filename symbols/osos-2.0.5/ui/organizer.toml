@@ -58,13 +58,19 @@ Calendar_HasEventOnDay = { at = 0x0827b140, c = "int Calendar_HasEventOnDay(void
 # converts it to local time. When no repeat is found it tests the first date of the event without
 # the excluded dates.
 CalendarEvent_FindOccurrence = { at = 0x08291ddc, c = "int CalendarEvent_FindOccurrence(void *event, const uint32_t range[4], uint32_t out[4])" }
+# Tests the start days around each day of zoned_range with CalendarEvent_OccursOn and returns the
+# first occurrence that overlaps.
 CalendarEvent_FindRepeat = { at = 0x08291f54, c = "int CalendarEvent_FindRepeat(void *event, const uint32_t zoned_range[4], uint32_t out[4])" }
 CalendarEvent_Repeats = { at = 0x08291c30, c = "int CalendarEvent_Repeats(const void *event)" }
-# first_day and day come from CalendarDay_Construct.
+# first_day and day come from CalendarDay_Construct. 1 when an occurrence starts on day. It also
+# answers 1 for every day CalendarRange_ContainsDay finds in the first occurrence, with that
+# occurrence moved to day in out.
 CalendarEvent_OccursOn = { at = 0x08291c5c, c = "int CalendarEvent_OccursOn(void *event, const void *first_day, const void *day, uint32_t out[4])" }
 CalendarEvent_ToEventZone = { at = 0x082921b4, c = "void CalendarEvent_ToEventZone(void *event, const uint32_t range[4], uint32_t out[4])" }
 # Converts range in place. It leaves range as it is for an event without a time zone.
 CalendarEvent_ToLocal = { at = 0x08292210, c = "void CalendarEvent_ToLocal(void *event, uint32_t range[4])" }
+# 1 when the start day of range is at most *day and its end day is after *day.
+CalendarRange_ContainsDay = { at = 0x08292794, c = "int CalendarRange_ContainsDay(const uint32_t range[4], const uint32_t *day)" }
 CalendarRange_Overlaps = { at = 0x082927b4, c = "int CalendarRange_Overlaps(const uint32_t a[4], const uint32_t b[4])" }
 # Does not read first_day.
 CalendarDates_Contains = { at = 0x08193dd0, c = "int CalendarDates_Contains(void *dates, const void *first_day, const void *day)" }
@@ -269,6 +275,8 @@ ContactsProperty_Rows = 0x6d0e
 ContactsProperty_RowDetail = 0x6d0f
 # Single texts of the current contact, also for Contact_GetProperty. FormattedName puts the family
 # name first for some languages. Nickname is empty when the contact is listed under its nickname.
+# Otherwise a nickname is formatted with Str 0x6d12. No resource bank has that id, so the format
+# string is null and the formatter reads from address 0. Read Contact_nickname instead.
 # Company is empty when the contact is listed under its company.
 ContactsProperty_FormattedName = 0x6d10
 ContactsProperty_Nickname = 0x6d11

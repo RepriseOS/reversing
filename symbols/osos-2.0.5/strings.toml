@@ -38,6 +38,9 @@ NativeString_CompareUtf8 = { at = 0x0829bd78, c = "int NativeString_CompareUtf8(
 # other lead byte with bit 7 set decodes as 0 and ends the comparison. A null pointer counts as an
 # empty string. Case-sensitive.
 String_CompareUtf8 = { at = 0x0826d75c, c = "int String_CompareUtf8(const char *left, const char *right)" }
+# String_CompareUtf8 with each code point below 0x100 made upper case first (table 0x083eeecd: a-z
+# and 0xe0 to 0xfe except 0xf7). Code points from 0x100 up compare as they are.
+String_CompareUtf8IgnoreCase = { at = 0x0826ca94, c = "int String_CompareUtf8IgnoreCase(const char *left, const char *right)" }
 SongText_CompareUtf16 = { at = 0x0803a574, c = "int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units)" }
 # Skips leading units below 0x21 on both sides, sorts an empty string after a nonempty one and
 # compares the rest with FUN_0803a3c4; collation is unused.

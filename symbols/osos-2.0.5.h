@@ -436,6 +436,7 @@ int CalendarEvent_OccursOn(void *event, const void *first_day, const void *day, 
 int CalendarEvent_Repeats(const void *event);
 void CalendarEvent_ToEventZone(void *event, const uint32_t range[4], uint32_t out[4]);
 void CalendarEvent_ToLocal(void *event, uint32_t range[4]);
+int CalendarRange_ContainsDay(const uint32_t range[4], const uint32_t *day);
 int CalendarRange_Overlaps(const uint32_t a[4], const uint32_t b[4]);
 void *CalendarService_Get(void);
 int CalendarService_IsLoading(void *service);
@@ -3001,6 +3002,7 @@ void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage);
 void StringInputStream_Init(void *stream, void *string, uint32_t mode);
 int String_CompareCString(const char *left, const char *right);
 int String_CompareUtf8(const char *left, const char *right);
+int String_CompareUtf8IgnoreCase(const char *left, const char *right);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
@@ -4429,6 +4431,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CalendarEvent_Repeats 0x08291c30
 #define ADDR_CalendarEvent_ToEventZone 0x082921b4
 #define ADDR_CalendarEvent_ToLocal 0x08292210
+#define ADDR_CalendarRange_ContainsDay 0x08292794
 #define ADDR_CalendarRange_Overlaps 0x082927b4
 #define ADDR_CalendarService_Get 0x0811cc70
 #define ADDR_CalendarService_IsLoading 0x0811bd14
@@ -7289,6 +7292,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StringInputStream_Init 0x0829e7b8
 #define ADDR_String_CompareCString 0x0838886c
 #define ADDR_String_CompareUtf8 0x0826d75c
+#define ADDR_String_CompareUtf8IgnoreCase 0x0826ca94
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
 #define ADDR_Surface_FillRect 0x08069a5c
