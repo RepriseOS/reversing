@@ -39,6 +39,10 @@ Packets and lingo timers run on the `CIapIncomingProcessThread` task, one at a t
 
 Events of the ports, such as plug and unplug, come from `IAPManager_HandleEvent` on other tasks. They reach the lingoes while a packet waits.
 
+Disk mode starts once every file on the disk is closed, and that wait has no timeout. An accessory closes its files with lingo 12 packets, which go through the same queue. A hook that waits in the handler while an entry of `IAPStorage_files` is open holds up that packet too, and disk mode never starts.
+
+One message can hold several packets. `IAPIncomingMessage_Data` carries raw bytes, and `IAPIncoming_HandleData` handles each packet in them.
+
 An accessory can connect while the library loads after disk mode. `MediaArtworkProvider_Stop` aborts while the artwork provider's state is 0. `RemoteUI_Activate` calls it when the Remote UI screen opens.
 
 ## Resistor ids
@@ -75,6 +79,8 @@ Lingo 12 needs `IAPManagerMode_PowerOn` and an authenticated accessory. Numbers 
 | 8 close | u8 handle | 0 |
 | 0x10 get free space | none | 0x11: u64 bytes |
 | 0x12 open feature file | u8 type | 4: u8 handle |
+
+While the disk drains for disk mode, its free space reads as 0. Opening a file for writing and writing then get status 3. Opening for reading fails too, and `IAPStorage_OpenFile` leaks the handle of a failed open. A leaked handle keeps disk mode from starting until a restart (read from code).
 
 Command 0 holds a status, the command and the handle. The status is 0 for success, 3 for no space or no handle, 4 for a bad payload, 0xd for a bad handle and 0x10 outside `IAPManagerMode_PowerOn`.
 

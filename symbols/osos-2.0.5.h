@@ -1543,9 +1543,10 @@ int IAPTuner_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 int IAPTuner_HandlePacket(void *lingo, void *packet);
 int IAPUSBHost_HandleCommand(void *lingo, void *packet);
 int IAPUSBHost_HandleEvent(void *lingo, uint32_t event, uint32_t value);
+int IAP_BuildPacketFrame(void *packet);
 uint32_t IAP_GetPacketAccessoryId(void *packet);
-void *IAP_GetPacketPayload(void *packet);
-uint16_t IAP_GetPacketPayloadLength(void *packet);
+void *IAP_GetPacketFrame(void *packet);
+uint16_t IAP_GetPacketFrameLength(void *packet);
 int16_t IAP_GetPayloadLimit(void *session, int lingo);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
@@ -3714,6 +3715,7 @@ extern uint8_t IAPDigitalAudioState[];
 extern void *const IAPIncomingThread_vtable[3];
 extern uint8_t IAPManagerState[];
 extern const uint32_t IAPModelLingoes[][3];
+extern uint8_t IAPStorage_files[3][16][0x210];
 extern uint8_t IAP_AuthRecords[];
 extern uint8_t IRQ_Nesting;
 extern void *const ITunesUController_vtable[];
@@ -5656,9 +5658,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPTuner_HandlePacket 0x08189cf8
 #define ADDR_IAPUSBHost_HandleCommand 0x081ff04c
 #define ADDR_IAPUSBHost_HandleEvent 0x081ff1f0
+#define ADDR_IAP_BuildPacketFrame 0x080ebc38
 #define ADDR_IAP_GetPacketAccessoryId 0x080ebd1c
-#define ADDR_IAP_GetPacketPayload 0x080ebd34
-#define ADDR_IAP_GetPacketPayloadLength 0x080ec040
+#define ADDR_IAP_GetPacketFrame 0x080ebd34
+#define ADDR_IAP_GetPacketFrameLength 0x080ec040
 #define ADDR_IAP_GetPayloadLimit 0x08114a20
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
@@ -8051,6 +8054,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPIncomingThread_vtable 0x08995cdc
 #define ADDR_IAPManagerState 0x089d2f94
 #define ADDR_IAPModelLingoes 0x083ea5e0
+#define ADDR_IAPStorage_files 0x08ad2a7c
 #define ADDR_IAP_AuthRecords 0x08a2dc3c
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_ITunesUController_vtable 0x089a8574
@@ -10522,8 +10526,19 @@ extern const uint8_t tt_driver_class[];
 #define IAPManagerState_mode 0x0
 #define IAPManagerState_previous_mode 0x1
 #define IAPManagerState_manager 0x4
+#define IAPPacket_transport 0x0
+#define IAPPacket_payload 0x8
+#define IAPPacket_payload_length 0xc
+#define IAPPacket_lingo 0xe
+#define IAPPacket_command 0x10
+#define IAPPacket_frame 0x14
+#define IAPPacket_frame_length 0x18
+#define IAPPacket_bytes 0x24
 #define IAPPort_transport 0x8
 #define IAPPort_bytes 0x20
+#define IAPStorageFile_file 0x0
+#define IAPStorageFile_feature 0x8
+#define IAPStorageFile_bytes 0x210
 #define IRQFrame_spsr 0x0
 #define IRQFrame_r0 0x4
 #define IRQFrame_lr 0x38
@@ -12135,6 +12150,13 @@ extern const uint8_t tt_driver_class[];
 #define TextViewDescriptor_color 0x70
 #define TextViewDescriptor_align 0x78
 #define TextViewDescriptor_vertical_align 0x7c
+#define ThreadMessage_kind 0x4
+#define ThreadMessage_body 0x8
+#define ThreadMessage_bytes 0xc
+#define ThreadMessageBody_id 0x4
+#define ThreadMessageBody_payload_bytes 0x8
+#define ThreadMessageBody_payload 0xc
+#define ThreadMessageBody_bytes 0x10
 #define ThreadRecord_kernel_thread 0x0
 #define ThreadRecord_entry 0x4
 #define ThreadRecord_context 0x8
@@ -13129,6 +13151,7 @@ extern const uint8_t tt_driver_class[];
 #define IAPIncomingMessage_Data 0x501
 #define IAPIncomingMessage_Packet 0x500
 #define IAPIncoming_QueueFull 0x21
+#define IAPIncoming_QueueSlots 0x1e
 #define IAPLingoEvent_Attached 0x4
 #define IAPLingoEvent_Authentication 0x40
 #define IAPLingoEvent_Detached 0x8
@@ -13149,6 +13172,10 @@ extern const uint8_t tt_driver_class[];
 #define IAPLingoId_USBHost 0x6
 #define IAPManagerMode_PowerOn 0x4
 #define IAPManagerMode_Sleep 0x3
+#define IAPSimpleRemoteCommand_AudioButtons 0x4
+#define IAPSimpleRemoteCommand_ContextButtons 0x0
+#define IAPSimpleRemoteCommand_ImageButtons 0x2
+#define IAPSimpleRemoteCommand_VideoButtons 0x3
 #define IAPStorageCommand_Ack 0x0
 #define IAPStorageCommand_Capabilities 0x2
 #define IAPStorageCommand_CloseFile 0x8
@@ -13744,6 +13771,8 @@ extern const uint8_t tt_driver_class[];
 #define TextViewFlags_VerticalCenter 0x1000000
 #define TextViewFlags_VerticalCenterAscent 0x2000000
 #define TextViewFlags_Wrapped 0x8000000
+#define ThreadMessageKind_Body 0x0
+#define ThreadMessageKind_Timer 0x1
 #define TimeZoneOffset_Count 0x20
 #define TimeZoneRegion_Africa 0x1
 #define TimeZoneRegion_Asia 0x2
