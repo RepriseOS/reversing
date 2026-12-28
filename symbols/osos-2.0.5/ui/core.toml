@@ -232,8 +232,14 @@ Controller_InvokeActionHandler = { at = 0x08129960, c = "int Controller_InvokeAc
 # Notification_LayoutChanged with LayoutManager_transition_serial to the layout manager.
 UI_RemovePendingAnimation = { at = 0x081743a0, c = "void UI_RemovePendingAnimation(void *manager, uint32_t animation_id)" }
 # The scheduler AnimationScheduler_ReapFinished walks, created on first use. It holds the running
-# view and layer animations.
+# view and layer animations. It starts with an Array of Animation pointers: Array_count is their
+# number and Array_get_method copies the pointer at an index.
 AnimationScheduler_Get = { at = 0x0816384c, c = "void *AnimationScheduler_Get(void)" }
+# Calls the animation's vtable +8 and appends it to the scheduler's list.
+AnimationScheduler_Add = { at = 0x0816390c, c = "void AnimationScheduler_Add(void *scheduler, void *animation)" }
+# Stores function in Animation_end_function of the listed animation with that id; an unknown id is
+# ignored. The transitions pass UI_RunAnimationEndAction.
+AnimationScheduler_SetEndFunction = { at = 0x08163b0c, c = "void AnimationScheduler_SetEndFunction(void *scheduler, uint32_t animation_id, void (*function)(uint32_t animation_id))" }
 # Ends a running animation at once: its vtable +0x10, then UI_RemovePendingAnimation. Does nothing for
 # id 0 or an unknown id.
 AnimationScheduler_Finish = { at = 0x0816387c, c = "void AnimationScheduler_Finish(void *scheduler, uint32_t animation_id)" }
@@ -305,6 +311,22 @@ UI_SlideLayerIn = { at = 0x081786c8, c = "void UI_SlideLayerIn(void *manager, vo
 # The caller adds the values to animate and hands the animation to the scheduler. Its id is at +0x4,
 # the ease node at +0x30.
 UI_CreateTransitionAnimation = { at = 0x081769b8, c = "void *UI_CreateTransitionAnimation(void *manager, void *view, void *window, uint32_t duration_ms, uint32_t delay_ms, int ease_out)" }
+# Animates Window_origin_x and Window_origin_y of window from their current values to point (x, y)
+# along the animation's input node. Returns Animation_id, or 0 when animation or window is NULL.
+# manager and the last argument are unread; the callers pass 0 for the last.
+UI_AddWindowMove = { at = 0x08178b5c, c = "uint32_t UI_AddWindowMove(void *manager, void *animation, void *window, const int32_t *point, int unused)" }
+# The two slides of Transition_ForegroundPush and Transition_ScreenPush, 320 px each: compositor
+# layer 0 comes in and LayoutManager_transition_window goes out. foreground is 1 for
+# Transition_ForegroundPush.
+UI_SlideScreens = { at = 0x081766c8, c = "void UI_SlideScreens(void *manager, int foreground, int entering)" }
+# memory is Animation_bytes. Takes the next Animation_id. One of view and window is NULL.
+Animation_Construct = { at = 0x08173d98, c = "void *Animation_Construct(void *memory, void *view, void *window, void *input)" }
+# Adds an AnimatedProperty that follows node. A window property of an animation with a view uses the
+# view's window; a view without one gets it here. The callers pass 0 for the last argument (purpose
+# unverified).
+Animation_AddProperty = { at = 0x08173c20, c = "void Animation_AddProperty(void *animation, uint32_t property, void *node, int argument)" }
+# Appends node to Animation_nodes.
+Animation_AddNode = { at = 0x08173cc8, c = "void Animation_AddNode(void *animation, void *node)" }
 # Moves one edge of view (an AnimatedProperty edge) from from to to, in pixels, with ease-out. It
 # takes 270 ms, or 200 ms after a delay of 135 ms when delayed is nonzero. Returns 0 without an
 # animation when from equals to, else 1. The only call, in UI_AnimateSharedInstance, moves the right
@@ -535,6 +557,9 @@ AnimationManager_Get = { at = 0x0826a398, c = "void *AnimationManager_Get(void)"
 # or depth 0.
 AnimationManager_Link = { at = 0x0826a290, c = "void AnimationManager_Link(void *manager, void *node)" }
 AnimationManager_Unlink = { at = 0x0826a2d8, c = "void AnimationManager_Unlink(void *manager, void *node)" }
+# Builds a timer in 0x34 bytes and runs AnimationTimer_Start. repeat_mode 0 runs once and then calls
+# callback. The transitions pass 0 for the last three arguments.
+AnimationTimer_Construct = { at = 0x08156118, c = "void *AnimationTimer_Construct(void *memory, uint32_t start_ms, uint32_t duration_ms, uint32_t repeat_mode, void *callback, void *callback_context)" }
 # Gives the timer AnimationNode_depth 1 and links it.
 AnimationTimer_Start = { at = 0x0815609c }
 # AnimationNode_update_method of a timer. A timer without a repeat mode unlinks itself when its
@@ -1285,9 +1310,12 @@ id = 0x4
 screen_definition = 0xb0
 # Stored by ResourceScreen_ShowLayout: the layout id, and the fifth argument as a byte. The byte
 # is 0 when the screen is pushed, 1 when it shows again after a pop, and 2 from
-# ResourceScreen_SwitchLayout. show_reason is not stored while byte +0xe8 is set.
+# ResourceScreen_SwitchLayout.
 layout = 0xe0
 show_reason = 0xe4
+# uint8, 1 while ResourceScreen_Activate runs the base class's activation. ResourceScreen_ShowLayout
+# then stores the layout id alone, and ResourceScreen_Activate shows it afterwards.
+activating = 0xe8
 bytes = 0xec
 # The vtable_bytes long ResourceScreenController_vtable holds ResourceScreen_ShowLayout at
 # show_layout_method; other addon vtables hold their class's own first method there.
@@ -1322,6 +1350,20 @@ destination = 0x8
 
 [offsets.ListInterface]
 select_method = 0x174
+
+# What UI_CreateTransitionAnimation returns, in the list of AnimationScheduler_Get.
+[offsets.Animation]
+id = 0x4
+# Set by AnimationScheduler_SetEndFunction.
+end_function = 0x8
+view = 0x10
+window = 0x14
+# List of {AnimatedProperty, node} pairs.
+properties = 0x18
+# The AnimationNode the values follow: the ease node or the timer.
+input = 0x30
+nodes = 0x34
+bytes = 0x54
 
 [offsets.AnimationEndAction]
 animation_id = 0x0
@@ -1364,7 +1406,23 @@ kind = 0x2c
 # Map from {screen id, key} to heap ScreenState pointers; UI_GetScreenState looks up and creates
 # the entries.
 screen_states = 0x3c
+# U32Vector of the Animation_ids the transition waits for. UI_RemovePendingAnimation takes them off.
+pending_animations = 0x58
+# Vector of the AnimationTimers UI_StartPendingAnimations restarts.
+pending_timers = 0x74
 saved_transition = 0x80
+# uint8 each, cleared by UI_TransitionToLayout. Set once the layer moved in this transition; the layer
+# slides skip a layer whose byte is set.
+layer0_moved = 0x98
+layer1_moved = 0x99
+layer2_moved = 0x9a
+layer4_moved = 0x9b
+# uint8, set when the transition changed the layer order; UI_FinishTransition then restores it.
+layer_order_changed = 0xa3
+# uint8, set for the layout kind pairs 1 and 9, 5 and 9, 9 and 9, and 1 and 5. Instances then use
+# InstanceStyle_ListSlide. A view whose interface 0x1180 has 0xc8 at +0xe8 uses
+# InstanceStyle_InPlace; it is a status bar (unverified).
+list_slide = 0xa5
 # Set by UI_TransitionToLayout for each transition, cleared by UI_FinishTransition.
 transition_serial = 0x70
 # The time the running transition started; animation timers count from it.

@@ -97,6 +97,8 @@ Lock_Release = { at = 0x08074864, c = "void Lock_Release(void *lock)" }
 Lock_Destroy = { at = 0x08074814, c = "void Lock_Destroy(void *lock)" }
 # Element count of a {begin, end, capacity} vector of 4-byte elements.
 U32Vector_Size = { at = 0x083ce718, c = "uint32_t U32Vector_Size(const void *vector)" }
+# Copies *value to the end. A full vector moves to a larger block.
+U32Vector_Append = { at = 0x083dd1a0, c = "void U32Vector_Append(void *vector, const uint32_t *value)" }
 HoldSwitch_GetLogicalState = { at = 0x0807c010, c = "int HoldSwitch_GetLogicalState(void)" }
 HoldSwitch_ReadHardwareBit = { at = 0x082dc010, c = "int HoldSwitch_ReadHardwareBit(uint32_t *out_raw_bit)" }
 Platform_InitMicrosecondCounter = { at = 0x083619c4, c = "int Platform_InitMicrosecondCounter(void)" }
@@ -571,7 +573,8 @@ Timer_Stop = { at = 0x081219d0, c = "void Timer_Stop(void *timer)" }
 # the field keeps whatever the heap held while FileHandle_descriptor stays -1; Read and Write then
 # answer that stale status without touching the buffer. Close a handle even when its open failed.
 # argument is the caller's memory for the buffers, or 0 to allocate them (FileHandle_buffer).
-FileHandle_Open = { at = 0x0826f7bc, c = "void *FileHandle_Open(void *handle, const char *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument)" }
+# buffer_count is 1 to 16; another value, or the caller's own memory, gives 1.
+FileHandle_Open = { at = 0x0826f7bc, c = "void *FileHandle_Open(void *handle, const char *path, int read_only, int volume, uint32_t buffer_bytes, int buffer_count, int argument)" }
 FileVolumeTable_Get = { at = 0x0813f6f8, c = "void *FileVolumeTable_Get(void)" }
 FileVolumeTable_IsMounted = { at = 0x0813f788, c = "int FileVolumeTable_IsMounted(void *table, uint32_t index)" }
 # The volume in slot index once the table is ready (+0x28), or FileVolume_GetNull's null volume for
@@ -628,7 +631,7 @@ FileVolume_MountIfMissing = { at = 0x080bb9b8 }
 # FileVolume_MountIfMissing(FileVolume_BuiltIn, 'rsrc', 0, 2); Library_LoadDatabases calls it after
 # its TaskMessage posts.
 Library_MountBuiltInVolume = { at = 0x080585a0, c = "int Library_MountBuiltInVolume(void)" }
-FileHandle_OpenString = { at = 0x0826f884, c = "void *FileHandle_OpenString(void *handle, struct NativeString *path, int read_only, int volume, uint32_t buffer_bytes, int flag, int argument)" }
+FileHandle_OpenString = { at = 0x0826f884, c = "void *FileHandle_OpenString(void *handle, struct NativeString *path, int read_only, int volume, uint32_t buffer_bytes, int buffer_count, int argument)" }
 FileHandle_OpenNative = { at = 0x0826ec48, c = "int FileHandle_OpenNative(void *handle)" }
 # Writes out the handle's buffered data and calls the file system's vtable +0x2c with the
 # descriptor; returns its status, or FileHandle_status for a closed handle. File_WriteLegacyHandle
@@ -1070,6 +1073,9 @@ PreferencesFile_DataBytes = 0xb90
 # Legacy statuses from File_OpenLegacyPath and File_ReadLegacyHandle, as uint32_t.
 FileError_NotFound = 0xffffffd5
 FileError_EndOfFile = 0xffffffd9
+# The buffer_bytes and buffer_count File_OpenLegacyPath passes to FileHandle_Open.
+FileHandle_DefaultBufferBytes = 0x400
+FileHandle_DefaultBufferCount = 1
 # The native filesystem statuses the File_* API maps to FileError_*; the eApp file services hand
 # them to games unmapped (GameFileRequest_result, GameDirectory_GetStatus). OpenForWrite answers any
 # open of a path another handle has open for writing, OpenForRead a write open of a path another

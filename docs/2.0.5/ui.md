@@ -784,7 +784,7 @@ Each `SLst` block also gives the layout a kind (`ScreenLayoutEntry_kind`, kept a
 - A transition saved in `LayoutManager_saved_transition` replaces the requested one and is cleared.
 - `Transition_Hidden` displays nothing. The layout manager keeps the old layout, and the next transition starts from it.
 - `Transition_Instant`, or either layout of kind 10, displays the new layout at once.
-- Some kind pairs override the request: 4 with 1, 5 or 9, and 3 with 5 (either order), become `Transition_ForegroundPush`; 1, 5 or 9 with 9, and 1 with 5, become 4; 1 with 8 becomes `Transition_Standard`. Other pairs keep the request.
+- Some kind pairs override the request: 4 with 1, 5 or 9, and 3 with 5 (either order), become `Transition_ForegroundPush`; 1, 5 or 9 with 9, and 1 with 5, become transition 4, where every instance except the status bars (unverified) uses style 28 (`InstanceStyle_ListSlide`); 1 with 8 becomes `Transition_Standard`. Other pairs keep the request.
 - `Transition_ForegroundPush` and `Transition_ScreenPush` copy the whole old screen into layer 3. Leaving and entering instances are only hidden or shown; instance styles are not used. `Transition_ScreenPush` was seen sliding layer 3 and layer 1 (the leaving list) out in step with the new window, and `Transition_ForegroundPush` starting to move layer 3 four frames after the new window.
 - `Transition_Standard` takes no whole-screen copy. Each unshared instance runs its enter or leave style, each shared one its shared style.
 
@@ -842,10 +842,11 @@ The styles move compositor layers (`UI_GetCompositorLayer(layers, index)`, calle
 | 24 | `UI_SlideLayerFromPane` (layer 0) | entering, the new window slides from x = 160 to 0; leaving, from 0 to 160 |
 | 25, 26 | `UI_SlideLayerFromPane` (layer 0) | as 24. Leaving, the window is also cleared after 150 ms, from x = 140 (25) or 130 (26) to its right edge, if it is 320 px wide. |
 | 27 | `UI_SlideStatusBarChildren`, `UI_SlideStatusBarChildrenOut` | entering, each visible child drops in from above by the bottom edge of all visible children together; leaving, as 5 |
+| 28 | `UI_MoveViewToLayer` and `UI_SlideLayerIn` / `UI_SlideLayerOut` (layers 1 and 2) | a list over a list: the entering instance is copied into layer 1 and the leaving one into layer 2. Both slide to the left on a push and to the right on a pop. |
 
 Layer slides and styles 3 and 4 take 270 ms. Status bar children take 310 ms in styles 5 and 6, 90 ms entering with style 27, and 270 ms leaving. Entering slides ease out. Leaving layer slides ease out. Styles 20 to 23 ease in when leaving. Status bar children always ease in when leaving. Both curves are quadratic: ease-out is 1 - (1 - t)² and ease-in is t². Style 1's timer starts with the slides and runs 270 ms. After a slide that copied the instance into a layer with `UI_MoveViewToLayer`, the copy is released. After any other slide in, the layer returns to x = 0, except layer 1.
 
-The effects of 0, 8, 15, 19 and 24 were also seen in the display trace. Style 12 was seen in the emulator: a layer-2 instance stays still while the menu slides on layer 0. The others come from the code. The Now Playing controls were seen moving as in styles 3 and 4. TODO: map style 28.
+The effects of 0, 8, 15, 19 and 24 were also seen in the display trace. Style 12 was seen in the emulator: a layer-2 instance stays still while the menu slides on layer 0. The others come from the code. The Now Playing controls were seen moving as in styles 3 and 4.
 
 Stock tables, by the other layout's kind (-1 entries left out):
 
