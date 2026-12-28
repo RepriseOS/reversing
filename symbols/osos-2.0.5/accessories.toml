@@ -1,0 +1,98 @@
+# What the interface does with accessories: the accessory manager, the Speakers menu, the Remote UI
+# and Unsupported screens and the Nike+ screens. The protocol is in iap.toml.
+
+[functions]
+# The accessory manager, 0xa0 bytes, created on first use. It observes NotificationTopic_Accessory and
+# posts AccessoryEvent_* to the interface.
+AccessoryManager_Get = { at = 0x082500cc, c = "void *AccessoryManager_Get(void)" }
+AccessoryManager_OnNotification = { at = 0x082a0a10, c = "void AccessoryManager_OnNotification(void *observer, uint32_t topic, uint32_t arg, const uint8_t *data, uint32_t bytes)" }
+
+# The presets of an attached speaker, 0x4c bytes, created on first use.
+AccessoryEqualizer_Get = { at = 0x0824fef0, c = "void *AccessoryEqualizer_Get(void)" }
+# Posts AccessoryEvent_EqualizerReady on EqualizerNotification_Ready.
+AccessoryEqualizer_OnNotification = { at = 0x082a09d0, c = "void AccessoryEqualizer_OnNotification(void *observer, uint32_t topic, uint32_t arg, const uint8_t *data, uint32_t bytes)" }
+AccessoryEqualizer_GetPresetCount = { at = 0x0824f72c, c = "uint32_t AccessoryEqualizer_GetPresetCount(void *equalizer)" }
+# Constructs the preset's name in *out.
+AccessoryEqualizer_GetPresetName = { at = 0x0824f740, c = "void AccessoryEqualizer_GetPresetName(void *out, void *equalizer, uint32_t index)" }
+# Stores index and sends it with IAPEqualizer_SendPreset. Does nothing for an index outside the list.
+AccessoryEqualizer_SetPreset = { at = 0x0824f7e8, c = "int AccessoryEqualizer_SetPreset(void *equalizer, int index)" }
+
+# Service_Speakers, or NULL.
+SpeakersMenu_Get = { at = 0x0812aa40, c = "void *SpeakersMenu_Get(void)" }
+# Runs SpeakersMenu_Show on AccessoryEvent_EqualizerReady and SpeakersMenu_Hide on
+# AccessoryEvent_Detached.
+SpeakersMenu_HandleEvent = { at = 0x0812ac78, c = "void SpeakersMenu_HandleEvent(void *menu, void *event)" }
+# Shows MainMenu_Speakers_Item and applies Preference_SpeakersBacklight.
+SpeakersMenu_Show = { at = 0x0812ab24, c = "int SpeakersMenu_Show(void *menu, void *event)" }
+# Hides the item when the lingo mask at event +0x10 has bit 8 (IAPLingoId_Equalizer), and leaves the
+# Speakers screen when it is open.
+SpeakersMenu_Hide = { at = 0x0812aac4, c = "int SpeakersMenu_Hide(void *menu, void *event)" }
+# TCSpeakers actions HandleCycleBacklightSetting and HandleCycleLargeAlbumSetting.
+Speakers_HandleAction = { at = 0x080f4420, c = "int Speakers_HandleAction(void *controller, const char *action, void *argument)" }
+Speakers_CycleBacklight = { at = 0x080f45e4, c = "int Speakers_CycleBacklight(void)" }
+Speakers_CycleLargeAlbumArt = { at = 0x080f464c, c = "int Speakers_CycleLargeAlbumArt(void)" }
+
+# Service_RemoteUI, or NULL.
+RemoteUI_Get = { at = 0x081243c4, c = "void *RemoteUI_Get(void)" }
+# Vtable +0xfc. Drops the picture and posts event Service_RemoteUI with its three arguments.
+# remote_ui 1 is Remote UI mode, 0 a rejected accessory. The meaning of the last one is unverified.
+RemoteUI_SetActive = { at = 0x081242c4, c = "void RemoteUI_SetActive(void *remote_ui_service, int active, int remote_ui, int argument)" }
+# Vtable +0x100, called for that event. active 1 pushes RemoteUI_Screen for remote_ui 1 and
+# Unsupported_Screen for 0. active 0 pops to the Main menu for 1 and pops one screen for 0.
+RemoteUI_ApplyState = { at = 0x081245d4, c = "void RemoteUI_ApplyState(void *remote_ui_service, int active, int remote_ui, int argument)" }
+RemoteUI_HandleEvent = { at = 0x0812444c, c = "int RemoteUI_HandleEvent(void *remote_ui_service, void *event)" }
+# Stores the accessory's picture and frees the one before it. The first picture runs
+# RemoteUI_SwitchToDisplayImage and NULL runs RemoteUI_SwitchToDefault.
+RemoteUI_SetImage = { at = 0x08124134, c = "void RemoteUI_SetImage(void *remote_ui_service, void *image)" }
+RemoteUI_SwitchToDefault = { at = 0x080f42dc, c = "void RemoteUI_SwitchToDefault(void *controller)" }
+RemoteUI_SwitchToDisplayImage = { at = 0x080f4380, c = "void RemoteUI_SwitchToDisplayImage(void *controller)" }
+# TCRemoteUI. Consumes the wheel, Play/Pause, Next, Previous and Select actions.
+RemoteUI_HandleAction = { at = 0x080f40f0, c = "int RemoteUI_HandleAction(void *controller, const char *action, void *argument)" }
+# Fills the About page's accessory fields. For an accessory whose record method +0x10 answers a value
+# other than 0 and 8 it calls RemoteUI_SetActive(1, 0, 0) on AccessoryEvent_AuthenticationFailed.
+AboutAccessory_HandleEvent = { at = 0x081bea30, c = "int AboutAccessory_HandleEvent(void *self, void *event)" }
+
+# TSilverTrainerCntlr, the controller of the Nike+ screens.
+TrainerScreen_Create = { at = 0x081d6e58 }
+# Actions HandlePowerSongSelected, HandlePowerSongChosen and HandleSelectTimedWorkout.
+TrainerScreen_HandleAction = { at = 0x081d6d98, c = "int TrainerScreen_HandleAction(void *controller, const char *action, void *argument)" }
+
+# Reads GPIO HeadphoneJack_GpioPin.
+HeadphoneJack_ReadPin = { at = 0x080c8e94, c = "uint32_t HeadphoneJack_ReadPin(void)" }
+
+[sites]
+AccessoryEqualizer_SetPreset_slot = { at = 0x089af638, kind = "slot" }
+RemoteUI_SetActive_slot = { at = 0x0898be00, kind = "slot" }
+
+[offsets.RemoteUIService]
+# uint8, the first argument of RemoteUI_SetActive.
+active = 0x30
+image = 0x34
+# uint8, 1 while the Display Image layout is selected.
+has_image = 0x39
+
+[constants]
+Service_RemoteUI = 0x4e00
+Service_Speakers = 0x8f00
+# Codes of the 'ISLN' (0x49534c4e) event. AuthenticationFailed also comes when an
+# accessory leaves the authentication requests without an answer.
+AccessoryEvent_Attached = 0x10001
+AccessoryEvent_Detached = 0x10002
+AccessoryEvent_CertificateAccepted = 0x10003
+AccessoryEvent_Authenticated = 0x10004
+AccessoryEvent_AuthenticationFailed = 0x10005
+AccessoryEvent_EqualizerReady = 0x40001
+# The Backlight and Large Album Art rows of the Speakers screen, type 0x70724944.
+Preference_SpeakersBacklight = 0x6004
+Preference_SpeakersLargeAlbumArt = 0x6005
+HeadphoneJack_GpioPin = 0x56
+
+[resources]
+RemoteUI_Screen = 0x0dad0adb
+RemoteUI_Screen_Main = 0x0dad0adc
+RemoteUI_Screen_DisplayImage = 0x0dad0add
+Unsupported_Screen = 0x0dad0ade
+Unsupported_Screen_Default = 0x0dad0adf
+Speakers_Main_Screen = 0x0dad0deb
+Speakers_ToneControl_Screen = 0x0dad0def
+Extras_Screen_NikePlus = 0x0dad01f8

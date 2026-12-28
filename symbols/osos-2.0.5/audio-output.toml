@@ -37,6 +37,9 @@ AudioCodec_InitViaOps = { at = 0x080a6bfc, c = "int AudioCodec_InitViaOps(uint32
 # Tail-calls the codec operations table's +8 (AudioCodec_SetRate) with rate and returns its result.
 # Returns 0x11 when no table is installed.
 AudioCodec_SetRateViaOps = { at = 0x080b0640, c = "int AudioCodec_SetRateViaOps(uint32_t *rate)" }
+# Calls the codec operations table's +0x24 with mute. For codec id 0x8970 (0x080aa41c) 1 sets bit 7
+# of registers 0x22 and 0x25 and 0 clears it. That this mutes the output is inferred.
+AudioCodec_SetMuteViaOps = { at = 0x080b9c7c, c = "int AudioCodec_SetMuteViaOps(int mute)" }
 # The headphone output device's vtable +0x34: AudioCodec_SetRateViaOps(rate). It takes no bit depth.
 # Returns 0, or -1 when AudioCodec_SetRateViaOps returns nonzero.
 AudioOutputDevice_SetFormat = { at = 0x081ea644, c = "int AudioOutputDevice_SetFormat(void *device, uint32_t *rate)" }

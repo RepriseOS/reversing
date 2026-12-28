@@ -1,4 +1,4 @@
-# iAP accessory authentication, the Digital Audio lingo and the accessory notification center.
+# The iAP lingoes, accessory authentication and the accessory notification center.
 
 [functions]
 # The Extended Interface lingo (4) command handler: switches on the uint16 command at packet +0x10.
@@ -87,6 +87,98 @@ NotificationCenter_Post = { at = 0x0824e4ec, c = "void NotificationCenter_Post(u
 # 0x52 without a match. 0xffff matches any transaction or command, and Take stores the found value.
 IAPLingo_AddOpenRequest = { at = 0x0812e628, c = "int IAPLingo_AddOpenRequest(void *lingo, uint32_t accessory, uint32_t transaction, uint32_t command, uint32_t value, uint32_t milliseconds)" }
 IAPLingo_TakeOpenRequest = { at = 0x0812e56c, c = "int IAPLingo_TakeOpenRequest(void *lingo, uint32_t accessory, uint16_t *transaction, uint16_t *command, uint32_t *out_value)" }
+# Adds observer to topic. Returns 1, or 0 when it is already there.
+NotificationCenter_AddObserver = { at = 0x0824e478, c = "int NotificationCenter_AddObserver(void *center, void *observer, uint32_t topic)" }
+# ports is the iAP manager +4. Set ORs IAPLingoEvent_* bits into the word at ports +0x60 + lingo x 8,
+# and Get returns it. IAPManager_HandleEvent calls a lingo's vtable +0xc only for the bits set.
+IAPPorts_SetLingoEvents = { at = 0x08189bf4, c = "void IAPPorts_SetLingoEvents(void *ports, int lingo, uint32_t events)" }
+IAPPorts_GetLingoEvents = { at = 0x08189be0, c = "uint32_t IAPPorts_GetLingoEvents(void *ports, int lingo)" }
+# 1 while the port's authentication state is 4, 5 or 6.
+IAPManager_IsPortAuthenticated = { at = 0x0812e3e4, c = "int IAPManager_IsPortAuthenticated(void *manager, int port)" }
+# The port's authentication state.
+IAPManager_GetPortAuthState = { at = 0x0812e1dc, c = "int IAPManager_GetPortAuthState(void *manager, int port)" }
+# The object a lingo outside IAPModelLingoes gets.
+IAPDisabledLingo_Construct = { at = 0x08189820, c = "void IAPDisabledLingo_Construct(void *lingo)" }
+
+# Every lingo object has its command handler at vtable +8 and its event handler at +0xc. The event
+# argument is an IAPLingoEvent_* bit.
+IAPGeneral_HandleCommand = { at = 0x08183714, c = "int IAPGeneral_HandleCommand(void *lingo, void *packet)" }
+# Also handles event 0x80, the resistor id ResistorAccessoryTask_Run posts.
+IAPGeneral_HandleEvent = { at = 0x08184080, c = "int IAPGeneral_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+# Accepts the answers 4, 8 and 0xa of a microphone and posts them to NotificationTopic_Microphone.
+IAPMicrophone_HandleCommand = { at = 0x081cd2bc, c = "int IAPMicrophone_HandleCommand(void *lingo, void *packet)" }
+# Sends command 6 with a mode on a recording or playback change (IAPLingoEvent_PlayState).
+IAPMicrophone_HandleEvent = { at = 0x081cd4b4, c = "int IAPMicrophone_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+# Commands 0, 2, 3 and 4 are button bit masks of up to 4 bytes. Another payload length is refused.
+IAPSimpleRemote_HandleCommand = { at = 0x081e875c, c = "int IAPSimpleRemote_HandleCommand(void *lingo, void *packet)" }
+# Releases the held buttons when the accessory leaves or its button messages stop.
+IAPSimpleRemote_HandleEvent = { at = 0x081e8cfc, c = "int IAPSimpleRemote_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+IAPDisplayRemote_HandleEvent = { at = 0x081f3ef8, c = "int IAPDisplayRemote_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+# The lingo of FM transmitters. The iPod sends its commands 2 and 3 on a play state change.
+IAPTransmitter_HandleEvent = { at = 0x081f6fe0, c = "int IAPTransmitter_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+IAPUSBHost_HandleCommand = { at = 0x081ff04c, c = "int IAPUSBHost_HandleCommand(void *lingo, void *packet)" }
+IAPUSBHost_HandleEvent = { at = 0x081ff1f0, c = "int IAPUSBHost_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+IAPTuner_HandleEvent = { at = 0x0818a120, c = "int IAPTuner_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+
+# Lingo 8, the tone presets of a speaker.
+IAPEqualizer_HandleCommand = { at = 0x081d82c8, c = "int IAPEqualizer_HandleCommand(void *lingo, void *packet)" }
+# On IAPLingoEvent_Authentication with value 4 it asks for the preset count. On -1 it posts value 0xb.
+IAPEqualizer_HandleEvent = { at = 0x081d86c8, c = "int IAPEqualizer_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+# Send commands 4, 1, 3 and 6. Each gives up after 4 tries.
+IAPEqualizer_RequestPresetCount = { at = 0x081d8d60, c = "int IAPEqualizer_RequestPresetCount(void *lingo)" }
+IAPEqualizer_RequestCurrentPreset = { at = 0x081d8cc8, c = "int IAPEqualizer_RequestCurrentPreset(void *lingo)" }
+IAPEqualizer_SendPreset = { at = 0x081d8e68, c = "int IAPEqualizer_SendPreset(void *lingo, uint8_t index)" }
+IAPEqualizer_RequestPresetName = { at = 0x081d8ad8, c = "int IAPEqualizer_RequestPresetName(void *lingo, uint8_t index)" }
+
+# Lingo 9: Nike+ receivers and gym equipment. IAPModelLingoes leaves it out on the iPod classic.
+IAPSports_HandleCommand = { at = 0x08159408, c = "int IAPSports_HandleCommand(void *lingo, void *packet)" }
+IAPSports_HandleEvent = { at = 0x081599c8, c = "int IAPSports_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+
+# Lingo 11 operates the iPod's hardware through the HardwareTest_Get object. The name comes from
+# what its commands do (IAPHardwareTestCommand_*).
+IAPHardwareTest_HandleCommand = { at = 0x0812f518, c = "int IAPHardwareTest_HandleCommand(void *lingo, void *packet)" }
+IAPHardwareTest_HandleEvent = { at = 0x0812f8cc, c = "int IAPHardwareTest_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+HardwareTest_Get = { at = 0x08251074, c = "void *HardwareTest_Get(void)" }
+# Leaves the USB role in use and enters role 0 for 1, or role 1 for 0.
+HardwareTest_SetUSBRole = { at = 0x08251384, c = "int HardwareTest_SetUSBRole(void *self, int value)" }
+# AudioCodec_SetMuteViaOps(mute).
+HardwareTest_SetMute = { at = 0x08251318, c = "int HardwareTest_SetMute(void *self, int mute)" }
+# Input_PostKey(key, down, 0) for keys below 0x7f.
+HardwareTest_PostKey = { at = 0x082513cc, c = "void HardwareTest_PostKey(void *self, uint32_t key, int down)" }
+# ResetSocAndWait.
+HardwareTest_Reset = { at = 0x082513b8, c = "void HardwareTest_Reset(void *self)" }
+# System_QueueTone(tone_value, duration).
+HardwareTest_PlayTone = { at = 0x08251320, c = "void HardwareTest_PlayTone(void *self, uint32_t tone_value, uint32_t duration)" }
+# PowerController_PostSleepEvent.
+HardwareTest_Sleep = { at = 0x082513bc, c = "void HardwareTest_Sleep(void *self)" }
+# Backlight_SetState(on ? 4 : 1).
+HardwareTest_SetBacklight = { at = 0x08251308, c = "void HardwareTest_SetBacklight(void *self, int on)" }
+
+# Lingo 12. Commands run only while IAPManagerState_mode is IAPManagerMode_PowerOn and the port is
+# authenticated. Command 0x80 and up answer requests of the iPod and go to
+# NotificationTopic_AccessoryStorage as a 0x410-byte record.
+IAPStorage_HandleCommand = { at = 0x0818ade0, c = "int IAPStorage_HandleCommand(void *lingo, void *packet)" }
+IAPStorage_HandleEvent = { at = 0x0818b6fc, c = "int IAPStorage_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
+# Opens path for command 3. Bit 0 of mode is cleared for reading (inferred). Bit 1 asks for writing,
+# which needs IAPStorage_MinFreeBytes on the disk. 0, or 3 without space or a free handle.
+IAPStorage_OpenFile = { at = 0x0818bd90, c = "int IAPStorage_OpenFile(void *lingo, uint32_t port, uint32_t mode, const char *path, uint8_t *out_handle)" }
+IAPStorage_WriteFile = { at = 0x0818bea8, c = "int IAPStorage_WriteFile(void *lingo, uint32_t port, uint32_t handle, uint32_t offset, uint32_t count, const uint8_t *data)" }
+IAPStorage_CloseFile = { at = 0x0818bce0, c = "int IAPStorage_CloseFile(void *lingo, uint32_t port, uint32_t handle)" }
+# Command 0x12. Payload byte 0 is a type. Only the single byte IAPFeatureFile_RadioTag opens a file;
+# any other payload gives status 4.
+IAPStorage_OpenFeatureFile = { at = 0x0818c038, c = "int IAPStorage_OpenFeatureFile(void *lingo, uint32_t port, const uint8_t *payload, uint32_t bytes, uint8_t *out_handle)" }
+# Ends a feature file by its option bits: 2 appends <ipodInfo>, 1 appends the bytes stored with the
+# file, 0x10 writes the signature (.p7).
+IAPStorage_FinishFeatureFile = { at = 0x0818c398, c = "int IAPStorage_FinishFeatureFile(void *lingo, uint32_t port, uint32_t handle)" }
+
+# Whether Remote UI mode is on, through the object the Extended Interface lingo keeps for it. 0xb
+# without that object.
+IAPExtendedInterface_GetRemoteUIMode = { at = 0x0819f394, c = "int IAPExtendedInterface_GetRemoteUIMode(uint8_t *out_active)" }
+# General lingo commands 5 and 6 for an accessory with lingo 4.
+IAPExtendedInterface_EnterRemoteUI = { at = 0x0819fb24, c = "int IAPExtendedInterface_EnterRemoteUI(void)" }
+IAPExtendedInterface_ExitRemoteUI = { at = 0x0819f4ac, c = "int IAPExtendedInterface_ExitRemoteUI(void)" }
+# Lingo 4 command 0x32: collects the picture of the Remote UI screen, up to 310 x 168.
+IAPExtendedInterface_SetDisplayImage = { at = 0x081a1f50, c = "int IAPExtendedInterface_SetDisplayImage(void *lingo, void *packet)" }
 
 [sites]
 IAPArtwork_SendTrackArtworkData_ExtendedInterface_call = { at = 0x081a3230, kind = "call", in = "IAPExtendedInterface_GetTrackArtworkData+0xc0", to = "IAPArtwork_SendTrackArtworkData" }
@@ -99,6 +191,9 @@ IAP_VerifyDeviceSignatureAlternate_call = { at = 0x081893fc, kind = "call", in =
 DigitalAudio_ChooseRate_slot = { at = 0x089af758, kind = "slot" }
 
 [data]
+# 12 bytes per hardware version: a mask of transports (bit 1 dock serial, bit 2 USB), a mask of
+# lingoes, 0. IAPManager_Create reads the entry of the running model.
+IAPModelLingoes = { at = 0x083ea5e0, c = "const uint32_t IAPModelLingoes[][3]" }
 IAPDigitalAudioState = { at = 0x089d5084, c = "uint8_t IAPDigitalAudioState[]" }
 # The three per-accessory authentication records IAP_HandleDeviceAuthenticationSignature indexes by
 # the packet's accessory id, stride IAPAuthRecord_bytes. IAP_SetAccessoryAuthState bounds the id to
@@ -120,6 +215,80 @@ verifier_kind = 0x1c
 bytes = 0x24
 
 [constants]
+IAPLingoId_General = 0
+IAPLingoId_Microphone = 1
+IAPLingoId_SimpleRemote = 2
+IAPLingoId_DisplayRemote = 3
+IAPLingoId_ExtendedInterface = 4
+IAPLingoId_Transmitter = 5
+IAPLingoId_USBHost = 6
+IAPLingoId_Tuner = 7
+IAPLingoId_Equalizer = 8
+IAPLingoId_Sports = 9
+IAPLingoId_DigitalAudio = 10
+IAPLingoId_HardwareTest = 11
+IAPLingoId_Storage = 12
+
+# Events of a lingo's vtable +0xc. Attached and Detached carry the port, Authentication the state (-1
+# after a failure), Timer the timer.
+IAPLingoEvent_PlayState = 0x1
+IAPLingoEvent_Attached = 0x4
+IAPLingoEvent_Detached = 0x8
+IAPLingoEvent_Timer = 0x20
+IAPLingoEvent_Authentication = 0x40
+
+IAPEqualizerCommand_Ack = 0
+IAPEqualizerCommand_GetCurrentPreset = 1
+IAPEqualizerCommand_CurrentPreset = 2
+IAPEqualizerCommand_SetCurrentPreset = 3
+IAPEqualizerCommand_GetPresetCount = 4
+IAPEqualizerCommand_PresetCount = 5
+IAPEqualizerCommand_GetPresetName = 6
+IAPEqualizerCommand_PresetName = 7
+
+IAPHardwareTestCommand_Ack = 0
+IAPHardwareTestCommand_SetUSBRole = 1
+IAPHardwareTestCommand_SetMute = 2
+IAPHardwareTestCommand_SetDiskReader = 5
+IAPHardwareTestCommand_PostKey = 6
+IAPHardwareTestCommand_Reset = 7
+IAPHardwareTestCommand_GetText = 8
+IAPHardwareTestCommand_Text = 9
+IAPHardwareTestCommand_PlayTone = 0xa
+IAPHardwareTestCommand_Sleep = 0xb
+IAPHardwareTestCommand_SetBacklight = 0xc
+IAPHardwareTestCommand_GetBatteryMillivolts = 0xd
+IAPHardwareTestCommand_BatteryMillivolts = 0xe
+
+IAPStorageCommand_Ack = 0
+IAPStorageCommand_GetCapabilities = 1
+IAPStorageCommand_Capabilities = 2
+IAPStorageCommand_OpenFile = 3
+IAPStorageCommand_FileHandle = 4
+IAPStorageCommand_WriteFile = 7
+IAPStorageCommand_CloseFile = 8
+IAPStorageCommand_GetFreeSpace = 0x10
+IAPStorageCommand_FreeSpace = 0x11
+IAPStorageCommand_OpenFeatureFile = 0x12
+IAPFeatureFile_RadioTag = 1
+# The most data bytes the iPod names in its capabilities.
+IAPStorage_MaxWriteBytes = 500
+IAPStorage_MinFreeBytes = 0x258000
+
+# Topics 0, 1, 7, 8 and 12 of NotificationCenter_Post.
+NotificationTopic_Accessory = 0
+NotificationTopic_Microphone = 1
+NotificationTopic_Tuner = 7
+NotificationTopic_Equalizer = 8
+NotificationTopic_AccessoryStorage = 12
+# Byte 0 of the 20-byte NotificationTopic_Accessory payload. CertificateAccepted comes with
+# authentication state 4 and Authenticated with state 6.
+AccessoryNotification_Detached = 8
+AccessoryNotification_CertificateAccepted = 9
+AccessoryNotification_Authenticated = 10
+AccessoryNotification_AuthenticationFailed = 11
+# The NotificationTopic_Equalizer value for a preset list that is complete, empty or given up on.
+EqualizerNotification_Ready = 0xd
 NotificationTopic_DigitalAudio = 10
 # Byte 0 of the 12-byte NotificationTopic_DigitalAudio payload.
 DigitalAudioNotification_Connected = 1
