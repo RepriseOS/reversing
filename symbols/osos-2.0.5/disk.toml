@@ -1,0 +1,396 @@
+# Disk hardware: the ATA controller, the CE-ATA controller, drive set-up, partition lookup and the disk
+# power check. The driver methods are in runtime.toml, the Disk_* layer and DiskDevice in power.toml.
+# Nothing here takes a lock unless its comment says so. A caller of the ATA and CE-ATA functions holds
+# DiskDevice_lock and runs in a task.
+
+[functions]
+# Sends IDENTIFY (0xec) by PIO into buffer and fills the ATADrive record. Needs ATADrive_open. The
+# answer has 512 bytes. The function also reads the halfword behind it, so buffer needs 514 bytes.
+# When the low byte of that halfword is 0xa5, it checks the sum of the 512 bytes; a bad sum returns
+# DiskError_Failed. The checksum marker of the ATA standard in word 255 is not tested. Returns 0 or a
+# DiskError value.
+ATA_IdentifyDrive = { at = 0x08362a80, c = "int ATA_IdentifyDrive(void *drive, void *buffer)" }
+# Sets the best Ultra DMA mode, else the best multiword DMA mode, with ATA_SetTransferMode. Then sends
+# PIO mode 4 and calls ATA_SetTiming. It makes no cable check. ATA_Open ignores the answer.
+ATA_SelectTransferMode = { at = 0x080c32ac, c = "int ATA_SelectTransferMode(void *drive)" }
+# SET FEATURES (0xef) subcommand 3. mode is 0x40 + n for Ultra DMA, 0x20 + n for multiword DMA and
+# 8 + n for PIO.
+ATA_SetTransferMode = { at = 0x083636f0, c = "int ATA_SetTransferMode(void *drive, uint32_t mode)" }
+# SET FEATURES subcommand 0x02. ATA_Open sends it while bit 4 of IDENTIFY word 85 is clear. The write
+# cache state is bit 5 in the ATA standard, so a hard disk gets the command at every open.
+ATA_EnableWriteCache = { at = 0x08362798, c = "int ATA_EnableWriteCache(void *drive)" }
+# SET FEATURES subcommand 0xaa. ATA_Open always sends it and ignores the answer.
+ATA_EnableReadAhead = { at = 0x08362728, c = "int ATA_EnableReadAhead(void *drive)" }
+# SMART (0xb0) subcommand 0xd8. ATA_Open sends it when word 82 bit 0 is set and word 85 bit 0 is clear.
+ATA_EnableSmart = { at = 0x08363760, c = "int ATA_EnableSmart(void *drive)" }
+# Writes the three timing registers of the ATAController for a controller clock of 13500 or 108000 kHz.
+# Modes above PIO 4, multiword 2 and Ultra 4 count as 0. Another clock prints "Unsupported speed" and
+# uses the 13500 kHz mode 0 values. Returns 0, or 7 for a bad drive.
+ATA_SetTiming = { at = 0x080d1108, c = "int ATA_SetTiming(void *drive, uint32_t pio_mode, uint32_t multiword_mode, uint32_t ultra_mode, uint32_t clock_khz)" }
+# Creates the interrupt event, stores enable in ATADrive_interrupts and writes 0x1f to
+# ATAController_interrupt_mask. Writes 0 (enable) or 2 to ATADrive_registers + 0x24, the address of
+# ATAController_pio_ready. ATARegisters_alternate_status is four bytes lower. The effect of that write is
+# unverified.
+ATA_EnableInterrupts = { at = 0x0836326c, c = "void ATA_EnableInterrupts(void *drive, int enable)" }
+# The handler of interrupt 29. Signals the event, then clears the pending bits. Interrupt context.
+ATA_HandleInterrupt = { at = 0x08362cec, c = "void ATA_HandleInterrupt(void)" }
+# Writes mask to ATAController_interrupt_mask and waits up to 5000 ms for the event. It returns at once
+# while ATADrive_interrupts is 0. Its callers ignore a timeout and poll the status afterwards.
+ATA_WaitInterrupt = { at = 0x083638b4, c = "void ATA_WaitInterrupt(void *drive, uint32_t mask)" }
+# Starts the DMA run ATA_SetupDma prepared, waits up to 5000 ms for the interrupt, stops the engine, then
+# polls up to 5000 ms more in ATA_WaitNotBusy. Returns 0 or DiskError_NotReady. It does not reset the
+# drive after an error.
+ATA_RunDma = { at = 0x08072934, c = "int ATA_RunDma(void *drive)" }
+# Selects the drive (ATADrive_select). Returns DiskError_BusyBeforeCommand on a timeout.
+ATA_SelectDrive = { at = 0x080a6cbc, c = "int ATA_SelectDrive(void *drive)" }
+# Writes the current registers and the command from an ATATaskFile. ignore_open nonzero skips the
+# ATADrive_open test.
+ATA_WriteTaskFile = { at = 0x083630fc, c = "int ATA_WriteTaskFile(void *drive, const void *task_file, int ignore_open)" }
+# Writes the previous registers first, then the current ones: the two-pass form of the LBA48 commands.
+ATA_WriteTaskFile48 = { at = 0x08363198, c = "int ATA_WriteTaskFile48(void *drive, const void *task_file)" }
+# Fill the address part of an ATATaskFile. The caller stores the command byte. The 48-bit form sets LBA
+# bits 32 to 47 to 0.
+ATA_BuildTaskFile = { at = 0x08086310, c = "void ATA_BuildTaskFile(void *task_file, uint32_t lba, uint32_t count, uint32_t select)" }
+ATA_BuildTaskFile48 = { at = 0x08086340, c = "void ATA_BuildTaskFile48(void *task_file, uint32_t lba, uint32_t count, uint32_t select)" }
+# 0 while the ERR bit of the status is clear, else a DiskError value made from the error register.
+ATA_GetCommandError = { at = 0x083629a0, c = "int ATA_GetCommandError(void *drive)" }
+# PIO writes to a task file register. They spin without a timeout on bit 1 of ATAController_pio_ready.
+ATA_WriteRegister = { at = 0x080b9d74, c = "int ATA_WriteRegister(volatile uint8_t *reg, uint32_t value)" }
+ATA_WriteDataRegister = { at = 0x080bec18, c = "int ATA_WriteDataRegister(volatile uint16_t *reg, uint32_t value)" }
+# The 16-bit form of ATA_ReadRegister.
+ATA_ReadDataRegister = { at = 0x080b9d3c, c = "int ATA_ReadDataRegister(volatile const uint16_t *reg, uint16_t *out_value)" }
+# Move count sectors by PIO. ATA_ReadPio waits up to 5000 ms for the interrupt and then polls up to
+# 5000 ms before each sector. ATA_WritePio polls before a sector and waits for the interrupt after it.
+# Return 0 or DiskError_NotReady.
+ATA_ReadPio = { at = 0x080b9cc0, c = "int ATA_ReadPio(void *drive, void *buffer, uint32_t count)" }
+ATA_WritePio = { at = 0x08362eac, c = "int ATA_WritePio(void *drive, const void *buffer, uint32_t count)" }
+
+# Sends one MMC command on the CE-ATA controller. command holds the number in bits 0-5. A nonzero field
+# in bits 16-18 waits for a response, bit 19 waits for the busy line, bit 20 skips the response CRC test.
+# Stores the first response word in *out_response unless that is NULL. Returns 1 on success, 0 on an
+# error. It polls.
+MMC_SendCommand = { at = 0x0806c654, c = "int MMC_SendCommand(uint32_t command, uint32_t argument, uint32_t *out_response, uint32_t timeout_us)" }
+# Commands 0, 1 (up to 30 s until ready), 2, 3 and 7, then 13 to test for the transfer state. Returns 1
+# on success.
+MMC_InitCard = { at = 0x080e34a8, c = "int MMC_InitCard(void)" }
+# High speed timing and the bus width (1, 4 or 8) with MMC command 6, CEATA_SoftReset, then a test for
+# the bytes 0xce and 0xaa at task file offsets 0xc and 0xd. CEATA_Init passes 8. Returns 1 on success.
+CEATA_StartDrive = { at = 0x08069e7c, c = "int CEATA_StartDrive(uint32_t bus_width)" }
+# Sets and clears bit 2 of CE-ATA register 6, then polls the status until it is not busy, up to 30 s.
+# Returns 0, DiskError_NotReady or DiskError_BusyTimeout.
+CEATA_SoftReset = { at = 0x0809e8b4, c = "int CEATA_SoftReset(void)" }
+# MMC command 39: one byte of the CE-ATA register space. 6 is control, 9 the ATA error register, 0xf the
+# ATA status. Return 1 on success.
+CEATA_ReadRegister = { at = 0x080cc4e0, c = "int CEATA_ReadRegister(uint32_t reg, uint32_t *out_value)" }
+CEATA_WriteRegister = { at = 0x080cc52c, c = "int CEATA_WriteRegister(uint32_t reg, uint32_t value)" }
+# MMC command 60: up to 16 bytes, a multiple of 4. Return 1 on success.
+CEATA_ReadRegisters = { at = 0x0808e024, c = "int CEATA_ReadRegisters(uint32_t address, void *buffer, uint32_t bytes)" }
+CEATA_WriteRegisters = { at = 0x08095e3c, c = "int CEATA_WriteRegisters(uint32_t address, const uint32_t *buffer, uint32_t bytes)" }
+# Pulses GPIO 0x48, sends MMC command 12, then runs CEATA_WaitReady. The transfer methods call it after a
+# timeout and when the transfer command fails with DSTA bit 4 set. CEATA_SendCommand calls it too. Returns
+# 1 on success. After a failure CEATADriverState_recover makes the next transfer or CEATA_SendCommand run
+# CEATA_WaitReady first.
+CEATA_StopTransfer = { at = 0x0808dfa4, c = "int CEATA_StopTransfer(void)" }
+# Polls the ATA status until BSY and DRQ are clear, up to 5 s. Returns 1 on success.
+CEATA_WaitReady = { at = 0x080c3128, c = "int CEATA_WaitReady(void)" }
+# The CE-ATA form of ATA_GetCommandError.
+CEATA_GetCommandError = { at = 0x080b9b1c, c = "int CEATA_GetCommandError(void)" }
+# The CE-ATA form of ATA_EnableInterrupts, through CE-ATA register 6.
+CEATA_EnableInterrupts = { at = 0x08361058, c = "void CEATA_EnableInterrupts(void *drive, int enable)" }
+# The handler of interrupt 44. Signals the event and clears bit 1 of the pending word. Interrupt context.
+CEATA_HandleInterrupt = { at = 0x08360c04, c = "void CEATA_HandleInterrupt(void)" }
+# Waits up to 5000 ms for the event. Returns DiskError_InterruptTimeout, or 0. mask is ignored.
+CEATA_WaitInterrupt = { at = 0x08361384, c = "int CEATA_WaitInterrupt(void *drive, uint32_t mask)" }
+
+# 4096, the unit of Disk_ReadBlocks.
+Disk_GetBlockBytes = { at = 0x082b358c, c = "int Disk_GetBlockBytes(uint32_t *out_bytes)" }
+# ATADrive_sectors of the open drive / 8. DiskPort_Init calls it once at start and ignores an error, so a
+# drive swapped later keeps the first capacity. An error leaves *out_count unwritten.
+Disk_GetBlockCount = { at = 0x082b359c, c = "int Disk_GetBlockCount(uint32_t *out_count)" }
+# Runs driver method +0x30 (ATA_ResetDrive or CEATA_ResetDrive). The thunk 0x0827a874, method +0xac of
+# the DiskPort_Init object, calls it when a request completes with status 3, a timeout. The drive record
+# stays open. Returns 0, 0x11 or 0x13.
+Disk_ResetDrive = { at = 0x082b3674, c = "int Disk_ResetDrive(void)" }
+# Disk_SetPower's first test: 1 when the external supply is enough for the disk. No battery test follows.
+# It takes the PMU and I2C locks and can switch GPIO pins to read the ADC, so it runs in a task.
+Disk_HasExternalPower = { at = 0x082b3960, c = "int Disk_HasExternalPower(void)" }
+# Disk_SetPower's second test: 1 when Battery_ReadAdc gives at least the limit. The limit is 3400 mV
+# while 0x082b2fe0 answers 1: no external supply is seen and bit 0 of PMU register 0x18 is clear. Else it
+# is 3600 mV. An ADC error answers 0. It uses the PMU bus, so it runs in a task.
+Disk_CheckBatteryVoltage = { at = 0x082b2ee0, c = "int Disk_CheckBatteryVoltage(void)" }
+# An endless task loop. It waits for the semaphore that Disk_SetPower and HardwareEvent_HandleChanges
+# post. It acts when Disk_PowerBlocked is set, or when bit 0 of PMU register 0x18 stays set. It then calls
+# the function at 0x089d2fbc, which System_Create sets to 0x08063640. While that word is 0 it calls
+# 0x083603b4 instead, which writes the restart tag "battislo" and ends in ResetSocAndWait.
+LowBatteryTask_Run = { at = 0x0838a1ac, c = "void LowBatteryTask_Run(void)" }
+# Writes 0x6f to PMU register 0x1a and 10 to 0x1d, then on (0 or 1) to 0x1b. ATA_SetPower and
+# CEATA_SetPower are its only callers. It takes the PMU and I2C locks.
+PMU_SetDiskSupply = { at = 0x082dc1dc, c = "void PMU_SetDiskSupply(int on)" }
+
+# Builds the disk hardware object once: powers the disk when Disk_GetPowerState reports 0, starts the ATA
+# work loop, attaches interrupt 29 (ATA) or 44 (CE-ATA), runs Disk_InitAndOpen and builds the
+# ScsiDiskMedia with the capacity.
+DiskPort_Init = { at = 0x0827a474, c = "int DiskPort_Init(void *port)" }
+# off 0 powers the disk and opens it, 1 closes it and cuts the power. Byte port +0x54 holds the state.
+# It ignores the answers of Disk_SetPower and Disk_InitAndOpen and returns 0.
+DiskPort_SetPower = { at = 0x0827a34c, c = "int DiskPort_SetPower(void *port, int off)" }
+# Pass one request to Disk_ReadBlocks or Disk_WriteBlocks. They do not retry. A driver error completes
+# the request with status 0x51 and error 0x40, whatever the driver returned. DiskError_InterruptTimeout
+# gives 0x80 for both.
+DiskMedia_ReadBlocks = { at = 0x0827a1e8, c = "void DiskMedia_ReadBlocks(void *port, uint32_t block, uint32_t count)" }
+DiskMedia_WriteBlocks = { at = 0x0827a2b4, c = "void DiskMedia_WriteBlocks(void *port, uint32_t block, uint32_t count)" }
+# Vtable +0x28 and +0x2c of the DiskDevice_Get device. The last block is relative to
+# DiskDeviceMedia_base_block. A block has 4096 bytes. Both take DiskDevice_lock.
+DiskDevice_GetLastBlock = { at = 0x08143584, c = "uint32_t DiskDevice_GetLastBlock(void *device)" }
+DiskDevice_GetBlockBytes = { at = 0x081432b4, c = "uint32_t DiskDevice_GetBlockBytes(void *device)" }
+# Powers the media up. The first power-up of unit 1 after a start also sets DiskDeviceMedia_base_block to
+# the end of the firmware partition. DiskPowerTask_Run causes it at every boot. When
+# Partition_QueryFirmwareExtent stores 0xffffffff, it calls Partition_WriteFirmwareLayout(63, 0x4000, ...),
+# which overwrites block 0. That happens on a disk without a firmware entry, with a firmware entry
+# of size 0 in an MBR, and also when block 0 cannot be read. Read in the code only, not observed.
+DiskDeviceMedia_PowerUp = { at = 0x0826ff5c, c = "int DiskDeviceMedia_PowerUp(void *media)" }
+
+# Finds the data partition from block 0 of device. DiskPowerTask_Run passes unit 1, whose block 0 is the
+# block after the firmware partition (DiskDeviceMedia_base_block). With an MBR signature it takes the
+# first entry with status 0 or 0x80, type 1, 4, 6, 0xb, 0xc or 0xe, a nonzero start and a nonzero size of
+# at most DiskDevice_GetLastBlock. Without such an entry, "FAT" at byte 0x34 or 0x2b makes the whole
+# device the partition. In an Apple partition map it takes the first Apple_HFS entry. start and count are
+# in 4096-byte blocks relative to device. Returns 0, 0x1f when none fits, 0x19 without memory, 0xf when
+# 0x080cbd70 fails, else the read error. For an Apple partition map, out_apm gets the 512-byte-sector
+# offset of an HFS+ volume inside an HFS one, else 0. The MBR path leaves it unwritten.
+Partition_FindData = { at = 0x0809b7e8, c = "int Partition_FindData(void *device, uint8_t *out_scheme, uint32_t *out_start, uint32_t *out_count, uint32_t *out_apm, int flag)" }
+# DiskPowerTask_Run command 0: Partition_FindData, then FileVolumeTable_Mount with the result.
+Partition_MountData = { at = 0x08071854, c = "int Partition_MountData(void *device, int flag)" }
+# Finds the firmware partition: the first MBR entry of type 0 or 0x3f, or Apple_MDFW in an Apple
+# partition map. Returns 0, 0x1f when none exists, else an error.
+Partition_FindFirmware = { at = 0x080a91b0, c = "int Partition_FindFirmware(void *device, uint32_t *out_start, uint32_t *out_count)" }
+# Reads the table through block_buffer (4096 bytes) and stores the first entry of kind
+# PartitionKind_Firmware or PartitionKind_FirmwareAlternate. The MBR parser 0x080c8fb4 skips every
+# entry of size 0, so a firmware entry without a size counts as missing. Partition_FindFirmware has no
+# such test. Both outputs are 0xffffffff when there is none. Always returns 0. The block reader
+# 0x080c8c0c drops a read error, and the function then parses the old content of block_buffer.
+Partition_QueryFirmwareExtent = { at = 0x082b3c40, c = "int Partition_QueryFirmwareExtent(void *block_buffer, uint32_t *out_start, uint32_t *out_count)" }
+# Writes four 4096-byte blocks of the whole disk and asks nothing: block 0 (an MBR with a FAT32 entry 0xc
+# and a firmware entry 0x3f at block 63), block 63 (a new firmware header), block 63 + count (a second
+# MBR) and block 126 + count (zeros, the first block of the data partition). count is in blocks. The
+# firmware partition is at 63 for every start. When an old firmware partition ended after start + count,
+# the outputs describe the rest of it. Otherwise *out_free_count is 0 and *out_free_start is unwritten.
+# Write errors are lost. SCSI_ResizeFirmwarePartition is the second caller.
+Partition_WriteFirmwareLayout = { at = 0x082b3d3c, c = "int Partition_WriteFirmwareLayout(uint32_t start, uint32_t count, void *block_buffer, uint32_t *out_free_start, uint32_t *out_free_count)" }
+
+[sites]
+# 3400 (mV), the limit while 0x082b2fe0 answers 1. The other limit, 3600, is an immediate at 0x082b2ef0.
+Disk_CheckBatteryVoltage_Minimum_word = { at = 0x082b2f20, kind = "word" }
+
+[data]
+# The only drive record of each driver, 0x50 bytes with the ATADrive layout.
+ATA_Drive = { at = 0x089d8aa4, c = "uint8_t ATA_Drive[0x50]" }
+CEATA_Drive = { at = 0x089d8a40, c = "uint8_t CEATA_Drive[0x50]" }
+ATA_DriverState = { at = 0x089d8a90, c = "uint32_t ATA_DriverState[5]" }
+CEATA_DriverState = { at = 0x089d8a14, c = "uint32_t CEATA_DriverState[11]" }
+# The IDENTIFY answer of a CE-ATA drive, in cached memory. The DMA writes it, and CEATA_Identify reads
+# it through DRAM_UNCACHED_ALIAS. ATA_Identify holds the one of an ATA drive.
+CEATA_IdentifyData = { at = 0x08ae067c, c = "uint16_t CEATA_IdentifyData[256]" }
+# Disk_SetPower sets it to 1 when it blocks a power change, and to 0 when a change passes at once.
+Disk_PowerBlocked = { at = 0x089d3130, c = "volatile uint32_t Disk_PowerBlocked" }
+
+# ATA_DriverTable and CEATA_DriverTable. Offsets 0x14, 0x18 and 0x2c are 0 in both. All methods except
+# reset return a DiskError value or 0; set_power returns whether the clock was on.
+[offsets.DiskDriver]
+# int init(void)
+init = 0x0
+# int open(uint32_t unit, void **out_drive)
+open = 0x4
+# int close(void *drive)
+close = 0x8
+# int read(void *drive, uint32_t lba, uint32_t count, void *buffer), 512-byte sectors
+read_sectors = 0xc
+# int write(void *drive, uint32_t lba, uint32_t count, const void *buffer)
+write_sectors = 0x10
+# int flush(int reopen)
+flush_cache = 0x1c
+# int standby(int reopen)
+standby = 0x20
+# uint32_t set_power(int on)
+set_power = 0x24
+# int get_power_state(uint32_t *out_powered)
+get_power_state = 0x28
+# void reset(void)
+reset = 0x30
+bytes = 0x34
+
+[offsets.ATADriverState]
+# int8: the unit last opened, -1 after an error.
+unit = 0x0
+drive_count = 0x4
+# The controller clock in kHz, read at every ATA_Open.
+clock_khz = 0x8
+opened_clock_khz = 0xc
+event = 0x10
+
+[offsets.CEATADriverState]
+# uint8: 1 after a failed CEATA_StopTransfer.
+recover = 0x0
+unit = 0x1
+# 0x38b00000.
+registers = 0x4
+register_buffer = 0x8
+# The MMC relative card address, 1.
+card_address = 0xc
+# Microseconds: 30000000, 1000000 and 5000000.
+start_timeout = 0x10
+command_timeout = 0x14
+busy_timeout = 0x18
+drive_count = 0x1c
+event = 0x28
+
+# The controller at ATA_BASE. The names follow what the driver does with each word.
+[offsets.ATAController]
+# Bit 0: ATA_Init sets it, clears it, and sets it again after ATA_ResetDrive.
+enable = 0x0
+# 1 starts the DMA engine, 2 stops it.
+dma_command = 0x8
+# Bit 0 is set while ATA_ResetDrive holds the reset line low.
+reset = 0xc
+# A write of the read value clears the pending bits.
+interrupt_pending = 0x10
+# 1 for DMA, 4 for a command without data, 5 for PIO data.
+interrupt_mask = 0x14
+# 0x42 for PIO. DMA sets 0x408, and 0x204 more for Ultra DMA. Bit 4 is set for a write. Bit 12 goes
+# with single_address.
+transfer_mode = 0x18
+multiword_timing = 0x28
+pio_timing = 0x2c
+ultra_timing = 0x30
+# The length of the DMA run in bytes minus 1.
+transfer_last_byte = 0x34
+read_address = 0x3c
+read_bytes = 0x40
+write_address = 0x44
+write_bytes = 0x48
+# The ATARegisters (ATADrive_registers).
+task_file = 0x54
+# Bit 1: ready for the next PIO access. Bit 0: the value of the last read is in pio_value.
+pio_ready = 0x78
+pio_value = 0x7c
+# The buffer address of ATA_SetupDma's mode 1, which no caller uses.
+single_address = 0x88
+
+# The 12 bytes ATA_WriteTaskFile and ATA_WriteTaskFile48 send. Only the 48-bit form reads the first five.
+[offsets.ATATaskFile]
+previous_features = 0x0
+previous_count = 0x1
+previous_lba_low = 0x2
+previous_lba_mid = 0x3
+previous_lba_high = 0x4
+features = 0x5
+count = 0x6
+lba_low = 0x7
+lba_mid = 0x8
+lba_high = 0x9
+device = 0xa
+command = 0xb
+bytes = 0xc
+
+# The 16 bytes CEATA_SendCommand sends. LBA bits 24 to 31 go to lba_24.
+[offsets.CEATATaskFile]
+count_high = 0x2
+lba_24 = 0x3
+count = 0xa
+lba_0 = 0xb
+lba_8 = 0xc
+lba_16 = 0xd
+# 0x40 in every transfer.
+device = 0xe
+command = 0xf
+bytes = 0x10
+
+# The controller at CEATA_BASE. The firmware's own messages name DSTA and its CMDRDY, CMDEND, RESEND
+# and DAT_BUSY bits.
+[offsets.CEATAController]
+# CEATA_Init writes 0x4181. Bits 2-3 hold the bus width: 4 for 4 bits, 8 for 8 bits.
+control = 0x0
+# 3 before a transfer, 0x10 to send write data.
+data_control = 0x4
+# The MMC_SendCommand word. Bit 31 starts the command.
+command = 0x8
+argument = 0xc
+# Bits 0-3 nonzero: data busy. Bits 4-5 nonzero: command busy.
+state = 0x10
+# MMC_SendCommand writes 0xffc781dc before a command to clear DSTA bits.
+status_clear = 0x14
+# DSTA: bit 0 CMDRDY, 2 CMDEND, 4 RESEND, 9 DAT_BUSY. Errors: 15 response timeout, 16 end bit, 17
+# index, 18 CRC, 22 write data CRC, 23 read data CRC, 24-31 read data end bit.
+data_status = 0x18
+response = 0x20
+# 0x82 while MMC_InitCard runs, then 2. That it is the clock divider comes from Rockbox (SDCI_CLKDIV).
+clock_divider = 0x30
+# Bit 0: transfer done. Bit 1: the drive's interrupt. A written 1 clears a bit.
+interrupt_pending = 0x38
+interrupt_mask = 0x3c
+fifo = 0x40
+dma_address = 0x44
+block_bytes = 0x48
+block_count = 0x4c
+# CEATA_Init writes 0xa5 and waits. When control is not 0 afterwards, it returns 0 and does not start
+# the drive.
+reset = 0x6c
+
+# The wrapper at DiskDevice_media.
+[offsets.DiskDeviceMedia]
+# The first disk block of this unit. 0 for unit 0. Reads and writes add it.
+base_block = 0x18
+# The unit number. DiskDeviceMedia_PowerUp clears it after it set base_block.
+base_pending = 0x1c
+
+[offsets.ScsiDiskMedia]
+# Disk_GetBlockCount - 1.
+last_block = 0x58
+# uint8, 1: the media requests use the 48-bit commands and flush with 0xea.
+lba48 = 0x5c
+block_bytes = 0x64
+
+# IDENTIFY byte offsets the drivers read (ATA_Identify, CEATA_IdentifyData). Strings have the two bytes
+# of each word swapped.
+[offsets.ATAIdentify]
+firmware = 0x2e
+# Not read by the drivers. The position is from the ATA standard.
+model = 0x36
+field_validity = 0x6a
+sectors28 = 0x78
+multiword_modes = 0x7e
+command_sets_supported = 0xa4
+command_sets_enabled = 0xaa
+# Bit 10: LBA48 in use.
+command_sets_enabled_2 = 0xac
+ultra_modes = 0xb0
+# The drivers read only the low 32 bits.
+sectors48 = 0xc8
+
+[constants]
+ATA_BASE = 0x38700000
+CEATA_BASE = 0x38b00000
+# What the disk drivers and the Disk_* functions return.
+DiskError_NoDrive = 0x5
+DiskError_NotOpen = 0x7
+DiskError_ZeroCount = 0x9
+DiskError_AlreadyOpen = 0xe
+DiskError_NoDriver = 0x11
+DiskError_UnknownKind = 0x13
+DiskError_InterruptTimeout = 0x1f
+# ATA only: lba + count is above 0x10000000 on a drive without LBA48.
+DiskError_PastLba28 = 0x20
+# From the ATA error register: bit 0, bit 1, bit 2 or 5, bit 6, any other.
+DiskError_Bit0 = 0x4c
+DiskError_Bit1 = 0x4d
+DiskError_Aborted = 0x4e
+DiskError_Uncorrectable = 0x4f
+DiskError_Other = 0x51
+DiskError_BusyBeforeCommand = 0x58
+DiskError_NotReady = 0x59
+DiskError_BusyTimeout = 0x5a
+DiskError_Failed = 0x5b
+# Partition kinds in the table Partition_QueryFirmwareExtent reads: MBR type 0x3f, and MBR type 0 or
+# Apple_MDFW.
+PartitionKind_FirmwareAlternate = 1
+PartitionKind_Firmware = 2

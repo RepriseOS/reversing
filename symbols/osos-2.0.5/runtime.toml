@@ -823,23 +823,65 @@ get_method = 0x3c
 # bounds check.
 element_method = 0x40
 
-# The drive record ATA_Open hands out and ATA_ReadSectors takes.
 # The SysInfo copy Platform_ImportBootSysInfo builds and Platform_GetImportedSysInfo returns.
 [offsets.ImportedSysInfo]
 # The device's 8-byte FireWire GUID (Platform_GetFireWireGuid, Platform_GetFireWireGuidBytes).
 firewire_guid = 0x38
 
+# The drive record ATA_Open hands out and ATA_ReadSectors takes.
 [offsets.ATADrive]
+# 'Ide1'.
+magic = 0x0
+# int8.
+unit = 0x4
+# ORed into the device register, 0.
+select = 0xc
+# IDENTIFY words 60-61, or words 100-101 when those hold 0x0fffffff. 512-byte sectors.
+sectors = 0x14
+# uint16, always 0x200.
+sector_bytes = 0x18
+# uint16: IDENTIFY words 1, 3 and 6.
+cylinders = 0x1a
+heads = 0x1c
+sectors_per_track = 0x1e
+# uint16: bits 0-4 of word 88 and bits 0-2 of word 63. Word 63 is read only while bit 2 of word 53 is
+# clear, else multiword_modes is not written.
+ultra_modes = 0x24
+multiword_modes = 0x26
+# uint8: 1 when words 86 and 87 report LBA48. CEATA_Identify always sets it.
+lba48 = 0x28
+# uint8: 1 when the drive reports an Ultra or multiword DMA mode. Also 1 when IDENTIFY word 53 bit 2 is
+# set and word 88 holds no mode; such a drive runs DMA without a set mode.
+dma = 0x29
+# uint16: bits 0-14 of IDENTIFY word 155 when bit 15 is set, else 0. The meaning is unverified.
+word155 = 0x2a
+# 8 characters and a NUL.
+firmware = 0x2c
+# The ATAController.
+controller = 0x38
 # Base of the PIO task file registers, 0x38700054 in the image.
 registers = 0x3c
 # 1 while open: ATA_Open sets it, close (ATA_DriverTable +8) clears it. ATA_ReadSectors also checks
 # the magic 'Ide1' and returns 7 when either test fails.
 open = 0x44
+interrupts = 0x48
+# uint16: the select value written last. The open methods set 1, so the next command writes the register.
+selected = 0x4c
+bytes = 0x50
 
 # The PIO task file as ATA_WaitNotBusy reads it, relative to ATADrive_registers.
 [offsets.ATARegisters]
+data = 0x0
+# Reads give the error register.
+features = 0x4
+count = 0x8
+lba_low = 0xc
+lba_mid = 0x10
+lba_high = 0x14
+device = 0x18
 # The status register (0x38700070); writes go to the command register.
 status = 0x1c
+alternate_status = 0x20
 
 [offsets.Preferences]
 object = 0x378

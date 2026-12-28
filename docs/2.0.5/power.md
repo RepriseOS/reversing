@@ -103,7 +103,7 @@ Power is the same for both. `DiskHoldTask_Run` and `DiskPowerTask_Run` go throug
 - Up: `Disk_SetPower(1)`, then `Disk_InitAndOpen` through `ScsiDiskMedia_HandlePowerEvent`. This runs at every power-up.
 - Down: `Disk_Standby(0)`, which also closes the drive, then `Disk_SetPower(0)`.
 
-UI timers are in [ui.md](ui.md).
+Drive limits, commands and partitions are in [disk.md](disk.md). UI timers are in [ui.md](ui.md).
 
 ## Clock and reset
 

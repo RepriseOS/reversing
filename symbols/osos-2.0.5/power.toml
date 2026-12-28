@@ -271,6 +271,9 @@ Disk_ReadBlocks = { at = 0x082b3820, c = "int Disk_ReadBlocks(void *buffer, uint
 Disk_WriteBlocks = { at = 0x082b38e0, c = "int Disk_WriteBlocks(const void *buffer, uint32_t block, uint32_t count)" }
 # Closes Disk_Handle and calls the driver's power method (+0x24). The disk power method 0x0827a34c
 # calls it with 1 before Disk_InitAndOpen and with 0 after Disk_Standby.
+# It first needs Disk_HasExternalPower or Disk_CheckBatteryVoltage, for on and for off. When both answer
+# 0 it sets Disk_PowerBlocked, signals LowBatteryTask_Run and tests again every 100 ms without a timeout.
+# When a later test passes it returns 0 without closing the drive or switching the power.
 Disk_SetPower = { at = 0x082b3754, c = "int Disk_SetPower(int on)" }
 # Returns Disk_SelectDriver's answer when nonzero, 0x11 without Disk_Driver. Otherwise runs the
 # driver's init (+0) with its two arguments, which both inits ignore, and, when that answers 0,
@@ -341,6 +344,7 @@ DiskDevice_Get = { at = 0x081e7a7c, c = "void *DiskDevice_Get(uint32_t unit)" }
 # spin-up (ATA_Open's 10000 ms ATA_WaitNotBusy) on the calling task. Read cleans and invalidates
 # the buffer's cache lines first; write cleans them. Buffers that are not 32-byte aligned go
 # through the bounce buffer.
+# lba and count are in 4096-byte blocks. Unit 1 starts at DiskDeviceMedia_base_block.
 DiskDevice_ReadSectors = { at = 0x08143710, c = "int DiskDevice_ReadSectors(void *device, uint32_t lba, void *buffer, int count)" }
 DiskDevice_WriteSectors = { at = 0x08143820, c = "int DiskDevice_WriteSectors(void *device, uint32_t lba, const void *buffer, int count, uint32_t flags)" }
 # DiskPowerTask_Run commands 1 and 2. Under DiskDevice_lock they run the media's vtable +0x18
