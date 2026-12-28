@@ -111,7 +111,9 @@ MediaBrowser_BuildCompilationAlbums = { at = 0x08049080, c = "uint32_t MediaBrow
 # (placeholder album) by one row and returns the row count.
 MediaBrowser_BuildMergedAlbums = { at = 0x080490e0, c = "uint32_t MediaBrowser_BuildMergedAlbums(void *browser)" }
 # Album jump label of row index, as MediaBrowser_ReadArtistJumpLabel does for artists: the letter
-# from the owner's MediaBrowser_album_jump, or the album name when it has none.
+# from the owner's MediaBrowser_album_jump, or the album name when it has none. It returns -50 for a
+# row at or above MediaBrowser_album_count. After MediaBrowser_BuildMergedAlbums both fields describe
+# the compilation albums alone, and a merged row gets the label of another album or -50.
 MediaBrowser_ReadAlbumJumpLabel = { at = 0x08047aa0, c = "int MediaBrowser_ReadAlbumJumpLabel(void *browser, int index, uint16_t *counted_out)" }
 # A jump index with room for capacity entries (12 + 8 * capacity bytes); MediaJumpIndex_count holds
 # capacity until the builder resets it. MediaBrowser_ClearAlbums frees MediaBrowser_album_jump with
