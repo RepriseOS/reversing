@@ -410,6 +410,14 @@ path = 0xc0
 # ".aa" files are the exception: their record byte +0x16 becomes 2 and this stays unset. With it
 # set, SongRecord_GetFullPath writes "iPod_Control\Music\" before the stored path.
 path_in_music = 0xe4
+# iTunesDB mhit +0xb8 and +0xc8: samples to drop at the start and the padding at the end.
+pregap = 0xf8
+postgap = 0xfc
+# iTunesDB mhit +0xbc, 64 bits: the samples to play. Playback trims when MeCCADecoder_HasGaplessInfo
+# accepts it.
+sample_count = 0x100
+# iTunesDB mhit +0xf8, 64 bits. The low word is MP3Parser_gapless_bytes.
+gapless_data = 0x108
 # iTunesDB mhit dbid, 64 bits.
 dbid = 0x110
 # iTunesDB mhit +0x1e4, 64 bits (zero when the mhit header is shorter): the key of the
@@ -523,6 +531,11 @@ MediaRecordFlags1C_Deleted = 0x4000
 # with 0x800, when FUN_08039954 answers bit 0x2 for the track's mhod 17 chapter data;
 # MediaItem_HasArtwork (MediaItem vtable +0xe0) reads it.
 MediaRecordFlags1C_HasArtwork = 0x40
+# Set by ITunesDB_ImportTrackDataset when the byte at iTunesDB mhit +0x103 is nonzero; its meaning is
+# unverified. libgpod has 16-bit gapless track and album flags at +0x100 and +0x102. A 1 in either
+# leaves this byte 0, and the importer ignores +0x100 to +0x102. MediaItem vtable +0x12c (0x08299d84)
+# returns the bit. No caller in the playback code was found.
+MediaRecordFlags1C_MhitByte103 = 0x400
 # Set by ITunesDB_ImportLibrary around ITunesDB_ImportTrackDataset.
 TrackDataFlags20_ImportingTracks = 0x2
 # Set by TrackData_Destroy; SongRecord_ReleaseStrings skips its work then.

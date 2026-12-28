@@ -77,12 +77,29 @@ RecordingBuffer_FreeBlock = { at = 0x0815d990, c = "void RecordingBuffer_FreeBlo
 VoiceMemos_HasMicrophone = { at = 0x08199bfc, c = "int VoiceMemos_HasMicrophone(void *memos)" }
 VoiceMemos_GetRecordingCount = { at = 0x08198b64, c = "uint32_t VoiceMemos_GetRecordingCount(void *memos)" }
 
-# The "HPhoneDetTask" task. Posts HardwareSource_HeadphonesChanged when the jack changed and then
-# stayed the same for 1000 ms.
+# The "TopPlugTask" task. After 60 ms it builds the jack's pin object, stores it at
+# HeadphoneJack_detector and runs its endless loop. The loop reads GPIO HeadphoneJack_GpioPin and
+# signals KernelSemaphore_HeadphoneJack once at its start, for either pin state, and then on each
+# change.
+TopPlugTask_Run = { at = 0x0838a47c, c = "void TopPlugTask_Run(void)" }
+# 1 with a plug in the jack, else 0. Also 0 while HeadphoneJack_detector is null.
+HeadphoneJack_IsPlugged = { at = 0x080948d4, c = "uint32_t HeadphoneJack_IsPlugged(void)" }
+# The "HPhoneDetTask" task. Copies HeadphoneJack_IsPlugged to HeadphoneJack_reported, then waits on
+# KernelSemaphore_HeadphoneJack. When the jack differs from HeadphoneJack_reported and has stayed the
+# same for 1000 ms, it signals KernelSemaphore_MikeyPlugChange and posts
+# HardwareSource_HeadphonesChanged. The first copy is 0, before TopPlugTask_Run has the pin, so a
+# plug that is in at startup counts as a change.
 HPhoneDetTask_Run = { at = 0x08389e8c, c = "void HPhoneDetTask_Run(void)" }
-# The "MikeyTask" task. Sets up the GPIO 0x76 interrupt, then identifies the headset and handles its
-# buttons on the messages 0x3f to 0x43.
+# The "MikeyTask" task. Sets up the GPIO 0x76 interrupt, then waits on the semaphores 0x3f to 0x43
+# (KernelSemaphore_Mikey*). PlugChange: after 200 ms it reads register 0, and when the chip answers
+# it runs Mikey_Init. Attention, from the interrupt: it identifies the headset, or reads the buttons
+# of an identified one. A failed identification signals Retry after 2000 ms, which runs Mikey_Init
+# again.
 MikeyTask_Run = { at = 0x08389f50, c = "void MikeyTask_Run(void)" }
+# Signals KernelSemaphore_MikeyPlugChange, so MikeyTask_Run sets the headset up again. settle nonzero
+# adds 300 ms before the first read. PowerController_HandleRequestedSleep calls it with 1 after wake,
+# and PowerController_HandleIdleSleep does when it restores the interface. Returns 0.
+Mikey_RequestSetup = { at = 0x082d0068, c = "int Mikey_RequestSetup(int settle)" }
 # Sets up the chip and enables its interrupt.
 Mikey_Init = { at = 0x080e9d9c, c = "void Mikey_Init(void)" }
 # The headset type: 0 for none, else 2 to 11. Types 3, 4, 5, 8 and 10 have a microphone. 0x082d00b0
@@ -97,10 +114,18 @@ Mikey_ReadRegister = { at = 0x08364da0, c = "int Mikey_ReadRegister(uint8_t reg,
 Mikey_WriteRegister = { at = 0x08364dfc, c = "int Mikey_WriteRegister(uint8_t reg, uint8_t value)" }
 
 [data]
+HeadphoneJack_state = { at = 0x089d3520, c = "uint8_t HeadphoneJack_state[]" }
 MicrophoneManager_instance = { at = 0x089d4fb8, c = "void *MicrophoneManager_instance" }
 MicrophoneManager_vtable = { at = 0x089af508, c = "void *const MicrophoneManager_vtable[]" }
 Recorder_object = { at = 0x08ad9e18, c = "uint8_t Recorder_object[]" }
 RecordingBuffer_object = { at = 0x08ada288, c = "uint8_t RecordingBuffer_object[]" }
+
+# Fields of HeadphoneJack_state.
+[offsets.HeadphoneJack]
+# uint8, the jack state HPhoneDetTask_Run reported last.
+reported = 0x0
+# The pin object of TopPlugTask_Run, null until 60 ms after that task starts.
+detector = 0x4
 
 [offsets.MicrophoneManager]
 # uint8 MicrophoneInput_*.
@@ -143,3 +168,8 @@ total_bytes = 0x33c
 MicrophoneInput_Headset = 0
 MicrophoneInput_Dock = 1
 Mikey_I2CAddress = 0x39
+# Numbers in Kernel_semaphores.
+KernelSemaphore_HeadphoneJack = 7
+KernelSemaphore_MikeyAttention = 0x3f
+KernelSemaphore_MikeyPlugChange = 0x40
+KernelSemaphore_MikeyRetry = 0x41

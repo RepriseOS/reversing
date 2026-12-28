@@ -135,4 +135,13 @@ The classic cannot use them. `IAPModelLingoes` leaves lingo 9 out, so a receiver
 
 ## Headphone jack at boot
 
-GPIO `HeadphoneJack_GpioPin` has these readers: `HeadphoneJack_ReadPin` in the "AudioOutStateTask" task, the "TopPlugTask" task, `HPhoneDetTask_Run` and the wake path of `PowerController_HandleIdleSleep`. Each task runs its own loop. None of them mounts the disk or starts the interface, so an empty jack holds up neither (read from code).
+GPIO `HeadphoneJack_GpioPin` has these readers: `HeadphoneJack_ReadPin` in the "AudioOutStateTask" task, `TopPlugTask_Run`, `HPhoneDetTask_Run` and the wake path of `PowerController_HandleIdleSleep`. Each task runs its own loop. None of them mounts the disk or starts the interface, so an empty jack holds up neither (read from code).
+
+A headset with a remote that is in the jack before startup is set up like one that is plugged in later. Seen in the emulator:
+
+1. `HPhoneDetTask_Run` stores 0 in `HeadphoneJack_reported`, because `HeadphoneJack_detector` is null at that point.
+2. `TopPlugTask_Run` creates the detector 60 ms later and signals `KernelSemaphore_HeadphoneJack`.
+3. `HPhoneDetTask_Run` sees the plug stay in for 1000 ms and signals `KernelSemaphore_MikeyPlugChange`.
+4. `MikeyTask_Run` runs `Mikey_Init`, and the chip's interrupt then starts `Mikey_IdentifyHeadset`.
+
+After sleep, `Mikey_RequestSetup` starts step 4 again (read from code).

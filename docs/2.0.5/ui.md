@@ -838,7 +838,7 @@ While music plays, `NowPlayingModel_idle_timer` opens Now Playing after 10 secon
 
 With both flags clear and music playing, it asks the top controller through `ScreenController_allows_idle_jump_method`. A nonzero answer opens Now Playing. 0 starts the 10 seconds again. The method of `ResourceScreenController_vtable` returns 1. These answers are read from code:
 
-- 0 on the idle clock, games, search, slideshows, photo browsing, Voice Memos, the context menu, the calendar alarm, the lock screen, the Remote UI and "accessory not supported" screens, the Genius loading screen, demo mode and the TV out messages.
+- 0 on the idle clock, games, search, slideshows, photo browsing, Voice Memos, the context menu, the calendar alarm, the triggered alarm clock (`TCAlarmTriggered`), the lock screen, the Remote UI and "accessory not supported" screens, the Genius loading screen, demo mode and the TV out messages.
 - Notes (`TCNotesBase`) and the stopwatch (`TCSportTimer`, `TCSportTimerMenu`) return a value that depends on a state byte. Its meaning is unverified.
 
 `NowPlayingModel_AllowIdleJump` also releases the loaded cover and the lyrics text. `NowPlayingModel_lyrics_loaded` stays set, so the lyrics stay empty until the item changes. A screen that shows lyrics can clear that flag after the call.
@@ -1008,12 +1008,14 @@ A transition that starts during another one first ends the running one. `UI_Fini
 
 ### Settings > About
 
-The About row's `chosen` runs `ShowSetting_About`. The controller emits `controller.GotoThreeCard_About`, or `controller.GotoFourCard_About` with an accessory attached. The `SEVT` of `RES_SettingsMenu_Main_Layout` (the About row's layout) turns it into `navigator.PushScreen` of `RES_About_Screen` or `RES_About_Accessory_Screen` with the Capacity layout and no transition argument, so `Transition_Standard`. This pushes a new `TSilverSettingsMenuListCntlr`. The About layouts (Capacity, Count, Basic and Accessory, `RES_SettingsMenu_About_Screen_Capacity_Layout` and the ones after it) are kind 8, and each one's `SEVT` switches to the next on Next, Previous and Select.
+The About row's `chosen` runs `ShowSetting_About`. The controller emits `controller.GotoThreeCard_About`, or `controller.GotoFourCard_About` with an accessory attached. The `SEVT` of `RES_SettingsMenu_Main_Layout` (the About row's layout) turns it into `navigator.PushScreen` of `RES_About_Screen` or `RES_About_Accessory_Screen` with the Capacity layout and no transition argument, so `Transition_Standard`. This pushes a new `TSilverSettingsMenuListCntlr`. The About layouts (Capacity, Count, Basic and Accessory, `RES_SettingsMenu_About_Screen_Capacity_Layout` and the ones after it) are kind 8, and each one's `SEVT` binds `button.next.up` and `button.select.up` to `navigator.SwitchLayout` with the next layout, and `button.prev.up` to the same action with the previous one. Both directions wrap around.
 
 Opening, 4 to 8:
 - The status bar, list and pane leave with style 15.
 - `RES_FullScreenImage_Template` is shared (style 14).
 - `RES_StatusBar_Template` enters with style 5, and `RES_About_Top_Template` with style 8.
+
+Between two cards, 8 to 8, the new card enters with style 17 and the old one leaves with style 18. The four cards are `RES_About_Capacity_Template`, `RES_About_Count_Template`, `RES_About_ID_Template` and `RES_About_AccessoryID_Template`. Both styles ignore the direction, so Previous slides to the left like Next. Style 28 reads it. `navigator.SwitchLayout` passes `entering` 0, and style 28 then slides to the right. `navigator.PushLayout` passes 1, and it slides to the left. A card that follows the direction needs style 28 in `TemplateStyle_enter` and `TemplateStyle_leave` for kind 8, and `navigator.PushLayout` on Next and Select (read from code).
 
 In the display trace, layer 1 (the copied Settings screen) stays at x = 0 while its visible width shrinks, and layer 0 (About) slides in from x = 320. On close, layer 2 holds About and slides out to the right while layer 1 brings Settings back from the left. Settings > Brightness has the same tables and opens the same way.
 
