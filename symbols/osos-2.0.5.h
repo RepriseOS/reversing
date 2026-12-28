@@ -7988,6 +7988,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Fat_UnmountDrive_InvalidateDriveBuffers_call 0x082d71c0
 #define SITE_Fat_WriteFsInfo_WriteSectors_call 0x082d7fd8
 #define SITE_FileVolume_DrainAndFlush_Retry_branch 0x0828dce4
+#define SITE_FileVolume_DrainAndFlush_entry 0x0828dc30
 #define SITE_FixedPool_Allocate_entry 0x08052f6c
 #define SITE_FixedPool_Destroy_entry 0x0803e06c
 #define SITE_FixedPool_FreeChunk_entry 0x080cd91c
