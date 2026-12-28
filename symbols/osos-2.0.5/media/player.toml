@@ -162,9 +162,9 @@ NowPlayingModel_AllowIdleJump = { at = 0x081ed98c, c = "void NowPlayingModel_All
 NowPlayingModel_ObserveInput = { at = 0x081ed870 }
 # NowPlayingModel_HandleEvent runs it when idle_timer fires. Returns while
 # NowPlayingModel_screen_opening or NowPlayingModel_screen_open is set or while
-# MediaPlayer_IsPlaying answers 0 (item-interface vtable +0x10c). When the top controller's vtable
-# +0xa4 answers nonzero it pushes a TMediaNowPlayingCntlr; otherwise it restarts idle_timer. Also
-# called by FUN_08171d68 and FUN_081c54a8.
+# MediaPlayer_IsPlaying answers 0 (item-interface vtable +0x10c). When the top controller's
+# ScreenController_allows_idle_jump_method answers nonzero it pushes a TMediaNowPlayingCntlr;
+# otherwise it restarts idle_timer. Also called by FUN_08171d68 and FUN_081c54a8.
 NowPlayingModel_HandleIdleTimer = { at = 0x081eedf4, c = "void NowPlayingModel_HandleIdleTimer(void *model, int flag)" }
 # The Now Playing rating wheel: adds delta to the model's rating at +0x78, clamped to +0x7c..+0x80.
 # When its whole stars (value / 20) x 20 differ from MediaItem_rating_method of
