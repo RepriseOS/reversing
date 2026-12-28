@@ -1627,6 +1627,8 @@ bytes = 0xf8
 [constants]
 Property_PodcastStatus = 0x7835
 Property_PodcastStatusSelected = 0x7836
+# The title of the media list on screen, MediaListSelection_title, as Property_String.
+Property_MediaListTitle = 0x7801
 # MediaListSelection properties of the list rows. Property_Count of one builds the rows and adds the
 # All and Genius rows; the indexed Property_String is the name.
 Property_ComposerName = 0x7812

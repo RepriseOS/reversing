@@ -2367,6 +2367,7 @@ int Platform_InitMicrosecondCounter(void);
 int PlayCounts_Read(void *browser);
 int PlayCounts_Write(void *browser);
 struct MediaEntry *PlaybackList_GetEntryByIndex(void *list, uint32_t index);
+int PlaylistsController_Activate(void *controller, int entering);
 int PlaylistsController_SelectRow(void *controller, int index, int reset_selection);
 void PlistWriter_CloseDict(void *writer, uint32_t indent);
 void PlistWriter_OpenDict(void *writer, const char *key, uint32_t indent);
@@ -3035,6 +3036,7 @@ int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes,
 int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
 void VideoCodec_Reset(void);
 void VideoCodec_StartUnit(uint32_t unit, uint32_t command);
+int VideoPlaylistsController_Activate(void *controller, int entering);
 int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
 void View_AttachWindow(void *view, void *window);
 void View_BindGraphicsContext(void *view, void *context);
@@ -6353,6 +6355,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PlayCounts_Read 0x080a9e48
 #define ADDR_PlayCounts_Write 0x080b3d70
 #define ADDR_PlaybackList_GetEntryByIndex 0x0829cab8
+#define ADDR_PlaylistsController_Activate 0x08228ccc
 #define ADDR_PlaylistsController_SelectRow 0x08229144
 #define ADDR_PlistWriter_CloseDict 0x08118cf0
 #define ADDR_PlistWriter_OpenDict 0x08118a14
@@ -7118,6 +7121,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_WaitTransfer 0x0828ab6c
 #define ADDR_VideoCodec_Reset 0x08074764
 #define ADDR_VideoCodec_StartUnit 0x08083358
+#define ADDR_VideoPlaylistsController_Activate 0x0822d700
 #define ADDR_VideosMenu_DispatchAction 0x0822a780
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_View_ApplyPropertyBindings 0x08175b7c
@@ -12749,6 +12753,7 @@ extern const uint8_t tt_driver_class[];
 #define Property_ItemId 0x4c69746d
 #define Property_Layout 0x4c4c6179
 #define Property_LayoutSet 0x4c4c6180
+#define Property_MediaListTitle 0x7801
 #define Property_Minimum 0x564d696e
 #define Property_MovieLength 0x784f
 #define Property_MovieTitle 0x784e
@@ -13584,6 +13589,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MainMenus_Music_Screen 0x0dad07c8
 #define RES_MediaLists_AlbumCount_String 0x0dad06dd
 #define RES_MediaLists_Albums_Screen 0x0dad07ed
+#define RES_MediaLists_Albums_String 0x0dad06bb
 #define RES_MediaLists_Albums_WithArtistName_Layout 0x0dad07ef
 #define RES_MediaLists_Albums_WithTrackCount_Layout 0x0dad07ee
 #define RES_MediaLists_AllAlbums_String 0x0dad06cd
@@ -13592,18 +13598,22 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_ArtistCount_String 0x0dad06df
 #define RES_MediaLists_Artists_Screen 0x0dad07f0
 #define RES_MediaLists_Artists_Screen_Default 0x0dad07f1
+#define RES_MediaLists_Artists_String 0x0dad06ba
 #define RES_MediaLists_AudiobookChapters_Plain_Layout 0x0dad07e4
 #define RES_MediaLists_AudiobookChapters_Resume_Item 0x0dad07e5
 #define RES_MediaLists_AudiobookChapters_Screen 0x0dad07e3
 #define RES_MediaLists_Audiobooks_Screen 0x0dad07e1
+#define RES_MediaLists_Audiobooks_String 0x0dad06c5
 #define RES_MediaLists_Audiobooks_WithAuthorName_Layout 0x0dad07e2
 #define RES_MediaLists_ClearPlaylist_String 0x0dad06f8
 #define RES_MediaLists_Composers_Screen 0x0dad07f4
 #define RES_MediaLists_Composers_Screen_Default 0x0dad07f5
+#define RES_MediaLists_Composers_String 0x0dad06be
 #define RES_MediaLists_EpisodeCount_String 0x0dad06e1
 #define RES_MediaLists_GeniusMixes_Screen 0x0dad07e6
 #define RES_MediaLists_GeniusMixes_Screen_Default 0x0dad07e7
 #define RES_MediaLists_GeniusMixes_SingleMix_Layout 0x0dad07e8
+#define RES_MediaLists_GeniusMixes_String 0x0dad06cb
 #define RES_MediaLists_GeniusPlaylist_Refresh_Item 0x0dad084a
 #define RES_MediaLists_GeniusPlaylist_Screen 0x0dad0848
 #define RES_MediaLists_GeniusPlaylist_Screen_Default 0x0dad0849
@@ -13614,10 +13624,13 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_Genius_String 0x0dad06ca
 #define RES_MediaLists_Genres_Screen 0x0dad07f2
 #define RES_MediaLists_Genres_Screen_Default 0x0dad07f3
+#define RES_MediaLists_Genres_String 0x0dad06bd
 #define RES_MediaLists_MixedVideoTracks_Screen 0x0dad0812
 #define RES_MediaLists_MixedVideoTracks_WithSubInfo_Layout 0x0dad0813
 #define RES_MediaLists_Movies_Screen 0x0dad0804
+#define RES_MediaLists_Movies_String 0x0dad06c0
 #define RES_MediaLists_Movies_WithTime_Layout 0x0dad0805
+#define RES_MediaLists_Music_Videos_String 0x0dad06c1
 #define RES_MediaLists_NestedPlaylists_Clear_Item 0x0dad080a
 #define RES_MediaLists_NestedPlaylists_Rows_Item 0x0dad080b
 #define RES_MediaLists_NestedPlaylists_Save_Item 0x0dad0809
@@ -13636,10 +13649,12 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_PodcastEpisodes_Plain_Layout 0x0dad07f9
 #define RES_MediaLists_PodcastEpisodes_Screen 0x0dad07f8
 #define RES_MediaLists_Podcasts_Screen 0x0dad07f6
+#define RES_MediaLists_Podcasts_String 0x0dad06c6
 #define RES_MediaLists_Podcasts_WithEpisodeCount_Layout 0x0dad07f7
 #define RES_MediaLists_Refresh_String 0x0dad0710
 #define RES_MediaLists_Rentals_Screen 0x0dad0810
 #define RES_MediaLists_Rentals_Screen_Default 0x0dad0811
+#define RES_MediaLists_Rentals_String 0x0dad06c9
 #define RES_MediaLists_Resume_String 0x0dad06c8
 #define RES_MediaLists_SavePlaylist_String 0x0dad06f7
 #define RES_MediaLists_SeasonCount_String 0x0dad06e3
@@ -13647,6 +13662,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_SongCount_String 0x0dad06d4
 #define RES_MediaLists_Songs_Plain_Layout 0x0dad07ea
 #define RES_MediaLists_Songs_Screen 0x0dad07e9
+#define RES_MediaLists_Songs_String 0x0dad06bc
 #define RES_MediaLists_Songs_WithArtistAndArtwork_Layout 0x0dad07ec
 #define RES_MediaLists_Songs_WithArtist_Layout 0x0dad07eb
 #define RES_MediaLists_TVEpisodes_Plain_Layout 0x0dad0803
@@ -13654,6 +13670,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_TVSeasons_Screen 0x0dad0800
 #define RES_MediaLists_TVSeasons_Screen_Default 0x0dad0801
 #define RES_MediaLists_TVShows_Screen 0x0dad07fe
+#define RES_MediaLists_TVShows_String 0x0dad06bf
 #define RES_MediaLists_TVShows_WithEpisodeCount_Layout 0x0dad07ff
 #define RES_MediaLists_UnknownAlbum_String 0x0dad06ef
 #define RES_MediaLists_UnknownArtist_String 0x0dad06ee
@@ -13663,9 +13680,11 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_VariousArtists_String 0x0dad06f4
 #define RES_MediaLists_VideoPlaylists_Screen 0x0dad080e
 #define RES_MediaLists_VideoPlaylists_Screen_Default 0x0dad080f
+#define RES_MediaLists_VideoPlaylists_String 0x0dad06c4
 #define RES_MediaLists_iTunesUEpisodes_Plain_Layout 0x0dad07fd
 #define RES_MediaLists_iTunesUEpisodes_Screen 0x0dad07fc
 #define RES_MediaLists_iTunesU_Screen 0x0dad07fa
+#define RES_MediaLists_iTunesU_String 0x0dad06c7
 #define RES_MediaLists_iTunesU_WithEpisodeCount_Layout 0x0dad07fb
 #define RES_MediaMenuPreview_Bindings 0x0dad01be
 #define RES_MediaMenuPreview_Caption_Text 0x0dad01bb
