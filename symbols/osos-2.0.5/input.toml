@@ -312,6 +312,8 @@ kind = 0x4
 wheel_delta = 0xc
 wheel_speed = 0x14
 key = 0x10
+# The same word in a wheel event: WheelTouch_Down and WheelTouch_PositionMask.
+wheel_flags = 0x10
 
 # events is the block of EventManager_EventCount events; free_events and free_events_tail are the
 # head and tail of the free list, linked through EventManagerEvent_next.

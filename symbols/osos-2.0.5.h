@@ -409,6 +409,8 @@ uint8_t Controller_DispatchResourceEvent(void *controller, const void *event_nam
 int Controller_ExecuteNavigatorAction(void *controller, void *action, int action_context, uint8_t *stop_dispatch);
 int Controller_InvokeActionHandler(void *controller, const char *action, uint32_t argument);
 uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
+int CoverFlowController_HandleWheel(void *controller, void *event);
+void CoverFlowController_Scroll(void *controller, int delta);
 int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
 void CoverFlowCover_Draw(void *cover);
 void CoverFlowCover_InitializeAnimation(void *cover, uint32_t start_ms, int place, uint32_t row);
@@ -421,10 +423,13 @@ void CoverFlowCover_TurnToFront(void *cover, uint32_t start_ms, const uint16_t *
 void CoverFlowEdges_SmoothCenter(const void *buffer);
 void CoverFlowEdges_SmoothSide(const void *buffer, int place);
 void CoverFlowList_Draw(void *list);
+void CoverFlowList_Scroll(void *list, uint32_t start_ms, int delta);
 int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out);
+void *CoverFlowModel_GetInstance(void);
 void CoverFlowModel_SelectAlbum(void *model, int row);
 int CoverFlowScreen_HandleEvent(void *controller, void *event);
 void CoverFlowView_RenderFrame(void *view);
+void CoverFlowView_Scroll(void *view, int delta);
 void CppString_Destroy(void *string);
 void *CppString_Init(void *string, const char *text);
 void *CppString_InitBytes(void *string, const void *data, uint32_t bytes, void *allocator);
@@ -1759,6 +1764,7 @@ void MediaChunkRequest_Construct(void *request);
 int MediaDRM_CopyTrackCryptoSlot(void *manager, const void *info, uint32_t slot, uint32_t track);
 void MediaDRM_DecryptSlotBuffer(void *manager, const void *input, void *output, uint32_t bytes, uint32_t slot);
 int MediaDRM_HasSlotMode(void *manager, uint32_t slot);
+int MediaDatabase_RewriteArtistPrefix(void *database, const uint16_t *text, uint32_t units, uint16_t *counted_out);
 void *MediaEngine_AllocChannelDescriptor(int16_t engine, uint32_t channel);
 int MediaEngine_AppendDescriptor(void *descriptor, uint32_t *node);
 uint32_t MediaEngine_ChannelBase(uint32_t base, uint32_t channel);
@@ -2316,6 +2322,8 @@ void ProgressBar_InitOptionsFromDescriptor(const void *descriptor, void *options
 void ProgressBar_LoadBitmapCaches(void *view);
 void ProgressBar_RefreshFromModel(void *view);
 int QuickScrollList_IsActive(void *list);
+void QuickScrollList_PrepareWheel(void *list);
+void QuickScrollList_ScrollByWheel(void *list, int steps, uint32_t speed);
 void QuickScrollList_SetState(void *list, uint32_t state);
 int QuickScrollList_ShouldStart(void *list, int steps, uint32_t speed, int start_row);
 int QuickScrollList_StepGroup(void *list, int direction);
@@ -2570,6 +2578,7 @@ int SongRecord_IsInList(void *record, struct MediaList *list);
 void SongRecord_PostChanged(void *record, uint32_t unused, uint32_t mask_low, uint32_t mask_high);
 void SongRecord_ReleaseStrings(void *record);
 int SongRecord_StorePath(void *record, const char *path, int32_t bytes);
+int SongRecord_UpdateDerivedDisplayArtist(void *record);
 int SongText_CompareByWeight(uint32_t options, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint8_t *equal, int32_t *order);
 int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units);
 int SongText_CompareUtf16WithOptions(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint32_t options);
@@ -2929,6 +2938,7 @@ void WheelAccumulator_SetMaxMultiplier(void *state, int max_multiplier);
 void WheelAccumulator_SetThreshold(void *state, int threshold);
 void WheelEvent_DecodeMotion(void *event);
 uint32_t WheelEvent_GetSpeed(void *event);
+uint32_t WheelEvent_IsTouched(void *event);
 int WheelInput_QuantizeMotion(uint32_t motion, int threshold);
 uint32_t WheelSpeed_GetMean(void);
 void WheelSpeed_RecordStep(void);
@@ -3945,6 +3955,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Controller_ExecuteNavigatorAction 0x08129998
 #define ADDR_Controller_InvokeActionHandler 0x08129960
 #define ADDR_CoverFlowController_Deactivate 0x08163084
+#define ADDR_CoverFlowController_DispatchAction 0x08162928
+#define ADDR_CoverFlowController_HandleWheel 0x08162f10
+#define ADDR_CoverFlowController_Scroll 0x081628a4
 #define ADDR_CoverFlowController_TransitionEnded 0x081632b4
 #define ADDR_CoverFlowCover_Draw 0x08147f3c
 #define ADDR_CoverFlowCover_InitializeAnimation 0x08147c44
@@ -3957,11 +3970,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CoverFlowEdges_SmoothCenter 0x0826a44c
 #define ADDR_CoverFlowEdges_SmoothSide 0x0826a4d0
 #define ADDR_CoverFlowList_Draw 0x080ec764
+#define ADDR_CoverFlowList_Scroll 0x080ec8ec
 #define ADDR_CoverFlowModel_Construct 0x082751f4
 #define ADDR_CoverFlowModel_GetIndexedProperty 0x08274fd8
+#define ADDR_CoverFlowModel_GetInstance 0x08274e84
 #define ADDR_CoverFlowModel_SelectAlbum 0x08274e94
 #define ADDR_CoverFlowScreen_HandleEvent 0x0839a920
 #define ADDR_CoverFlowView_RenderFrame 0x081380a0
+#define ADDR_CoverFlowView_Scroll 0x08138050
 #define ADDR_CoverFlowView_UpdateActiveState 0x0813818c
 #define ADDR_CppString_Destroy 0x083cf7d4
 #define ADDR_CppString_Init 0x083cf82c
@@ -5483,6 +5499,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaDRM_CopyTrackCryptoSlot 0x080ed1ac
 #define ADDR_MediaDRM_DecryptSlotBuffer 0x080ed0e8
 #define ADDR_MediaDRM_HasSlotMode 0x080ed014
+#define ADDR_MediaDatabase_RewriteArtistPrefix 0x08039a70
 #define ADDR_MediaEngine_AllocChannelDescriptor 0x080d07a8
 #define ADDR_MediaEngine_AppendDescriptor 0x080d9c80
 #define ADDR_MediaEngine_BuildDescriptor 0x080d463c
@@ -6099,6 +6116,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ProgressBar_LoadBitmapCaches 0x08205224
 #define ADDR_ProgressBar_RefreshFromModel 0x082053a4
 #define ADDR_QuickScrollList_IsActive 0x0827d578
+#define ADDR_QuickScrollList_PrepareWheel 0x0827e5c0
+#define ADDR_QuickScrollList_ScrollByWheel 0x0827dcc4
 #define ADDR_QuickScrollList_SetState 0x0827d3cc
 #define ADDR_QuickScrollList_ShouldStart 0x0827d958
 #define ADDR_QuickScrollList_StepGroup 0x0827cc00
@@ -6390,6 +6409,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongRecord_PostChanged 0x080524e8
 #define ADDR_SongRecord_ReleaseStrings 0x080bfb00
 #define ADDR_SongRecord_StorePath 0x080dc4c8
+#define ADDR_SongRecord_UpdateDerivedDisplayArtist 0x080d1c20
 #define ADDR_SongText_CompareByWeight 0x08060afc
 #define ADDR_SongText_CompareUtf16 0x0803a574
 #define ADDR_SongText_CompareUtf16WithOptions 0x0803a5b4
@@ -6804,6 +6824,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WheelAccumulator_SetThreshold 0x081b0d40
 #define ADDR_WheelEvent_DecodeMotion 0x08289490
 #define ADDR_WheelEvent_GetSpeed 0x082894e8
+#define ADDR_WheelEvent_IsTouched 0x08289478
 #define ADDR_WheelInput_QuantizeMotion 0x08289794
 #define ADDR_WheelSpeed_GetMean 0x080b2ac4
 #define ADDR_WheelSpeed_RecordStep 0x0807c964
@@ -7492,6 +7513,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
 #define SITE_Controller_DispatchNamedEvent_TopController_word 0x0812a348
 #define SITE_Controller_DispatchResourceEvent_NavigatorAction_call 0x08129f20
+#define SITE_CoverFlowController_HandleWheel_ConsumeMotion_call 0x08162f78
 #define SITE_CoverFlowCover_Draw_SmoothCenter_call 0x08148030
 #define SITE_CoverFlowCover_Draw_SmoothSide_call 0x08148054
 #define SITE_CoverFlowEdges_SmoothCenter_entry 0x0826a44c
@@ -7903,6 +7925,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ProgressBar_Draw_Thumb_call 0x08205cf0
 #define SITE_ProgressBar_Draw_slot 0x0899a450
 #define SITE_ProgressBar_MarkerBlit_call 0x08205180
+#define SITE_QuickScrollList_PrepareWheel_slot 0x089ae92c
+#define SITE_QuickScrollList_ScrollByWheel_slot 0x089ae930
 #define SITE_QuickScrollList_StepGroup_ClassifyBackKey_call 0x0827ccb8
 #define SITE_QuickScrollList_StepGroup_ClassifyBack_call 0x0827cca0
 #define SITE_QuickScrollList_StepGroup_ClassifyProbe_call 0x0827ccfc
@@ -8282,6 +8306,9 @@ extern const uint8_t tt_driver_class[];
 #define ArtistGroup_artwork_count 0xc
 #define ArtistGroup_albums 0x10
 #define ArtistGroup_bytes 0x14
+#define ArtistPrefixRule_prefix 0x0
+#define ArtistPrefixRule_replacement 0x80
+#define ArtistPrefixRule_bytes 0x100
 #define ArtistsScreenController_screen_definition 0xd4
 #define ArtistsScreenController_layout 0x104
 #define ArtworkDatabase_image_count 0x8
@@ -8607,6 +8634,7 @@ extern const uint8_t tt_driver_class[];
 #define ControlRange_minimum 0x4
 #define ControlRange_maximum 0x8
 #define ControlRange_bytes 0xc
+#define CoverFlowController_view 0xb0
 #define CoverFlowCover_renderer 0x128
 #define CoverFlowCover_row 0x12c
 #define CoverFlowCover_place 0x130
@@ -8620,6 +8648,8 @@ extern const uint8_t tt_driver_class[];
 #define CoverFlowList_selected_row 0x14
 #define CoverFlowView_redraw 0xa8
 #define CoverFlowView_list 0xac
+#define CoverFlowView_scrolled_far 0xd8
+#define CoverFlowView_artwork_session 0xe0
 #define CppString_bytes 0x4
 #define CpuSpeedState_requests 0x0
 #define CpuSpeedState_busy_ticks 0x4
@@ -9453,6 +9483,7 @@ extern const uint8_t tt_driver_class[];
 #define InputEvent_wheel_delta 0xc
 #define InputEvent_wheel_speed 0x14
 #define InputEvent_key 0x10
+#define InputEvent_wheel_flags 0x10
 #define Interrupt_number 0x0
 #define Interrupt_handler 0x4
 #define Interrupt_bytes 0x8
@@ -10573,6 +10604,8 @@ extern const uint8_t tt_driver_class[];
 #define ProgressDescriptor_style 0x6c
 #define QuickScrollList_model 0xe8
 #define QuickScrollList_state 0x198
+#define QuickScrollList_wheel_reset 0x199
+#define QuickScrollList_wheel_threshold 0x19c
 #define QuickScrollList_label_id 0x1a0
 #define QuickScrollModel_row 0x18
 #define QuickScrollModel_source 0x1c

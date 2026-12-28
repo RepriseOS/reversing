@@ -81,6 +81,15 @@ QuickScrollList_SetState = { at = 0x0827d3cc, c = "void QuickScrollList_SetState
 # - the letter of the current row (QuickScroll_ClassifyLabel) differs from the uint16 at +0x160
 # The wheel method stores that letter and start_row (+0x164) at the start of a turn.
 QuickScrollList_ShouldStart = { at = 0x0827d958, c = "int QuickScrollList_ShouldStart(void *list, int steps, uint32_t speed, int start_row)" }
+# List vtable +0x1e8, run before the wheel motion is consumed while the list scrolls by letter. In
+# state 1 it switches the acceleration off and sets the threshold to QuickScrollList_wheel_threshold.
+# In state 2 it runs the normal method at +0x1dc.
+QuickScrollList_PrepareWheel = { at = 0x0827e5c0, c = "void QuickScrollList_PrepareWheel(void *list)" }
+# List vtable +0x1ec, the scroll method while the list scrolls by letter. In state 1 it calls
+# QuickScrollList_StepGroup once, so an event moves one group at most, whatever steps is. It plays
+# the click when the selection moved. In state 2 it scrolls by row through +0x1e0 until a row has a
+# label other than '!'.
+QuickScrollList_ScrollByWheel = { at = 0x0827dcc4, c = "void QuickScrollList_ScrollByWheel(void *list, int steps, uint32_t speed)" }
 # Moves the selection one quick-scroll group in direction's sign: it reads labels row by row by
 # storing the row in QuickScrollModel_row of the overlay model, and a group is a run of rows whose
 # QuickScroll_ClassifyLabel results match case-insensitively; grouping comes from the labels alone.
@@ -297,6 +306,11 @@ digits_image = 0x30
 model = 0xe8
 # uint8: 0 normal scrolling, 1 and 2 scrolling by letter. 2 follows a row whose label gives '!'.
 state = 0x198
+# uint8, set when scrolling by letter starts. QuickScrollList_PrepareWheel then stores 4 in
+# wheel_threshold and clears it.
+wheel_reset = 0x199
+# The WheelPositions per step in state 1. Every store found leaves it at 4.
+wheel_threshold = 0x19c
 label_id = 0x1a0
 
 [offsets.MediaListController]

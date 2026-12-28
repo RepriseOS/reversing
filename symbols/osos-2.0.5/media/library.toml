@@ -193,6 +193,14 @@ OnTheGo_AddSelection = { at = 0x0807c758, c = "int OnTheGo_AddSelection(void *br
 SongRecord_GetTitleView = { at = 0x0804abec, c = "int SongRecord_GetTitleView(void *record, void **data, uint32_t *units)" }
 SongRecord_GetAlbumView = { at = 0x0804a828, c = "int SongRecord_GetAlbumView(void *record, void **data, uint32_t *units)" }
 SongRecord_GetArtistView = { at = 0x0804a874, c = "int SongRecord_GetArtistView(void *record, void **data, uint32_t *units)" }
+# Builds MediaRecord_display_artist from the artist: MediaDatabase_RewriteArtistPrefix, then five
+# spaces at the end. An empty artist clears it. Returns 1 when it changed.
+SongRecord_UpdateDerivedDisplayArtist = { at = 0x080d1c20, c = "int SongRecord_UpdateDerivedDisplayArtist(void *record)" }
+# Applies the first ArtistPrefixRule whose prefix starts text, compared exactly, and writes the
+# replacement and the rest of text to counted_out. Without a match it writes text. Returns 1 for a
+# match. database is the object at TrackData +8; the rules are at its +0xba8 and their count at
+# +0xbac. 0x0804d9a8 creates the object with count 0, the only store to the count found.
+MediaDatabase_RewriteArtistPrefix = { at = 0x08039a70, c = "int MediaDatabase_RewriteArtistPrefix(void *database, const uint16_t *text, uint32_t units, uint16_t *counted_out)" }
 SongRecord_GetDisplayArtistView = { at = 0x0804aa10, c = "int SongRecord_GetDisplayArtistView(void *record, void **data, uint32_t *units)" }
 SongRecord_GetGenreView = { at = 0x0804ab08, c = "int SongRecord_GetGenreView(void *record, void **data, uint32_t *units)" }
 Library_LoadDatabases = { at = 0x0805d6c8 }
@@ -312,7 +320,7 @@ extension = 0x10
 # iTunesDB mhit +0x10.
 track_id = 0x20
 # String tokens. The importer fills a missing title, album or artist with a resource placeholder
-# string; display_artist is derived from artist by the database's prefix rules.
+# string; display_artist is made from artist by SongRecord_UpdateDerivedDisplayArtist.
 title = 0x28
 artist = 0x2c
 display_artist = 0x30
@@ -430,6 +438,12 @@ default_extension = 0x918
 # playlist needs; a Genius Mix builds genius_playlist_min tracks (GeniusMix_Start).
 genius_playlist_size = 0x90c
 genius_playlist_min = 0x90e
+
+# Both are counted UTF-16 strings.
+[offsets.ArtistPrefixRule]
+prefix = 0x0
+replacement = 0x80
+bytes = 0x100
 
 [constants]
 # The most characters MediaRecordPath_Set copies.

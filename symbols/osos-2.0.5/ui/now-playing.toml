@@ -79,6 +79,23 @@ ProgressBar_Draw = { at = 0x08205530, c = "void ProgressBar_Draw(void *view, voi
 # neither the empty left cap nor the alternate_* bitmaps.
 ProgressBarStyle8_Draw = { at = 0x0820938c, c = "void ProgressBarStyle8_Draw(void *view, void *draw_argument, const int32_t *clip)" }
 CoverFlowView_UpdateActiveState = { at = 0x0813818c }
+# The named actions of the Cover Flow controller. HandleFlowNext and HandleFlowPrev run
+# CoverFlowController_Scroll with 1 and -1, HandleFlowWheel runs CoverFlowController_HandleWheel.
+CoverFlowController_DispatchAction = { at = 0x08162928 }
+# event is an InputEvent_Wheel event. Feeds its motion to one static WheelAccumulator, set up at the
+# first event with threshold 4, acceleration and 350 ms. Speed 0 keeps the multiplier at 1, so a
+# cover takes 4 of the WheelPositions at any speed. Runs CoverFlowController_Scroll for nonzero
+# steps. Returns 1.
+CoverFlowController_HandleWheel = { at = 0x08162f10, c = "int CoverFlowController_HandleWheel(void *controller, void *event)" }
+# CoverFlowView_Scroll on CoverFlowController_view, then Model_Notify of the Cover Flow model for the
+# properties 0x7a0b, 0x7a09 and 0x7a0a.
+CoverFlowController_Scroll = { at = 0x081628a4, c = "void CoverFlowController_Scroll(void *controller, int delta)" }
+# Moves the artwork session and the cover list by delta rows and sets CoverFlowView_redraw.
+CoverFlowView_Scroll = { at = 0x08138050, c = "void CoverFlowView_Scroll(void *view, int delta)" }
+# Moves CoverFlowList_selected_row by delta, limited to the first and the last album, and runs
+# CoverFlowCover_Retarget with the negative of the distance for every cover. It returns at once when
+# the limited distance is 0.
+CoverFlowList_Scroll = { at = 0x080ec8ec, c = "void CoverFlowList_Scroll(void *list, uint32_t start_ms, int delta)" }
 # One frame of Cover Flow, called by the view's View_draw_method (0x08138154) through vtable +0x118.
 # Returns at once while CoverFlowView_redraw is 0. Clears colour and depth, adds and removes covers at
 # both ends of the list (0x08137cb4), runs CoverFlowList_Draw, eglWaitGL and eglSwapBuffers. While
@@ -118,6 +135,7 @@ CoverFlowCover_MoveToNowPlaying = { at = 0x081486d0, c = "void CoverFlowCover_Mo
 # (vtable +0x80) answers 0x7a06 with album_name_method and 0x7a08 with album_subtitle_method of the
 # row; the backside texts bind 0x7a09 and 0x7a0a, which ask those two for the current row.
 CoverFlowModel_Construct = { at = 0x082751f4 }
+CoverFlowModel_GetInstance = { at = 0x08274e84, c = "void *CoverFlowModel_GetInstance(void)" }
 CoverFlowModel_SelectAlbum = { at = 0x08274e94, c = "void CoverFlowModel_SelectAlbum(void *model, int row)" }
 CoverFlowModel_GetIndexedProperty = { at = 0x08274fd8, c = "int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out)" }
 GLAlbumArtView_UpdateActiveState = { at = 0x081641b8 }
@@ -378,6 +396,8 @@ NowPlaying_Action_slot = { at = 0x0899be50, kind = "slot" }
 NowPlaying_SecondaryAction_slot = { at = 0x089a2e00, kind = "slot" }
 # MediaBrowser_BuildMergedAlbums for row -1; Cover Flow's rows are final when it returns.
 CoverFlowModel_SelectAlbum_BuildMergedAlbums_call = { at = 0x08274edc, kind = "call", in = "CoverFlowModel_SelectAlbum+0x48", to = "MediaBrowser_BuildMergedAlbums" }
+# r0 is the accumulator, r1 the motion, r2 the speed (0), r4 the wheel event and r5 the controller.
+CoverFlowController_HandleWheel_ConsumeMotion_call = { at = 0x08162f78, kind = "call", in = "CoverFlowController_HandleWheel+0x68", to = "WheelAccumulator_ConsumeMotion" }
 # Both are bleq: they run only with the Z flag set. r0 is a PixelBuffer of 320 by 240 on the stack.
 # SmoothCenter runs for the middle cover in state (cover byte +0x4) 6 or 7, SmoothSide for the others
 # in state 1 or 3, with CoverFlowCover_place in r1.
@@ -461,11 +481,19 @@ bytes = 0x14c
 # ProgressBar_vtable through ProgressBar_draw_markers_method; the next vtable's header follows.
 vtable_bytes = 0x13c
 
+[offsets.CoverFlowController]
+# The CoverFlowView.
+view = 0xb0
+
 [offsets.CoverFlowView]
 # uint8. Set when something moves or changes, cleared once the covers are at rest.
 redraw = 0xa8
 # The CoverFlowList, inside the view.
 list = 0xac
+# uint8, 1 when the last CoverFlowView_Scroll had a delta of 2 or more. Its use is unverified.
+scrolled_far = 0xd8
+# The artwork session, inside the view.
+artwork_session = 0xe0
 
 [offsets.CoverFlowList]
 # The leftmost and the rightmost cover.

@@ -303,6 +303,10 @@ ListView_InvalidateRow_slot = { at = 0x089ae914, kind = "slot" }
 # VariableListView_vtable (0x0899468c, 0x089946b4) and MenuView_vtable (0x089aeb70, 0x089aeb98).
 ListView_HandleWheel_slot = { at = 0x089ae8fc, kind = "slot" }
 ListView_ScrollByWheel_slot = { at = 0x089ae924, kind = "slot" }
+# In ListView_vtable. The same two methods are in ListViewEx_vtable (0x08989598, 0x0898959c),
+# VariableListView_vtable (0x089946bc, 0x089946c0) and MenuView_vtable (0x089aeba0, 0x089aeba4).
+QuickScrollList_PrepareWheel_slot = { at = 0x089ae92c, kind = "slot" }
+QuickScrollList_ScrollByWheel_slot = { at = 0x089ae930, kind = "slot" }
 MenuRowBitmapView_TileBlit_call = { at = 0x0819136c, kind = "call", in = "MenuRowBitmapView_Draw+0x174", to = "GraphicsContext_CopyRect" }
 MenuRowBitmapView_Blit_call = { at = 0x081913b8, kind = "call", in = "MenuRowBitmapView_Draw+0x1c0", to = "GraphicsContext_CopyRect" }
 

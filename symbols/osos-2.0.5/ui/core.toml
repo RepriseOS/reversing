@@ -56,6 +56,9 @@ ScreenController_CreateNamed = { at = 0x0812a0d8, c = "void *ScreenController_Cr
 ScreenController_HandleEvent = { at = 0x0812a39c, c = "int ScreenController_HandleEvent(void *controller, void *event)" }
 ResourceScreen_Activate = { at = 0x08398954, c = "uint32_t ResourceScreen_Activate(void *controller, uint32_t entering)" }
 ResourceScreen_Deactivate = { at = 0x08398b6c, c = "uint32_t ResourceScreen_Deactivate(void *controller, uint32_t leaving)" }
+# Decodes the event and returns InputEvent_wheel_flags & WheelTouch_Down, nonzero while a finger is
+# on the wheel.
+WheelEvent_IsTouched = { at = 0x08289478, c = "uint32_t WheelEvent_IsTouched(void *event)" }
 WheelEvent_DecodeMotion = { at = 0x08289490, c = "void WheelEvent_DecodeMotion(void *event)" }
 ButtonEvent_GetUIKeyCode = { at = 0x0829b978, c = "uint32_t ButtonEvent_GetUIKeyCode(void *event)" }
 UI_RegisterBuiltinViewFactories = { at = 0x081d7110, c = "void UI_RegisterBuiltinViewFactories(void)" }
