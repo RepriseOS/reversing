@@ -36,7 +36,8 @@ AudioWorker_WaitUntilIdle = { at = 0x081d4c74, c = "void AudioWorker_WaitUntilId
 AudioWorker_IsQueueEmpty = { at = 0x08395074, c = "int AudioWorker_IsQueueEmpty(void *worker)" }
 # The AudioWorker_Queue functions allocate a 12-byte command, queue it, start the task if needed and
 # post AudioWorker_wake_semaphore. index is the MediaOrderMode_Playback index (MediaTrack_list_index).
-# Command 0: MeCCAPlayer_PlayIndex(index, 1, 1).
+# Command 0: MeCCAPlayer_PlayIndex(index, 1, 1). The worker looks the item up when it applies the
+# command (MediaPlaybackSource_GetItem), without MediaPlayer_mutex.
 AudioWorker_QueuePlay = { at = 0x081d513c, c = "void AudioWorker_QueuePlay(void *worker, uint32_t index)" }
 # Command 1: MeCCAPlayer_PlayIndex(index, 1, 0). Loads the track and leaves the music output as it is.
 AudioWorker_QueueLoad = { at = 0x081d4c08, c = "void AudioWorker_QueueLoad(void *worker, uint32_t index)" }
