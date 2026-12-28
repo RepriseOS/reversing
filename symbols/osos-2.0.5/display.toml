@@ -72,7 +72,7 @@ GraniteLayerManager_UnlockLayers = { at = 0x081ce974, c = "void GraniteLayerMana
 # One pass per sync interrupt under GraniteLayerManager_LockLayers. On the LCD with
 # GraniteLayerManager_committed set it clears that byte and runs DisplayLayer_HoldSurface on each
 # layer; otherwise it runs DisplayLayer_ReleaseHeldSurface on each layer. TV out (output 1) clears
-# it and holds while byte +0x98 is set.
+# it and holds while GraniteLayerManager_running is set.
 GraniteLayerManager_SyncSurfaces = { at = 0x081ced74, c = "void GraniteLayerManager_SyncSurfaces(void *manager)" }
 # Sets GraniteLayerManager_suspended, then removes the sync interrupt (display vtable +0x68 with
 # 0). The sleep paths call it.
@@ -81,6 +81,56 @@ GraniteLayerManager_Suspend = { at = 0x081ce900, c = "int GraniteLayerManager_Su
 # PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep call it on both outputs
 # after Lcd_SetPowered(1), then LCD_SendFrameAndWait.
 GraniteLayerManager_Resume = { at = 0x081ce99c, c = "int GraniteLayerManager_Resume(void *manager)" }
+# TV out only; without effect on the LCD manager. Stores in_use in GraniteLayerManager_layers_in_use.
+# 1 starts TV out unless it runs. 0 stops it when no layer is in use and
+# GraniteLayerManager_driver_callback is NULL. DisplayLayer_Commit calls it when a layer went on or
+# off. TVOutSlideshow_Enter and TVOutSlideshow_ShowPhoto call it directly for layers 0 and 5.
+GraniteLayerManager_SetLayerInUse = { at = 0x081ce85c, c = "void GraniteLayerManager_SetLayerInUse(void *manager, uint32_t layer, int in_use)" }
+# 1 when all six GraniteLayerManager_layers_in_use are 0.
+GraniteLayerManager_IsUnused = { at = 0x081ced34, c = "int GraniteLayerManager_IsUnused(void *manager)" }
+# TVOut_Start, GraniteLayerManager_running = 1, then the display settings that waited for the start.
+GraniteLayerManager_StartTVOut = { at = 0x081cf07c, c = "void GraniteLayerManager_StartTVOut(void *manager)" }
+# TVOut_Stop, GraniteLayerManager_running = 0, then releases the surfaces the layers hold. It ignores
+# the result of TVOut_Stop.
+GraniteLayerManager_StopTVOut = { at = 0x081cf1a0, c = "void GraniteLayerManager_StopTVOut(void *manager)" }
+# Stores the pair in GraniteLayerManager_driver_callback. A pair starts TV out when it is off. NULL
+# stops it when no layer is in use.
+GraniteLayerManager_SetDriverCallback = { at = 0x081cef04, c = "void GraniteLayerManager_SetDriverCallback(void *manager, void *callback)" }
+# TVOut_SetPower(display, 1), then the signal setup from the three bytes the manager keeps at +0x99,
+# +0x9a and +0x9b. connection 2 is component video (seen in the emulator).
+TVOut_Start = { at = 0x0815fe6c, c = "int TVOut_Start(void *display, uint8_t argument1, uint8_t argument2, uint8_t connection)" }
+# TVOut_SetPower(display, 0). Always answers 0.
+TVOut_Stop = { at = 0x0815ff18, c = "int TVOut_Stop(void *display)" }
+# 1 turns the clocks and the video encoder on and runs TVOut_ResetWindows. 0 clears bit 0 of the
+# register at 0x39300000, 0x39200000 and 0x39100000 in turn. After each one it waits up to 10 x 10 ms
+# for bit 1 of the same register. When that bit stays 0 it answers -1 and leaves the encoder and the
+# clocks on.
+TVOut_SetPower = { at = 0x0815e7a8, c = "int TVOut_SetPower(void *display, int on)" }
+# Clears the window registers at 0x39200000, among them all window enable bits.
+TVOut_ResetWindows = { at = 0x0815ff2c, c = "void TVOut_ResetWindows(void *display)" }
+# Vtable +0x3c. The register 0x39200004 has bit 3 for the windows 0 to 3 together, bit 4 for window 5
+# (video) and bit 5 for window 4.
+TVOut_SetWindowEnable = { at = 0x0815e730, c = "int TVOut_SetWindowEnable(void *display, uint32_t window, int enable)" }
+# Vtable +0x24. The windows 0 to 4 take planes[0]. For window 5 the byte display +0x1e4 selects
+# three planes (8) or two planes (9), and the word display +0x19c is the stride. With two planes it
+# also writes both addresses one line further, for the second field.
+TVOut_SetWindowSource = { at = 0x0815f030, c = "int TVOut_SetWindowSource(void *display, uint32_t window, const uint32_t *planes)" }
+# Vtable +0x2c.
+TVOut_SetWindowPosition = { at = 0x0815f15c, c = "int TVOut_SetWindowPosition(void *display, uint32_t window, uint32_t x, uint32_t y)" }
+# Vtable +0x70. Four bits per window for the windows 0 to 3, in the register 0x39200040. The windows
+# 4 and 5 have none; it answers 0 for them.
+TVOut_SetWindowPriority = { at = 0x0815f1e8, c = "int TVOut_SetWindowPriority(void *display, uint32_t window, uint32_t priority)" }
+# The interrupt handler for each field. Writes 1 to 0x39300280, then signals the object at 0x089d5038
+# unless that word is 0.
+TVOut_OnFieldInterrupt = { at = 0x0808b66c, c = "void TVOut_OnFieldInterrupt(void)" }
+# The one accessory status object, 0x84 bytes, constructed on first use; its pointer is at
+# 0x089d4fa0.
+AccessoryStatus_Get = { at = 0x082502b4, c = "void *AccessoryStatus_Get(void)" }
+# Vtable +0x80. Notifies through vtable +0x14 with 0x50010, then stores accepted. The accessory
+# authentication sets it at 0x0818607c and clears it at 0x08186140 and 0x08184edc.
+AccessoryStatus_SetVideoAccepted = { at = 0x082507a4, c = "void AccessoryStatus_SetVideoAccepted(void *status, uint8_t accepted)" }
+# Vtable +0x84. Both players ask it before they use TV out.
+AccessoryStatus_IsVideoAccepted = { at = 0x0825079c, c = "uint8_t AccessoryStatus_IsVideoAccepted(void *status)" }
 # Pushes the layer order on a 16-deep stack at +0x60 (count +0x5c).
 GraniteLayerManager_PushOrder = { at = 0x081cf120, c = "void GraniteLayerManager_PushOrder(void *manager)" }
 GraniteLayerManager_SetOrder = { at = 0x081cf068, c = "void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument)" }
@@ -384,27 +434,39 @@ set_window = 0xc
 set_mode = 0x10
 bytes = 0x28
 
+# The AccessoryStatus_Get object.
+[offsets.AccessoryStatus]
+# uint8, 1 while an accessory accepted for video is attached.
+video_accepted = 0x66
+
 # The DisplayPipe_Get object.
 [offsets.DisplayPipeDriver]
 # uint8, set by DisplayPipe_RequestFrame, cleared once the sync interrupt starts the frame.
 frame_pending = 0x1e8
 
 [offsets.GraniteLayerManager]
+# Six uint8, one per layer, 1 while the layer needs TV out (GraniteLayerManager_SetLayerInUse). TV
+# out stops when all six are 0.
+layers_in_use = 0x18
+# uint8, 1 from TVOut_Start to TVOut_Stop. GraniteLayerManager_Resume also sets it when a TV-out
+# layer is enabled, without a TVOut_Start of its own.
+running = 0x98
 # Posted by each sync interrupt; GraniteLayerManager_RunDriverUpdate waits on it.
 sync_semaphore = 0x4c
 # uint8, set when the layer order changed; GraniteLayerManager_Update applies the order and clears
 # it.
 order_changed = 0x24
-# uint8, set by GraniteLayerManager_Update when it commits a layer, the order or the setting
-# flagged by byte +0x1e; GraniteLayerManager_SyncSurfaces clears it on the next sync. For TV out it
-# does so only while byte +0x98 is set. Without that the byte stays set after the first commit, and
-# every GraniteLayerManager_Update requests a frame.
+# uint8, set by GraniteLayerManager_Update when it commits a layer, the order or the setting flagged
+# by byte +0x1e; GraniteLayerManager_SyncSurfaces clears it on the next sync. For TV out it does so
+# only while GraniteLayerManager_running is set. Without that the byte stays set after the first
+# commit, and every GraniteLayerManager_Update requests a frame.
 committed = 0x25
-# Taken by GraniteLayerManager_GetLayer, GraniteLayerManager_PushOrder, 0x081ceff4 and 0x081cef04.
+# Taken by GraniteLayerManager_GetLayer, GraniteLayerManager_PushOrder, 0x081ceff4 and
+# GraniteLayerManager_SetDriverCallback.
 # GraniteLayerManager_Update does not take it.
 lock = 0x28
-# Pointer to a {function, argument} pair, NULL for none; set by 0x081cef04 under
-# GraniteLayerManager_lock.
+# Pointer to a {function, argument} pair, NULL for none; set by
+# GraniteLayerManager_SetDriverCallback under GraniteLayerManager_lock.
 driver_callback = 0x50
 output = 0x90
 display = 0x94

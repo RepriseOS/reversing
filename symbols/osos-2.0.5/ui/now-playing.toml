@@ -1,6 +1,10 @@
 # Now Playing and artwork views: progress bars, Cover Flow, album art and showcases.
 
 [functions]
+# TMediaNowPlayingCntlr_TVOutAsk. Row 0 turns TV out on for the video and opens
+# NowPlaying_Screen_TVOut_ConnectCable without an accepted accessory. The other row turns it off. Then
+# it opens the player.
+NowPlayingTVOutAsk_HandleSelect = { at = 0x08223458, c = "int NowPlayingTVOutAsk_HandleSelect(void *controller, const void *event)" }
 # Moves the picture beside the menus (TBitmapShowcaseView), once per UI tick. It reads no clock.
 # Every second call is a step, counted in BitmapShowcaseView_step. Each step swaps between the two
 # BitmapShowcaseView_windows, which hold two versions of the picture. Every second step moves both by
