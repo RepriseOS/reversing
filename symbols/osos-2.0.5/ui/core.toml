@@ -588,7 +588,8 @@ UI_SetScreenStateIndex = { at = 0x08179338, c = "void UI_SetScreenStateIndex(voi
 # for screen_id 0. UI_TransitionToLayout and UI_DisplayPreparedLayout call it for the outgoing
 # LayoutManager_screen and LayoutManager_state_key; UI_AnimateSharedInstance also passes that pair.
 UI_SaveScreenState = { at = 0x0817a17c, c = "void UI_SaveScreenState(void *manager, uint32_t screen_id, uint32_t key)" }
-# Model_notify_method of the stock models: posts an Event_ModelChange for the property.
+# Model_notify_method of the stock models: posts an Event_ModelChange for the property. It allocates
+# the event under a lock.
 Model_Notify = { at = 0x08268cf8, c = "void Model_Notify(void *model, uint32_t type, uint32_t property)" }
 # The Service_Alarms object, created on first use.
 AlarmsService_Get = { at = 0x080ff998, c = "void *AlarmsService_Get(void)" }
@@ -867,6 +868,11 @@ AlarmsService_ToggleSelectedAlarm_slot = { at = 0x089888e4, kind = "slot" }
 AlarmsService_Trigger_slot = { at = 0x089888ec, kind = "slot" }
 # The TSilverCntlrTransitionAddon<TCAlarmPropertiesMenu> vtable +0xf0 (AlarmPropertiesScreen_Deactivate).
 AlarmPropertiesScreen_Deactivate_slot = { at = 0x089a0f94, kind = "slot" }
+# r0 is the model, r1 the type, r2 the property. The notifications of AppProperty_PowerStatus,
+# Property_PlayStateWhite, Property_PlayStateBlack, PowerProperty_LockWhite and
+# PowerProperty_LockBlack arrive here through Model_notify_method. The task of each sender is not
+# traced.
+Model_Notify_entry = { at = 0x08268cf8, kind = "entry" }
 # r0 is 2000. A layout change without a slide does not reach it.
 UI_TransitionToLayout_entry = { at = 0x0817518c, kind = "entry" }
 UI_TransitionToLayout_Boost_call = { at = 0x0817524c, kind = "call", in = "UI_TransitionToLayout+0xc0", to = "CpuSpeed_Boost_jump" }
@@ -1748,7 +1754,8 @@ Font_RegularSmall = 0x0dad0020
 System_ScrollbarTop_Image = 0x0dad0122
 System_ScrollbarCenter_Image = 0x0dad0123
 System_ScrollbarBottom_Image = 0x0dad0124
-# 320x24 Indexed8, the Now Playing status bar.
+# 320x24 Indexed8 with alpha. No SORC resource names it; StatusBar_Template shows
+# NowPlaying_StatusBar_Image.
 StatusBarBlack_Background_Image = 0x0dad012c
 About_Capacity_Template = 0x0dad0b4e
 RentalInfo_White_Background_View = 0x0dad09ae
@@ -1801,6 +1808,8 @@ StatusBarWhite_Template_HalfWidth = 0x0dad01a8
 StatusBar_Template = 0x0dad020c
 # The title text of StatusBar_Template; every layout's status bar binds it.
 StatusBar_Title_Text = 0x0dad020e
+# The COLR of StatusBar_Title_Text, a light grey (d3d3d3).
+StatusBar_Title_Text_Color = 0x0dad084c
 # Apple's name is SettingsBgnd_Template. Its instance is in every HalfWidth layout of Settings except
 # those of Settings_DateTime_Screen, in FirstBoot_Screen, and in the kind 8 About, Brightness,
 # Volume Limit, Volume Limit lock and scrolling layouts.

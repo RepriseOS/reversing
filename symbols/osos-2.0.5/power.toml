@@ -114,11 +114,12 @@ PowerController_Get = { at = 0x0819aeec, c = "void *PowerController_Get(void)" }
 # (checked in the emulator: raw 1000 gives 22, 780 gives 10, 600 gives 0). GetChargeFraction maps
 # a battery reading through the 15-entry threshold table of FUN_082b2f9c to 0..15 and answers it
 # as 0..256, 256 while the word at 0x089d2fcc is set, 257 when the read failed. GetLevel scales a
-# reading to 0..22, keeps the previous level for a failed read, limits a fall to one step per call
-# unless `allow_drop` is nonzero, holds the level for up to six calls while Battery_IsPmuReg1aBit0Set
-# answers 1 (unverified: charging), and answers 5 while BatteryGauge_LowOverride is set. Its state
-# is BatteryGauge_State (BatteryGauge_level, +0xc the counter),
-# not the `gauge` argument; the level starts at 23, no reading yet. Other callers are not traced.
+# reading to 0..22 and stores it. A failed read answers 257 and leaves the stored level alone. Each
+# call lowers the stored level by one step at most unless `allow_drop` is nonzero. GetLevel holds
+# the level for up to six calls while Battery_IsPmuReg1aBit0Set answers 1 (unverified: charging),
+# and answers 5 while BatteryGauge_LowOverride is set. Its state is BatteryGauge_State
+# (BatteryGauge_level, +0xc the counter), not the `gauge` argument; the level starts at 23, no
+# reading yet. Other callers are not traced.
 Battery_GetChargeFraction = { at = 0x08046624, c = "uint32_t Battery_GetChargeFraction(void)" }
 # raw x 2000 / 1023 + 2250: the battery voltage in mV for a Battery_ReadAdc value.
 Battery_AdcToMillivolts = { at = 0x082dbf80, c = "uint16_t Battery_AdcToMillivolts(uint32_t raw)" }

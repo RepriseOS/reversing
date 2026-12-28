@@ -281,5 +281,7 @@ types = 0x10
 
 [resources]
 StatusBarWhite_Battery = 0x0dad01a3
+# 320x24 Indexed8, the background of StatusBar_Template. The alpha is 0xe6 in rows 0 to 21, 0x45 in
+# row 22 and 0x17 in row 23.
 NowPlaying_StatusBar_Image = 0x0dad0863
 NowPlaying_Battery_ImageView = 0x0dad08d3
