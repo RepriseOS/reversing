@@ -483,7 +483,7 @@ InstanceStyle_FromPaneClear130 = 26
 # A list over a list. UI_MoveViewToLayer puts the entering view into compositor layer 1 and the
 # leaving view into layer 2. Both slide to the left on a push and to the right on a pop.
 InstanceStyle_ListSlide = 28
-# ResourceScreenController_show_reason values.
+# ResourceScreenController_show_reason and ScreenDefinition_show_reason values.
 ShowReason_Push = 0
 ShowReason_Return = 1
 ShowReason_Switch = 2
@@ -567,6 +567,18 @@ VolumeLimitLock_Screen = 0x0dad06b2
 # Screens that fill the display for one task: TCClock, TPhotosBrowseCntlr,
 # TCSlideshowLCD and TCSlideshowTVOut. Stopwatch_Screen (TCSportTimer) is another.
 Clock_Screen = 0x0dad05d0
+# The list of regions (TCClockRegionMenu) and the city lists it opens (TCClockCityMenu).
+Clock_Region_Screen = 0x0dad04e9
+Clock_Africa_City_Screen = 0x0dad04f3
+Clock_Asia_City_Screen = 0x0dad0514
+Clock_Atlantic_City_Screen = 0x0dad054f
+Clock_Australia_City_Screen = 0x0dad0554
+Clock_Europe_City_Screen = 0x0dad055e
+Clock_NorthAmerica_City_Screen = 0x0dad0582
+Clock_Pacific_City_Screen = 0x0dad05b6
+Clock_SouthAmerica_City_Screen = 0x0dad05bd
+# The menu of a paused recording (TCVoiceMemosMenu).
+VoiceMemos_Context_Menu_Screen = 0x0dad0dbe
 PhotoBrowse_Screen = 0x0dad0a56
 Slideshow_Screen = 0x0dad0a5c
 TVOutSlideshow_Screen = 0x0dad0a7d

@@ -281,8 +281,15 @@ bytes = 0x34
 
 [offsets.SelectionModel]
 current_index_method = 0x168
+# (model): the selected row counted within the counted item of a menu list, from 0. The focused list's
+# model maps the row (MenuListModel vtable +0x7c, 0x081951ec): it subtracts the visible items above
+# the counted one. A row above the counted item gives a negative number. -1 without a list or a
+# counted item. The base method 0x08138f54 answers 0.
+current_item_index_method = 0x16c
 scroll_view_method = 0x140
 find_view_method = 0xf8
+# (model, view, view_id): the view with view_id below view, as SelectionModel_FindView finds it.
+find_view_below_method = 0x100
 # The view SelectionModel_GetCurrentIndex reads the selected row of. UI_RestoreScreenState and
 # UI_SaveScreenState take Interface_List from it.
 focused_view = 0x38

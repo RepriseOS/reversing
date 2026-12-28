@@ -93,6 +93,10 @@ ResourceService_GetBitmap = { at = 0x08268d84, c = "void *ResourceService_GetBit
 # Walks the provider chain (provider +0x14), asking each through vtable +0x64; NULL when none has
 # the resource.
 ResourceService_GetResource = { at = 0x08268b64, c = "void *ResourceService_GetResource(void *service, uint32_t type, uint32_t id)" }
+# The same walk. *out_found is 1 when a provider answered, else 0. The answer can be a number, so a
+# found 0 differs from a miss. MenuList_QueryProperty reads Property_CurrentIndex through it and
+# ProgressBar_RefreshFromModel a bar value.
+ResourceService_FindResource = { at = 0x08268bb8, c = "void *ResourceService_FindResource(void *service, uint32_t type, uint32_t id, uint8_t *out_found)" }
 # Walks the provider chain (provider +0x14), calling vtable +0x68 with (type, id, value, bytes)
 # until one answers nonzero. Then it tail-calls Model_notify_method on that provider with type and id.
 # SettingsModel_SetLanguage, SettingsModel_ApplyLanguage, SettingsModel_SetBacklightTimer and

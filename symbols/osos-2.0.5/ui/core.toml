@@ -264,6 +264,9 @@ UI_RunAnimationEndAction = { at = 0x08179abc, c = "void UI_RunAnimationEndAction
 # UI_DisplayPreparedLayout call it before they store the new LayoutManager_screen and
 # LayoutManager_layout.
 UI_FinishRunningAnimations = { at = 0x0817729c, c = "void UI_FinishRunningAnimations(void *manager)" }
+# Sets the CppString out to the empty string and calls Event_build_name_method of event with it.
+# controller is unread. ScreenController_DispatchNamedEvent is the only caller.
+ScreenController_BuildEventName = { at = 0x08291974, c = "void ScreenController_BuildEventName(void *out, void *controller, void *event)" }
 ScreenController_DispatchNamedEvent = { at = 0x0812a070, c = "int ScreenController_DispatchNamedEvent(void *controller, void *event)" }
 WheelInput_QuantizeMotion = { at = 0x08289794, c = "int WheelInput_QuantizeMotion(uint32_t motion, int threshold)" }
 WheelEvent_GetSpeed = { at = 0x082894e8, c = "uint32_t WheelEvent_GetSpeed(void *event)" }
@@ -1053,6 +1056,12 @@ leave_method = 0x80
 [offsets.Service]
 interface_method = 0x14
 
+# What Object_GetInterface needs of an object: views, services and events all have the method.
+# Event_payload_method and Service_interface_method are the same slot.
+[offsets.Object]
+# (object, interface): the interface, or NULL.
+interface_method = 0x14
+
 [offsets.AlarmsService]
 # uint32, the last AlarmsService_SelectSleepTimer choice; 0 is Off.
 sleep_timer_choice = 0x48
@@ -1229,6 +1238,9 @@ bytes = 0x2c
 kind = 0x4
 notification = 0x8
 payload_method = 0x14
+# (event, CppString *out): writes the name of the event. InputEvent_BuildName for input events. The
+# base method 0x0825d35c writes the empty string.
+build_name_method = 0x18
 
 [offsets.TimerEventPayload]
 timer = 0x8
@@ -1324,6 +1336,9 @@ vtable_bytes = 0x128
 
 [offsets.ScreenDefinition]
 layout = 0x30
+# uint8, a ShowReason value. The show_layout_method of every screen class stores it here. In a
+# ResourceScreenController it is ResourceScreenController_show_reason.
+show_reason = 0x34
 transition = 0x36
 screen = 0x4
 layout_cache = 0xc
@@ -1570,6 +1585,10 @@ Property_ITunesUStatus = 0x783c
 Property_ITunesUStatusSelected = 0x783d
 Property_String = 0x53747220
 Property_Count = 0x564d6178
+# 'INDx', the current row of a counted list, from 0. MenuList_QueryProperty asks the service of its
+# counted item for it and passes the answer on without the rows above. ContextMenuModel_GetProperty
+# answers 2 while its word +0x28 differs from -1.
+Property_CurrentIndex = 0x494e4478
 Notify_None = 0x4e6f6e65
 Notify_All = 0x2a2a2a2a
 Service_Settings = 0x8900
@@ -1609,6 +1628,9 @@ AlarmsProperty_Tones = 0x6216
 AlarmsProperty_Playlists = 0x6217
 SleepTimerChoice_Count = 6
 Service_NowPlaying = 0x7f00
+# MediaListSelection_GetInstance, the source of the rows of the media lists. Its properties are the
+# 0x78xx ones.
+Service_MediaListSelection = 0x7800
 # Apple's name is DiskModeModel. Title and Detail are Str: "Synchronizing" / "Do not disconnect."
 # while DiskModeModel_IsBusy, else "Connected" / "Eject before disconnecting.". SyncArrows is a
 # BMap frame, Progress a Property_Control pointer to DiskModeModel_progress.
