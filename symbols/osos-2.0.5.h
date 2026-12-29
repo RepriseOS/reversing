@@ -15935,7 +15935,9 @@ extern const uint8_t tt_driver_class[];
 #define CoverFlowCoverState_ToNowPlaying 0x6
 #define CoverFlowCoverState_TurnToBack 0x4
 #define CoverFlowCoverState_TurnToFront 0x5
+#define CpuSpeedLevel_Slowest 0x3
 #define CpuSpeedRequest_Backlight 0x20
+#define CpuSpeedRequest_Disk 0x2
 #define CpuSpeed_FullMHz 0xc0
 #define CxxVtable_prefix_bytes 0x8
 #define DISPLAY_PIPE_BASE 0x38900000
@@ -16508,6 +16510,9 @@ extern const uint8_t tt_driver_class[];
 #define Interface_ResourceService 0x6
 #define Interface_Template 0x3b80
 #define Interface_TextView 0x1580
+#define KernelResource_CpuSpeed 0x16
+#define KernelResource_I2C0 0x5
+#define KernelResource_PMU 0x11
 #define KernelResult_AlreadySignalled 0xe
 #define KernelResult_BadCount 0x8
 #define KernelResult_BadTimer 0x4

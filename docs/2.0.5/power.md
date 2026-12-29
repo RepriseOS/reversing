@@ -69,6 +69,8 @@ Idle sleep (mode 0) does not call `Platform_InitMicrosecondCounter`. It gates mo
 
 The CPU clocks are the figures the firmware prints in its power log. If the buses divide the same 192 MHz, they run at 96 and 48 MHz at level 0 (unverified).
 
+The disk holds level 0 while it has power (`CpuSpeedRequest_Disk`), idle or busy. The bit can be cleared while the powered disk is idle. Set it again and call `CpuSpeed_Apply` before the next read; reads are then correct (seen on an iPod Classic with a flash adapter).
+
 A boost holds level 0. It is a counter: `CpuSpeed_RunGovernor` subtracts 50 per pass and waits 100 ticks between passes. TODO: measure the clock of each level on hardware.
 
 ## Saving state
