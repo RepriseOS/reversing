@@ -81,7 +81,8 @@ The row-style table holds one object per style, 2 to 27 and 31. Every style draw
 | `MenuRowStyle_InlineValue` (12) | one line | value on the right | no | no | Settings > Shuffle |
 | `MenuRowStyle_Artwork` (13) | tall | yes | broken: drawn in the empty artwork slot | no | Songs (artwork layout), Movies |
 | `MenuRowStyle_ArtworkSubmenu` (14) | tall | yes | broken: drawn in the empty artwork slot | yes | Albums, TV Shows, Games |
-| 15, 16 | tall, indented | no; the left area stays empty | no | 16 only | none |
+| `MenuRowStyle_IconTitle` (15) | tall | no | no | no | none |
+| `MenuRowStyle_IconTitleSubmenu` (16) | tall | no | no | yes | none |
 | `MenuRowStyle_Icon` (17) | tall | yes | no | no | none |
 | `MenuRowStyle_IconSubmenu` (18) | tall | yes | no | yes | none |
 | `MenuRowStyle_Refresh` (19) | one line in a 44-pixel row | no | no | a fixed refresh icon on every row | Genius |
@@ -91,11 +92,13 @@ The row-style table holds one object per style, 2 to 27 and 31. Every style draw
 | 25, 26, 27, 31 | — | — | — | — | crash the firmware when built this way |
 
 Supported:
-- One line: 2, 5 (chevron), 12 (value on the right), 20 (chevron).
+- One line: 2, 5 (chevron), 12 (value on the right), 15, 16 (chevron), 20 (chevron).
 - Two lines: 7 (chevron), 8, 9 (chevron), 10, 11 (chevron).
 - Tall two lines: 13, 14 (chevron), 17, 18 (chevron), 21 to 24 (22 and 24 chevron).
 
-Styles 17 and 18 have a picture slot on the left. `SourceDestination_RowIconBitmap` fills it on a normal row and `SourceDestination_RowIconSelectedBitmap` on the selected one.
+Styles 15 to 18 have a picture slot on the left. `SourceDestination_RowIconBitmap` fills it on a normal row and `SourceDestination_RowIconSelectedBitmap` on the selected one.
+
+A row needs `MenuRow_title_from_model` set to 1 for a picture or a second line. Each cell then uses the `SORC` binding of its own destination. With 0 every cell uses the first binding, so the second line repeats the title and the picture slot stays empty (seen).
 
 `MenuRowModels` holds the object of each style. The first menu list that is built creates all of them. `MenuRowModel_height` is the row height, and `MenuRowModel_create_cells_method` of the object's vtable builds the cell views of a row (read from the code).
 
