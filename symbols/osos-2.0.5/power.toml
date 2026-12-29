@@ -164,10 +164,11 @@ Charger_SetEnabled = { at = 0x082b3414, c = "int Charger_SetEnabled(int enable)"
 # A ChargerState_* value. 0 when a GPIO read fails (kind 2). Power_GetChargeState converts it.
 Charger_GetState = { at = 0x082b3094, c = "uint32_t Charger_GetState(void)" }
 # Forbids charging while the word at 0x089d2fd8 is set and external power is present, and allows it
-# otherwise. Stores the result in Power_ChargeBlocked and passes it to the callback at 0x089d2c24
-# with event 15. ResistorAccessoryTask_Run sets the word at 0x089d2fd8 for accessory id 11 and calls
-# this. 0x08059984 calls it for every event 4. UsbPower_SetCurrentLevel posts HardwareEvent 4, and
-# HardwareEvent 1 (adapter on or off) maps to event 4 too.
+# otherwise. Stores the result in Power_ChargeBlocked and passes it to the callback at
+# HardwareEvent_handler with event 15. ResistorAccessoryTask_Run sets the word at 0x089d2fd8 for
+# accessory id 11 and calls this. HardwareEvent_Deliver calls it for every event 4.
+# UsbPower_SetCurrentLevel posts HardwareEvent 4, and HardwareEvent 1 (adapter on or off) maps to
+# event 4 too.
 Power_UpdateChargeBlock = { at = 0x08093698, c = "void Power_UpdateChargeBlock(void)" }
 # Sets the current the iPod draws from USB to a UsbPowerLevel_* and stores it in
 # UsbPower_CurrentLevel. Calls Charger_SetEnabled with 1 for levels above 3, else 0. When the level
@@ -508,6 +509,16 @@ HardwareEvent_Post = { at = 0x0807c5b4, c = "void HardwareEvent_Post(uint32_t so
 HardwareEvent_PostWithArgument = { at = 0x0807c5bc, c = "void HardwareEvent_PostWithArgument(uint32_t source, uint32_t argument)" }
 HardwareEvent_MapSource = { at = 0x080d9f18, c = "int HardwareEvent_MapSource(uint32_t source, uint8_t *out_index)" }
 HardwareEvent_Dispatch = { at = 0x081dc214, c = "int HardwareEvent_Dispatch(uint32_t index, uint32_t *argument)" }
+# Stores handler in HardwareEvent_handler and returns 0. NULL is ignored. SystemInput vtable +0x5c
+# (0x081dbfd0) stores HardwareEvent_Dispatch with it.
+HardwareEvent_SetHandler = { at = 0x08059580, c = "int HardwareEvent_SetHandler(int (*handler)(uint32_t index, uint32_t *argument))" }
+# Calls HardwareEvent_handler on the calling task. For index 4 it first runs
+# Power_UpdateChargeBlock, which calls the handler with index 15. HardwareEvent_Post reaches it.
+HardwareEvent_Deliver = { at = 0x08059984, c = "void HardwareEvent_Deliver(uint32_t index, uint32_t *argument)" }
+# Posts an Event_Notification with code and a copy of bytes from data to the object at input +0x14,
+# the App. It does not wait. source_queue is as in EventRecipient_PostEvent. HardwareEvent_Dispatch
+# sends most AppMessage_* codes with it.
+SystemInput_EmitEvent = { at = 0x0815c914, c = "void SystemInput_EmitEvent(void *input, uint32_t code, const void *data, uint32_t bytes, void *source_queue)" }
 # Handles a mask of hardware change bits. Bit 0x200 reads the hold switch with
 # HoldSwitch_ReadHardwareBit, passes it to HoldSwitch_NotifyRawChange and calls Gpio_Configure for
 # 0x72/0x74. Bits 0x80/0x100 and 0x20/0x40 test the matching state and post HardwareEvent 1 or 5;
@@ -517,7 +528,7 @@ HardwareEvent_HandleChanges = { at = 0x080559dc, c = "void HardwareEvent_HandleC
 App_HandleDiskModeRequest = { at = 0x0810b6e8, c = "void App_HandleDiskModeRequest(void *app)" }
 App_PollDiskModeEntry = { at = 0x081089ec, c = "void App_PollDiskModeEntry(void *app)" }
 # SystemUI_HandleEvent runs it for MediaPlayerEvent_PlayStateChanged. With the player stopped it
-# runs 0x081082f8, 0x081c7bd8('noSG') and App_PollDiskModeEntry. It always notifies the 'BMap'
+# runs 0x081082f8, UI_PostEventKind('noSG') and App_PollDiskModeEntry. It always notifies the 'BMap'
 # properties 0x63d9 and 0x63da.
 App_HandlePlayStateChanged = { at = 0x08108150, c = "void App_HandlePlayStateChanged(void *app)" }
 App_EnterDiskMode = { at = 0x08106854, c = "void App_EnterDiskMode(void *app)" }
@@ -867,6 +878,14 @@ DiskClient_vtable = { at = 0x08996b78, c = "void *const DiskClient_vtable[]" }
 ScsiDiskClient_vtable = { at = 0x0898c96c, c = "void *const ScsiDiskClient_vtable[]" }
 MusicLoadingTask_vtable = { at = 0x08994174, c = "void *const MusicLoadingTask_vtable[]" }
 App = { at = 0x089d2cb4, c = "void *App" }
+# Called for every hardware event with its index (HardwareEventIndex_*) on the task that saw the
+# change, or NULL. Holds HardwareEvent_Dispatch. argument is a value for
+# HardwareEventIndex_AlarmDue: the alarm kind, 0 to 2. It is a pointer to a word for
+# HardwareEventIndex_ChargeBlocked. HardwareEvent_Post passes 0.
+HardwareEvent_handler = { at = 0x089d2c24, c = "int (*HardwareEvent_handler)(uint32_t index, uint32_t *argument)" }
+# The object HardwareEvent_Dispatch reads the states from. Vtable +0xa4 answers the hold state,
+# +0xa8 the headphone state, +0xb0 USB power and +0xb4 external power.
+SystemInput_Instance = { at = 0x089d8474, c = "void *SystemInput_Instance" }
 # The power controller PowerController_Get returns, or NULL until its first call creates it.
 PowerController_Instance = { at = 0x089d4e18, c = "void *PowerController_Instance" }
 # Transitions holds {state, event, next state} uint32 triples, ending with 0xfffffffe. For each
@@ -1212,6 +1231,23 @@ HardwareSource_HoldChanged = 0x6
 # Posted by the "HPhoneDetTask" task (0x08389e8c) when the headphone jack changed, after a debounce
 # wait. While the hold switch is on it posts only when 0x08361bb0 answers 1.
 HardwareSource_HeadphonesChanged = 0xd
+# 1 and 4 both lead to HardwareEventIndex_ExternalPower. HardwareEvent_HandleChanges posts 1.
+HardwareSource_ExternalPowerChanged = 0x1
+HardwareSource_UsbPowerChanged = 0x5
+# A wake alarm of WakeAlarm_Set ran out. The argument is its kind itself, 0 to 2, not a pointer.
+HardwareSource_AlarmDue = 0x7
+# The computer set the clock through the USB disk command 0x080efd7c.
+HardwareSource_ClockSetByHost = 0x11
+# First argument of HardwareEvent_handler. HardwareEvent_MapSource gives it for a source.
+HardwareEventIndex_Hold = 0
+HardwareEventIndex_UsbPower = 3
+HardwareEventIndex_ExternalPower = 4
+HardwareEventIndex_Headphones = 6
+HardwareEventIndex_AlarmDue = 7
+HardwareEventIndex_ClockSetByHost = 8
+HardwareEventIndex_DiskModeRequest = 9
+HardwareEventIndex_DiskGranted = 10
+HardwareEventIndex_ChargeBlocked = 15
 AppMessage_DiskModeRequest = 0x63800003
 AppMessage_DiskActivity = 0x63800006
 AppMessage_DiskBusyActivity = 0x63800007
@@ -1225,6 +1261,23 @@ AppMessage_HeadphonesConnected = 0x63800015
 AppMessage_HeadphonesDisconnected = 0x63800016
 # Sent by App_ExitDiskMode to the preferences, games and one more service.
 AppMessage_DiskModeExited = 0x6380002e
+AppMessage_UsbPowerOn = 0x6380000a
+AppMessage_UsbPowerOff = 0x6380000b
+# SystemUI_DispatchSystemEvent handles the App's copy with 0x081099e0, which posts the same code to
+# UI_GetRootController.
+AppMessage_ExternalPowerConnected = 0x6380000e
+AppMessage_ExternalPowerDisconnected = 0x6380000f
+# Posted to UI_GetRootController by timers of the sleep service, every 30 and every 300 seconds. The
+# handler of the first timer reads the battery level first.
+AppMessage_HalfMinute = 0x63800011
+AppMessage_FiveMinutes = 0x63800012
+# The sleep timer has run out.
+AppMessage_SleepTimerEnded = 0x63800022
+# The data word is the alarm kind of WakeAlarm_Set. AlarmsService gets it too.
+AppMessage_AlarmDue = 0x63800025
+AppMessage_ClockSetByHost = 0x63800026
+# Posted to UI_GetRootController by PreferencesService_SetTimeZone.
+SystemEvent_TimeZoneChanged = 0x60000004
 ScsiDiskClientState_Refused = 0x0
 ScsiDiskClientState_Pending = 0x1
 ScsiDiskClientState_Granted = 0x2

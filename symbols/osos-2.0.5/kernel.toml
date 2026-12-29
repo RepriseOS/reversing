@@ -143,6 +143,80 @@ Kernel_GetTaskName = { at = 0x08390058, c = "const char *Kernel_GetTaskName(uint
 # 0x23. From 0x24 on the code uses numbers three above the table index. The last text is number 64;
 # from 68 on a semaphore without a registered name gives "Dynamic".
 Kernel_GetSemaphoreName = { at = 0x0839000c, c = "const char *Kernel_GetSemaphoreName(uint32_t semaphore)" }
+# The kernel trap. request points to a record: word 0 is the service number, word 1 mostly the
+# result. It saves the task's registers on the task stack, loads the fixed kernel stack that ends at
+# 0x08b3b1b0 and turns IRQs on while the service runs. The caller's CPSR comes back at the end. So
+# no interrupt handler may call it, and a caller with IRQs masked gets interrupts during the call.
+# ARM code. Every Kernel_* call below goes through it, except where stated. Kernel_LockResource and
+# Kernel_LockResourceTimeout skip it when the resource is free or already owned.
+Kernel_CallService = { at = 0x0802dca8, c = "void Kernel_CallService(uint32_t *request)" }
+# Kernel service 0xc: copies KernelQueue_width bytes from entry into queue. Returns 0, or
+# KernelResult_QueueFull. It never waits. A task that waits in the queue gets the entry at once.
+Kernel_Enqueue = { at = 0x22003de8, c = "int Kernel_Enqueue(uint32_t queue, const void *entry)" }
+Kernel_Enqueue_thunk = { at = 0x0802cf68, c = "int Kernel_Enqueue_thunk(uint32_t queue, const void *entry)" }
+# Kernel service 0xd: takes the oldest entry of queue into out. Returns 0, or
+# KernelResult_QueueEmpty, which leaves out alone. It never waits.
+Kernel_Dequeue = { at = 0x22003d90, c = "int Kernel_Dequeue(uint32_t queue, void *out)" }
+Kernel_Dequeue_thunk = { at = 0x0802cf98, c = "int Kernel_Dequeue_thunk(uint32_t queue, void *out)" }
+# Kernel service 0x2e: gives queue (1 to 4) a body of depth entries of width bytes. count is the
+# number of entries the body already holds. Returns 0, or KernelResult_BadCount for a count above
+# depth. The caller owns body.
+Kernel_DefineQueue = { at = 0x22003c08, c = "int Kernel_DefineQueue(uint32_t queue, uint32_t width, uint32_t depth, void *body, uint32_t count)" }
+Kernel_DefineQueue_thunk = { at = 0x0802cf90, c = "int Kernel_DefineQueue_thunk(uint32_t queue, uint32_t width, uint32_t depth, void *body, uint32_t count)" }
+# Kernel service 0x10: takes a KernelTimer off the free list, NULL when none is left. The kernel has
+# Kernel_timer_count of them. It does not set KernelTimer_task, so Kernel_StopTimer refuses the
+# timer. Kernel_StartTimer with timer NULL sets it.
+Kernel_AllocateTimer = { at = 0x22003bac, c = "void *Kernel_AllocateTimer(void)" }
+Kernel_AllocateTimer_thunk = { at = 0x0802d040, c = "void *Kernel_AllocateTimer_thunk(void)" }
+# Kernel service 0x11: stops timer when it runs and puts it on the free list. NULL is ignored.
+Kernel_FreeTimer = { at = 0x22003e3c, c = "void Kernel_FreeTimer(void *timer)" }
+Kernel_FreeTimer_thunk = { at = 0x0802d038, c = "void Kernel_FreeTimer_thunk(void *timer)" }
+# Kernel service 0x12: signals semaphore after ticks, then every period ticks; period 0 is one shot.
+# timer NULL allocates one. Returns the timer, NULL when none is free. A running timer starts again.
+# ticks 0 signals at once. With period 0 it clears a semaphore that is already signalled. It does
+# not test which task allocated the timer. All five callers of the thunk pass period 0.
+# A timer that has run out stays allocated until Kernel_FreeTimer.
+Kernel_StartTimer = { at = 0x2200421c, c = "void *Kernel_StartTimer(void *timer, uint32_t ticks, uint32_t period, uint32_t semaphore)" }
+Kernel_StartTimer_thunk = { at = 0x0802d048, c = "void *Kernel_StartTimer_thunk(void *timer, uint32_t ticks, uint32_t period, uint32_t semaphore)" }
+# Kernel service 0x13. Returns 0, KernelResult_TimerNotRunning, or KernelResult_BadTimer for NULL
+# and when KernelTimer_task is not the calling task. The timer then keeps running. Kernel_FreeTimer
+# stops a timer without that test.
+Kernel_StopTimer = { at = 0x22004250, c = "int Kernel_StopTimer(void *timer)" }
+Kernel_StopTimer_thunk = { at = 0x0802d030, c = "int Kernel_StopTimer_thunk(void *timer)" }
+# Kernel_LockResource with a limit in ticks; ticks 0 has no limit. Returns 0, KernelResult_Nested
+# when the caller already owns resource, or KernelResult_Timeout.
+Kernel_LockResourceTimeout = { at = 0x22003f28, c = "int Kernel_LockResourceTimeout(uint32_t resource, uint32_t ticks)" }
+Kernel_LockResourceTimeout_thunk = { at = 0x0802d070, c = "int Kernel_LockResourceTimeout_thunk(uint32_t resource, uint32_t ticks)" }
+# Kernel service 0x26: KernelTask_number of the owner of resource, 0 when it is free.
+Kernel_GetResourceOwner = { at = 0x22003e90, c = "uint32_t Kernel_GetResourceOwner(uint32_t resource)" }
+Kernel_GetResourceOwner_thunk = { at = 0x0802d078, c = "uint32_t Kernel_GetResourceOwner_thunk(uint32_t resource)" }
+# Kernel service 0x27: stores KernelResource_inherit. Returns 0, or KernelResult_ResourceOwned while
+# a task owns resource.
+Kernel_SetResourceInherit = { at = 0x22003c48, c = "int Kernel_SetResourceInherit(uint32_t resource, uint32_t inherit)" }
+Kernel_SetResourceInherit_thunk = { at = 0x0802cfd8, c = "int Kernel_SetResourceInherit_thunk(uint32_t resource, uint32_t inherit)" }
+# Kernel services 0x28 and 0x29: read and write KernelTask_thread of task, 0 for the calling task.
+Kernel_GetTaskThread = { at = 0x22003ee4, c = "void *Kernel_GetTaskThread(uint32_t task)" }
+Kernel_GetTaskThread_thunk = { at = 0x0802cf80, c = "void *Kernel_GetTaskThread_thunk(uint32_t task)" }
+Kernel_SetTaskThread = { at = 0x22003d20, c = "void Kernel_SetTaskThread(uint32_t task, void *thread)" }
+Kernel_SetTaskThread_thunk = { at = 0x0802cf60, c = "void Kernel_SetTaskThread_thunk(uint32_t task, void *thread)" }
+# Kernel service 0x24: the word at 0x2200adc0, which Kernel_HandleTick raises once per
+# Kernel_ticks_per_step ticks.
+Kernel_GetStepCount = { at = 0x22003f0c, c = "uint32_t Kernel_GetStepCount(void)" }
+Kernel_GetStepCount_thunk = { at = 0x0802d0c8, c = "uint32_t Kernel_GetStepCount_thunk(void)" }
+# SocTimer_Stop(1). The kernel tick stops, so no timeout or delay ends.
+Kernel_StopTickTimer = { at = 0x22003b20, c = "void Kernel_StopTickTimer(void)" }
+# Takes a number (0x44 to 0xd9) from the semaphore pool, kernel queue 2. Returns 0 when it is empty.
+# Condition_Wait and Condition_WaitTimeoutCore use one per wait.
+KernelSemaphore_Allocate = { at = 0x0804b8dc, c = "uint32_t KernelSemaphore_Allocate(void)" }
+# Clears semaphore and puts it back into the pool. No task may wait on it. Kernel queue 2 takes any
+# number, so a second free of the same number gives it to two owners.
+KernelSemaphore_Free = { at = 0x0804b640, c = "void KernelSemaphore_Free(uint32_t semaphore)" }
+# Waits on a numbered semaphore for up to ticks, 0 counting as 1. Returns 1 on a timeout, else 0. It
+# also returns 0 at once when another task already waits.
+KernelSemaphore_WaitTimeout = { at = 0x0804bab0, c = "int KernelSemaphore_WaitTimeout(uint32_t semaphore, uint32_t ticks)" }
+# Puts the kernel semaphore of a Semaphore_Create semaphore back into the pool and frees its 8
+# bytes. No task may wait on it.
+Semaphore_Destroy = { at = 0x0804b604, c = "void Semaphore_Destroy(void *semaphore)" }
 # Kernel_SuspendTask_thunk(0). Process_RunMain ends with it after posting the process to the
 # reaper. The "SearchHelperThread" task ends with it through 0x08074834.
 Kernel_SuspendCurrentTask = { at = 0x0804ba50, c = "void Kernel_SuspendCurrentTask(void)" }
@@ -267,15 +341,30 @@ IRQ_NestingPeak = { at = 0x22008af5, c = "uint8_t IRQ_NestingPeak" }
 # at number 67, see Kernel_GetSemaphoreName.
 Kernel_ResourceNames = { at = 0x083e4d64, c = "const char Kernel_ResourceNames[][17]" }
 Kernel_SemaphoreNames = { at = 0x083e92f0, c = "const char Kernel_SemaphoreNames[][17]" }
+# Kernel_timer_count KernelTimer records.
+Kernel_timers = { at = 0x08a2417c, c = "uint8_t Kernel_timers[]" }
+# First free and first running KernelTimer, linked through KernelTimer_next.
+Kernel_free_timers = { at = 0x22008b08, c = "void *Kernel_free_timers" }
+Kernel_active_timers = { at = 0x22008b0c, c = "void *Kernel_active_timers" }
+# Indexed by queue number, KernelQueue records; record 0 is unused. Queue 1 holds free Lock
+# resources (0x17 to 0x216), 2 free semaphores (0x44 to 0xd9), 3 and 4 the resources (0x217 to
+# 0x416) and semaphores (0xda to 0x119) of the pthread layer. 3 and 4 fill on first use.
+Kernel_queues = { at = 0x08a2437c, c = "uint8_t Kernel_queues[]" }
+# Indexed by mailbox number, KernelMailbox records for mailboxes 1 to 5; record 0 is unused.
+Kernel_mailboxes = { at = 0x08a24084, c = "uint8_t Kernel_mailboxes[]" }
+# Semaphores signalled but not yet handled by the kernel. Event_Signal stores a number once; timers
+# and Kernel_SignalSemaphore do not test for duplicates. None tests for a full buffer. Kernel_timers
+# follows it.
+Kernel_pending_signals = { at = 0x08a240fc, c = "uint32_t Kernel_pending_signals[32]" }
 
 [offsets.KernelTask]
 next = 0x0
 previous = 0x4
 # The task's start routine; tasks from Thread_Create start at 0x0809c67c.
 entry = 0xc
-# The saved frame (stack pointer) of a task that is not running. Kernel calls (0x0802dca8 into the
-# dispatcher) and interrupts that switch tasks (0x22001d10) push 16 words on the task's stack and
-# store that address here.
+# The saved frame (stack pointer) of a task that is not running. Kernel calls (Kernel_CallService
+# into the dispatcher) and interrupts that switch tasks (0x22001d10) push 16 words on the task's
+# stack and store that address here.
 context = 0x10
 # Kernel service 0x16 (0x22003cb8, called by Thread_Create) sets them: the stack rounded up to 8
 # bytes and its usable size. Kernel_PaintStack fills the stack first.
@@ -316,13 +405,56 @@ nesting = 0x4
 waiters = 0x8
 # The owner's priority before a waiter raised it; 0 when none was raised.
 saved_priority = 0x10
-# 1 enables priority inheritance. Kernel service 0x27 (0x22003c48) sets it while the resource is
-# free. The resources behind Audio_DecodeLock and Audio_DecodePendingLock read 1 after boot.
+# 1 enables priority inheritance. Kernel service 0x27 (Kernel_SetResourceInherit) sets it while the
+# resource is free. The resources behind Audio_DecodeLock and Audio_DecodePendingLock read 1 after
+# boot.
 inherit = 0x14
 # Counts of lock calls and of calls that found another owner.
 locks = 0x18
 conflicts = 0x1c
 bytes = 0x20
+
+[offsets.KernelTimer]
+next = 0x0
+previous = 0x4
+# Kernel_tick_count at which it runs out.
+expiry_tick = 0x8
+period = 0xc
+task = 0x10
+active = 0x14
+# KernelTimerKind_*.
+kind = 0x18
+# The semaphore Kernel_StartTimer signals.
+semaphore = 0x1c
+bytes = 0x20
+
+[offsets.KernelQueue]
+body = 0x0
+# Bytes per entry.
+width = 0x4
+depth = 0x8
+index = 0xc
+count = 0x10
+waiters = 0x14
+# Kernel semaphores signalled when the queue becomes full, not empty, empty or not full; 0 for none.
+# Kernel service 0x21 stores them. It has no wrapper.
+full_semaphore = 0x1c
+not_empty_semaphore = 0x20
+empty_semaphore = 0x24
+not_full_semaphore = 0x28
+puts = 0x2c
+peak = 0x30
+bytes = 0x34
+
+[offsets.KernelMailbox]
+# First KernelMessage.
+messages = 0x0
+waiters = 0x4
+# Signalled when a message arrives in an empty mailbox; 0 for none. Kernel service 0x1f stores it.
+# It has no wrapper.
+semaphore = 0xc
+received = 0x10
+bytes = 0x14
 
 [offsets.Interrupt]
 # uint8.
@@ -347,3 +479,25 @@ KernelTaskStatus_WaitMessage = 0x20
 KernelTaskStatus_WaitSemaphore = 0x40
 KernelTaskStatus_WaitQueue = 0x80
 KernelTaskStatus_Inactive = 0x100
+Kernel_timer_count = 16
+# Word 1 of a kernel request, returned by the Kernel_* calls.
+KernelResult_OK = 0
+KernelResult_SemaphoreBusy = 1
+KernelResult_TimerNotRunning = 3
+KernelResult_BadTimer = 4
+KernelResult_Timeout = 5
+KernelResult_QueueFull = 6
+KernelResult_QueueEmpty = 7
+KernelResult_BadCount = 8
+KernelResult_ResourceOwned = 9
+KernelResult_Nested = 10
+KernelResult_TaskZero = 0xb
+KernelResult_TaskNotInactive = 0xc
+KernelResult_NoEqualTask = 0xd
+KernelResult_AlreadySignalled = 0xe
+KernelTimerKind_Delay = 0
+KernelTimerKind_SemaphoreWait = 1
+KernelTimerKind_QueueWait = 3
+KernelTimerKind_ResourceWait = 4
+KernelTimerKind_MailboxWait = 5
+KernelTimerKind_SignalSemaphore = 6

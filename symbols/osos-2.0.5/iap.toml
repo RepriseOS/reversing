@@ -319,6 +319,16 @@ auth_state = 0x4
 verifier_kind = 0x1c
 bytes = 0x24
 
+# The vtable of an observer of NotificationCenter_AddObserver. The calls run on the task that posts,
+# without a lock. There is no call to remove an observer.
+[offsets.NotificationObserver]
+# (observer, const void *payload): a 20-byte NotificationTopic_Accessory payload with byte 0 from 0
+# to 11 except 7, also for observers of other topics. The word at payload +0x10 has bit n set for
+# each topic n that gets the call.
+accessory_method = 0x0
+# (observer, topic, arg, data, bytes).
+notify_method = 0x4
+
 [constants]
 # Message ids of IAPIncoming_Post. The payload is one pointer.
 IAPIncomingMessage_Packet = 0x500
@@ -394,12 +404,19 @@ IAPFeatureFile_RadioTag = 1
 IAPStorage_MaxWriteBytes = 500
 IAPStorage_MinFreeBytes = 0x258000
 
-# Topics 0, 1, 7, 8 and 12 of NotificationCenter_Post.
+# Topics of NotificationCenter_Post.
 NotificationTopic_Accessory = 0
 NotificationTopic_Microphone = 1
 NotificationTopic_Tuner = 7
 NotificationTopic_Equalizer = 8
 NotificationTopic_AccessoryStorage = 12
+# HardwareTest_Get observes 11; no NotificationCenter_Post
+# call sends it. Topics 3, 4 and 5 have no observer and no sender.
+NotificationTopic_SimpleRemote = 2
+NotificationTopic_UsbHost = 6
+# Sent by the Sports lingo. No observer was found.
+NotificationTopic_Sports = 9
+NotificationTopic_HardwareTest = 11
 # Byte 0 of the 20-byte NotificationTopic_Accessory payload. CertificateAccepted comes with
 # authentication state 4 and Authenticated with state 6.
 AccessoryNotification_Detached = 8

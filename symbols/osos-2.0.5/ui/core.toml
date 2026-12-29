@@ -19,6 +19,30 @@ UI_GetLayoutManager = { at = 0x081747ec, c = "void *UI_GetLayoutManager(void)" }
 ControllerRegistry_InvokeControllerFactory = { at = 0x081d58dc, c = "void *ControllerRegistry_InvokeControllerFactory(void *registry, const char *class_name, const char *controller_name)" }
 ControllerRegistry_InvokeScreenFactory = { at = 0x081d5a40, c = "void *ControllerRegistry_InvokeScreenFactory(void *registry, const char *class_name, const char *controller_name, uint32_t screen_id, uint32_t layout_id, uint32_t transition)" }
 UI_FindServiceById = { at = 0x081c7d44, c = "void *UI_FindServiceById(uint32_t service_id)" }
+# Adds service to the registry UI_FindServiceById searches.
+UI_RegisterService = { at = 0x081c7fb8, c = "void UI_RegisterService(void *service, uint32_t service_id)" }
+# The controller above all screens, or NULL before the UI task has made it. It is an EventRecipient
+# of the UI task.
+UI_GetRootController = { at = 0x081c7dc4, c = "void *UI_GetRootController(void)" }
+# EventRecipient_PostEvent to UI_GetRootController with no_wait 1 and no source_queue. The calling
+# task needs a ProcessRecord_queue; without one the event is deleted. It does not test for a missing
+# root controller.
+UI_PostRootEvent = { at = 0x081c7bb4, c = "void UI_PostRootEvent(void *event)" }
+# UI_PostRootEvent of an Event_Notification with code and no data.
+UI_PostSystemEvent = { at = 0x081c7fc8, c = "void UI_PostSystemEvent(uint32_t code)" }
+# Runs the root controller's event_method for an Event_Notification with code before it returns. UI
+# task only.
+UI_SendSystemEvent = { at = 0x081c7d18, c = "void UI_SendSystemEvent(uint32_t code)" }
+# The same pair for an event that has only an Event_kind.
+UI_PostEventKind = { at = 0x081c7bd8, c = "void UI_PostEventKind(uint32_t kind)" }
+UI_SendEventKind = { at = 0x081c7938, c = "void UI_SendEventKind(uint32_t kind)" }
+# Root controller vtable +0x160. The root controller then passes every event of kind to handler's
+# vtable +0x30 as (handler, event), before the active screen gets it. A nonzero answer ends the
+# event. One handler per kind: a second call replaces the first, and NULL removes it. It takes no
+# lock, so only the UI task may call it. 0x0817dd7c registers the selection model for kind 0x21; no
+# other direct caller was found. root is not read. For Event_Notification a table keyed by the
+# notification code runs first (0x081d741c), and a nonzero answer there ends the event.
+UI_SetRootEventHandler = { at = 0x081c7e40, c = "void UI_SetRootEventHandler(void *root, uint32_t kind, void *handler)" }
 UI_GetRootView = { at = 0x08113600, c = "void *UI_GetRootView(void)" }
 UI_GetSelectionModel = { at = 0x0817dde4, c = "void *UI_GetSelectionModel(void)" }
 UI_GetControllerRegistry = { at = 0x081d5950, c = "void *UI_GetControllerRegistry(void)" }
@@ -104,6 +128,18 @@ UI_RegisterMessageHandlers = { at = 0x08105f24 }
 # MediaPlayer_PostPlaybackEvent posts from the media task with its own 10-entry source queue and
 # no_wait 1.
 EventRecipient_PostEvent = { at = 0x081062ac, c = "int EventRecipient_PostEvent(void *event, void *recipient, int no_wait, void *source_queue, int wait_for_node)" }
+# Base constructor. Stores the calling task's process in EventRecipient_owner, so events run on this
+# task. in_chain nonzero also makes memory the current recipient of the process; a subscriber passes
+# 0. Returns memory.
+# memory is at least 0x14 bytes.
+EventRecipient_Construct = { at = 0x0810640c, c = "void *EventRecipient_Construct(void *memory, int in_chain)" }
+# An event with only Event_kind, 8 bytes. Returns memory. The post and send calls delete the event,
+# so memory comes from Runtime_OperatorNew, never from a stack or a static buffer.
+Event_Construct = { at = 0x0825d3d4, c = "void *Event_Construct(void *memory, uint32_t kind)" }
+# An Event_Notification in the 0xc bytes at memory. Event_notification gets a 16-byte heap record
+# with code and its own copy of bytes from data. Returns memory. The post and send calls delete the
+# event, so memory comes from Runtime_OperatorNew, never from a stack or a static buffer.
+SystemEvent_Construct = { at = 0x080f8644, c = "void *SystemEvent_Construct(void *memory, uint32_t code, const void *data, uint32_t bytes)" }
 Timer_Start = { at = 0x08121268, c = "void Timer_Start(void *timer)" }
 UITask_Create = { at = 0x081391b8 }
 UITask_Main = { at = 0x08139118, c = "void UITask_Main(void)" }
@@ -615,6 +651,9 @@ AnimationTimer_Update = { at = 0x08155f6c }
 Observer_AddSubscription = { at = 0x08119e10, c = "void Observer_AddSubscription(void *subject, void *observer)" }
 # Takes one subscription away. Delivery ends at zero or with remove_all nonzero.
 Observer_RemoveSubscription = { at = 0x0811a0d8, c = "void Observer_RemoveSubscription(void *subject, void *observer, int remove_all)" }
+# Takes observer out of every subject. An observer that is freed needs it, or the subject keeps a
+# stale pointer.
+Observer_RemoveFromAllSubjects = { at = 0x0811a008, c = "void Observer_RemoveFromAllSubjects(void *observer)" }
 # Runs event through each observer of subject that belongs to the calling context (vtable +0x30).
 # With other_contexts nonzero it also sends one message to each other context that has an observer.
 # no_wait 0 blocks until each receiver has run the handler. With no_wait nonzero the receiver
