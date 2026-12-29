@@ -659,6 +659,8 @@ delete_method = 0x1c
 reset_method = 0x38
 select_value_method = 0x44
 kind_masks_method = 0x5c
+# (model, uint32_t *include_kinds, uint32_t *exclude_kinds): the two masks in GameMediaKind_* bits.
+get_kind_masks_method = 0xac
 artist_sort_method = 0xd8
 order_selector_3_method = 0xdc
 # Methods that only store a MediaBrowser_order_selector value (the number in the name).

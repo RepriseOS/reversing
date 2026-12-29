@@ -63,6 +63,19 @@ The loader runs at `IRAM_BASE`. Its first 0x100 bytes are the ARM exception vect
 
 The DxeSst25 entry function sends EWSR (0x50), then WRSR (0x01) with the value 0, which clears the SST25 block protection, and then installs its protocol. Code that starts this driver and wants to keep the protection must skip the WRSR.
 
+## Boot logo
+
+The DrawLogo module shows the boot logo when DxeMain starts it:
+
+1. It calls the first function of the DrawJpeg protocol with the UTF-16 name `appl`.
+2. It calls the first function of the backlight protocol of DxePcf50635 with level 2. That writes 16 to the LEDOUT register (0x28) of the power chip and 1 to LEDENA (0x29). A status bit of the power chip can lower the level to 1.
+
+The protocol GUID of DrawJpeg is the GUID of its module. The backlight protocol is `28b7e144-d74d-46b1-9594-68f5257c77c9`.
+
+DrawJpeg finds the file by its name through FileSystemRead, which takes the first volume that has it. JpegDecoder decodes it into a 320 × 240 buffer with 16 bits per pixel, and DrawJpeg copies that to the display. DrawJpeg then frees both buffers. When the file is missing or cannot be decoded, DrawJpeg shows a built-in 176 × 116 picture that asks to restore the iPod with iTunes.
+
+The updater image `aupd` carries `appl` in the file directory it has for the NOR flash (device `flsh`). It is a 320 × 240 JPEG with the Apple logo. The firmware directory of the 2.0.5 update has no `appl`. BatteryTrap shows `lbat` and `chrg` the same way, with level 1.
+
 ## Handoff to OSOS
 
 `Bds_SelectAndBootFirmware` picks an image from the firmware directory by name:

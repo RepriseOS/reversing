@@ -55,6 +55,15 @@ AlbumArtworkProvider_Create = { at = 0x08140030, c = "void *AlbumArtworkProvider
 # Vtable +0x20, with the arguments of GameArtworkProvider_GetImageLocation. Clears *out_flags. Source
 # kind 2 goes to ArtworkLibrary_GetImageLocation with artwork_model, kinds 0 and 1 to 0x080fc06c.
 AlbumArtworkProvider_GetImageLocation = { at = 0x0813fdb8, c = "int AlbumArtworkProvider_GetImageLocation(void *provider, uint32_t artwork_id, int format_id, struct NativePath *out_path, uint32_t *out_offset, uint32_t *out_bytes, uint8_t *out_flags)" }
+# The artwork source of the lists with one track per row: MusicVideoArtwork_Selector and selectors
+# 0x2710, 0x2712 (Movies), 0x2715 (Audiobooks) and 0x2719 (Rentals). Its model is a LibraryBrowser
+# with ownership Main and item flags 0, so a row is an index into the songs of the main browser. A
+# list with another browser gets the covers of the wrong rows. The class name is ours.
+SongArtworkProvider_Create = { at = 0x081fed64, c = "void *SongArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
+# LibraryBrowser_build_songs_method of the model.
+SongArtworkProvider_GetCount = { at = 0x081feabc, c = "uint32_t SongArtworkProvider_GetCount(void *provider)" }
+# MediaItem_GetArtworkId of the song at index; 0 for a negative index or a song without a cover.
+SongArtworkProvider_GetArtworkId = { at = 0x081fec20, c = "uint32_t SongArtworkProvider_GetArtworkId(void *provider, int index)" }
 # The Games list's artwork source, made for ArtworkSource_SelectorKind and GameArtwork_Selector. It
 # asks GamesService_Get's object. The class name is ours.
 GameArtworkProvider_Create = { at = 0x0812cab0, c = "void *GameArtworkProvider_Create(uint32_t source_kind, uint32_t selector)" }
@@ -87,6 +96,13 @@ source_kind = 0x8
 model = 0xc
 artwork_model = 0x10
 bytes = 0x1c
+
+# artwork_model is an ArtworkLibrary.
+[offsets.SongArtworkProvider]
+source_kind = 0x4
+model = 0x8
+artwork_model = 0xc
+bytes = 0x10
 
 [offsets.GameArtworkProvider]
 games_service = 0x4
@@ -138,6 +154,8 @@ bytes = 0x28
 # ArtworkCategory_Albums.
 ArtworkSource_SelectorKind = 2
 AlbumArtwork_Selector = 0x2711
+# ArtworkSource_CreateProvider makes a SongArtworkProvider for it.
+MusicVideoArtwork_Selector = 0x2714
 GameArtwork_Selector = 0x2718
 # The one format GameArtworkProvider answers, the id of ArtworkFormat_Cover55, and the bytes before
 # the pixels in a game's artwork file.
@@ -145,6 +163,8 @@ GameArtwork_FormatId = 0x425
 GameArtwork_HeaderBytes = 0x10
 # In out_flags of GameArtworkProvider_GetImageLocation.
 GameArtworkFlag_BuiltIn = 0x4
+# MediaListSelection_SelectArtworkSource picks MusicVideoArtwork_Selector for it.
+ArtworkCategory_MusicVideos = 2
 ArtworkCategory_Albums = 3
 # The category of the Podcasts root (MediaListController_InitList from 0x08227c38);
 # MediaListSelection_SelectArtworkSource picks PodcastArtwork_Selector for it.

@@ -10,6 +10,12 @@ Startup also builds the MMU section map (see [memory.md](memory.md)).
 
 The NOR loader passes a boot-info record. `Platform_ImportBootSysInfo` checks its `SysI` magic and copies the 0x120-byte SysInfo into OSOS data, and `Platform_GetImportedSysInfo` returns that copy. SysInfo carries the region flags and the DRAM base and size, among others. `Platform_HasRegionalVolumeLimit` returns bit 0 of the region flags.
 
+## Library load progress
+
+`Library_LoadDatabases` reports its progress to a `LoadProgress`. The progress has seven stages (`LoadProgressStage_*`), each with a weight. `LoadProgress_stage_base + LoadProgress_stage_value` is the progress so far and `LoadProgress_total` is the maximum.
+
+Site `LoadProgress_Report_entry` runs on every step. The hook has to check the stage and the value itself, as `LoadProgress_Report` does. `LoadProgress_BeginStage` first finishes the stage before it: `LoadProgress_FinishStage` raises the value in steps of 100 and waits with `Scheduler_YieldOrDelay(10)` after each.
+
 ## Tasks
 
 `System_CreateAndStartConfiguredTasks` creates all 21 tasks in its descriptor table, then starts them. The graphics manager is one of them, so UI code can run before startup returns.
