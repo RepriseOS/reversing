@@ -42,6 +42,13 @@ RadioModel_PreviousPreset = { at = 0x08110df8, c = "void RadioModel_PreviousPres
 RadioModel_TogglePreset = { at = 0x08110fbc, c = "void RadioModel_TogglePreset(void *model)" }
 RadioModel_SeekUp = { at = 0x08111494, c = "void RadioModel_SeekUp(void *model)" }
 RadioModel_SeekDown = { at = 0x081115b4, c = "void RadioModel_SeekDown(void *model)" }
+# The events of the tuner on the UI task: 0x20001 capabilities, 0x20003 unplugged, 0x20005 power,
+# 0x20006 region, 0x20007 frequency, 0x20008 RDS record, 0x70001 volume. RadioTuner_attached is
+# written before 0x20001 and 0x20003 are posted. 0x20001 tunes again while the radio plays, then
+# runs Settings_UpdateRadioItems. 0x20003 sets RadioPlayState_Stopped, runs
+# Settings_UpdateRadioItems and then closes a Radio_Screen that is on top. Returns 1 for a handled
+# event.
+RadioModel_HandleEvent = { at = 0x081115c4, c = "int RadioModel_HandleEvent(void *model, void *event)" }
 # Answers the properties 0x6280 to 0x628b of Service_Radio.
 RadioModel_GetProperty = { at = 0x08110924, c = "int RadioModel_GetProperty(void *model, uint32_t type, uint32_t property, void **out)" }
 # presets is model + RadioModel_presets. Both return a RadioPreset that the list owns.

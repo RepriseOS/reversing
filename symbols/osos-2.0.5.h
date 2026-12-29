@@ -2981,6 +2981,8 @@ void PowerController_HandlePlayingBacklightOff(void *controller);
 void PowerController_NotifyGameStarted(void *controller);
 void PowerController_NotifyPlaybackStarted(void *controller);
 void PowerController_NotifyPlaybackStopped(void *controller);
+void PowerController_NotifyRecordingClosed(void *controller);
+void PowerController_NotifyRecordingOpened(void *controller);
 void PowerController_PostEvent(void *controller, uint32_t event);
 void PowerController_PostSleepEvent(void *controller);
 void PowerController_RestartIdleTimer(void *controller, uint32_t milliseconds);
@@ -3103,6 +3105,7 @@ void RTXCbug_Run(void);
 void RadioModel_ApplyRegion(void *model, uint32_t code);
 void *RadioModel_Get(void);
 int RadioModel_GetProperty(void *model, uint32_t type, uint32_t property, void **out);
+int RadioModel_HandleEvent(void *model, void *event);
 int RadioModel_IsPaused(void *model);
 int RadioModel_IsPlaying(void *model);
 int RadioModel_IsTunerAttached(void *model);
@@ -4066,7 +4069,13 @@ void View_SetShown(void *view, int shown);
 void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
 int View_WidthFollowsContent(void *view);
+int VoiceMemosController_HandleAction(void *controller, const char *action, uint32_t event);
+int VoiceMemosController_HandleEvent(void *controller, void *event);
 int VoiceMemosController_StartOnShown(void *controller);
+int VoiceMemosMainMenu_HandleAction(void *controller, const char *action, uint32_t event);
+int VoiceMemosMainMenu_StartRecording(void *controller);
+int VoiceMemosMenu_HandleAction(void *controller, const char *action, uint32_t event);
+int VoiceMemosMenu_Resume(void *controller);
 int VoiceMemosMenu_ResumeNow(void *controller);
 int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms);
 int VoiceMemos_DiscardRecording(void *memos);
@@ -4075,6 +4084,7 @@ void *VoiceMemos_Get(void);
 uint32_t VoiceMemos_GetRecordingCount(void *memos);
 int VoiceMemos_GetState(void *memos);
 int VoiceMemos_HasMicrophone(void *memos);
+int VoiceMemos_PrepareRecording(void *memos, uint32_t first);
 void VoiceMemos_RefreshElapsed(void *memos);
 void VoiceMemos_ResetElapsed(void *memos);
 void VoiceMemos_ToggleQuality(void *memos);
@@ -8113,6 +8123,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_NotifyGameStarted 0x0819ae98
 #define ADDR_PowerController_NotifyPlaybackStarted 0x0819afd8
 #define ADDR_PowerController_NotifyPlaybackStopped 0x0819afe0
+#define ADDR_PowerController_NotifyRecordingClosed 0x0819b5f4
+#define ADDR_PowerController_NotifyRecordingOpened 0x0819bcf8
 #define ADDR_PowerController_ObserveInput 0x0819b10c
 #define ADDR_PowerController_PostEvent 0x081d41a0
 #define ADDR_PowerController_PostSleepEvent 0x0819b414
@@ -8250,6 +8262,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_ApplyRegion 0x08110740
 #define ADDR_RadioModel_Get 0x081105dc
 #define ADDR_RadioModel_GetProperty 0x08110924
+#define ADDR_RadioModel_HandleEvent 0x081115c4
 #define ADDR_RadioModel_IsPaused 0x081115a0
 #define ADDR_RadioModel_IsPlaying 0x08111880
 #define ADDR_RadioModel_IsTunerAttached 0x08110c78
@@ -9324,7 +9337,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_UpdatePendingBounds 0x08263f98
 #define ADDR_View_WidthFollowsContent 0x08298f2c
+#define ADDR_VoiceMemosController_HandleAction 0x0811b518
+#define ADDR_VoiceMemosController_HandleEvent 0x08398628
 #define ADDR_VoiceMemosController_StartOnShown 0x0811b7dc
+#define ADDR_VoiceMemosMainMenu_HandleAction 0x081ddb00
+#define ADDR_VoiceMemosMainMenu_StartRecording 0x081dda7c
+#define ADDR_VoiceMemosMenu_HandleAction 0x08190b3c
+#define ADDR_VoiceMemosMenu_Resume 0x08190c78
 #define ADDR_VoiceMemosMenu_ResumeNow 0x08190dfc
 #define ADDR_VoiceMemos_AddRecording 0x08030fc8
 #define ADDR_VoiceMemos_DiscardRecording 0x08198a40
@@ -9333,6 +9352,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_VoiceMemos_GetRecordingCount 0x08198b64
 #define ADDR_VoiceMemos_GetState 0x081998c0
 #define ADDR_VoiceMemos_HasMicrophone 0x08199bfc
+#define ADDR_VoiceMemos_PrepareRecording 0x081993f4
 #define ADDR_VoiceMemos_RefreshElapsed 0x0819a1c0
 #define ADDR_VoiceMemos_ResetElapsed 0x08199fb0
 #define ADDR_VoiceMemos_ToggleQuality 0x0819a088
@@ -10928,6 +10948,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_View_DeleteWindow_entry 0x08264774
 #define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
 #define SITE_View_RequestLayout_InvalidateRect_call 0x082644e0
+#define SITE_VoiceMemosController_HandleEvent_slot 0x0899d030
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
@@ -15010,7 +15031,9 @@ extern const uint8_t tt_driver_class[];
 #define VoiceMemos_elapsed_hours 0x82
 #define VoiceMemos_recording 0x8a
 #define VoiceMemos_paused 0x8c
+#define VoiceMemos_prepared 0x8e
 #define VoiceMemos_quality 0xa1
+#define VoiceMemosMenu_resume_timer 0xb0
 #define Volume_listeners 0x14
 #define Volume_muted 0x51
 #define Volume_apply_method 0x54
@@ -16384,6 +16407,8 @@ extern const uint8_t tt_driver_class[];
 #define PowerEvent_IdleTimer 0xe
 #define PowerEvent_PlaybackStarted 0x1
 #define PowerEvent_PlaybackStopped 0x2
+#define PowerEvent_RecordingClosed 0x2e
+#define PowerEvent_RecordingOpened 0x2d
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
 #define PowerGate0_AES 0x400
@@ -16418,6 +16443,8 @@ extern const uint8_t tt_driver_class[];
 #define PowerState_IdleSleep 0xb
 #define PowerState_PlayingBacklightOff 0x3
 #define PowerState_PlayingBacklightOn 0x2
+#define PowerState_RecordingBacklightOff 0x26
+#define PowerState_RecordingBacklightOn 0x25
 #define PowerState_RequestedSleep 0xc
 #define PowerStatusChild_Charge 0x19
 #define PowerStatusChild_ChargeDisk 0x18
@@ -16720,6 +16747,7 @@ extern const uint8_t tt_driver_class[];
 #define TV_MIXER_BASE 0x39200000
 #define TV_SCALER_BASE 0x39100000
 #define TaskMessageClient_GlyphBuild 0x21
+#define TaskMessageClient_ResumeRecording 0xd
 #define TaskMessageClient_Unused 0x29
 #define TemplateKind_List 0x2
 #define TemplateKind_Standard 0x1
