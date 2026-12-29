@@ -137,4 +137,8 @@ Step 4 has a race. The writer can finish before `Recorder_Stop` sets `Recorder_r
 
 A scan belongs to `RES_Radio_Screen`. Its controller seeks again every 3 seconds until the next action. The radio plays on after the screen closes.
 
+Presets exist twice: in `RadioModel_presets` and in the tuner's `RadioStations` of the region. `RadioModel_SaveFile` writes the tuner's lists, so a new preset has to go into both. Set `RadioModel_presets_changed` to have the file written. The file holds frequencies and no names.
+
+A seek that finds nothing leaves `RadioTuner_seeking` at 1 and posts no radio event. The answer still reaches the observers of notification topic 7, as packet 0x13 with the frequency 0xffffffff.
+
 The radio never passes through the iPod's digital audio. `AudioCodec_SetRoute` sends the codec's analog input to the headphones. `RadioTuner_*` controls the tuner over iAP lingo 7. A command counts as done when the tuner answers. `IAPTuner_HandlePacket` drops an answer that no request is waiting for.

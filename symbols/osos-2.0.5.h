@@ -3085,6 +3085,7 @@ int RadioModel_IsTunerAttached(void *model);
 void RadioModel_NextPreset(void *model);
 void RadioModel_Pause(void *model);
 void RadioModel_PreviousPreset(void *model);
+void RadioModel_SaveFile(void);
 void RadioModel_SeekDown(void *model);
 void RadioModel_SeekUp(void *model);
 void RadioModel_SelectRegion(void *model, uint32_t row);
@@ -3093,12 +3094,17 @@ void RadioModel_Start(void *model);
 int RadioModel_StepFrequency(void *model, int steps);
 void RadioModel_Stop(void *model);
 void RadioModel_TogglePreset(void *model);
+void *RadioPreset_Init(void *preset, uint32_t kilohertz, const char *name);
 void *RadioPresets_Find(void *presets, uint32_t kilohertz);
 void *RadioPresets_GetAt(void *presets, int index);
+int RadioPresets_Remove(void *presets, void *preset);
 int RadioScreenController_Activate(void *controller, int first);
 int RadioScreenController_Deactivate(void *controller, int last);
 int RadioScreenController_HandleAction(void *controller, const char *action, void *event);
 void RadioScreenController_StopScan(void *controller);
+void *RadioStations_Find(void *stations, uint32_t kilohertz);
+int RadioStations_Has(void *stations, uint32_t kilohertz);
+void RadioStations_Set(void *stations, uint32_t kilohertz, int on);
 void *RadioTuner_Get(void);
 uint32_t RadioTuner_GetFrequency(void *tuner);
 void RadioTuner_GetRdsText(void *out, void *tuner, uint32_t kind);
@@ -4704,6 +4710,8 @@ extern volatile uint8_t RTXCbug_active;
 extern void *RadioModel_instance;
 extern void *const RadioModel_vtable[];
 extern const uint32_t RadioRegions[5][2];
+extern void *const RadioStations_vtable[];
+extern void *const RadioTunerService_vtable[];
 extern void *RadioTuner_instance;
 extern void *const RadioTuner_vtable[];
 extern uint8_t Recorder_object[];
@@ -8183,6 +8191,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_NextPreset 0x08110c0c
 #define ADDR_RadioModel_Pause 0x0811132c
 #define ADDR_RadioModel_PreviousPreset 0x08110df8
+#define ADDR_RadioModel_SaveFile 0x08063adc
 #define ADDR_RadioModel_SeekDown 0x081115b4
 #define ADDR_RadioModel_SeekUp 0x08111494
 #define ADDR_RadioModel_SelectRegion 0x08110f64
@@ -8191,12 +8200,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_StepFrequency 0x081108e0
 #define ADDR_RadioModel_Stop 0x08111228
 #define ADDR_RadioModel_TogglePreset 0x08110fbc
+#define ADDR_RadioPreset_Init 0x08111454
 #define ADDR_RadioPresets_Find 0x083cccd4
 #define ADDR_RadioPresets_GetAt 0x083cccbc
+#define ADDR_RadioPresets_Remove 0x08393468
 #define ADDR_RadioScreenController_Activate 0x0810fbec
 #define ADDR_RadioScreenController_Deactivate 0x0810fd24
 #define ADDR_RadioScreenController_HandleAction 0x0810f810
 #define ADDR_RadioScreenController_StopScan 0x0810fbac
+#define ADDR_RadioStations_Find 0x081d52a0
+#define ADDR_RadioStations_Has 0x081d53bc
+#define ADDR_RadioStations_Set 0x081d52c0
 #define ADDR_RadioTuner_Get 0x0824e8c0
 #define ADDR_RadioTuner_GetFrequency 0x08250b28
 #define ADDR_RadioTuner_GetRdsText 0x08250b30
@@ -9922,6 +9936,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_instance 0x089d4964
 #define ADDR_RadioModel_vtable 0x08989994
 #define ADDR_RadioRegions 0x089d496c
+#define ADDR_RadioStations_vtable 0x089967dc
+#define ADDR_RadioTunerService_vtable 0x089afd68
 #define ADDR_RadioTuner_instance 0x089d88f8
 #define ADDR_RadioTuner_vtable 0x089afb84
 #define ADDR_Recorder_object 0x08ad9e18
@@ -13961,6 +13977,7 @@ extern const uint8_t tt_driver_class[];
 #define RadioModel_band 0x74
 #define RadioModel_tuner 0x88
 #define RadioModel_radio_text 0x8c
+#define RadioModel_presets_changed 0x9c
 #define RadioModel_bytes 0xa0
 #define RadioModel_select_region_method 0xac
 #define RadioPreset_frequency 0x4
@@ -13971,6 +13988,15 @@ extern const uint8_t tt_driver_class[];
 #define RadioRegion_bytes 0x8
 #define RadioScreenController_scan 0xb4
 #define RadioScreenController_model 0xbc
+#define RadioStation_name 0x0
+#define RadioStation_text 0x4
+#define RadioStation_frequency 0x8
+#define RadioStation_bytes 0xc
+#define RadioStations_has_method 0x8
+#define RadioStations_set_method 0xc
+#define RadioStations_find_method 0x10
+#define RadioStations_count_method 0x20
+#define RadioStations_get_method 0x24
 #define RadioTuner_lingo 0x44
 #define RadioTuner_capabilities 0x48
 #define RadioTuner_attached 0x4c
@@ -13980,6 +14006,9 @@ extern const uint8_t tt_driver_class[];
 #define RadioTuner_seeking 0x55
 #define RadioTuner_rds_records 0x56
 #define RadioTunerService_device 0x40
+#define RadioTunerService_get_stations_method 0x64
+#define RadioTunerService_get_region_stations_method 0x68
+#define RadioTunerService_toggle_preset_method 0x6c
 #define Recorder_recording 0x0
 #define Recorder_paused 0x1
 #define Recorder_file_open 0x2

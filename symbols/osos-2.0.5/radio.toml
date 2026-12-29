@@ -49,6 +49,24 @@ RadioModel_GetProperty = { at = 0x08110924, c = "int RadioModel_GetProperty(void
 RadioPresets_GetAt = { at = 0x083cccbc, c = "void *RadioPresets_GetAt(void *presets, int index)" }
 # The preset with exactly this frequency, or NULL.
 RadioPresets_Find = { at = 0x083cccd4, c = "void *RadioPresets_Find(void *presets, uint32_t kilohertz)" }
+# Takes the preset out of the list and frees it. Returns its old index, or -1.
+RadioPresets_Remove = { at = 0x08393468, c = "int RadioPresets_Remove(void *presets, void *preset)" }
+# Fills the RadioPreset_bytes at preset. It copies name. The list takes the pointer through
+# Array_append_method and frees the preset with Runtime_OperatorDelete.
+RadioPreset_Init = { at = 0x08111454, c = "void *RadioPreset_Init(void *preset, uint32_t kilohertz, const char *name)" }
+# Writes the last frequency and the preset frequencies of every region to iPod_Control/Device/radio.
+# It returns at once while RadioModel_presets_changed is 0 and clears it after a complete write.
+RadioModel_SaveFile = { at = 0x08063adc, c = "void RadioModel_SaveFile(void)" }
+# RadioStations is the preset list that the tuner service keeps for each region, sorted by
+# frequency. RadioModel_TogglePreset changes it together with RadioModel_presets.
+# Has returns 1 when the list holds the frequency, else 0.
+RadioStations_Has = { at = 0x081d53bc, c = "int RadioStations_Has(void *stations, uint32_t kilohertz)" }
+# Adds the frequency with empty texts, or removes it with on 0. A list that is already right stays
+# as it is. A change moves the records, so pointers from Find and Get end there.
+RadioStations_Set = { at = 0x081d52c0, c = "void RadioStations_Set(void *stations, uint32_t kilohertz, int on)" }
+# The RadioStation inside the list. For an unknown frequency it is the shared empty record at
+# 0x08aedb3c, with empty texts and frequency 0. It never returns NULL.
+RadioStations_Find = { at = 0x081d52a0, c = "void *RadioStations_Find(void *stations, uint32_t kilohertz)" }
 # The controller of Radio_Screen (TRadioCntlr). Runs an action of the screen's event tables by name.
 # Returns 0 for an unknown name.
 RadioScreenController_HandleAction = { at = 0x0810f810, c = "int RadioScreenController_HandleAction(void *controller, const char *action, void *event)" }
@@ -102,13 +120,15 @@ RadioTuner_OnPacket = { at = 0x082a0dac, c = "void RadioTuner_OnPacket(void *obs
 # another length returns 0x3e. An answer without an open request (IAPLingo_TakeOpenRequest) is
 # dropped, except a notification (0x19, 0x21), which needs none. An acknowledgement with status 6
 # and a time opens the request again for that long. Accepted answers go out as notification topic 7
-# with a 0x48-byte record.
+# with a 0x48-byte record. A seek without a result goes out as byte 0x13 and 0xffffffff at +4.
 IAPTuner_HandlePacket = { at = 0x08189cf8, c = "int IAPTuner_HandlePacket(void *lingo, void *packet)" }
 
 [data]
 RadioModel_instance = { at = 0x089d4964, c = "void *RadioModel_instance" }
 RadioTuner_instance = { at = 0x089d88f8, c = "void *RadioTuner_instance" }
 RadioTuner_vtable = { at = 0x089afb84, c = "void *const RadioTuner_vtable[]" }
+RadioTunerService_vtable = { at = 0x089afd68, c = "void *const RadioTunerService_vtable[]" }
+RadioStations_vtable = { at = 0x089967dc, c = "void *const RadioStations_vtable[]" }
 RadioModel_vtable = { at = 0x08989994, c = "void *const RadioModel_vtable[]" }
 # Settings > Radio Regions rows in menu order, RadioRegion records: Americas, Asia, Australia,
 # Europe, Japan.
@@ -129,6 +149,8 @@ band = 0x74
 tuner = 0x88
 # NativeString, RDS record 4. A new frequency empties it.
 radio_text = 0x8c
+# uint8: RadioModel_TogglePreset sets it to 1. RadioModel_SaveFile writes the file only then.
+presets_changed = 0x9c
 bytes = 0xa0
 select_region_method = 0xac
 
@@ -153,6 +175,32 @@ model = 0xbc
 
 [offsets.RadioTunerService]
 device = 0x40
+# (service): the RadioStations of the tuner's region.
+get_stations_method = 0x64
+# (service, code): those of a RadioRegion_* code.
+get_region_stations_method = 0x68
+# (service): adds or removes the tuned frequency. Returns 1 when it was added, 0 when removed.
+toggle_preset_method = 0x6c
+
+[offsets.RadioStations]
+# RadioStations_Has, RadioStations_Set and RadioStations_Find.
+has_method = 0x8
+set_method = 0xc
+find_method = 0x10
+# (stations): the number of records.
+count_method = 0x20
+# (stations, index): the RadioStation. It has no bounds check.
+get_method = 0x24
+
+# name and text are CppStrings: the word is the address of UTF-8 text. No code that fills them was
+# found, so both are empty. The meaning of text is unverified.
+[offsets.RadioStation]
+# RadioModel_TogglePreset passes it to RadioPreset_Init as the name.
+name = 0x0
+text = 0x4
+# uint32 in kHz.
+frequency = 0x8
+bytes = 0xc
 
 # The object at RadioTunerService_device.
 [offsets.RadioTuner]
@@ -165,6 +213,8 @@ attached = 0x4c
 powered = 0x4e
 frequency = 0x50
 region = 0x54
+# uint8: RadioTuner_Seek sets it to 1 and RadioTuner_StoreFrequency clears it. After a seek without
+# a result it stays 1 until the next frequency answer.
 seeking = 0x55
 # 32 records of 0x42 bytes: uint8 kind, then the text with a final 0.
 rds_records = 0x56
