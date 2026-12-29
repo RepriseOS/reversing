@@ -21,3 +21,4 @@ iPod Classic (7th generation) running Apple OSOS 2.0.5. Names refer to `symbols/
 | [games.md](games.md) | eApp host: import modules, files, sound effects, music control |
 | [genius.md](genius.md) | Genius data: iTunesDB fields, Extras.itdb tables, playlist building |
 | [libraries.md](libraries.md) | SQLite, zlib, plist files, digests, base64 |
+| [diagnostics.md](diagnostics.md) | Marker files, usage log, debug text, kernel console |

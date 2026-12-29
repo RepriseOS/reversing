@@ -586,11 +586,12 @@ UI_CallFrameClients = { at = 0x08289048, c = "void UI_CallFrameClients(int after
 UI_InitGL = { at = 0x08252724, c = "void UI_InitGL(void *arg)" }
 # The UI task's loop after start-up, entered from UITask_Main.
 UI_RunMessageLoop = { at = 0x08288a94, c = "void UI_RunMessageLoop(void)" }
-# Draws numbers in a tiny font into 16-bit pixels, stride pixels wide. The byte at DebugOptions +0x9
-# shows free heap in KB, free block-cache blocks and BlockCache_GetTotalBlocks. The byte at +0x39
-# shows 1000 divided by the milliseconds since the last call ended. Answers 1 when it drew.
-# UI_RunMessageLoop reads both bytes once at its start, creates a 320 x 8 surface on layer 4 at y 232
-# when one is set, and calls this each tick.
+# Draws numbers in a tiny font into 16-bit pixels, stride pixels wide. DebugOptions_show_memory
+# shows free heap in KB, free block-cache blocks and BlockCache_GetTotalBlocks.
+# DebugOptions_show_fps shows 1000 divided by the milliseconds since the last call ended. Answers 1
+# when it drew.
+# UI_RunMessageLoop reads both options once at its start, creates a 320 x 8 surface on layer 4 at y
+# 232 when one is set, and calls this each tick.
 UI_DrawStatsBar = { at = 0x08288d04, c = "int UI_DrawStatsBar(uint16_t *pixels, uint32_t stride)" }
 # Stores now_ms in AnimationManager_now_ms, then calls AnimationNode_update_method(node, now_ms) on
 # every node, from list 0 to list 11. UI_RunMessageLoop calls it once per tick while Lcd_powered_off

@@ -221,7 +221,7 @@ PowerController_HandlePlayingBacklightOff = { at = 0x0819bc50, c = "void PowerCo
 # while music plays, and keeps it at PowerController_screen.
 PowerController_HandleIdleClock = { at = 0x0819bf68, c = "void PowerController_HandleIdleClock(void *controller)" }
 # State PowerState_Charging. Turns the display on. With PowerController_screen 0 it opens the screen
-# of ChargingScreen_Create, or DemoMode_Screen when byte 0x089d35a8 is set. With
+# of ChargingScreen_Create, or DemoMode_Screen when DebugOptions_demo_mode is set. With
 # PowerController_claims_wheel_events set and no demo it opens none.
 PowerController_HandleCharging = { at = 0x0819b5fc, c = "void PowerController_HandleCharging(void *controller)" }
 # CloseScreen removes PowerController_screen from the navigator (Navigator vtable +0x8) and clears the
