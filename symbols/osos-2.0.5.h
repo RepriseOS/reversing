@@ -2858,6 +2858,8 @@ void NowPlayingModel_RestartIdleTimer(void *model);
 int NowPlayingTVOutAsk_HandleSelect(void *controller, const void *event);
 int NowPlaying_BuildAndShowContextualMenu(void *controller, uint32_t argument);
 int NowPlaying_CommitShuffleSlider(void *controller);
+void NowPlaying_EmitLayoutEvent(void *controller, const void *event);
+int NowPlaying_HandleControlTimeout(void *controller);
 int NowPlaying_HandleNextTrack(void *controller);
 int NowPlaying_HandlePreviousTrack(void *controller);
 int NowPlaying_HandleSelectGenius(void *controller);
@@ -2867,6 +2869,7 @@ int NowPlaying_HandleSelectScrub(void *controller);
 int NowPlaying_HandleSelectShuffleSlider(void *controller);
 int NowPlaying_HandleStartGenius(void *controller);
 int NowPlaying_HandleWheelGenius(void *controller, void *event);
+int NowPlaying_HandleWheelRating(void *controller, void *event);
 int NowPlaying_HandleWheelShuffleSlider(void *controller);
 void NowPlaying_RestartTimer(void *controller);
 void *Object_GetInterface(void *object, uint32_t interface);
@@ -3847,8 +3850,8 @@ void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
 void UI_AddFrameClient(void *client);
 uint32_t UI_AddWindowMove(void *manager, void *animation, void *window, const int32_t *point, int unused);
-void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
-void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int control_slide, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int control_slide, uint32_t old_kind, uint32_t new_kind);
 void UI_AnimateListClips(void *manager, void *linked_view, void *view, uint32_t unused);
 int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify);
 int UI_AnimateViewEdge(void *manager, void *view, int from, int to, uint32_t edge, int delayed);
@@ -3886,8 +3889,8 @@ void *UI_GetSelectionModel(void);
 void UI_HideInstanceView(void *manager, void *view, int after_slides);
 void UI_InitGL(void *arg);
 void UI_InitializeEventTimer(void *controller, void *timer, uint32_t argument, void *event_queue);
-int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind);
-int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind);
+int UI_InstanceEnterStyle(void *manager, void *instance, int control_slide, int other_kind);
+int UI_InstanceLeaveStyle(void *manager, void *instance, int control_slide, int other_kind);
 uint32_t UI_IsListSliding(void *manager);
 void UI_LoadLayoutEventTables(void *layout);
 void UI_LoadLayoutInstances(void *layout);
@@ -8046,6 +8049,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NowPlayingTVOutAsk_HandleSelect 0x08223458
 #define ADDR_NowPlaying_BuildAndShowContextualMenu 0x0821505c
 #define ADDR_NowPlaying_CommitShuffleSlider 0x0821484c
+#define ADDR_NowPlaying_EmitLayoutEvent 0x0820da24
+#define ADDR_NowPlaying_HandleControlTimeout 0x08215028
 #define ADDR_NowPlaying_HandleNextTrack 0x0820dae8
 #define ADDR_NowPlaying_HandlePreviousTrack 0x0820db7c
 #define ADDR_NowPlaying_HandleSelectGenius 0x082140cc
@@ -8055,6 +8060,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NowPlaying_HandleSelectShuffleSlider 0x082154cc
 #define ADDR_NowPlaying_HandleStartGenius 0x08213e34
 #define ADDR_NowPlaying_HandleWheelGenius 0x08214e68
+#define ADDR_NowPlaying_HandleWheelRating 0x0820d394
 #define ADDR_NowPlaying_HandleWheelShuffleSlider 0x08215404
 #define ADDR_NowPlaying_RestartTimer 0x0820d7f0
 #define ADDR_NowPlaying_ViewAlbum 0x082138d8
@@ -13984,10 +13990,13 @@ extern const uint8_t tt_driver_class[];
 #define Model_notify_method 0x58
 #define MoviesScreenController_screen_definition 0xd4
 #define MoviesScreenController_layout 0x104
+#define MusicNowPlayingScreenController_control_timer 0xb8
+#define MusicNowPlayingScreenController_rating_changed 0xbc
 #define MusicNowPlayingScreenController_screen_definition 0xec
 #define MusicNowPlayingScreenController_video_on_lcd 0xe4
 #define MusicNowPlayingScreenController_item_is_video 0xe5
 #define MusicNowPlayingScreenController_layout 0x11c
+#define MusicNowPlayingScreenController_control_timeout_method 0x134
 #define MusicNowPlayingScreenController_show_default_layout_method 0x138
 #define NativePath_bytes 0x8
 #define NativeString_data 0x4
@@ -14750,10 +14759,14 @@ extern const uint8_t tt_driver_class[];
 #define TemplateOwner_list_kinds 0x108
 #define TemplateResource_has_styles 0x4
 #define TemplateResource_styles 0x6
+#define TemplateResource_control_enter 0xa
+#define TemplateResource_control_leave 0xc
 #define TemplateStyle_enter 0x0
 #define TemplateStyle_leave 0x2
 #define TemplateStyle_shared 0x8
 #define TemplateStyle_bytes 0xc
+#define TemplateView_control_enter_style 0x28
+#define TemplateView_control_leave_style 0x2c
 #define TemplateView_own_layer_method 0x12c
 #define TemplateView_leave_layer_method 0x130
 #define TemplateView_enter_styles 0xfc
@@ -17013,9 +17026,11 @@ extern const uint8_t tt_driver_class[];
 #define TrackDataFlags21_Destroying 0x2
 #define TrackData_Magic 0x74646174
 #define TrackLoader_StreamStarted 0x1
+#define Transition_ControlSlide 0x5
 #define Transition_ForegroundPush 0x2
 #define Transition_Hidden 0x1
 #define Transition_Instant 0x6
+#define Transition_ListSlide 0x4
 #define Transition_ScreenPush 0x3
 #define Transition_Standard 0x0
 #define UART0_Interrupt 0x18
