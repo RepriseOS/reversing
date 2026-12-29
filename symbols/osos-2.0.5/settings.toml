@@ -44,6 +44,10 @@ SettingsModel_GetProperty = { at = 0x081e11f4, c = "int SettingsModel_GetPropert
 # SettingsModel_GetProperty uses for other texts too. Properties 0x8900 (free) and 0x8901 (used) go
 # through it.
 SettingsModel_FormatBytes = { at = 0x081e35c0, c = "const char *SettingsModel_FormatBytes(void *model, uint64_t bytes)" }
+# Writes the text of SettingsModel_FormatBytes to the caller's NativeString. The first two arguments
+# are unread. Up to 6 bytes below a full unit the decimal is 10, for example "1.10 KB". ARM and
+# Thumb callers.
+Settings_FormatByteCount = { at = 0x081e1f24, c = "void Settings_FormatByteCount(uint32_t unused0, uint32_t unused1, uint64_t bytes, struct NativeString *out)" }
 SettingsModel_GetIndexedProperty = { at = 0x081e30ac, c = "int SettingsModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property, uint32_t index, uintptr_t *out)" }
 SettingsModel_ToggleMainMenuItem = { at = 0x081e3460, c = "void SettingsModel_ToggleMainMenuItem(void *model, uint32_t index)" }
 SettingsModel_ToggleMusicMenuItem = { at = 0x081e36ac, c = "void SettingsModel_ToggleMusicMenuItem(void *model, uint32_t index)" }

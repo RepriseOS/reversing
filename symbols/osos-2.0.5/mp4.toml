@@ -113,7 +113,8 @@ MP4Parser_ReadBigEndianWords = { at = 0x081b940c, c = "int MP4Parser_ReadBigEndi
 # becomes INT64_MAX.
 MP4Parser_LoadTrackEdit = { at = 0x081ba664, c = "void MP4Parser_LoadTrackEdit(void *parser, void *track)" }
 MP4Parser_LoadPrimaryTrackEdit = { at = 0x081ba708, c = "void MP4Parser_LoadPrimaryTrackEdit(void *parser)" }
-# Unsigned 64-bit divide used for all timescale conversions.
+# Unsigned 64-bit divide used for all timescale conversions. The remainder is in r2:r3. A zero
+# divisor ends in Runtime_Panic. ARM and Thumb callers.
 Runtime_UDiv64 = { at = 0x08024024, c = "uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor)" }
 
 [data]

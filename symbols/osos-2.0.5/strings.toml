@@ -41,6 +41,22 @@ String_CompareUtf8 = { at = 0x0826d75c, c = "int String_CompareUtf8(const char *
 # String_CompareUtf8 with each code point below 0x100 made upper case first (table 0x083eeecd: a-z
 # and 0xe0 to 0xfe except 0xf7). Code points from 0x100 up compare as they are.
 String_CompareUtf8IgnoreCase = { at = 0x0826ca94, c = "int String_CompareUtf8IgnoreCase(const char *left, const char *right)" }
+# The UTF-16 unit that base and the combining mark compose to, or 0 when the pair has none. Its
+# tables hold 53 marks (0x083f0e54) and 917 pairs (0x083f0ffc). Hangul is calculated. No lock, no
+# heap, no state. ARM and Thumb callers.
+Unicode_ComposePair = { at = 0x080884d0, c = "uint32_t Unicode_ComposePair(uint32_t base, uint32_t mark)" }
+# Composes units UTF-16 units of text with Unicode_ComposePair. out gets the count at +0 and the
+# text from +2. units of 0 or less leaves out unwritten. Returns 0. ITunesDB_ImportString uses it.
+# ARM and Thumb callers.
+Unicode_ComposeUtf16 = { at = 0x0803afa8, c = "int Unicode_ComposeUtf16(const uint16_t *text, int units, uint16_t *out)" }
+# Composes a counted UTF-16 string (count at +0) in place. ARM and Thumb callers.
+Unicode_ComposeCounted = { at = 0x081066a8, c = "void Unicode_ComposeCounted(uint16_t *counted)" }
+# Composes a NativeString in place. Uses the heap. ARM and Thumb callers.
+NativeString_Compose = { at = 0x0826d7ac, c = "void NativeString_Compose(struct NativeString *string)" }
+# The line break rule between two characters: 0 allows no break, 1 breaks always, 2 allows a break.
+# GraphicsContext_DrawWrappedUtf8 and GraphicsContext_MeasureWrappedUtf8 use it. It reads constant
+# tables only. ARM and Thumb callers.
+LineBreak_GetPairAction = { at = 0x080d1aac, c = "uint8_t LineBreak_GetPairAction(uint32_t before, uint32_t after)" }
 SongText_CompareUtf16 = { at = 0x0803a574, c = "int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units)" }
 # Skips leading units below 0x21 on both sides, sorts an empty string after a nonempty one and
 # compares the rest with FUN_0803a3c4; collation is unused.

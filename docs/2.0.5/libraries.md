@@ -37,4 +37,13 @@ To write, call `PlistWriter_Construct` with a buffer, `PlistWriter_Begin`, `Plis
 
 ## Digests and base64
 
-MD5 and SHA-1 run in software. The functions at 0x0805a7fc, 0x0805a850 and 0x0805a680 compute SHA-0. `Base64_Encode` takes at most 383 bytes per call; a larger input can overwrite other heap blocks. It breaks lines after 64 characters. `Base64_DecodeInPlace` skips the line breaks.
+`Md5_*` and `Sha1_*` run in software. `Sha1Hw_Process` uses the SHA-1 block of the SoC. The functions at 0x0805a7fc, 0x0805a850 and 0x0805a680 compute SHA-0. `Base64_Encode` takes at most 383 bytes per call; a larger input can overwrite other heap blocks. It breaks lines after 64 characters. `Base64_DecodeInPlace` skips the line breaks.
+
+## C library
+
+`runtime.toml` names division, sorting, searching, formatting, memory and double functions. They use no locks and no heap.
+
+- **Callers:** a comment says "ARM callers only" where a function returns with `mov pc, lr`. A Thumb caller resumes in ARM state there and crashes. Call it through a small ARM function.
+- **Division:** a zero divisor in an integer division stops the firmware. Test the divisor first. `Double_Divide` returns infinity or NaN.
+- **Sorting:** the order of equal elements can change in all four sort functions.
+- **Accents:** `Unicode_ComposePair` joins a letter and a combining mark.

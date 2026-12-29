@@ -1,4 +1,4 @@
-# MD5, SHA-1 and base64 in software. No locks, no hardware. ARM code.
+# MD5, SHA-1 and base64 in software, without locks, and the SHA-1 block of the SoC. ARM code.
 
 [functions]
 # context is 0x5c bytes. The three Md5 functions return 1.
@@ -14,6 +14,16 @@ Sha1_Update = { at = 0x0805a388, c = "int Sha1_Update(void *context, const void 
 Sha1_Final = { at = 0x0805a1b8, c = "int Sha1_Final(uint8_t *digest, void *context)" }
 # Digest of one buffer. digest NULL uses one static buffer. Returns the digest.
 Sha1_Digest = { at = 0x0805a0c4, c = "uint8_t *Sha1_Digest(const void *data, uint32_t bytes, uint8_t *digest)" }
+
+# The SHA-1 block of the SoC (PowerGate0_SHA1). state is a Sha1HwState. Holds one lock for the whole
+# call and polls the block without a timeout. Task context. The first call allocates the lock on the
+# heap; two first calls at the same time can race for it. Every call except the last takes a
+# multiple of 64 bytes. state must be at an uncached address (address | 0x80000000): the call writes
+# the last partial block there with the CPU and the block reads it from DRAM. data must be uncached
+# or cleaned. The digest buffer can be cached. ITunesDB_ImportLibrary hashes the library with it
+# through 0x0808cc64 when iTunesDB.p7b exists and loads. Content protection code calls it too and
+# shares the lock. Always returns 0. ARM and Thumb callers.
+Sha1Hw_Process = { at = 0x0805a11c, c = "int Sha1Hw_Process(void *state, const void *data, uint32_t bytes)" }
 # Decodes over text and returns the byte count. bytes 0 uses the text up to its NUL. Other
 # characters are skipped; '=' ends the data. ContactsModel_LoadPicture uses it.
 Base64_DecodeInPlace = { at = 0x0826ae68, c = "uint32_t Base64_DecodeInPlace(char *text, uint32_t bytes)" }
@@ -21,3 +31,24 @@ Base64_DecodeInPlace = { at = 0x0826ae68, c = "uint32_t Base64_DecodeInPlace(cha
 # too small for many sizes: from 384 input bytes on the function can write past its heap block. Pass
 # at most 383 bytes per call. The caller frees it with Runtime_OperatorDelete.
 Base64_Encode = { at = 0x0826af2c, c = "char *Base64_Encode(const void *data, uint32_t bytes)" }
+
+# The state of Sha1Hw_Process.
+[offsets.Sha1HwState]
+# The bytes left over after the last whole 64-byte block. Only the final call hashes them.
+partial = 0x0
+# Bytes hashed so far, 64 bits.
+count_low = 0x40
+count_high = 0x44
+# 2 for the first block, 10 for the following ones.
+control = 0x48
+# Pointer to 20 word-aligned bytes: the running state between calls, the digest after the last one.
+digest = 0x4c
+# Sha1HwFlag bits.
+flags = 0x50
+bytes = 0x54
+
+[constants]
+# Set for the first call.
+Sha1HwFlag_Start = 0x1
+# Set for the last call.
+Sha1HwFlag_Finish = 0x2
