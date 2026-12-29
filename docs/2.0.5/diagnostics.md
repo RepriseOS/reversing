@@ -40,3 +40,15 @@ Read `Kernel_tasks` up to `Kernel_task_count`. `KernelTask_run_ticks` counts CPU
 ## Mockup mode
 
 The XML holds `<Mockups width height folder rotate>`, then `<Screen name rootview>` with `<Frame index img trans select selecthold startindex>`. `trans` is `none`, `fade` or `slide`. `select` names the next screen. Images are raw 24-bit RGB in `MockupMode/<folder>/`. No menu that opens the screen was found. `MockupMode_CreateScreen` creates it.
+
+## Debug menu
+
+`MenuItem_SetVisible(ExtrasMenu_Debug_Item, 1)` shows a Debug row in Extras. Call it after `DebugMenu_CreateProvider` has run, because that hides the row.
+
+| Row | Effect |
+|---|---|
+| Unit Tests | the iPod restarts: the controller class is missing |
+| Memory Use, Disk Browser, Monitor | none |
+| Demo Mode | opens `DemoMode_Screen` |
+
+The row, the menu and the restart were seen in the emulator.

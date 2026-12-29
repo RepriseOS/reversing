@@ -408,22 +408,108 @@ AnimationScale_Update = { at = 0x080f37dc, c = "void AnimationScale_Update(void 
 AnimationScale_Bind = { at = 0x080f3780, c = "void AnimationScale_Bind(void *scale, void *input, int32_t factor)" }
 # AnimationNode_update_method of the ease-out node (vtable 0x0898fce0). Only the vtable reaches it.
 # Sets the value to 1 - (1 - input)^exponent in 16.16 fixed point (Fixed16_Power) for an input
-# strictly between 0 and 1, else copies the input. ease is an AnimationEase.
-# Four parts of the UI build such nodes:
+# strictly between 0 and 1, else copies the input. ease is an AnimationEase. Four parts of the UI
+# build such nodes:
 # - Cover Flow, through AnimationEaseOut_Bind, with CoverFlow_EaseExponent or
 #   CoverFlow_CenterEaseExponent.
 # - UI_CreateTransitionAnimation, with UI_SlideEaseExponent and the animation's timer.
-# - The photo slideshows on the LCD (0x0814bac4) and on TV out (0x0818f1a8), with exponents of their
-#   own. One on the LCD is 5.0.
+# - The photo slideshows on the LCD (SlideshowLCD_ShowPhoto) and on TV out
+#   (TVOutSlideshow_ShowPhoto), with exponents of their own. One on the LCD is 5.0.
 # - The photo browse transition (0x0821af54), with exponent 1.0.
 AnimationEaseOut_Update = { at = 0x0815d2e4, c = "void AnimationEaseOut_Update(void *ease)" }
-# Sets AnimationEase_input and AnimationEase_exponent and links the node one deeper than the deeper of
-# them. All six calls are in the Cover Flow covers. Other users build their nodes with 0x0815d358 or
-# inline.
+# Sets AnimationEase_input and AnimationEase_exponent and links the node one deeper than the deeper
+# of them. All six calls are in the Cover Flow covers. Other users build their nodes with
+# AnimationEaseOut_Construct or inline.
 AnimationEaseOut_Bind = { at = 0x0815d26c, c = "void AnimationEaseOut_Bind(void *ease, void *input, void *exponent)" }
 # base^exponent, all 16.16, through a base 2 logarithm. The two ease nodes and
 # ArtworkReflection_GenerateRGB565 call it.
 Fixed16_Power = { at = 0x0824dd38, c = "int32_t Fixed16_Power(int32_t base, int32_t exponent)" }
+# An AnimationNode in AnimationNode_bytes of memory with a fixed 16.16 value and AnimationNode_depth
+# 0. It is never linked. The node is not counted: whoever built it deletes it through its vtable +4.
+AnimationConstant_Construct = { at = 0x08147a40, c = "void *AnimationConstant_Construct(void *memory, int32_t value)" }
+# Builds an AnimationBlend in AnimationBlend_bytes and links it. progress comes before start and
+# end, as in AnimationBlend_Bind.
+AnimationBlend_Construct = { at = 0x0815c474, c = "void *AnimationBlend_Construct(void *memory, void *progress, void *start, void *end)" }
+# Builds an AnimationEase with AnimationEaseOut_Update in AnimationEase_bytes and links it. input
+# and exponent are nodes.
+AnimationEaseOut_Construct = { at = 0x0815d358, c = "void *AnimationEaseOut_Construct(void *memory, void *input, void *exponent)" }
+# The same with AnimationEaseIn_Update.
+AnimationEaseIn_Construct = { at = 0x0818d1ac, c = "void *AnimationEaseIn_Construct(void *memory, void *input, void *exponent)" }
+# Builds an empty AnimationSequence in AnimationSequence_bytes. It is not linked.
+AnimationSequence_Construct = { at = 0x081a4eb4, c = "void *AnimationSequence_Construct(void *memory)" }
+# Copies count nodes and the times start_ms, start_ms + durations_ms[0], and so on, then links the
+# sequence one deeper than its deepest node. The arrays belong to the caller. Earlier contents are
+# freed. The fade through a colour of the slideshow is the only user.
+AnimationSequence_Bind = { at = 0x081a4d34, c = "void AnimationSequence_Bind(void *sequence, uint32_t start_ms, uint32_t count, const uint32_t *durations_ms, void *const *nodes)" }
+# Adds a reference to a node with bit 1 of AnimationNode_flags. Does nothing for other nodes. The
+# AnimationNode constructor clears that bit.
+AnimationNode_Retain = { at = 0x0826a40c, c = "void AnimationNode_Retain(void *node)" }
+# Drops a reference of a node with bit 1 of AnimationNode_flags and deletes the node at 0.
+AnimationNode_Release = { at = 0x0826a3d8, c = "void AnimationNode_Release(void *node)" }
+
+# Full-screen picture transitions. Each is an Animation subclass, a PictureTransition, that shows
+# two DisplaySurfaces on the LCD layers 1 and 5.
+# - AnimationScheduler_Add starts one. It never ends by itself: its step method always returns 1.
+#   The caller keeps Animation_id and calls AnimationScheduler_Finish after the timer has run out.
+#   That call deletes the transition. The slideshow uses a 500 ms timer and ends after 550 ms.
+# - UI_FinishRunningAnimations does not end it: the id is not in LayoutManager_pending_animations.
+# - All of this belongs on the UI task.
+# - The caller keeps both surfaces and all nodes until the end. Delete a node before the nodes it
+#   reads: the destructors of blends and eases read AnimationNode_flags of their inputs.
+# - Layer 0 stays in front of layers 1 and 5. An opaque window there hides the transition.
+# - 0x081af7dc ends every animation of the scheduler when the menu view is switched off.
+# - The surfaces have format 3 (32-bit) or 2 (RGB565) and 320 by 240 pixels. The wipes and the
+#   centre wipe need format 3 for old_surface.
+# - The start converts one picture to YUV 4:2:0 for layer 5. It takes MemoryWindowOwner when that is
+#   free, else 115,200 bytes of heap. Heap_AllocateWithTag is not checked for 0.
+# - The end leaves new_surface on layer 1, layer 5 disabled and the layer order changed. Layer 1
+#   holds its own reference to new_surface. The two wipes also leave layers 2 and 3 disabled.
+# - A value node carries 16.16 pixels. alpha is the opacity of the old picture, from 255.0 to 0.
+# The base class. overlay_is_old 1 puts the old picture on layer 5, 0 the new one. try_window 0
+# skips MemoryWindowOwner. Its own begin and end methods are empty.
+PictureTransition_Construct = { at = 0x081ebfd0, c = "void *PictureTransition_Construct(void *memory, void *old_surface, void *new_surface, uint8_t overlay_is_old, uint8_t try_window)" }
+# 0x58 bytes. The old picture is on layer 5.
+CrossFadeTransition_Construct = { at = 0x0816380c, c = "void *CrossFadeTransition_Construct(void *memory, void *old_surface, void *new_surface, void *alpha)" }
+# 0x60 bytes. x is the edge, 0 to 320.0, with a soft border of 32 pixels. Uses another 307,200
+# bytes, from the memory window or the heap.
+WipeTransition_Construct = { at = 0x08113af4, c = "void *WipeTransition_Construct(void *memory, void *old_surface, void *new_surface, void *x)" }
+# 0x60 bytes. half_width runs from 0 to 160.0. Memory as for WipeTransition_Construct.
+CenterWipeTransition_Construct = { at = 0x0814e194, c = "void *CenterWipeTransition_Construct(void *memory, void *old_surface, void *new_surface, void *half_width)" }
+# 0x58 bytes. x is the left edge of the moving picture. 320.0 to 0 with overlay_is_old 0 slides the
+# new picture in from the right. 0 to -324.0 with 1 slides the old picture out to the left.
+SlideTransition_Construct = { at = 0x08139a0c, c = "void *SlideTransition_Construct(void *memory, void *old_surface, void *new_surface, void *x, uint8_t overlay_is_old)" }
+# 0x68 bytes. A centred, unscaled part of the picture grows.
+GrowWindowTransition_Construct = { at = 0x08105550, c = "void *GrowWindowTransition_Construct(void *memory, void *old_surface, void *new_surface, void *width, void *height, void *alpha, uint8_t overlay_is_old)" }
+# 0x60 bytes. Scales the picture around the screen centre. The slideshow runs width from 80.0 to
+# 320.0.
+ScaleTransition_Construct = { at = 0x08125aa4, c = "void *ScaleTransition_Construct(void *memory, void *old_surface, void *new_surface, void *width, void *alpha, uint8_t overlay_is_old)" }
+# 0x70 bytes. As ScaleTransition_Construct with a moving centre.
+ScaleMoveTransition_Construct = { at = 0x08103040, c = "void *ScaleMoveTransition_Construct(void *memory, void *old_surface, void *new_surface, void *width, void *alpha, void *center_x, void *center_y, uint8_t overlay_is_old)" }
+# 0x5c bytes. color is 0 or 0xffffff in the slideshow. brightness runs from 255.0 to 0 and back,
+# there through an AnimationSequence. The new picture appears when the value rises. It never takes
+# the memory window, so its YUV copy always comes from the heap.
+ColorFadeTransition_Construct = { at = 0x08104014, c = "void *ColorFadeTransition_Construct(void *memory, void *old_surface, void *new_surface, void *brightness, uint32_t color)" }
+# 0x60 bytes. Enlarges the picture by showing a smaller part of it: source_width runs from 320.0 to
+# 160.0 in the slideshow.
+MagnifyTransition_Construct = { at = 0x081d560c, c = "void *MagnifyTransition_Construct(void *memory, void *old_surface, void *new_surface, void *source_width, void *alpha, uint8_t overlay_is_old)" }
+
+# Vtable +0x160 of TCSlideshowLCD. Runs a SlideshowTransition_ kind for 500 ms from the old to the
+# new image. An unlisted kind cross-fades. Returns 0 without a transition when an image has no
+# pixels.
+SlideshowLCD_ShowPhoto = { at = 0x0814bac4, c = "int SlideshowLCD_ShowPhoto(void *controller, int kind, const void *old_image, const void *new_image)" }
+# Vtable +0x15c. The first picture of a slideshow and of each repeat gets
+# SlideshowTransition_CrossFade. A step back swaps SlideshowTransition_Wipe with
+# SlideshowTransition_WipeAlternate and SlideshowTransition_Reveal with
+# SlideshowTransition_RevealAlternate. SlideshowTransition_Random picks from
+# SlideshowRandomTransitions and does not repeat the last kind.
+Slideshow_PickTransition = { at = 0x08101e2c, c = "int Slideshow_PickTransition(void *controller)" }
+# enable 1 takes MemoryWindowOwner for the bitmaps of sliding windows and builds a heap on it.
+# Nothing changes when it is already taken. enable 0 runs UI_FinishRunningAnimations, destroys that
+# heap and gives the window back. It also frees the extra region of 0x7fc00 bytes that 0x08174c74
+# may have added to the heap. enable 1 does not add that region again. UI task only. The slideshow
+# and GamesMenu_HandleSelect call it with 0. GameScreen_StopGame and 0x081af7dc, which shows the
+# menus again, call it with 1.
+UI_SetSlideMemoryWindow = { at = 0x08174ba8, c = "void UI_SetSlideMemoryWindow(void *manager, int enable)" }
 # The layer moves 320 px right (to_left 0) or left in 270 ms. The view hides at the end. ease_in
 # selects the ease-in curve (styles 20 to 23). A layer that already moved hides the view after the
 # slides.
@@ -949,6 +1035,8 @@ VolumeLimitLockScreen_HandleSelect = { at = 0x082049d8 }
 UI_WaitingControllerEvents = { at = 0x089d4e48, c = "int32_t UI_WaitingControllerEvents" }
 # AnimationManager_Get and UI_InitGL create it.
 AnimationManager_Instance = { at = 0x089d4e38, c = "void *AnimationManager_Instance" }
+# The kinds SlideshowTransition_Random picks from: 14, 5, 24, 1 and 3.
+SlideshowRandomTransitions = { at = 0x08907aa4, c = "const int32_t SlideshowRandomTransitions[5]" }
 LayoutManager_Instance = { at = 0x089d4ca0, c = "void *LayoutManager_Instance" }
 # The list object of the frame clients; UI_AddFrameClient searches and appends to it.
 UI_FrameClients = { at = 0x08adb2c0, c = "uint8_t UI_FrameClients[]" }
@@ -1133,8 +1221,8 @@ ScreenController_Leave_Deactivate_call = { at = 0x0810314c, kind = "call", in = 
 AnimationEaseOut_Update_Power_call = { at = 0x0815d344, kind = "call", in = "AnimationEaseOut_Update+0x60", to = "Fixed16_Power" }
 # In the vtable of the ease-out node, + AnimationNode_update_method.
 AnimationEaseOut_Update_slot = { at = 0x0898fce8, kind = "slot" }
-# mov r1,#0x20000 before the 0x08147a40 call that builds UI_SlideEaseExponent. Ghidra has no
-# function here.
+# mov r1,#0x20000 before the AnimationConstant_Construct call that builds UI_SlideEaseExponent.
+# Ghidra has no function here.
 UI_SlideEaseExponent_word = { at = 0x082a5e98, kind = "word" }
 
 # void (service, task, argument), argument 0 from the multi loader.
@@ -1380,6 +1468,34 @@ factor = 0x18
 # An AnimationNode.
 input = 0x1c
 bytes = 0x20
+
+# An AnimationNode that passes on one node after the other. AnimationSequence_Bind fills it.
+[offsets.AnimationSequence]
+count = 0x1c
+# uint32 array of count + 1 times, on the clock of Clock_GetMilliseconds.
+times = 0x20
+nodes = 0x24
+bytes = 0x28
+
+# What the picture transition constructors build. Animation_id is at the same place, the other
+# Animation fields are not.
+[offsets.PictureTransition]
+old_surface = 0x10
+new_surface = 0x14
+# The YUV 4:2:0 copy on layer 5.
+overlay_surface = 0x18
+# The picture on layer 1.
+base_surface = 0x1c
+width = 0x28
+height = 0x2c
+# void (*)(uint32_t animation_id), 0 from the constructor. The end method calls it first.
+end_function = 0x40
+overlay_is_old = 0x48
+# uint8, try_window until the start, then 1 while the transition holds the memory window.
+uses_memory_window = 0x49
+memory_window_token = 0x4c
+# The first value node. The others follow it.
+nodes = 0x50
 
 # An object of UI_FrameClients. Word 0 points at its method table, and each method gets the object in
 # r0.
@@ -1630,11 +1746,15 @@ instance_group = 0xcd
 # uint8, 1 while a list shared by both layouts slides to its new content. UI_AnimateSharedInstance
 # sets it, UI_FinishTransition clears it. Lists ignore the wheel meanwhile.
 list_sliding = 0xcc
-# The off-screen window of a Transition_ForegroundPush or Transition_ScreenPush slide. It is
-# created on the first such transition and kept. Its BGRA8888 bitmap has the template owner's
-# bounds, and it sits on compositor layer 3. UI_TransitionToLayout copies compositor layer 0 into
-# it.
+# The off-screen window of a Transition_ForegroundPush or Transition_ScreenPush slide. It is created
+# by each such transition. UI_TransitionToLayout clears the field at its start. Its BGRA8888 bitmap
+# has the template owner's bounds, and it sits on compositor layer 3. UI_TransitionToLayout copies
+# compositor layer 0 into it.
 transition_window = 0xc8
+# The token from MemoryWindowOwner_Take, -1 without the window.
+memory_window_token = 0x14
+# The heap on the memory window, or NULL.
+memory_window_heap = 0x1c
 
 # The view that owns the built templates (LayoutManager_template_owner): its children at templates
 # are the templates, matched by View_id | 0x80000000 in UI_FindTemplateView. list_kinds is set on
@@ -1995,6 +2115,25 @@ Property_ShuffleImage = 0x7f15
 Property_RepeatImage = 0x7f16
 AlarmTones_MaxCount = 20
 Tone_MaxNotes = 1000
+
+# Slideshow transition kinds. The settings screen offers Random, None, CrossFade, FadeToBlack,
+# ZoomOut, Wipe and WipeCenter. TV out has no code for 16 to 20 and uses its default there.
+SlideshowTransition_Random = -1
+SlideshowTransition_None = 0
+SlideshowTransition_Wipe = 1
+SlideshowTransition_WipeCenter = 3
+SlideshowTransition_FadeToBlack = 5
+SlideshowTransition_CrossFade = 14
+SlideshowTransition_WipeAlternate = 15
+SlideshowTransition_SlideIn = 16
+SlideshowTransition_SlideInAlternate = 17
+SlideshowTransition_Reveal = 18
+SlideshowTransition_RevealAlternate = 19
+SlideshowTransition_GrowWindow = 20
+SlideshowTransition_ZoomIn = 21
+SlideshowTransition_CornerZoom = 22
+SlideshowTransition_FadeToWhite = 23
+SlideshowTransition_ZoomOut = 24
 
 [resources]
 # The disk mode screen (TDiskModeCntlr): layouts Connected (default), Synchronizing, Disconnected

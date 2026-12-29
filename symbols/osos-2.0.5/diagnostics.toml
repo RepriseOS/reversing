@@ -108,6 +108,9 @@ MockupMode_LoadImage = { at = 0x08150180 }
 # of this service with 0x3953 in the upper half of its command, and for menu tag 0x4d6e7543. No menu
 # in the firmware was found to have such a row.
 MockupMode_CreateScreen = { at = 0x08150e20, c = "int MockupMode_CreateScreen(void *service)" }
+# Creates the provider of the debug menu, registers it as service 0x8a00 and hides
+# ExtrasMenu_Debug_Item. Returns the provider.
+DebugMenu_CreateProvider = { at = 0x0812b23c, c = "void *DebugMenu_CreateProvider(void)" }
 
 [data]
 EventLog_Instance = { at = 0x089d4f70, c = "void *EventLog_Instance" }
@@ -220,8 +223,21 @@ EventLogEvent_AlbumArtCount = 0x1f
 EventLogEvent_HeapStartSize = 0x20
 EventLogEvent_HeapEndSize = 0x21
 
-# Screen ids in the resource name table. No code that opens them was found.
+# The Debug row of the Extras menu (ExtrasMenu_Debug_Item) pushes Debug_MainMenu_Screen.
+# DebugMenu_CreateProvider hides that row.
 Debug_MainMenu_Screen = 0x0dad0d5a
 Debug_MainMenu_Screen_Default = 0x0dad0d5b
 Debug_UnitTest_Screen = 0x0dad0d61
 Debug_UnitTest_Screen_Default = 0x0dad0d62
+# The rows of the debug menu. UnitTest pushes Debug_UnitTest_Screen, whose class TUnitTestSuiteCntlr
+# is not registered: UI_CreateScreenController calls Runtime_Abort. DemoMode pushes DemoMode_Screen.
+# The other three have no event binding.
+DebugMenu_UnitTest_Item = 0x0dad0d5c
+DebugMenu_Memory_Item = 0x0dad0d5d
+DebugMenu_DiskBrowser_Item = 0x0dad0d5e
+DebugMenu_Monitor_Item = 0x0dad0d5f
+DebugMenu_DemoMode_Item = 0x0dad0d60
+# Its class TUnitTestSuiteTestsCntlr is not registered either.
+Debug_TestList_Screen = 0x0dad0d64
+# A TSilverCntlr screen. The list of the unit test screens pushes it.
+Debug_TestResult_Screen = 0x0dad0d66

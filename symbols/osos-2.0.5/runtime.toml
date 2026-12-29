@@ -416,6 +416,9 @@ PreferencesService_SetBrightness = { at = 0x08167934, c = "void PreferencesServi
 # Preferences_get_method(service, Preference_SortBy, Service_Preferences) as uint16: SortBy_First
 # or SortBy_Last. Its only caller is ContactsModel_ApplySortPreference.
 PreferencesService_GetSortBy = { at = 0x081684fc, c = "uint32_t PreferencesService_GetSortBy(void *service)" }
+# Copies the slideshow bytes of the service to PreferencesFile. Each changed value marks the file
+# dirty.
+PreferencesService_StoreSlideshow = { at = 0x081679cc, c = "void PreferencesService_StoreSlideshow(void *service)" }
 # Sets the menu bit of a 0x8214..0x823f menu-item preference when visible is nonzero, else clears
 # it. 0x080c73c4 gives the bit. 0x080d7228 answers group 1 for 0x8237 and 0x823f and group 0 for
 # every other id. Group 0 is PreferencesFile_main_menu_items and group 1
@@ -1093,6 +1096,15 @@ time_in_title = 0x45
 # The word PreferencesService_GetResource answers computed values through.
 scratch = 0x98
 browser = 0xa8
+# uint8 each, 0 or 1.
+slideshow_shuffle = 0x62
+slideshow_repeat = 0x63
+# int8, seconds per slide: 0, 2, 3, 5, 10 or 20. 0 starts no timer.
+slideshow_seconds = 0x64
+# int8, -1 for a random transition, -2 for slideshow_transition.
+slideshow_transition_mode = 0x66
+# uint8, a SlideshowTransition_ kind. 25 while the mode is random.
+slideshow_transition = 0x70
 
 [offsets.PreferencesFile]
 # Preferences_LoadAndMigrate passes object + data to Preferences_LoadFile. Preferences_LoadFile
@@ -1158,6 +1170,12 @@ library_loaded = 0x3
 # clears it.
 on_the_go_dirty = 0xb96
 play_counts_dirty = 0xb95
+# The copies of the PreferencesService fields with the same names.
+slideshow_transition_mode = 0xb3f
+slideshow_shuffle = 0xb40
+slideshow_repeat = 0xb41
+slideshow_seconds = 0xb42
+slideshow_transition = 0xb4d
 
 # city_name is a Str resource id. map_x and map_y place the city's pin, in pixels, on the zone
 # picker's world map; there is no latitude or longitude. offset_key matches a TimeZoneOffset_key.
