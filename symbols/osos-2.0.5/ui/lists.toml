@@ -335,6 +335,10 @@ alarm_waiting = 0x190
 # deferred set store 0. UI_PreloadScreenGlyphs writes 0 after each deferred step and 1 when the
 # pass finishes its last stage.
 glyphs_ready = 0x118
+# DateTime, the clock time SelectionModel_GetResource shows.
+clock_date = 0x14c
+# 0x28 bytes, the last text SelectionModel_GetResource made.
+clock_text = 0x156
 
 # row is the index QuickScrollModel_GetProperty passes, with source, to
 # ResourceService_GetIndexedResource for any other property, so labels are read for that row.

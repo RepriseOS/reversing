@@ -1,0 +1,188 @@
+# Dates, times and numbers as text. ARM code.
+
+[functions]
+# Formats a date in the interface language: kind is a DateFormatKind_* value. The patterns and names
+# come from LanguageResourceService_date_strings, service from UI_GetResourceService. Returns the
+# length without the NUL. An unknown kind, an empty result and a text that does not fit all give ""
+# and 0. 128 bytes hold every kind in every stock language. No heap and no lock. A language or
+# 24-hour change rewrites the date strings, so call it on the UI task.
+# For DateFormatKind_DateTime to DateFormatKind_MediumDateShortYear it computes the weekday and
+# corrects an impossible date (February 31 becomes March 3). The other kinds up to
+# DateFormatKind_ShortTimeNoAmPm take DateTime_weekday as given. For DateFormatKind_Month to
+# DateFormatKind_ShortWeekday, a month outside 1 to 12 or a weekday above 6 reads outside the names.
+# DateFormatKind_Recent can write the weekday into date, see LocaleDateTime_FormatRecent.
+LanguageResourceService_FormatDate = { at = 0x0829085c, c = "int LanguageResourceService_FormatDate(void *service, char *out, uint32_t out_bytes, uint32_t kind, struct DateTime *date)" }
+# The same into a NativeString that the caller constructs and destroys. It tries 32, 64, 128 and 256
+# bytes. The register r0 holds no status at the return.
+LanguageResourceService_FormatDateString = { at = 0x08290a0c, c = "void LanguageResourceService_FormatDateString(void *service, struct NativeString *out, uint32_t kind, struct DateTime *date)" }
+# The date with a pattern of the caller, see LocaleDateTime_Format.
+LanguageResourceService_FormatPattern = { at = 0x08290830, c = "int LanguageResourceService_FormatPattern(void *service, char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date)" }
+# The same through LocaleDateTime_FormatRaw.
+LanguageResourceService_FormatPatternRaw = { at = 0x08290dc4, c = "int LanguageResourceService_FormatPatternRaw(void *service, char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date)" }
+# service + LanguageResourceService_date_strings.
+LanguageResourceService_GetDateStrings = { at = 0x08290a78, c = "void *LanguageResourceService_GetDateStrings(void *service)" }
+# Formats a date with a pattern and a LocaleDateTime. It works on a copy of date, computes the
+# weekday and corrects an impossible date. Returns the length without the NUL, or 0 with "" when the
+# text is empty or does not fit. No heap and no lock.
+# Conversions: %A %a weekday, %B %b month, %d day, %m month number, %y %Y year, %H hour, %I hour 1
+# to 12, %J hour 0 to 11, %M minute, %S second, %p AM or PM, %w weekday number, %c %x %X %T the
+# LocaleDateTime_full, _long_date, _time_24_seconds and _short_time patterns, %%. Another letter prints
+# itself behind a "%". Between "%" and the letter: "-" for no padding, "_" for spaces, "0" for zeros,
+# and a width up to 80. For a name the width is a maximum in bytes.
+# Three limits: a number with "-" and no width, or with a width below its length, is written without
+# a check against out_bytes. Only the first %T is replaced. With %T the whole pattern, with the short
+# time pattern in it, is built in a stack buffer of 256 bytes without a check.
+# %T always reads the short time of the interface language, whatever strings holds.
+LocaleDateTime_Format = { at = 0x080bfc80, c = "int LocaleDateTime_Format(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date, const void *strings)" }
+# LocaleDateTime_Format without the correction: every field is taken as given, DateTime_weekday
+# included.
+LocaleDateTime_FormatRaw = { at = 0x080d7190, c = "int LocaleDateTime_FormatRaw(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date, const void *strings)" }
+# A short text for a past date, DateFormatKind_Recent: the short time within 24 hours, the short
+# weekday in upper case within 7 days, otherwise and for a future date LocaleDateTime_month_day.
+# Writes DateTime_weekday of a date from 1970 up to now. Reads the clock through RTC_ReadDateTime.
+# The upper case works on single bytes, so a weekday that is not ASCII becomes broken UTF-8 (seen in Japanese).
+LocaleDateTime_FormatRecent = { at = 0x080cfd40, c = "int LocaleDateTime_FormatRecent(char *out, uint32_t out_bytes, struct DateTime *date, const void *strings)" }
+# The worker of the pattern functions. fields holds second, minute, hour, day, month from 0, year
+# minus 1900 and weekday from 0 for Sunday, as in struct tm. It is an array of nine words, and the
+# last two are not used. On failure out is not a complete text.
+LocaleDateTime_FormatFields = { at = 0x080a1b28, c = "int LocaleDateTime_FormatFields(char *out, uint32_t out_bytes, const char *pattern, const int32_t *fields, const void *strings)" }
+# LocaleDateTime_Format with LocaleDateTime_English.
+DateTime_FormatEnglish = { at = 0x0807beec, c = "int DateTime_FormatEnglish(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date)" }
+# Writes up to 0x28 bytes in English. recent 0 gives "12-29 10:03a". A nonzero recent gives "10:03a"
+# within 24 hours, "MON" within 7 days, otherwise "12-22". The event log reports use it.
+DateTime_FormatEnglishRecent = { at = 0x080bfa00, c = "void DateTime_FormatEnglishRecent(struct DateTime *date, int recent, char *out)" }
+# Fills the nine fields of LocaleDateTime_FormatFields from a copy of date, with the weekday computed
+# and an impossible date corrected. The last two fields become 0 and -1. Returns 1.
+DateTime_ToFields = { at = 0x0806b1b4, c = "int DateTime_ToFields(const struct DateTime *date, int32_t *fields)" }
+# Negative when left is before right, 0 for the same second, else positive. Ignores the weekday.
+DateTime_Compare = { at = 0x08088cbc, c = "int DateTime_Compare(const struct DateTime *left, const struct DateTime *right)" }
+
+# SelectionModel vtable +0x64. The clock texts of the selection model, read with
+# ResourceService_GetResource(UI_GetSelectionModel(), Property_String, SelectionModelProperty_*).
+# type is not checked. All texts share the 0x28 bytes at SelectionModel_clock_text, so the next read
+# overwrites the last one. Call it on the UI task.
+# Each refresh of SelectionModel_clock_date notifies SelectionModelProperty_DateTime, _Time,
+# _TimeNoAmPm and _NumericDateTime. A new day also notifies _LongDate, _MonthDay and _Weekday. The
+# refresh never notifies _MediumDate or _MonthDayTime.
+SelectionModel_GetResource = { at = 0x0817d15c, c = "int SelectionModel_GetResource(void *model, uint32_t type, uint32_t property, void **out)" }
+
+# The formatter of NativeString_Format and Runtime_Sprintf: d i u x X o s c and %%, with width,
+# precision, *, "-", "+" and "0". It skips every l and takes the letters in either case. It has no
+# lock, no heap and no floats.
+# What it lacks: %lld reads one word, so later arguments shift. %f prints "F" and takes no argument.
+# %p prints nothing and takes no argument. h, z, "#" and the space flag end the conversion, and the
+# rest prints as text. %x prints upper case. %c ignores the width. NULL for %s reads address 0.
+# Two faults: %05d of -42 gives "00-42". %-5s adds the full width behind the text.
+# write gets each character and context. It can be Thumb code. Returns the full length and
+# calls write for at most limit characters.
+SmallFormat_Write = { at = 0x0806ce58, c = "int SmallFormat_Write(void (*write)(uint32_t character, void *context), void *context, uint32_t limit, const char *format, void *arguments)" }
+# Writes at most size bytes with the NUL and returns the full length. Size 0 writes nothing and
+# returns 0. A cut can split a UTF-8 character.
+SmallFormat_Vsnprintf = { at = 0x08069d64, c = "int SmallFormat_Vsnprintf(char *out, uint32_t size, const char *format, void *arguments)" }
+SmallFormat_Snprintf = { at = 0x080e8dc8, c = "int SmallFormat_Snprintf(char *out, uint32_t size, const char *format, ...)" }
+# Without a size limit.
+SmallFormat_Vsprintf = { at = 0x080e8e04, c = "int SmallFormat_Vsprintf(char *out, const char *format, void *arguments)" }
+
+[data]
+# A LocaleDateTime in English. LanguageResourceService_SelectLanguage copies it when the language
+# has no LDTm resource.
+LocaleDateTime_English = { at = 0x083ee84d, c = "const uint8_t LocaleDateTime_English[]" }
+
+[constants]
+# The id of the LocaleDateTimeResource of a language, type Resource_LDTm.
+LocaleDateTimeResource_Id = 0x80
+Resource_LDTm = 0x4c44546d
+
+# Kinds of LanguageResourceService_FormatDate. The comments show English and then German text for
+# March 3, 2009, 15:05:07, with the 12-hour clock.
+# March, März
+DateFormatKind_Month = 0x0
+# Mar, Mär
+DateFormatKind_ShortMonth = 0x1
+# Tuesday, Dienstag
+DateFormatKind_Weekday = 0x2
+# Tue, Die
+DateFormatKind_ShortWeekday = 0x3
+# The AM text for every date.
+DateFormatKind_AM = 0x4
+# The PM text for every date.
+DateFormatKind_PM = 0x5
+# "Tuesday, 3 March 2009  03:05:07 PM", "Dienstag, 03. März 2009  03:05:07 PM". Most languages keep
+# the 12-hour clock here when the 24-hour clock is on.
+DateFormatKind_DateTime = 0x6
+# "3 Mar 3:05 PM", "3.3. 3:05PM"
+DateFormatKind_DayMonthTime = 0x7
+# "March 3, 2009", "03. März 2009"
+DateFormatKind_LongDate = 0x8
+# "3/3", "3.3"
+DateFormatKind_MonthDay = 0x9
+# "3 Mar", "3. Mär"
+DateFormatKind_DayShortMonth = 0xa
+# "03/09", "3. 09"
+DateFormatKind_NumericMonthYear = 0xb
+# "Mar 2009", "Mär 2009"
+DateFormatKind_ShortMonthYear = 0xc
+# "3/3/09", "3.3.09"
+DateFormatKind_NumericDate = 0xd
+# "Mar 3 2009", "3. Mär 2009"
+DateFormatKind_MediumDate = 0xe
+# "Mar 3 09", "3. Mär 09"
+DateFormatKind_MediumDateShortYear = 0xf
+# "15:05:07" with both clock settings.
+DateFormatKind_Time24Seconds = 0x10
+# "3:05 PM", "3:05PM", and "15:05" with the 24-hour clock.
+DateFormatKind_ShortTime = 0x11
+# "3:05". Most languages keep the 12-hour clock here when the 24-hour clock is on.
+DateFormatKind_ShortTimeNoAmPm = 0x12
+# LocaleDateTime_FormatRecent. No firmware caller with this kind was found.
+DateFormatKind_Recent = 0x13
+
+# Properties of SelectionModel_GetResource. Each text has the DateFormatKind in its comment.
+# A DateTime, type Property_DateTime. DateTime_GetCurrent copies it.
+SelectionModelProperty_DateTime = 0x80aa
+# DateFormatKind_LongDate
+SelectionModelProperty_LongDate = 0x80ab
+# DateFormatKind_MonthDay
+SelectionModelProperty_MonthDay = 0x80ac
+# DateFormatKind_MediumDate
+SelectionModelProperty_MediumDate = 0x80ad
+# DateFormatKind_ShortTime
+SelectionModelProperty_Time = 0x80ae
+# DateFormatKind_ShortTimeNoAmPm
+SelectionModelProperty_TimeNoAmPm = 0x80af
+# Month, day and time: "12/29 10:04 AM".
+SelectionModelProperty_MonthDayTime = 0x80b0
+# DateFormatKind_NumericDate, a space and the time.
+SelectionModelProperty_NumericDateTime = 0x80b1
+# DateFormatKind_Weekday
+SelectionModelProperty_Weekday = 0x80b2
+
+[resources]
+# A count has two strings: One for the number 1, and Count, which NativeString_Format fills, for the
+# others. Some lists show another text for 0: MediaLists_Unknown_String for albums, artists and
+# seasons, "Empty List" for videos. No digit grouping.
+MediaLists_PodcastCount_String = 0x0dad06d6
+MediaLists_OnePodcast_String = 0x0dad06d7
+MediaLists_PlaylistCount_String = 0x0dad06d8
+MediaLists_OnePlaylist_String = 0x0dad06d9
+MediaLists_OneVideo_String = 0x0dad06da
+MediaLists_VideoCount_String = 0x0dad06db
+# No code that loads it was found. A show with one season gets its episode count.
+MediaLists_OneSeason_String = 0x0dad06e4
+# "%d Seconds". Duration_Format uses it for 1 too.
+MediaLists_SecondCount_String = 0x0dad06e9
+MediaLists_OnePhoto_String = 0x0dad06ea
+MediaLists_PhotoCount_String = 0x0dad06eb
+# "%d of %d"
+NowPlaying_TrackCount_String = 0x0dad0855
+# The strings of Settings_FormatByteCount. Whole takes the number, Fractional takes the number and
+# one decimal digit, both as %lu. The string holds the decimal separator and the unit: "%lu,%lu KB"
+# in German, "Ko" in French.
+AboutScreen_WholeGB_String = 0x0dad0b12
+AboutScreen_FractionalGB_String = 0x0dad0b13
+AboutScreen_WholeMB_String = 0x0dad0b14
+AboutScreen_FractionalMB_String = 0x0dad0b15
+AboutScreen_WholeKB_String = 0x0dad0b16
+AboutScreen_FractionalKB_String = 0x0dad0b17
+# "0 KB", for a size below 1024 bytes.
+AboutScreen_WholeBytes_String = 0x0dad0b18

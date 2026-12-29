@@ -49,10 +49,10 @@ SettingsModel_GetSlideshowRepeat = { at = 0x081e3a04, c = "int SettingsModel_Get
 # Scrolling Speed screen calls it.
 SettingsModel_AdjustScrollingSpeed = { at = 0x081e3f98, c = "void SettingsModel_AdjustScrollingSpeed(void *model, int delta)" }
 SettingsModel_GetProperty = { at = 0x081e11f4, c = "int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
-# The size as text in GB, MB, KB or bytes with a string of the interface language. Below 100 of a unit
-# it adds a decimal. Returns the text buffer at model +0x44 (0x300 bytes), which
-# SettingsModel_GetProperty uses for other texts too. Properties 0x8900 (free) and 0x8901 (used) go
-# through it.
+# The size as text in GB, MB or KB with a string of the interface language, in units of 1024. A size
+# below 1024 bytes gives "0 KB". Below 100 of a unit it adds a decimal, cut and not rounded.
+# Returns the text buffer at model +0x44 (0x300 bytes), which SettingsModel_GetProperty uses for
+# other texts too. Properties 0x8900 (free) and 0x8901 (used) go through it.
 SettingsModel_FormatBytes = { at = 0x081e35c0, c = "const char *SettingsModel_FormatBytes(void *model, uint64_t bytes)" }
 # Writes the text of SettingsModel_FormatBytes to the caller's NativeString. The first two arguments
 # are unread. Up to 6 bytes below a full unit the decimal is 10, for example "1.10 KB". ARM and

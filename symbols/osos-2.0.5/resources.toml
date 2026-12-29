@@ -54,7 +54,7 @@ BankResourceService_RegisterBank = { at = 0x08193e6c, c = "void BankResourceServ
 # every other id to BankResourceService_GetResource.
 # SelectLanguage runs BankResourceService_SelectBank, then reloads
 # LanguageResourceService_date_strings from ResourceService_GetResource(service, 'LDTm', 0x80). With
-# no LDTm in the chain it logs and copies the built-in default table at 0x083ee84d. Vtable +0x54
+# no LDTm in the chain it logs and copies LocaleDateTime_English. Vtable +0x54
 # (FUN_08290a80) collects glyphs from the Str resources of every registered bank through direct
 # ResourceBank_GetResource calls.
 LanguageResourceService_Construct = { at = 0x08122e88, c = "void *LanguageResourceService_Construct(void *service, void *parent)" }
@@ -229,14 +229,22 @@ register_method = 0x7c
 [offsets.LanguageResourceService]
 date_strings = 0x48
 # uint8, 1 for the 24-hour clock, 0 after construction. set_resource_method (0x08122d24) stores id
-# LanguageResource_TimeFormat24 here and selects the language again when the byte changes.
+# LanguageResource_TimeFormat24 here and selects the language again when the byte changes. With 1 the
+# selection replaces LocaleDateTime_short_time by "%H:%M" and no other pattern.
 time_format_24 = 0x4c8
+# LanguageResourceService_FormatDate, FormatDateString, FormatPattern and FormatPatternRaw.
+format_date_method = 0x84
+format_date_string_method = 0x88
+format_pattern_method = 0x8c
+format_pattern_raw_method = 0x90
 
 # The LDTm resource 0x80 ("TLocaleDateTimeResource" in its not-found log): Resource_String ids
 # that LocaleDateTime_Load resolves through the provider chain at selection time. month_names holds
-# 12 ids, short_month_names 12, weekday_names 7, short_weekday_names 7. The halfwords at 0xdc,
-# 0xe4, 0xec, 0xf8 and 0x100 are numbers (meaning unverified). The other words from 0xa4 to 0x104
-# are ids of further strings of 64 to 4 bytes. Word 0xa0 is unread. The ROM LDTm is bytes long.
+# 12 ids, short_month_names 12, weekday_names 7, short_weekday_names 7. The words from full to
+# short_time_no_ampm are ids of patterns, see [offsets.LocaleDateTime]. The date_order halfwords hold
+# a letter in the low byte. The words 0xd8, 0xf0, 0xf4, 0xfc and 0x104 are ids of further strings,
+# 0xf8 and 0x100 are numbers; no reader of them was found. Word 0xa0 is unread. The ROM LDTm is
+# bytes long.
 [offsets.LocaleDateTimeResource]
 month_names = 0x0
 short_month_names = 0x30
@@ -244,10 +252,33 @@ weekday_names = 0x60
 short_weekday_names = 0x7c
 am = 0x98
 pm = 0x9c
+full = 0xa4
+long_date = 0xa8
+time_24_seconds = 0xac
+day_month_time = 0xb0
+month_day = 0xb4
+day_short_month = 0xb8
+numeric_month_year = 0xbc
+short_month_year = 0xc0
+numeric_date = 0xc4
+medium_date = 0xc8
+medium_date_short_year = 0xcc
+short_time = 0xd0
+short_time_no_ampm = 0xd4
+date_order_first = 0xdc
+date_separator_first = 0xe0
+date_order_second = 0xe4
+date_separator_second = 0xe8
+date_order_third = 0xec
 bytes = 0x108
 
 # The copied strings: month_names 12 x 32 bytes, short_month_names 12 x 10, weekday_names 7 x 32,
-# short_weekday_names 7 x 10, am and pm 8 bytes each.
+# short_weekday_names 7 x 10, am and pm 8 bytes each. The fields from full to short_time_no_ampm are
+# patterns for LocaleDateTime_Format: full 64 bytes, long_date and day_month_time 32, the others 16.
+# date_order_first, _second and _third are the letters m, d and Y in the order of the language. The
+# Set Date screen orders its columns by them (0x081d38cc). Polish has 0 for the third letter, so the
+# last column gets no property there (the screen was not opened). The separators have 4 bytes each; no
+# reader of them was found.
 [offsets.LocaleDateTime]
 month_names = 0x0
 short_month_names = 0x180
@@ -256,6 +287,24 @@ short_weekday_names = 0x2d8
 am = 0x31e
 pm = 0x326
 ampm_width = 0x32e
+full = 0x32f
+long_date = 0x36f
+time_24_seconds = 0x38f
+day_month_time = 0x39f
+month_day = 0x3bf
+day_short_month = 0x3cf
+numeric_month_year = 0x3df
+short_month_year = 0x3ef
+numeric_date = 0x3ff
+medium_date = 0x40f
+medium_date_short_year = 0x41f
+short_time = 0x42f
+short_time_no_ampm = 0x43f
+date_order_first = 0x457
+date_separator_first = 0x458
+date_order_second = 0x45c
+date_separator_second = 0x45d
+date_order_third = 0x461
 bytes = 0x480
 
 [offsets.ResourceOverride]

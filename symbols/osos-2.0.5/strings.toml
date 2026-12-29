@@ -99,8 +99,9 @@ NativeString_ReplaceCharacter = { at = 0x0826d8cc, c = "int NativeString_Replace
 NativeString_RemoveCharacter = { at = 0x0826d67c, c = "int NativeString_RemoveCharacter(struct NativeString *string, uint32_t character)" }
 # Removes white space and U+3000 at the end and returns the number of characters removed.
 NativeString_TrimEnd = { at = 0x0826dc5c, c = "int NativeString_TrimEnd(struct NativeString *string)" }
-# printf into the string. It formats into a stack buffer of 0x200 bytes, so the result has at most
-# 511 bytes and the cut can split a character. The result is the return value of the formatter.
+# printf into the string, with the conversions of SmallFormat_Write. It formats into a stack buffer
+# of 0x200 bytes, so the result has at most 511 bytes and the cut can split a character. Returns the
+# length of the full text.
 NativeString_Format = { at = 0x0826d3cc, c = "int NativeString_Format(struct NativeString *string, const char *format, ...)" }
 # Assigns the first characters characters of text.
 NativeString_AssignCharacters = { at = 0x0826ced0, c = "void NativeString_AssignCharacters(struct NativeString *string, const char *text, int characters)" }
@@ -124,7 +125,7 @@ NativeString_FindCharacter = { at = 0x0829bc30, c = "int NativeString_FindCharac
 NativeString_IsEmpty = { at = 0x0829bd80, c = "int NativeString_IsEmpty(const struct NativeString *string)" }
 
 # "m:ss", or "h:mm:ss" from one hour on, with a "-" in front when negative is nonzero. With style 1
-# a time below one minute uses the format of resource string 0x0dad06e9 in the UI language instead.
+# a time below one minute uses MediaLists_SecondCount_String in the UI language instead ("1 Seconds").
 Duration_Format = { at = 0x0810b9bc, c = "void Duration_Format(uint32_t seconds, int negative, struct NativeString *out, int style)" }
 # The same into a buffer, without a size limit.
 Duration_FormatUtf8 = { at = 0x0810bae4, c = "void Duration_FormatUtf8(uint32_t seconds, int negative, char *out, int style)" }
