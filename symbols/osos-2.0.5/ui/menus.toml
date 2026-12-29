@@ -694,8 +694,20 @@ Clock_Europe_City_Screen = 0x0dad055e
 Clock_NorthAmerica_City_Screen = 0x0dad0582
 Clock_Pacific_City_Screen = 0x0dad05b6
 Clock_SouthAmerica_City_Screen = 0x0dad05bd
+# The radio (TRadioCntlr). Tuning shows the dial, TuningJapan the dial of RadioRegion_Japan.
+Radio_Screen = 0x0dad0abe
+Radio_Screen_Default_Layout = 0x0dad0abf
+Radio_Screen_Tuning_Layout = 0x0dad0ac0
+Radio_Screen_TuningJapan_Layout = 0x0dad0ac1
+Radio_Screen_Volume_Layout = 0x0dad0ac2
+# Voice Memos: the list with Start Recording and the memos.
+VoiceMemos_Main_Menu_Screen = 0x0dad0db8
 # The menu of a paused recording (TCVoiceMemosMenu).
 VoiceMemos_Context_Menu_Screen = 0x0dad0dbe
+VoiceMemos_Menu_Screen_Paused_Layout = 0x0dad0dbf
+# The running recording (TCVoiceMemos).
+VoiceMemos_Screen = 0x0dad0dc7
+VoiceMemos_Screen_Recording_Layout = 0x0dad0dc8
 PhotoBrowse_Screen = 0x0dad0a56
 Slideshow_Screen = 0x0dad0a5c
 TVOutSlideshow_Screen = 0x0dad0a7d

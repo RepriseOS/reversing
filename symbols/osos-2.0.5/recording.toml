@@ -93,6 +93,29 @@ RecordingBuffer_FreeBlock = { at = 0x0815d990, c = "void RecordingBuffer_FreeBlo
 # The two together decide whether the Voice Memos row shows. The argument of the first is unused.
 VoiceMemos_HasMicrophone = { at = 0x08199bfc, c = "int VoiceMemos_HasMicrophone(void *memos)" }
 VoiceMemos_GetRecordingCount = { at = 0x08198b64, c = "uint32_t VoiceMemos_GetRecordingCount(void *memos)" }
+# The object of Service_VoiceMemos. It comes from the model of service 0x8700, read without a NULL
+# check, so that service must be registered.
+VoiceMemos_Get = { at = 0x08155688, c = "void *VoiceMemos_Get(void)" }
+# Starts the recorder, or pauses and resumes an open recording. Without a microphone the recording
+# stays as it is.
+VoiceMemos_ToggleRecording = { at = 0x08199a30, c = "void VoiceMemos_ToggleRecording(void *memos)" }
+# Reads the recorded time into the VoiceMemos_elapsed_* fields and notifies the time properties. The
+# time is 0 without an open recording. The one-second timer and the recording screen call it.
+VoiceMemos_RefreshElapsed = { at = 0x0819a1c0, c = "void VoiceMemos_RefreshElapsed(void *memos)" }
+VoiceMemos_ResetElapsed = { at = 0x08199fb0, c = "void VoiceMemos_ResetElapsed(void *memos)" }
+VoiceMemos_ToggleQuality = { at = 0x0819a088, c = "void VoiceMemos_ToggleQuality(void *memos)" }
+# Returns 3 while VoiceMemos plays a memo, else 1 while it records, 2 while paused and 0 when idle.
+VoiceMemos_GetState = { at = 0x081998c0, c = "int VoiceMemos_GetState(void *memos)" }
+# Saves an open recording to the library. One below 1000 ms is discarded. last is 0 when a
+# long recording goes on in the next file, else 1.
+VoiceMemos_FinishRecording = { at = 0x0819965c, c = "int VoiceMemos_FinishRecording(void *memos, int last)" }
+# Stops an open recording and deletes its file.
+VoiceMemos_DiscardRecording = { at = 0x08198a40, c = "int VoiceMemos_DiscardRecording(void *memos)" }
+# The controller of VoiceMemos_Screen (TCVoiceMemos) runs it on Notification_LayoutChanged. With the
+# byte at controller +0xb0 set it starts the recording and clears the byte.
+VoiceMemosController_StartOnShown = { at = 0x0811b7dc, c = "int VoiceMemosController_StartOnShown(void *controller)" }
+# VoiceMemos_Context_Menu_Screen: resumes the recording and closes the menu.
+VoiceMemosMenu_ResumeNow = { at = 0x08190dfc, c = "int VoiceMemosMenu_ResumeNow(void *controller)" }
 
 # The "TopPlugTask" task. After 60 ms it builds the jack's pin object, stores it at
 # HeadphoneJack_detector and runs its endless loop. The loop reads GPIO HeadphoneJack_GpioPin and
@@ -195,6 +218,18 @@ last_index = 0x338
 # Bytes recorded so far.
 total_bytes = 0x33c
 
+[offsets.VoiceMemos]
+# uint8 each, the start of a DateTime. VoiceMemos_RefreshElapsed writes them.
+elapsed_seconds = 0x80
+elapsed_minutes = 0x81
+elapsed_hours = 0x82
+# uint8: 1 from the start of a recording until it is saved or deleted, also while paused.
+recording = 0x8a
+# uint8, valid while VoiceMemos_recording is set.
+paused = 0x8c
+# uint8 VoiceMemosQuality_*.
+quality = 0xa1
+
 [offsets.WavWriter]
 file = 0x4
 header_bytes = 0x8
@@ -209,6 +244,12 @@ max_bytes = 0x28
 bytes = 0x30
 
 [constants]
+Service_VoiceMemos = 0x8780
+# String: "Memo" in the iPod's language and VoiceMemos_GetRecordingCount plus 1.
+Property_VoiceMemoNextName = 0x3d15
+# Low records 22050 Hz mono. High records 44100 Hz, in stereo when the microphone has two channels.
+VoiceMemosQuality_Low = 0
+VoiceMemosQuality_High = 1
 MicrophoneInput_Headset = 0
 MicrophoneInput_Dock = 1
 Mikey_I2CAddress = 0x39

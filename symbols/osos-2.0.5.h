@@ -3078,8 +3078,27 @@ void RTXCbug_MainMenu(void);
 void RTXCbug_Run(void);
 void RadioModel_ApplyRegion(void *model, uint32_t code);
 void *RadioModel_Get(void);
+int RadioModel_GetProperty(void *model, uint32_t type, uint32_t property, void **out);
+int RadioModel_IsPaused(void *model);
+int RadioModel_IsPlaying(void *model);
 int RadioModel_IsTunerAttached(void *model);
+void RadioModel_NextPreset(void *model);
+void RadioModel_Pause(void *model);
+void RadioModel_PreviousPreset(void *model);
+void RadioModel_SeekDown(void *model);
+void RadioModel_SeekUp(void *model);
 void RadioModel_SelectRegion(void *model, uint32_t row);
+void RadioModel_SetFrequency(void *model, uint32_t kilohertz, int force);
+void RadioModel_Start(void *model);
+int RadioModel_StepFrequency(void *model, int steps);
+void RadioModel_Stop(void *model);
+void RadioModel_TogglePreset(void *model);
+void *RadioPresets_Find(void *presets, uint32_t kilohertz);
+void *RadioPresets_GetAt(void *presets, int index);
+int RadioScreenController_Activate(void *controller, int first);
+int RadioScreenController_Deactivate(void *controller, int last);
+int RadioScreenController_HandleAction(void *controller, const char *action, void *event);
+void RadioScreenController_StopScan(void *controller);
 void *RadioTuner_Get(void);
 uint32_t RadioTuner_GetFrequency(void *tuner);
 void RadioTuner_GetRdsText(void *out, void *tuner, uint32_t kind);
@@ -4006,9 +4025,19 @@ void View_SetShown(void *view, int shown);
 void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
 int View_WidthFollowsContent(void *view);
+int VoiceMemosController_StartOnShown(void *controller);
+int VoiceMemosMenu_ResumeNow(void *controller);
 int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms);
+int VoiceMemos_DiscardRecording(void *memos);
+int VoiceMemos_FinishRecording(void *memos, int last);
+void *VoiceMemos_Get(void);
 uint32_t VoiceMemos_GetRecordingCount(void *memos);
+int VoiceMemos_GetState(void *memos);
 int VoiceMemos_HasMicrophone(void *memos);
+void VoiceMemos_RefreshElapsed(void *memos);
+void VoiceMemos_ResetElapsed(void *memos);
+void VoiceMemos_ToggleQuality(void *memos);
+void VoiceMemos_ToggleRecording(void *memos);
 void Voice_PauseRecording(void);
 void Voice_ResumeRecording(void);
 void Voice_StartRecording(const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues);
@@ -8147,8 +8176,27 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RTXCbug_TaskManager 0x0838a730
 #define ADDR_RadioModel_ApplyRegion 0x08110740
 #define ADDR_RadioModel_Get 0x081105dc
+#define ADDR_RadioModel_GetProperty 0x08110924
+#define ADDR_RadioModel_IsPaused 0x081115a0
+#define ADDR_RadioModel_IsPlaying 0x08111880
 #define ADDR_RadioModel_IsTunerAttached 0x08110c78
+#define ADDR_RadioModel_NextPreset 0x08110c0c
+#define ADDR_RadioModel_Pause 0x0811132c
+#define ADDR_RadioModel_PreviousPreset 0x08110df8
+#define ADDR_RadioModel_SeekDown 0x081115b4
+#define ADDR_RadioModel_SeekUp 0x08111494
 #define ADDR_RadioModel_SelectRegion 0x08110f64
+#define ADDR_RadioModel_SetFrequency 0x081114a4
+#define ADDR_RadioModel_Start 0x0811108c
+#define ADDR_RadioModel_StepFrequency 0x081108e0
+#define ADDR_RadioModel_Stop 0x08111228
+#define ADDR_RadioModel_TogglePreset 0x08110fbc
+#define ADDR_RadioPresets_Find 0x083cccd4
+#define ADDR_RadioPresets_GetAt 0x083cccbc
+#define ADDR_RadioScreenController_Activate 0x0810fbec
+#define ADDR_RadioScreenController_Deactivate 0x0810fd24
+#define ADDR_RadioScreenController_HandleAction 0x0810f810
+#define ADDR_RadioScreenController_StopScan 0x0810fbac
 #define ADDR_RadioTuner_Get 0x0824e8c0
 #define ADDR_RadioTuner_GetFrequency 0x08250b28
 #define ADDR_RadioTuner_GetRdsText 0x08250b30
@@ -9186,9 +9234,19 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_UpdatePendingBounds 0x08263f98
 #define ADDR_View_WidthFollowsContent 0x08298f2c
+#define ADDR_VoiceMemosController_StartOnShown 0x0811b7dc
+#define ADDR_VoiceMemosMenu_ResumeNow 0x08190dfc
 #define ADDR_VoiceMemos_AddRecording 0x08030fc8
+#define ADDR_VoiceMemos_DiscardRecording 0x08198a40
+#define ADDR_VoiceMemos_FinishRecording 0x0819965c
+#define ADDR_VoiceMemos_Get 0x08155688
 #define ADDR_VoiceMemos_GetRecordingCount 0x08198b64
+#define ADDR_VoiceMemos_GetState 0x081998c0
 #define ADDR_VoiceMemos_HasMicrophone 0x08199bfc
+#define ADDR_VoiceMemos_RefreshElapsed 0x0819a1c0
+#define ADDR_VoiceMemos_ResetElapsed 0x08199fb0
+#define ADDR_VoiceMemos_ToggleQuality 0x0819a088
+#define ADDR_VoiceMemos_ToggleRecording 0x08199a30
 #define ADDR_Voice_PauseRecording 0x081a6518
 #define ADDR_Voice_ResumeRecording 0x081a65d4
 #define ADDR_Voice_StartRecording 0x081a6540
@@ -13892,16 +13950,27 @@ extern const uint8_t tt_driver_class[];
 #define RTXCbugState_task 0xc
 #define RTXCbugState_elapsed 0x10
 #define RTXCbugState_leave 0x14
+#define RadioBand_minimum 0x4
+#define RadioBand_maximum 0x8
+#define RadioBand_step 0xc
+#define RadioBand_bytes 0x14
 #define RadioModel_frequency 0x20
 #define RadioModel_play_state 0x2c
 #define RadioModel_region 0x2d
+#define RadioModel_presets 0x30
+#define RadioModel_band 0x74
 #define RadioModel_tuner 0x88
 #define RadioModel_radio_text 0x8c
 #define RadioModel_bytes 0xa0
 #define RadioModel_select_region_method 0xac
+#define RadioPreset_frequency 0x4
+#define RadioPreset_name 0x8
+#define RadioPreset_bytes 0x10
 #define RadioRegion_name 0x0
 #define RadioRegion_code 0x4
 #define RadioRegion_bytes 0x8
+#define RadioScreenController_scan 0xb4
+#define RadioScreenController_model 0xbc
 #define RadioTuner_lingo 0x44
 #define RadioTuner_capabilities 0x48
 #define RadioTuner_attached 0x4c
@@ -13910,6 +13979,7 @@ extern const uint8_t tt_driver_class[];
 #define RadioTuner_region 0x54
 #define RadioTuner_seeking 0x55
 #define RadioTuner_rds_records 0x56
+#define RadioTunerService_device 0x40
 #define Recorder_recording 0x0
 #define Recorder_paused 0x1
 #define Recorder_file_open 0x2
@@ -14780,6 +14850,12 @@ extern const uint8_t tt_driver_class[];
 #define ViewOptions_bottom_offset 0x18
 #define ViewOptions_right_offset 0x24
 #define ViewOptions_bytes 0x5c
+#define VoiceMemos_elapsed_seconds 0x80
+#define VoiceMemos_elapsed_minutes 0x81
+#define VoiceMemos_elapsed_hours 0x82
+#define VoiceMemos_recording 0x8a
+#define VoiceMemos_paused 0x8c
+#define VoiceMemos_quality 0xa1
 #define Volume_listeners 0x14
 #define Volume_muted 0x51
 #define Volume_apply_method 0x54
@@ -16259,6 +16335,7 @@ extern const uint8_t tt_driver_class[];
 #define Property_PodcastNameAlt 0x782e
 #define Property_PodcastStatus 0x7835
 #define Property_PodcastStatusSelected 0x7836
+#define Property_RadioTitle 0x6282
 #define Property_RentalTimeLeft 0x7825
 #define Property_RentalTitle 0x7824
 #define Property_RepeatImage 0x7f16
@@ -16282,9 +16359,13 @@ extern const uint8_t tt_driver_class[];
 #define Property_VideoPlaylistCount 0x7823
 #define Property_VideoPlaylistName 0x7822
 #define Property_Visible 0x56566973
+#define Property_VoiceMemoNextName 0x3d15
 #define QuickScrollProperty_DigitsImage 0x286
 #define QuickScrollProperty_Text 0x285
 #define QuickScrollProperty_Visible 0x284
+#define RadioPlayState_Paused 0x1
+#define RadioPlayState_Playing 0x0
+#define RadioPlayState_Stopped 0x2
 #define RadioRegion_Americas 0x1
 #define RadioRegion_Asia 0xb
 #define RadioRegion_Australia 0x4
@@ -16371,6 +16452,7 @@ extern const uint8_t tt_driver_class[];
 #define Service_Settings 0x8900
 #define Service_Speakers 0x8f00
 #define Service_String 0x80
+#define Service_VoiceMemos 0x8780
 #define Service_WorldClock 0x6180
 #define SettingsBacklight_row_count 0x7
 #define SettingsLanguage_row_count 0x15
@@ -16645,6 +16727,8 @@ extern const uint8_t tt_driver_class[];
 #define ViewType_Sprite 0x73707274
 #define ViewType_Star 0x73746172
 #define ViewType_Text 0x74657874
+#define VoiceMemosQuality_High 0x1
+#define VoiceMemosQuality_Low 0x0
 #define VolumeEvent_Changed 0x70001
 #define WAVParser_FileBufferBytes 0x400
 #define WAVParser_ReadGroupBytes 0x10000
@@ -17624,6 +17708,11 @@ extern const uint8_t tt_driver_class[];
 #define RES_Radio_Scanning_5_Image 0x0dad0a9d
 #define RES_Radio_Scanning_6_Image 0x0dad0a9e
 #define RES_Radio_Scanning_7_Image 0x0dad0a9f
+#define RES_Radio_Screen 0x0dad0abe
+#define RES_Radio_Screen_Default_Layout 0x0dad0abf
+#define RES_Radio_Screen_TuningJapan_Layout 0x0dad0ac1
+#define RES_Radio_Screen_Tuning_Layout 0x0dad0ac0
+#define RES_Radio_Screen_Volume_Layout 0x0dad0ac2
 #define RES_Radio_Signal_Indicator_Light_Image 0x0dad0aa0
 #define RES_Radio_Ticks_Image 0x0dad0a89
 #define RES_Radio_Ticks_Japan_Image 0x0dad0a8a
@@ -18037,6 +18126,10 @@ extern const uint8_t tt_driver_class[];
 #define RES_VoiceMemosImage_Reflect_8 0x0dad0d8b
 #define RES_VoiceMemosImage_Reflect_9 0x0dad0d8c
 #define RES_VoiceMemos_Context_Menu_Screen 0x0dad0dbe
+#define RES_VoiceMemos_Main_Menu_Screen 0x0dad0db8
+#define RES_VoiceMemos_Menu_Screen_Paused_Layout 0x0dad0dbf
+#define RES_VoiceMemos_Screen 0x0dad0dc7
+#define RES_VoiceMemos_Screen_Recording_Layout 0x0dad0dc8
 #define RES_VolumeLimitLockScreen_TumblerDigit0_View 0x0dad0698
 #define RES_VolumeLimitLockScreen_TumblerDigit1_View 0x0dad0699
 #define RES_VolumeLimitLockScreen_TumblerDigit2_View 0x0dad069a

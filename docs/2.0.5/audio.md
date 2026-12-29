@@ -129,6 +129,12 @@ A recording goes through these steps:
 
 Step 4 has a race. The writer can finish before `Recorder_Stop` sets `Recorder_release_buffer`. The memory then stays reserved, and songs and memos stay at 0:00 without sound until a restart. This was seen in the emulator with a fast disk. TODO: test it on an iPod with flash storage.
 
+`RES_VoiceMemos_Screen` starts the recording when its layout is shown (`VoiceMemosController_StartOnShown`). `VoiceMemos_ToggleRecording` pauses and resumes it. The `VoiceMemos_elapsed_*` fields change once a second. Call `VoiceMemos_RefreshElapsed` for the exact time.
+
 ## FM radio
+
+`RadioModel_Get` returns the state of the radio. `RadioModel_presets` is an `Array` of the region's presets, sorted by frequency. `RadioPresets_Find` returns NULL when the frequency has no preset. `RadioModel_Start` sets the state to playing even without a tuner, so check `RadioModel_IsTunerAttached` first.
+
+A scan belongs to `RES_Radio_Screen`. Its controller seeks again every 3 seconds until the next action. The radio plays on after the screen closes.
 
 The radio never passes through the iPod's digital audio. `AudioCodec_SetRoute` sends the codec's analog input to the headphones. `RadioTuner_*` controls the tuner over iAP lingo 7. A command counts as done when the tuner answers. `IAPTuner_HandlePacket` drops an answer that no request is waiting for.
