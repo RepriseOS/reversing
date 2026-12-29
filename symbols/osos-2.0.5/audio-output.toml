@@ -4,11 +4,11 @@
 
 [functions]
 # Codec operation +8 (through AudioCodec_SetRateViaOps). Rounds *rate with AudioCodec_RoundRate and
-# writes the matching I2S clock divider to I2S block 0 +0x40 and its copy at 0x22008d90. Turns
-# clock 6 off (0x083617dc), sets its source and divider through 0x0802d088 (source 3, divider 27
+# writes the matching I2S clock divider to I2S block 0 +0x40 and its copy at 0x22008d90. Turns clock
+# 6 off (SocClock_SetEnabled), sets its source and divider through 0x0802d088 (source 3, divider 27
 # for 32000 Hz; else source 0, divider 1) and turns it back on. Writes the rate code to codec
-# register 5: 8000 0x1d, 11025 0x1b, 12000 0x19, 16000 0x15, 22050 0x13, 24000 0x11, 32000 and
-# 48000 9, 44100 0xb. Stores the rounded rate in *rate and at 0x089d954c +8. Returns 0.
+# register 5: 8000 0x1d, 11025 0x1b, 12000 0x19, 16000 0x15, 22050 0x13, 24000 0x11, 32000 and 48000
+# 9, 44100 0xb. Stores the rounded rate in *rate and at 0x089d954c +8. Returns 0.
 AudioCodec_SetRate = { at = 0x080a78e4, c = "int AudioCodec_SetRate(uint32_t *rate)" }
 # 8000 for rates up to 8000; otherwise the nearest step up of 11025, 12000, 16000, 22050, 24000,
 # 32000, 44100 and 48000, capped at 48000.
@@ -161,8 +161,8 @@ DMA_WaitChannel = { at = 0x22008734, c = "int DMA_WaitChannel(uint32_t controlle
 # DMA_Interrupt2.
 DMA_HandleInterrupt = { at = 0x220027cc }
 
-# (device, bytes, buffer). Stores the transfer in the DmaChannel. The first transfer starts
-# through 0x22008710. Later ones go through 0x220081bc, which runs DMA_PrepareTransfer and so
+# (device, bytes, buffer). Stores the transfer in the DmaChannel. The first transfer starts through
+# DMA_StartTransferCircular. Later ones go through 0x220081bc, which runs DMA_PrepareTransfer and so
 # waits in DMA_WaitChannel. MeCCAIOTask_Run passes 0x1000 bytes.
 I2SDevice_QueueTransfer = { at = 0x080ed294, c = "void I2SDevice_QueueTransfer(void *device, uint32_t bytes, void *buffer)" }
 # (device, bytes, buffer). Sets up the transfer (0x080ecf88) and starts the block with I2S_Start.
@@ -240,7 +240,8 @@ channel = 0x10
 interrupt_status = 0x4
 interrupt_clear = 0x8
 
-# One channel at DMA_ChannelRegsStart + channel x DMA_ChannelRegsStride, as 0x22004a40 programs it.
+# One channel at DMA_ChannelRegsStart + channel x DMA_ChannelRegsStride, as DMA_StartTransfer
+# programs it.
 [offsets.DmaChannelRegs]
 source = 0x0
 destination = 0x4
@@ -248,7 +249,8 @@ destination = 0x4
 next = 0x8
 # Bits 0-11 the transfer count.
 control = 0xc
-# 0x22004a40 sets DmaChannelConfig_Enable and 0x8000; 0x22008170 clears Enable on release.
+# DMA_StartTransfer sets DmaChannelConfig_Enable and 0x8000; DMA_StopChannel clears Enable on
+# release.
 config = 0x10
 bytes = 0x20
 

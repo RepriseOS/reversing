@@ -172,15 +172,14 @@ Kernel_PaintStack = { at = 0x08388770, c = "void Kernel_PaintStack(void *stack, 
 # first kernel timeout is due, else 0.
 Kernel_HandleTick = { at = 0x22001d74 }
 # Runs SocTimer_SetRate(1, 500), sets Kernel_HandleTick (through the branch at 0x22003b58) as the
-# timer 1 handler and starts timer 1. With the 3 MHz clock SocTimer_SetRate assumes this is 500
-# Hz. The callers count a tick as 1 ms: TimeManager_Run divides microseconds by 1000 for its wait.
-# That fits a 6 MHz input, half the 12 MHz timer clock Rockbox names. The period is unverified on
-# hardware.
+# timer 1 handler and starts timer 1. The match comes twice per period of the 500 Hz square wave, so
+# a tick is 1 ms with a 12 MHz timer input. The callers count a tick as 1 ms. The period is
+# unmeasured on hardware.
 Kernel_StartTickTimer = { at = 0x22003b28 }
 # Stops timer, then picks the smallest prescale p (1 to 0x400) for which 3000000 / (hertz x p) is
 # below 0x10000. It writes that count to register +8, p - 1 to +0x10 and 0x40 to +0, and sets bit
-# 1 of +4. Timers 0..3 sit at 0x3c700000 + timer x 0x20. The 3 MHz input clock is the firmware's
-# constant and is unverified on hardware.
+# 1 of +4. Timers 0..3 sit at 0x3c700000 + timer x 0x20. hertz is the rate of the output square
+# wave. Interrupts come at twice that rate.
 SocTimer_SetRate = { at = 0x08364648, c = "void SocTimer_SetRate(uint32_t timer, uint32_t hertz)" }
 # Stores handler for interrupt kind 0, 1 or 2 (tables 0x08a1a2f0, 0x2200ae18, 0x08a1a310) and sets
 # bit 0x4000, 0x1000 or 0x2000 of register +0.

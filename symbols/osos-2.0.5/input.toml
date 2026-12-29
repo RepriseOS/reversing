@@ -208,12 +208,13 @@ touch = 0x24
 [constants]
 WheelController_Ready = 1
 WheelController_Acknowledge = 7
-# WheelController_control bit. The setup 0x0806dc3c sets it last. 0x083644dc clears it, waits
-# through 0x22001f38(1) and sets it again before each transmit. Meaning unverified.
+# WheelController_control bit. The setup Wheel_InitController sets it last. Wheel_SendCommand clears
+# it, waits through Clock_BusyWaitMilliseconds(1) and sets it again before each transmit. Meaning
+# unverified.
 WheelController_Enable = 0x200000
 # The configuration of pins 2 (0x72) and 4 (0x74) in GPIO_PCON14, 4 bits per pin. The setup
-# 0x0806dc3c sets both to function 2, and so does HardwareEvent_HandleChanges when hold goes off.
-# With hold on it makes both low outputs, pin 4 first.
+# Wheel_InitController sets both to function 2, and so does HardwareEvent_HandleChanges when hold
+# goes off. With hold on it makes both low outputs, pin 4 first.
 WheelPins_Mask = 0x000f0f00
 WheelPins_Active = 0x00020200
 WheelPacket_Mask = 0xbc0000ff
@@ -373,11 +374,13 @@ bytes = 0x20
 
 [offsets.WheelController]
 control = 0x0
-# 0x083644dc ORs in 1 after writing transmit.
+# Wheel_SendCommand ORs in 1 after writing transmit.
 transmit_start = 0x4
 status = 0xc
+# Bit 0 set by Wheel_InitController. Polled requests write 0 and restore it.
+interrupt_enable = 0x10
 acknowledge = 0x14
 packet = 0x18
-# 0x083644dc writes packet >> 1 | 0x80000000, then waits while status bit 3 is
-# set, for at most 0x5dc ticks.
+# Wheel_SendCommand writes packet >> 1 | 0x80000000, then waits while status bit 3 is
+# set, for at most 1500 us.
 transmit = 0x1c

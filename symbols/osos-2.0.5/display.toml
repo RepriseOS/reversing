@@ -65,7 +65,7 @@ DisplayPipe_WriteVideoTransform = { at = 0x080d6f90, c = "int DisplayPipe_WriteV
 DisplayPipe_WriteBlendRegister = { at = 0x080ca2f0, c = "int DisplayPipe_WriteBlendRegister(uint32_t index, uint32_t high, uint32_t second_alpha, uint32_t low, uint32_t alpha)" }
 # The GPIO interrupt handler. With display and the word at 0x089d4fcc nonzero it branches to
 # DisplayPipe_HandleSyncInterrupt. The word is 1 in the image and no store to it was found. The
-# interrupt dispatcher 0x22002ee0 posts the semaphore after it.
+# interrupt dispatcher GpioInterrupt_HandleGroup posts the semaphore after it.
 DisplayPipe_OnSyncInterrupt = { at = 0x080cc2b4, c = "void DisplayPipe_OnSyncInterrupt(void *display)" }
 # Interrupt context. While DisplayPipeDriver_frame_pending is set it calls vtable +0x5c with 1
 # (DisplayPipe_HandleSyncInterrupt_StartFrame_call). It clears the flag when that answers 0, so a
@@ -368,9 +368,9 @@ LCD_WriteRegister = { at = 0x080c9ce0, c = "void LCD_WriteRegister(uint32_t reg,
 # Writes command, then count bytes from the variadic arguments. The DCS interface of panel types 0
 # and 1.
 LCD_WriteCommandBytes = { at = 0x080bebc8, c = "void LCD_WriteCommandBytes(uint32_t command, uint8_t count, ...)" }
-# Waits for bit 1 of LcdRegs_status and delays 1 µs (0x22001f78). Then sets LcdRegs_control to
-# (control & 0x80000007) | 0xc20 for LcdPanel_GetType 0 and 1, or | 0xda8 for 2 and 3. Returns the
-# previous control word.
+# Waits for bit 1 of LcdRegs_status and delays 1 µs (Clock_BusyWaitMicroseconds). Then sets
+# LcdRegs_control to (control & 0x80000007) | 0xc20 for LcdPanel_GetType 0 and 1, or | 0xda8 for 2
+# and 3. Returns the previous control word.
 LCD_EnterCommandMode = { at = 0x080d0f8c, c = "uint32_t LCD_EnterCommandMode(void)" }
 # Waits for bit 1 of LcdRegs_status, delays 1 µs and writes interface_config to LcdRegs_control.
 LCD_SetInterfaceConfig = { at = 0x080d0ff4, c = "void LCD_SetInterfaceConfig(uint32_t interface_config)" }
@@ -443,7 +443,7 @@ LcdPanelDcs_SetWindow = { at = 0x080db398, c = "void LcdPanelDcs_SetWindow(uint3
 # LcdPanelMode_Idle sends DCS 0x39 (idle on); other modes send 0x38 (idle off). Returns 0 for
 # LcdPanelMode_Idle or LcdPanelMode_Normal, else 0x13.
 LcdPanelDcs_SetMode = { at = 0x080dbb40, c = "int LcdPanelDcs_SetMode(uint32_t mode)" }
-# States 1 and 4 pulse GPIO 0x36 (0x08362178) low then high, write four zero data words and run
+# States 1 and 4 pulse GPIO 0x36 (Gpio_WritePin) low then high, write four zero data words and run
 # the 0x179-byte sequence at 0x089d3280 with image. States 2 and 3 run the 0x36-byte off sequence.
 LcdPanelReg_Power = { at = 0x080d1060, c = "void LcdPanelReg_Power(uint32_t state, void *image)" }
 # Registers 0x210 to 0x213, 0x200 and 0x201, then command 0x202.

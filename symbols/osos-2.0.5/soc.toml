@@ -1,0 +1,367 @@
+# S5L8702 system blocks: SoC clocks, GPIO pins and their interrupts, timers, microsecond waits, DRAM
+# controller, cache maintenance and DMA. ClockGate_Set and the clock gate registers are in
+# power.toml, the interrupt controller in kernel.toml, the DMA channel objects in audio-output.toml.
+# The functions here are ARM code and return with bx or pop, so a Thumb caller reaches them with
+# blx.
+
+[functions]
+# IRAM. Sets the source and divider of one SoC clock (SocClock_ constants) and records both in
+# SocClock_sources and SocClock_dividers. OSOS always passes source 0 or 3. Rockbox takes source 0
+# as the oscillator and 1 to 3 as PLLs. SocClock_Cpu, SocClock_Bus and SocClock_Peripheral take
+# divider 1 or an even number. SocClock_Audio, 11 and 12 take 1 to 16, even numbers up to 32 and odd
+# multiples of 3 up to 45, and wait 100 us; 17 is written as 1. Clock 11 breaks SocClock_Audio: it
+# clears that clock's source and dividers, and writes a divider of 2 to 17 into that clock's
+# divider field. SocClock_Audio then runs from source 0 with the divider meant for clock 11. The
+# source of clock 11 and a divider above 17 are ORed into its own old values. OSOS never configures
+# clock 11.
+# SocClock_Bus, SocClock_Peripheral and SocClock_Engine ignore source. SocClock_Timer takes 1 to 16
+# and even numbers up to 32 and also reprograms the DRAM refresh (MemoryController_SetRefreshClock).
+# Clocks 14 to 16 take 1 to 16. Configuring 5, 14, 15 or 16 also clears the stop bit of the clock. A
+# number without a clock is recorded only. A number above 16 writes past the two arrays. Takes no
+# lock. Returns 0.
+SocClock_Configure = { at = 0x2200200c, c = "int SocClock_Configure(uint32_t clock, uint32_t source, uint32_t divider)" }
+# Clears (on nonzero) or sets the stop bit of clock 3, 5, 6, 11, 12, 14, 15 or 16. Returns 0.
+# SocClock_Cpu changes nothing and returns 0. Other numbers return 19. The read-modify-write is
+# not protected against interrupts.
+SocClock_SetEnabled = { at = 0x083617dc, c = "int SocClock_SetEnabled(uint32_t clock, uint32_t on)" }
+# The clock's rate in MHz from the recorded source and divider: SocClock_source_mhz of the source
+# divided by the divider. SocClock_Engine gives the SocClock_Bus rate divided by
+# (0x38501000 & 15) + 1. Source 0 reads the halfword before SocClock_source_mhz, so the result is
+# valid only for sources 1 to 3.
+SocClock_GetMHz = { at = 0x0836193c, c = "uint32_t SocClock_GetMHz(uint32_t clock)" }
+# IRAM. The halt of light sleep. Saves the clock registers, sets ClockRegister_PowerGate0 to
+# 0xffffffe3 and ClockRegister_PowerGate1 to 0xffffeff7, stops every SoC clock, writes 0x100 to
+# ClockRegister_PllMode and waits for an interrupt (mcr p15, 0, r0, c7, c0, 4). It then writes every
+# register back. It handshakes with bits 0 and 12 of 0x39a00000. It does not read a PLL lock
+# register. Its only caller sets MemoryController_SetPowerMode(1) first.
+Cpu_HaltWithClocksOff = { at = 0x22002dcc, c = "void Cpu_HaltWithClocksOff(void)" }
+
+# SysInfo word +0x84, cached in the word at 0x089d3100. Board checks compare the upper halfword.
+GetCachedHardwareVersion = { at = 0x080db42c, c = "uint32_t GetCachedHardwareVersion(void)" }
+
+# Sets the function of one pin through GpioRegister_Command. function 0 is input, 1 output, other
+# values a peripheral function. With function 1, value 0 or 1 is driven from the switch on
+# (GpioFunction_OutputLow, GpioFunction_OutputHigh). Another value selects output and leaves the
+# level alone. It is one register write, so it is safe in interrupts. It does not check pin;
+# GpioPin_None selects port 25. Returns 0.
+Gpio_Configure = { at = 0x08361fe4, c = "int Gpio_Configure(uint32_t pin, uint32_t function, uint32_t value)" }
+# Clears or sets bit pin & 7 of the port's data word. The pin must already be an output. The
+# read-modify-write is not protected: an interrupt that writes the same port in between is lost.
+# Returns 0.
+Gpio_WritePin = { at = 0x08362178, c = "int Gpio_WritePin(uint32_t pin, uint32_t value)" }
+# Writes the config, pull_up and unknown_10 words of all 16 ports from 16 GpioPortConfig records.
+Gpio_ApplyConfig = { at = 0x083603dc, c = "void Gpio_ApplyConfig(const void *records)" }
+# The reverse of Gpio_ApplyConfig. An output pin is saved as GpioFunction_OutputLow or
+# GpioFunction_OutputHigh by its level. States 1 and 2 of the power handler
+# 0x083604a0 save to 0x08ad99e8 with it. States 4 and 5 write it back.
+Gpio_SaveConfig = { at = 0x0836041c, c = "void Gpio_SaveConfig(void *records)" }
+
+# IRAM. The handler of one GPIO interrupt group. For each pending and enabled pin it calls
+# handler(argument) and posts the semaphore. After the handlers it flips the polarity of the pending
+# both-edge pins. Last it writes the pending word it read back to GpioInterruptRegister_Pending, so
+# an edge of the same pin during its handler is lost. Interrupt sources 0, 1, 2, 3 and 33 reach
+# groups 6, 5, 4, 3 and 0. Groups 1 and 2 have no handler.
+GpioInterrupt_HandleGroup = { at = 0x22002ee0, c = "void GpioInterrupt_HandleGroup(uint32_t group)" }
+# Acknowledges and enables the pin. level_triggered 1 also sets its bit in
+# GpioInterruptRegister_Level; 0 leaves that bit alone. It ORs the pin into the pending word it read
+# and writes that back, so it also acknowledges every other pending pin of the group. Returns 0.
+GpioInterrupt_Enable = { at = 0x08362068, c = "int GpioInterrupt_Enable(uint32_t pin, uint32_t level_triggered)" }
+# Clears the pin's enable bit. The handler of a level pin calls it, and the task that clears the
+# source calls GpioInterrupt_Enable again (PMU_HandleInterrupt).
+GpioInterrupt_Disable = { at = 0x08362030, c = "int GpioInterrupt_Disable(uint32_t pin)" }
+# 0 selects low or falling, any other value high or rising. Rockbox gives this meaning of the bit.
+GpioInterrupt_SetPolarity = { at = 0x08362130, c = "int GpioInterrupt_SetPolarity(uint32_t pin, uint32_t high)" }
+
+# Clears bit 0 of the timer's command register.
+SocTimer_Stop = { at = 0x083647f0, c = "void SocTimer_Stop(uint32_t timer)" }
+# Stops timer and sets it up to match after milliseconds: count milliseconds, prescale 750, config
+# 0x240. Timers 0 to 3 keep 16 bits of the count by the register description in Rockbox, which
+# limits them to 65535 ms. Set a kind 1 handler and call SocTimer_Start.
+SocTimer_SetMilliseconds = { at = 0x083645e4, c = "void SocTimer_SetMilliseconds(uint32_t timer, uint32_t milliseconds)" }
+# Clears the handler and the enable bit that SocTimer_SetHandler sets for kind 0, 1 or 2.
+SocTimer_ClearHandler = { at = 0x083646d0, c = "void SocTimer_ClearHandler(uint32_t timer, uint32_t kind)" }
+# IRAM. The handler of SocTimer_Interrupt. Calls the handlers of timers 0 to 2 by the pending bits
+# in their config word. For timers 4 to 7 it tests SocTimerRegister_Status32 at bit (timer - 3) x 8.
+# By Rockbox's layout of that register only timer 5 matches. It never serves or acknowledges timers
+# 3 and 7. Do not enable an interrupt on timers 3, 4, 6 or 7: by the code it can repeat without end.
+# Handlers get no argument and run in interrupt context.
+SocTimer_HandleInterrupt = { at = 0x22002608, c = "void SocTimer_HandleInterrupt(void)" }
+
+# IRAM. 1 when microseconds have passed since start (Clock_GetMicroseconds), else 0. The difference
+# wraps after 71 minutes. Safe in interrupts.
+Clock_HasElapsed = { at = 0x22001ee8, c = "int Clock_HasElapsed(uint32_t start, uint32_t microseconds)" }
+# IRAM. Clock_HasElapsed with milliseconds; -1 above Clock_MaxMilliseconds.
+Clock_HasElapsedMilliseconds = { at = 0x22001f04, c = "int Clock_HasElapsedMilliseconds(uint32_t start, uint32_t milliseconds)" }
+# IRAM. Busy waits. It never yields the CPU; Scheduler_YieldOrDelay is the wait for tasks. Works
+# with interrupts masked. Returns 0.
+Clock_BusyWaitMicroseconds = { at = 0x22001f78, c = "int Clock_BusyWaitMicroseconds(uint32_t microseconds)" }
+# IRAM. The same in milliseconds; returns 9 at once above Clock_MaxMilliseconds.
+Clock_BusyWaitMilliseconds = { at = 0x22001f38, c = "int Clock_BusyWaitMilliseconds(uint32_t milliseconds)" }
+
+# IRAM. Masks IRQ and FIQ and returns the previous mask bits (CPSR & 0xc0) for Interrupts_Restore.
+# Both return with bx lr.
+Interrupts_MaskAll = { at = 0x22001e70, c = "uint32_t Interrupts_MaskAll(void)" }
+Interrupts_Restore = { at = 0x22001e84, c = "void Interrupts_Restore(uint32_t mask)" }
+
+# The "AsyncPiezo" task. Receives the messages of System_QueueTone from mailbox 2 and plays them one
+# after the other: +0x10 is the tone in hertz (0 for a rest), +0x14 the duration in milliseconds.
+# The tone comes from timer 0, or timer 3 on hardware version 0x0010xxxx from revision 6. The
+# duration comes from timer 2, or timer 5 on hardware versions 0x0013xxxx and 0x0014xxxx. It frees
+# the message, then waits on event 0x15 for AsyncPiezo_OnToneEnd.
+AsyncPiezoTask_Run = { at = 0x0838a328 }
+# The kind 1 handler of the duration timer. Clears the handler, stops both timers and signals event
+# 0x15.
+AsyncPiezo_OnToneEnd = { at = 0x080deaec, c = "void AsyncPiezo_OnToneEnd(void)" }
+# Plays a tone and busy-waits for its duration in microseconds. It uses the timer and pins of
+# AsyncPiezoTask_Run without a lock. It needs no heap. Heap_AllocateBlock plays 1200, 1800 and 2400
+# Hz with it after a failed allocation when DebugOptions_heap_beep is set. Power_EnterLightSleep
+# plays 1000 Hz for 100 ms when DebugOptions_hibe_beep is set.
+Piezo_PlayToneBlocking = { at = 0x082b2f24, c = "void Piezo_PlayToneBlocking(uint32_t hertz, uint32_t microseconds)" }
+
+# Switches the wheel lines and controller. 0: Wheel_InitController, then Wheel_ReadButtons, whose
+# result it returns. 1 and 2: pin 0x74, then 0x72, become low outputs, 1 ms apart. 3: waits 25 ms,
+# then Wheel_InitController and 0x08364450. 4: pin 0x74 gets function 2. Sleep uses 2 and 3.
+Wheel_SetPowerState = { at = 0x08364564, c = "uint32_t Wheel_SetPowerState(uint32_t state)" }
+# Gives pins 0x72 to 0x75 function 2 and programs WheelController: interrupt enable
+# bit 0 at +0x10 and the word 0x3a980 at +8. Does not touch interrupt source 23.
+Wheel_InitController = { at = 0x0806dc3c, c = "int Wheel_InitController(void)" }
+# Asks the wheel for its buttons and returns WheelButton_ bits, or 0 without a valid answer. Polls
+# with the wheel interrupt off, up to five requests of a few milliseconds each. Wheel_RunTask gets
+# no packet for them. Not safe while another task talks to the wheel.
+Wheel_ReadButtons = { at = 0x083643a8, c = "uint32_t Wheel_ReadButtons(void)" }
+# Sends command with Wheel_SendCommand and polls up to 2 ms for a packet, which it returns; 0 on a
+# timeout. Wheel_ReadButtons sends 0x8000023a.
+Wheel_Query = { at = 0x08364318, c = "uint32_t Wheel_Query(uint32_t command)" }
+# Restarts the controller (WheelController_Enable), writes command >> 1 | 0x80000000 to
+# WheelController_transmit, sets transmit_start and polls status bit 3 for at most 1500 us.
+Wheel_SendCommand = { at = 0x083644dc, c = "void Wheel_SendCommand(uint32_t command)" }
+
+# IRAM. Programs the DRAM refresh interval for a refresh clock of mhz: MemoryController +8 =
+# 0x41000 + (64000 x mhz >> 13).
+# It also writes 0 to +0xf0 and 0x001fb621 to +0x10.
+MemoryController_SetRefreshClock = { at = 0x22002420, c = "void MemoryController_SetRefreshClock(uint32_t mhz)" }
+# IRAM. 1 before Cpu_HaltWithClocksOff and before power off, 3 after the halt. 2 and 4 write the
+# DRAM timing and mode registers and have no caller. Both callers run from IRAM and turn the caches
+# off first. The power-off path calls DRAM functions after mode 1. The DRAM state each mode leaves
+# is unverified.
+MemoryController_SetPowerMode = { at = 0x2200244c, c = "void MemoryController_SetPowerMode(uint32_t mode)" }
+
+# Invalidates the D-cache lines from address for bytes. A partial line at either end loses unwritten
+# neighbour data. An address inside a line can leave the last line untouched.
+DataCache_InvalidateRange = { at = 0x0804e940, c = "void DataCache_InvalidateRange(void *address, uint32_t bytes)" }
+# Writes back and invalidates the lines from address for bytes, without a write buffer drain.
+# Does nothing for an address with DRAM_UNCACHED_ALIAS. An address inside a line can leave the last
+# line untouched.
+DataCache_CleanInvalidateRange = { at = 0x08039d38, c = "void DataCache_CleanInvalidateRange(void *address, uint32_t bytes)" }
+# Writes back the whole D-cache by set and way and drains the write buffer.
+DataCache_CleanAll = { at = 0x0802ce00, c = "void DataCache_CleanAll(void)" }
+# Writes back and invalidates the whole D-cache and drains the write buffer. With
+# InstructionCache_InvalidateAll after it, new code can run.
+# GameRuntime_LoadExecutableAndResolveImports uses this pair.
+DataCache_CleanInvalidateAll = { at = 0x0802ce34, c = "void DataCache_CleanInvalidateAll(void)" }
+# IRAM. Invalidates the I-cache and drains the write buffer.
+InstructionCache_InvalidateAll = { at = 0x220031b8, c = "void InstructionCache_InvalidateAll(void)" }
+
+# IRAM. Starts a channel from DMA_ConfigureChannel. bytes is divided by the destination width and
+# keeps 12 bits, so one call moves at most 4095 units. source and destination below 28 are
+# peripheral numbers (DMA_PeripheralAddresses), other values memory addresses, whose bit 31 is
+# cleared. It does not maintain the D-cache. With circular 1 it links an item that points to itself.
+# That item holds the new addresses and the control word from before the call, so its count is that
+# of the previous setup, 0 right after DMA_ConfigureChannel. DMA_PrepareTransfer fills in the next
+# transfer. What the channel does with count 0 is unverified. Returns 0, or 19 for a bad controller.
+DMA_StartTransfer = { at = 0x22004a40, c = "int DMA_StartTransfer(uint32_t source, uint32_t destination, uint32_t bytes, uint32_t circular, uint32_t controller, int32_t channel)" }
+# IRAM. DMA_StartTransfer with circular 0.
+DMA_StartTransferOnce = { at = 0x220086ec, c = "int DMA_StartTransferOnce(uint32_t source, uint32_t destination, uint32_t bytes, uint32_t controller, int32_t channel)" }
+# IRAM. DMA_StartTransfer with circular 1.
+DMA_StartTransferCircular = { at = 0x22008710, c = "int DMA_StartTransferCircular(uint32_t source, uint32_t destination, uint32_t bytes, uint32_t controller, int32_t channel)" }
+# IRAM. Clears DmaChannelConfig_Enable and acknowledges the channel's interrupt. What happens to
+# data in flight is unverified. Returns 0, or 19 for a bad controller.
+DMA_StopChannel = { at = 0x22008170, c = "int DMA_StopChannel(uint32_t controller, int32_t channel)" }
+# IRAM. Deletes the channel's event, stops the channel and marks it free in DMA_ChannelInUse. Does
+# nothing for controller 0 or channel -1. Returns 0.
+DMA_ReleaseChannel = { at = 0x220086a0, c = "int DMA_ReleaseChannel(uint32_t controller, int32_t channel)" }
+# IRAM. Copies bytes from source to destination by DMA and waits for each piece, so it needs a task.
+# It moves words, halfwords or bytes by the common alignment of all three arguments. It does not
+# maintain the D-cache. It returns 0 even when no channel was free and nothing was copied.
+DMA_Copy = { at = 0x22008580, c = "int DMA_Copy(void *destination, const void *source, uint32_t bytes)" }
+# IRAM. Fills words 32-bit words at destination with the word at pattern by DMA and waits for the
+# end, so it needs a task. It clears bit 31 of both addresses and does not maintain the D-cache; the
+# pattern must be in DRAM, not only in the cache. All calls share one transfer item at 0x22010110,
+# so two tasks must not run it together. Returns 0, or 19 when no channel is free. 0x080fb660 fills
+# rectangles above 16 KiB with it.
+DMA_FillWords = { at = 0x220081e0, c = "int DMA_FillWords(void *destination, const uint32_t *pattern, uint32_t words)" }
+
+[data]
+# Bits 12-13 select the source of SocClock_Cpu. Bit 31 stops clock 3; Rockbox takes clock 3 as the
+# DRAM clock.
+ClockRegister_Control0 = { at = 0x3c500000, c = "volatile uint32_t ClockRegister_Control0" }
+# Two clocks per word in Control2 to Control4, one in the low half of Control5. Each half has the
+# stop bit 15, the source in bits 12-13 and the divider minus 1 in bits 0-3; Control3 and Control4
+# add a second divider in bits 4-7. Low and high half: clock 15 and SocClock_Video.
+ClockRegister_Control2 = { at = 0x3c500008, c = "volatile uint32_t ClockRegister_Control2" }
+# SocClock_Audio and clock 11.
+ClockRegister_Control3 = { at = 0x3c50000c, c = "volatile uint32_t ClockRegister_Control3" }
+# Clock 12 and SocClock_Timer.
+ClockRegister_Control4 = { at = 0x3c500010, c = "volatile uint32_t ClockRegister_Control4" }
+# Clock 16.
+ClockRegister_Control5 = { at = 0x3c500014, c = "volatile uint32_t ClockRegister_Control5" }
+# Cpu_HaltWithClocksOff writes 0x100 during the halt. Rockbox reads the bits as PLL enables (0-2),
+# the oscillator choice (8) and PLL outputs (16-18). No other OSOS code touches the PLLs.
+ClockRegister_PllMode = { at = 0x3c500044, c = "volatile uint32_t ClockRegister_PllMode" }
+# ResetSocAndWait writes 0xaa5 to restart the SoC. Rockbox names it SWRCON.
+ClockRegister_SoftReset = { at = 0x3c500050, c = "volatile uint32_t ClockRegister_SoftReset" }
+# Per clock number, as SocClock_Configure stores them.
+SocClock_sources = { at = 0x089d2b60, c = "uint8_t SocClock_sources[17]" }
+SocClock_dividers = { at = 0x089d2b71, c = "uint8_t SocClock_dividers[17]" }
+# MHz of sources 1 to 3: 0, 0 and 216.
+SocClock_source_mhz = { at = 0x089d2ab8, c = "const uint16_t SocClock_source_mhz[3]" }
+# 16 ports of GpioPort_bytes. A pin number is port x 8 + bit.
+GpioPorts = { at = 0x3cf00000, c = "volatile uint32_t GpioPorts[]" }
+# Write only in OSOS: port << 16 | bit << 8 | function (GpioFunction_ values).
+GpioRegister_Command = { at = 0x3cf00200, c = "volatile uint32_t GpioRegister_Command" }
+# 16 GpioPortConfig records. State 6 of the power handler 0x083604a0 applies it. No caller was found
+# that passes 6. State 7, which runs before ResetSocAndWait, applies no table.
+Gpio_State6Config = { at = 0x083f6a60, c = "const uint32_t Gpio_State6Config[16][2]" }
+# 16 GpioPortConfig records. State 1 of 0x083604a0, the light sleep that halts the CPU, applies it.
+# State 2, before Hibernate_Enter, only saves the pins.
+Gpio_SleepConfig = { at = 0x083f6ae0, c = "const uint32_t Gpio_SleepConfig[16][2]" }
+# GPIO interrupt registers, one word per group 0 to 6 in each array. See GpioInterrupt_FirstBit.
+GpioInterruptRegister_Polarity = { at = 0x39a00080, c = "volatile uint32_t GpioInterruptRegister_Polarity[7]" }
+# A written 1 acknowledges.
+GpioInterruptRegister_Pending = { at = 0x39a000a0, c = "volatile uint32_t GpioInterruptRegister_Pending[7]" }
+GpioInterruptRegister_Enable = { at = 0x39a000c0, c = "volatile uint32_t GpioInterruptRegister_Enable[7]" }
+# 1 for level, 0 for edge. Rockbox gives this meaning of the bit.
+GpioInterruptRegister_Level = { at = 0x39a000e0, c = "volatile uint32_t GpioInterruptRegister_Level[7]" }
+# Timers 0 to 3 at SocTimers + timer x 0x20, timers 4 to 7 at SocTimers + 0x20 + timer x 0x20.
+SocTimers = { at = 0x3c700000, c = "volatile uint32_t SocTimers[]" }
+# Pending bits of timers 4 to 7. In each byte 1 is kind 1, 2 is kind 2 and 4 is kind 0. Rockbox puts
+# timer 4 in bits 24 to 26, timer 5 in 16 to 18, timer 6 in 8 to 10 and timer 7 in 0 to 2.
+# SocTimer_HandleInterrupt reads timer 4 at bit 8, timer 5 at 16 and timer 6 at 24. A written 1
+# acknowledges.
+SocTimerRegister_Status32 = { at = 0x3c700118, c = "volatile uint32_t SocTimerRegister_Status32" }
+MemoryController = { at = 0x38100000, c = "volatile uint32_t MemoryController[]" }
+# 1 per channel taken, controller 1 first.
+DMA_ChannelInUse = { at = 0x22010000, c = "uint8_t DMA_ChannelInUse[2][8]" }
+# Per peripheral number, the controllers that serve it: bit 0 controller 1, bit 1 controller 2. 0
+# for none. Number 28 is memory.
+DMA_PeripheralControllers = { at = 0x22008c0c, c = "const uint8_t DMA_PeripheralControllers[29]" }
+# Per peripheral number, the request line on controller 1 and on controller 2; 16 for none.
+DMA_PeripheralRequests = { at = 0x22008c2c, c = "const uint32_t DMA_PeripheralRequests[29][2]" }
+
+[offsets.GpioPort]
+# 4 bits per pin, pin 0 lowest: 0 input, 1 output, 2 to 15 peripheral functions or the
+# values GpioFunction_OutputLow and GpioFunction_OutputHigh.
+config = 0x0
+# One bit per pin.
+data = 0x4
+# One bit per pin. Set in OSOS for pin 0x76 and the CE-ATA data pins 0x40 to 0x47. Rockbox describes
+# it as the pull-up.
+pull_up = 0xc
+# Written with 0 for every port by both config tables. Meaning unverified.
+unknown_10 = 0x10
+bytes = 0x20
+
+[offsets.GpioPortConfig]
+config = 0x0
+# uint8, for GpioPort_pull_up and GpioPort_unknown_10.
+pull_up = 0x4
+unknown_10 = 0x5
+bytes = 0x8
+
+# One timer in SocTimers.
+[offsets.SocTimer]
+# Enable bits 14, 12 and 13 and pending bits 18, 16 and 17 for handler kinds 0, 1 and 2. Timers 4 to
+# 7 have their pending bits in SocTimerRegister_Status32. Bits 6 and 8-10 select the input: 0x40
+# gives 6 MHz, 0x240 750 kHz and, for timer 4, 0x440 12 MHz. These rates follow from the prescales
+# Apple uses with a 12 MHz timer clock.
+config = 0x0
+# Bit 0 runs the timer. The setup functions set bit 1, which Rockbox describes as the counter reset.
+command = 0x4
+# The count of a kind 1 match.
+match = 0x8
+# Divider minus 1.
+prescale = 0x10
+counter = 0x14
+bytes = 0x20
+
+[constants]
+# Clock numbers of SocClock_Configure, SocClock_SetEnabled and SocClock_GetMHz. The rates are those
+# of OSOS with the 216 MHz source 3. CpuSpeed_SetLevel sets the first three and SocClock_Engine.
+SocClock_Cpu = 0
+# The first divider of CpuSpeed_SetBusDividers. Rockbox takes it as the AHB clock.
+SocClock_Bus = 2
+# The second divider of CpuSpeed_SetBusDividers. Rockbox takes it as the APB clock.
+SocClock_Peripheral = 4
+# 216 / 18 = 12 MHz at every CpuSpeed_level. SocClock_Configure derives the DRAM refresh from it.
+# The SocTimers input is also 12 MHz; Rockbox takes that as the external oscillator. Whether this
+# clock feeds the timers is unverified.
+SocClock_Timer = 5
+SocClock_Audio = 6
+# Runs from SocClock_Bus through 0x38501000. Rockbox relates it to the engine and to the upper IRAM.
+SocClock_Engine = 8
+# 216 / 4 = 54 MHz from the first TV out start (0x0815f5f0). OSOS never stops it.
+SocClock_Video = 14
+# Clock_ functions reject more milliseconds than this.
+Clock_MaxMilliseconds = 4294967
+# Source of SocTimer_HandleInterrupt, the only timer source OSOS attaches. Rockbox puts timers 4 to
+# 7 on source 7. Whether timer 5 reaches source 8 is unverified.
+SocTimer_Interrupt = 8
+# Sources of the GPIO groups 6, 5, 4, 3 and 0.
+GpioGroup6_Interrupt = 0
+GpioGroup5_Interrupt = 1
+GpioGroup4_Interrupt = 2
+GpioGroup3_Interrupt = 3
+GpioGroup0_Interrupt = 33
+I2C0_Interrupt = 21
+Wheel_Interrupt = 23
+ATA_Interrupt = 29
+VideoOut_Interrupt = 30
+H264Decoder_Interrupt = 35
+CEATA_Interrupt = 44
+# Mpeg4Decoder_Open and JpegDecoder_Run take turns on it.
+Mpeg4Decoder_Interrupt = 45
+# Bit of pin p in group 6 - (p >> 5) is GpioInterrupt_FirstBit - (p & 0x18) + (p & 7).
+GpioInterrupt_FirstBit = 24
+GpioFunction_Input = 0x0
+GpioFunction_OutputLow = 0xe
+GpioFunction_OutputHigh = 0xf
+# "No pin" in SerialContext, in the pin objects of 0x0826ad44 and in Accessory_SetPowerMode.
+GpioPin_None = 0xc8
+# Piezo outputs. A tone gives 0x06 function 3 and 0x07 function 5. Between tones both are low
+# outputs.
+GpioPin_Piezo = 0x06
+GpioPin_Piezo2 = 0x07
+# Low for 10 ms, then high, in AudioCodec_Init (0x0806ddf4).
+GpioPin_CodecReset = 0x1b
+# ATA_ResetDrive pulses it low.
+GpioPin_AtaReset = 0x52
+# High while TV out runs.
+GpioPin_VideoOut = 0x54
+# Low for an ATA drive, high for a CE-ATA drive.
+GpioPin_DiskKind = 0x59
+# UsbPower_DetectCharger raises these outputs in turn and measures one USB data line with each
+# through PmuAdcKind_UsbLine.
+GpioPin_UsbLineSelect1 = 0x5a
+GpioPin_UsbLineSelect0 = 0x5b
+# The interrupt of a headset remote (MikeyTask_Run), falling edge.
+GpioPin_HeadsetRemote = 0x76
+# High with AudioCodecRoute_HeadsetMicrophone.
+GpioPin_HeadsetMicrophone = 0x77
+# The PMU interrupt, level, low active.
+GpioPin_PmuInterrupt = 0x7b
+# Gates in ClockRegister_PowerGate0.
+PowerGate0_SHA1 = 0x1
+PowerGate0_USB = 0x4
+PowerGate0_AES = 0x400
+PowerGate0_VideoOut = 0x1c000
+PowerGate0_H264Decoder = 0x20000
+# The MPEG-4 decoder and the JPEG decoder.
+PowerGate0_Mpeg4Decoder = 0x40000
+# Gates in ClockRegister_PowerGate1. The random number block at 0x3c100000. Rockbox takes gate 0 as
+# a real-time clock.
+PowerGate1_Random = 0x1
+# Switched with PowerGate0_USB. Rockbox takes it as the USB PHY.
+PowerGate1_UsbPhy = 0x8
+PowerGate1_I2S0 = 0x80
+PowerGate1_I2S1 = 0x400
+PowerGate1_I2S2 = 0x10000
