@@ -17,6 +17,8 @@ SearchService_HelperThreadEntry = { at = 0x0812836c }
 # match copies the current results and runs SearchService_RunQuery; no match builds new results from
 # the browser's build methods (SearchResults_Create) and runs the full pass
 # SearchService_RunFullQuery. Then SearchService_SetResults; SearchService_busy is set meanwhile.
+# The partial match is the longest cached query the text starts with. The copy at 0x08128808 comes
+# from SearchService_results, whichever query those belong to, so hits can be missing.
 SearchService_HelperThread = { at = 0x081284dc, c = "void SearchService_HelperThread(void *service)" }
 # Returns 1 when it published new results, else 0.
 SearchService_PublishResults = { at = 0x08128980, c = "int SearchService_PublishResults(void *service)" }
@@ -35,7 +37,8 @@ SearchService_Prepare = { at = 0x08128124, c = "void SearchService_Prepare(void 
 # songs, artists, albums and the other groups), the kind masks (SearchService_SetKindMode), order
 # selector 5 (vtable +0xf0), then LibraryBrowser_BuildSongs, BuildArtists and BuildAlbums (+0x108,
 # +0x10c, +0x110). The Search screen runs it on every activation (SearchController_Activate) and
-# after its row actions.
+# after its row actions. The tail call into BuildAlbums returns with mov pc, lr, so it needs an ARM
+# caller.
 SearchService_ResetBrowser = { at = 0x08128f1c, c = "void SearchService_ResetBrowser(void *service)" }
 # The narrowing pass of the search helper thread: re-tests the names whose match bit is still set
 # (artists through LibraryBrowser vtable +0x168, albums +0x16c, songs +0x164), clearing the bit of
@@ -167,6 +170,9 @@ SearchRows_IsComplete = { at = 0x0815497c, c = "int SearchRows_IsComplete(void *
 SearchRows_GetRow = { at = 0x08292a28, c = "struct SearchRow *SearchRows_GetRow(void *rows, int index)" }
 SearchRows_GetCount = { at = 0x08292a34, c = "int SearchRows_GetCount(void *rows)" }
 
+# Empties a list of SearchResults references, SearchService_cache, and releases each. The helper
+# thread works on the list without a lock, so SearchService_IsBusy has to be 0.
+SearchResultsList_Clear = { at = 0x083d2ea8, c = "void SearchResultsList_Clear(void *list)" }
 # Copies the bitsets and the best six.
 SearchResults_InitCopy = { at = 0x08164d44, c = "void *SearchResults_InitCopy(void *memory, const void *source)" }
 # Empties SearchResults_scores and makes room for items / (2 * query_length) of them.

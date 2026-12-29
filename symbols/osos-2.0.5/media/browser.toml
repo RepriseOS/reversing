@@ -264,7 +264,8 @@ MediaBrowser_SelectListIndex = { at = 0x0805b8a0, c = "int MediaBrowser_SelectLi
 MediaBrowser_FindArtworkByDbid = { at = 0x08046474, c = "void *MediaBrowser_FindArtworkByDbid(void *browser, uint32_t unused, uint32_t dbid_low, uint32_t dbid_high)" }
 LibraryBrowser_InitBorrowed = { at = 0x08133be8, c = "void *LibraryBrowser_InitBorrowed(void *model, uint8_t item_flags, void *browser)" }
 # Held in LibraryBrowser_BuildAlbums_slot; loads LibraryBrowser_browser and branches to
-# MediaBrowser_BuildAlbums.
+# MediaBrowser_BuildAlbums. The row count comes from a division helper that returns with mov pc, lr
+# (0x0802671c), so this and LibraryBrowser_BuildArtists need an ARM caller.
 LibraryBrowser_BuildAlbums = { at = 0x08130e20, c = "uint32_t LibraryBrowser_BuildAlbums(void *model)" }
 # Held in LibraryBrowser_BuildSongs_slot; loads LibraryBrowser_browser and branches to
 # MediaBrowser_CountSongs (LibraryBrowser_BuildSongs_CountSongs_branch).
