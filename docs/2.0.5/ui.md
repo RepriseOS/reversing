@@ -320,6 +320,10 @@ On the On-The-Go list `MediaListController_AddBrowserToOnTheGo` removes the song
 - Artist: `ArtistGroup_artwork` of the row in `MediaBrowser_artists` points to `ArtistGroup_artwork_count` ids. `ArtworkDatabase_FindById` finds the entry of an id.
 - Playlist: `PlaybackList_GetEntryByIndex` on its view gives an entry without a selection. `MediaEntry_GetRecord` and `MediaBrowser_GetRecordArtworkId` lead to the id. A folder has not been checked.
 
+The media lists get the covers of their rows from the `ListArtworkSession`. `MediaListSelection_SelectArtworkSource` gives it the source for the list's category. Songs lists have no source, except the Music Videos list (`MediaListCategory_MusicVideos`).
+
+The source of the Music Videos list is a `SongArtworkProvider`. It takes a row as an index into the songs of the main library browser. A list that reads another browser needs its own lookup, for example `MediaItem_GetArtworkId`. Search turns the covers off with `MediaListSelection_SetRowArtworkEnabled`.
+
 #### Select
 
 `MediaListController_select_row_method` holds the select function of each class.

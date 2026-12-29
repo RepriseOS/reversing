@@ -587,8 +587,10 @@ LoadProgress_BeginStage = { at = 0x081f03ec, c = "void LoadProgress_BeginStage(v
 # For the current stage and LoadProgress_stage_value <= value <= the stage weight: stores value and
 # sets the DiskModeModel progress value to base + value; nothing is notified.
 LoadProgress_Report = { at = 0x081f047c, c = "void LoadProgress_Report(void *progress, uint32_t stage, int value)" }
+# LoadProgress_Report with LoadProgress_stage_value + 1. It falls through into it.
 LoadProgress_Step = { at = 0x081f0470, c = "void LoadProgress_Step(void *progress, uint32_t stage)" }
-# Reports the current stage in steps of 100 below its weight, yielding between steps.
+# Reports the current stage from stage_value in steps of 100 while below its weight and runs
+# Scheduler_YieldOrDelay(10) after each. The weight itself is not reported.
 LoadProgress_FinishStage = { at = 0x081f04f0, c = "void LoadProgress_FinishStage(void *progress)" }
 # Stores the file's size in KiB (0 when missing) as the weight of stage.
 LoadProgress_SetFileWeight = { at = 0x080a1240, c = "void LoadProgress_SetFileWeight(uint32_t stage, const void *path)" }
@@ -812,6 +814,10 @@ PMU_BacklightLevel_literal = { at = 0x08363eb4, kind = "literal" }
 Backlight_SetState_entry = { at = 0x0814ed14, kind = "entry" }
 App_SetDiskModeState_entry = { at = 0x08109cc8, kind = "entry" }
 HardwareEvent_Dispatch_entry = { at = 0x081dc214, kind = "entry" }
+# LoadProgress_Step falls through to it, and LoadProgress_BeginStage and LoadProgress_FinishStage
+# reach it too. Only LoadProgress_Reset and LoadProgress_SumWeights write the progress without it.
+# The arguments are not checked yet: a report for another stage or above the weight gets here too.
+LoadProgress_Report_entry = { at = 0x081f047c, kind = "entry" }
 
 [data]
 BatteryGauge_State = { at = 0x089d8470, c = "uint8_t BatteryGauge_State[]" }
@@ -1017,6 +1023,20 @@ media = 0x4
 lock = 0x10
 
 [constants]
+# Stages of LoadProgress. Library_LoadDatabases begins stages 0 to 5 and sets the weights: 2 for
+# Prepare, the file sizes in KiB for the three databases (0 without the file), 10 for PostImport,
+# 1500 for ScreenGlyphs and 500 for FontGlyphs. PostImport covers the playlist tables and caches
+# built after the import. It begins only when the iTunesDB import returned 0; without it
+# ScreenGlyphs follows ITunesDB. UI_PreloadScreenGlyphs reports ScreenGlyphs and begins
+# FontGlyphs, which UI_BuildFontGlyphs reports. A pass that runs to the end in one call, as the
+# first one does, reports only FontGlyphs.
+LoadProgressStage_Prepare = 0
+LoadProgressStage_Photos = 1
+LoadProgressStage_Artwork = 2
+LoadProgressStage_ITunesDB = 3
+LoadProgressStage_PostImport = 4
+LoadProgressStage_ScreenGlyphs = 5
+LoadProgressStage_FontGlyphs = 6
 # The states Backlight_SetState takes. It ignores every other value.
 BacklightState_Off = 0x1
 BacklightState_On = 0x4
@@ -1216,8 +1236,8 @@ data = 0xc
 busy = 0x10
 transfer_status = 0x20
 
-# Stage weights: 0 = 2, 1 to 3 = Photo Database, ArtworkDB and iTunesDB sizes in KiB, 4 = 10,
-# 5 = 1500, 6 = 500. stage_base is the sum of the earlier weights.
+# stage is a LoadProgressStage value; weights has one word per stage. stage_base is the sum of the
+# earlier weights.
 [offsets.LoadProgress]
 stage = 0x0
 stage_value = 0x4
