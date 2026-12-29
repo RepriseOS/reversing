@@ -41,12 +41,25 @@ MediaItem_GetSkipCount = { at = 0x0829b014, c = "uint32_t MediaItem_GetSkipCount
 # time and add one to MediaRecord_play_count and play_count_2, or skip_count and skip_count_2.
 MediaItem_RecordPlay = { at = 0x08266880, c = "void MediaItem_RecordPlay(struct MediaItem *item)" }
 MediaItem_RecordSkip = { at = 0x082668fc, c = "void MediaItem_RecordSkip(struct MediaItem *item)" }
+# The chapter calls answer from SongRecordExtension_chapter_data, for any item of the library. Count
+# and start are 0 without chapters or for an invalid item. Starts are milliseconds in the track, and
+# a chapter includes its start. The first call for a track builds ChapterData_name_index without a
+# lock.
 MediaItem_GetChapterCount = { at = 0x08299644, c = "uint32_t MediaItem_GetChapterCount(struct MediaItem *item)" }
 MediaItem_GetChapterStartMs = { at = 0x08299b50, c = "uint32_t MediaItem_GetChapterStartMs(struct MediaItem *item, uint32_t index)" }
-# Title of the chapter containing position_ms (0 reads as 1 ms); returns 1 with a title, else clears out.
+# Title of the chapter containing position_ms (0 reads as 1 ms). out is a string from
+# NativeString_InitEmpty; the caller runs NativeString_Destroy. Returns 1 for a track with chapters;
+# without chapters or for position -1 it returns 0 and clears out. An invalid item returns 0 and
+# leaves out alone. Before the first chapter, and with ChapterDataFlags_Names but no named chapter,
+# it returns 1 with old stack contents as text, so call it only when MediaItem_GetChapterIndexAt
+# answers 0 or more. A title longer than ChapterTitle_MaxLength gets random characters at the end.
+# One longer than ChapterTitle_MaxSafeLength changes the caller's saved r4 to r7, and from 264
+# characters the return address, which restarts the iPod.
 MediaItem_GetChapterTitleAt = { at = 0x08299820, c = "int MediaItem_GetChapterTitleAt(struct MediaItem *item, int position_ms, struct NativeString *out)" }
 # The track's own iTunes EQ preset as a settings id, 0 for none.
 MediaItem_GetEQSettingsId = { at = 0x0829911c, c = "uint16_t MediaItem_GetEQSettingsId(struct MediaItem *item)" }
+# Index of the chapter containing position_ms: -1 before the first chapter and without chapters, the
+# last index past the end, 0 for an invalid item.
 MediaItem_GetChapterIndexAt = { at = 0x08299c88, c = "int MediaItem_GetChapterIndexAt(struct MediaItem *item, uint32_t position_ms)" }
 # MediaRecordFlags15_Compilation of the item's record; 0 for an invalid item.
 MediaItem_IsCompilation = { at = 0x08299cf8, c = "uint32_t MediaItem_IsCompilation(struct MediaItem *item)" }
@@ -669,6 +682,10 @@ chapter_count_method = 0x138
 chapter_start_method = 0x13c
 chapter_title_method = 0x140
 chapter_index_method = 0x144
+# MediaItem_HasChapterArtwork.
+has_chapter_artwork_method = 0xe4
+# MediaItem_HasKind8062.
+is_video_method = 0x118
 eq_settings_id_method = 0xd4
 file_type_method = 0x6c
 comment_method = 0x74

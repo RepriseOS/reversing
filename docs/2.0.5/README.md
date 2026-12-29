@@ -20,6 +20,7 @@ iPod Classic (7th generation) running Apple OSOS 2.0.5. Names refer to `symbols/
 | [display.md](display.md) | Display pipe layers |
 | [audio.md](audio.md) | Effects chain, EQ, post-effects gain |
 | [voice-prompts.md](voice-prompts.md) | Spoken phrases over the music, Apple's English voices |
+| [chapters.md](chapters.md) | Chapters of audiobooks, podcasts, songs and videos: source, reading, skipping, events |
 | [accessories.md](accessories.md) | Accessory types, iAP lingoes, speakers, song tags, Remote UI, Nike+ |
 | [iap-auth.md](iap-auth.md) | iAP accessory authentication |
 | [games.md](games.md) | eApp host: import modules, files, sound effects, music control |

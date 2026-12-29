@@ -207,10 +207,12 @@ image = 0x4
 format = 0x8
 # From ArtworkDB mhni +0x24; 0 on a test database. The time in the track from which the picture is
 # shown, in milliseconds: in track mode the artwork session of the player picks the latest thumb
-# whose time is at most the playback position (0x0819e79c), the position 0x081712dc compares with
-# MediaItem_GetChapterStartMs. ArtworkImage_FindThumbAtTime and ArtworkValue_GetThumbImage pick the
-# thumb by it, and the iAP artwork replies send it as the artwork time. ArtworkImage_FindThumb takes
-# 0 and 0xffffffff. Values of a track with chapter pictures are unverified.
+# whose time is at most the playback position (0x0819e79c), the position MediaPlayer_UpdateChapter
+# compares with MediaItem_GetChapterStartMs. ArtworkImage_FindThumbAtTime and
+# ArtworkValue_GetThumbImage pick the thumb by it, and the iAP artwork replies send it as the
+# artwork time. ArtworkImage_FindThumb takes 0 and 0xffffffff. In a hand-built ArtworkDB with one
+# thumb per chapter and format and the chapter start here, the picture follows the chapter. A
+# database from iTunes is unverified.
 time = 0xc
 # int16, from ArtworkDB mhni +0x1c to +0x22. The edges of the picture inside the stored image, whose
 # size the format sets. The picture is right - left wide and bottom - top high.
