@@ -3371,6 +3371,7 @@ int SearchController_HideKeyboard(void *controller);
 int SearchController_PlayRow(void *controller, int row);
 int SearchController_SelectRow(void *controller, int row, int changed);
 int SearchController_SortRows(void *controller, void *event);
+void SearchResultsList_Clear(void *list);
 int SearchResults_CountHits(void *results);
 void *SearchResults_Create(void *memory, uint32_t songs, uint32_t artists, uint32_t albums);
 void SearchResults_FreeScores(void *results);
@@ -8719,6 +8720,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SearchController_SortRows 0x0812681c
 #define ADDR_SearchModule_PrepareService 0x080f8eb4
 #define ADDR_SearchModule_ReloadService 0x080f8e04
+#define ADDR_SearchResultsList_Clear 0x083d2ea8
 #define ADDR_SearchResults_CountHits 0x08164c18
 #define ADDR_SearchResults_Create 0x08164df4
 #define ADDR_SearchResults_FreeScores 0x08164c4c

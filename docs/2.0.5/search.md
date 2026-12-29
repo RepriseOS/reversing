@@ -6,7 +6,7 @@ All calls below belong to the UI task.
 
 ## Query
 
-1. `SearchService_ResetBrowser` clears an earlier selection. The Search screen runs it on every activation. The hits are numbered by the unfiltered artist, album and song groups of the browser.
+1. `SearchService_ResetBrowser` clears an earlier selection. The Search screen runs it on every activation. The hits are numbered by the unfiltered artist, album and song groups of the browser. Call it from ARM code: a Thumb caller crashes on the return (seen).
 2. `ResourceService_SetResource(service, Property_String, Property_SearchQuery, text, 0)` sets the UTF-8 text and starts the query. The service has no length limit.
 3. The helper thread fills a `SearchResults` object. `SearchService_IsBusy` returns 0 at the end.
 
@@ -21,6 +21,8 @@ A hit contains each word of the query. Case and accents of the name are ignored.
 | Inside a word | 10 |
 
 Each further word adds 1000, 100 or 10.
+
+The service keeps the results of up to 10 earlier queries in `SearchService_cache`. A text that starts with one of them is searched only in the results of the last query. After "a" and "zzz", "album" finds nothing (seen). `SearchResultsList_Clear(service + SearchService_cache)` before each query makes every search complete. Call it when `SearchService_IsBusy` is 0.
 
 The mode of `SearchService_ResetBrowser` (5) finds artists, albums and audio items. Mode 6 finds videos.
 
