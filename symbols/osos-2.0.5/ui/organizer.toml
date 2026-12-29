@@ -112,6 +112,18 @@ Note_GetHighlightedLink = { at = 0x08280c84, c = "int Note_GetHighlightedLink(vo
 # else 0.
 NoteLinks_HighlightNext = { at = 0x0812aeec, c = "int NoteLinks_HighlightNext(void *links)" }
 NoteLinks_HighlightPrevious = { at = 0x0812afa8, c = "int NoteLinks_HighlightPrevious(void *links)" }
+# Loads the contacts of one vCard file. It stops at ContactsLoader_MaxContacts for all files
+# together and returns 0 then.
+ContactsLoader_ReadFile = { at = 0x08083658 }
+# Reads the text of a note from its file when it is not loaded, runs the tags and finds the links.
+# It reads at most Note_MaxFileBytes and adds "Note too long, truncated. (7)" to the notes error
+# list for a longer file. An encoding in an XML tag sets Note_reload, and the text is decoded a
+# second time. It uses static buffers and blocks on the disk.
+Note_Load = { at = 0x080f81fc, c = "void Note_Load(void *note, void *context)" }
+# Runs the handler of one tag of NoteTags. The search for the tag ignores case.
+NoteParser_HandleTag = { at = 0x0810db30, c = "void NoteParser_HandleTag(void *parser, void *start_tag, void *end_tag)" }
+# <ROT13> text </ROT13>: removes both tags and shifts the letters A to Z between them by 13 places.
+NoteParser_DecodeRot13 = { at = 0x0810d704, c = "void NoteParser_DecodeRot13(void *parser, void *start_tag, void *end_tag)" }
 
 [data]
 # 1 from ContactsModel_Clear until a load ends.
@@ -120,6 +132,10 @@ ContactsModel_Instance = { at = 0x089d83c0, c = "void *ContactsModel_Instance" }
 CalendarService_Instance = { at = 0x089d83fc, c = "void *CalendarService_Instance" }
 # Seconds from UTC to local time.
 CalendarZone_local_offset = { at = 0x089d8438, c = "int32_t CalendarZone_local_offset" }
+# 16-byte entries: number, start text, end text, two kind bytes at +0xc and +0xd, then the number of
+# the closing tag at +0xe. TITLE, BODY, A, P, BR, ROT13, ?XML, META, ERRORS, SHOWPREFERENCES and
+# INSTRUCTIONS.
+NoteTags = { at = 0x083f7958, c = "const uint32_t NoteTags[][4]" }
 
 [sites]
 NotesService_HandleEvent_slot = { at = 0x089aed08, kind = "slot", to = "NotesService_HandleEvent" }
@@ -259,6 +275,11 @@ links = 0x3c
 # uint8, 1 for a note whose name contains ".link" and that has a link. Selecting it in a folder
 # follows the link.
 is_link = 0x40
+# uint8, a TextEncoding, or 0 before the first load.
+encoding = 0x59
+# uint8, set when an XML tag changes the encoding.
+reload = 0x5a
+file_bytes = 0x6c
 
 [offsets.NoteLink]
 # Characters of the note text, first and last of the link.
@@ -417,6 +438,11 @@ NoteLinkType_Note = 1
 NoteLinkType_Music = 2
 # video= and ipod:video? links.
 NoteLinkType_Video = 3
+ContactsLoader_MaxContacts = 4000
+# The loader also stops when the memory figure it reads from 0x08070360 is below 0x80000. That this
+# is free memory is unverified.
+NotesLoader_MaxNotes = 1000
+Note_MaxFileBytes = 0x1000
 
 [resources]
 # Contacts.

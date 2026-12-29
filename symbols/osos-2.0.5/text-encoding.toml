@@ -1,0 +1,56 @@
+# Text encodings of contacts, calendars and notes.
+
+[functions]
+# The TextEncoding of an encoding name, without regard to case. TextEncoding_Unknown for a name
+# that is not in TextEncoding_Names.
+TextEncoding_FromName = { at = 0x08268f00, c = "uint32_t TextEncoding_FromName(const struct NativeString *name)" }
+# The first name of the encoding in TextEncoding_Names, or null. ARM and Thumb callers.
+TextEncoding_GetName = { at = 0x08268f50, c = "const char *TextEncoding_GetName(uint32_t encoding)" }
+# The encoding for the UI language: MacJapanese for 0x6071, EucKr for 0x6072, EucCn for 0x6078,
+# Big5 for 0x6079, else Latin1.
+TextEncoding_GetDefault = { at = 0x0813db98, c = "uint32_t TextEncoding_GetDefault(void)" }
+# The encoding of a file. mark is the TextEncoding_ReadMark result. Utf8 stays Utf8. Both UTF-16
+# values and Latin1 give Latin1, because the 16-bit source has decoded the text already. Any other
+# value gives TextEncoding_GetDefault. A Latin1 default becomes MacRoman when prefer_mac is nonzero
+# and type and creator (the Mac file type and creator) are both 0.
+TextEncoding_Choose = { at = 0x080cfe24, c = "uint32_t TextEncoding_Choose(int prefer_mac, uint32_t type, uint32_t creator, uint32_t mark)" }
+# Reads the byte order mark. FE FF gives Utf16, FF FE Utf16Swapped and EF BB BF Utf8. A first byte
+# of 0 gives Utf16 and stays in the stream. Anything else gives Unknown. A first byte of EF or FF
+# is lost when the rest of the mark does not follow.
+TextEncoding_ReadMark = { at = 0x0809fa1c, c = "uint32_t TextEncoding_ReadMark(void *byte_stream)" }
+# Creates the source of UTF-16 units over the byte stream and stores the mark. The source reads two
+# bytes per unit for the UTF-16 marks, else one. The caller deletes it with its vtable method +4.
+# The byte stream has to live longer.
+TextSource_Create = { at = 0x081c72c4, c = "void *TextSource_Create(void *byte_stream, uint32_t *mark)" }
+# Creates the decoder of an encoding over source, or over nothing with source 0. Null for Latin1,
+# Utf16, Utf16Swapped and Unknown, which need no decoder. The caller deletes it with its vtable
+# method +4. The Utf8 decoder does not combine a 4-byte sequence.
+TextDecoder_Create = { at = 0x081d7554, c = "void *TextDecoder_Create(uint32_t encoding, void *source)" }
+# Reads one unit through vtable +0x14. 1 with a unit, 0 at the end and after an earlier failure.
+TextFilter_Read = { at = 0x0812adb8, c = "int TextFilter_Read(void *filter, uint16_t *unit)" }
+
+# Append the UTF-16 units of one double-byte code to a Utf16Array, and '?' for an unknown code. A
+# code with more than one unit gives its units and then 0xffff. The last unit before it is often a
+# private-use mark U+F87x. GBK codes outside GB2312 and Big5 codes 0xc6a1 to 0xc7fc give '?'.
+MacJapanese_AppendUtf16 = { at = 0x080bb560, c = "void MacJapanese_AppendUtf16(uint32_t code, void *units)" }
+EucKr_AppendUtf16 = { at = 0x080d1be4, c = "void EucKr_AppendUtf16(uint32_t code, void *units)" }
+EucCn_AppendUtf16 = { at = 0x080dbbe4, c = "void EucCn_AppendUtf16(uint32_t code, void *units)" }
+Big5_AppendUtf16 = { at = 0x080dbff0, c = "void Big5_AppendUtf16(uint32_t code, void *units)" }
+
+[data]
+# 8-byte entries of a name and a TextEncoding byte. An empty name ends the list.
+TextEncoding_Names = { at = 0x089d850c, c = "const uint8_t TextEncoding_Names[]" }
+
+[constants]
+TextEncoding_Latin1 = 1
+TextEncoding_MacRoman = 2
+TextEncoding_Utf8 = 3
+# Big endian.
+TextEncoding_Utf16 = 4
+# Little endian, named "UTF-16 Byte Swap" in TextEncoding_Names.
+TextEncoding_Utf16Swapped = 5
+TextEncoding_MacJapanese = 6
+TextEncoding_Big5 = 7
+TextEncoding_EucCn = 8
+TextEncoding_EucKr = 9
+TextEncoding_Unknown = 10

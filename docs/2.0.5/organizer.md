@@ -8,6 +8,20 @@
 - Check for a load first. Contacts: the byte `ContactsModel_Loading`. Calendars: `CalendarService_IsLoading`.
 - Copy each text before the next read. The texts of one getter share one static string.
 
+## Files and encodings
+
+| Start of the file | Read as |
+|---|---|
+| FE FF, FF FE or 00 | UTF-16 |
+| EF BB BF | UTF-8 |
+| anything else | Shift-JIS, EUC-KR, EUC-CN or Big5 in Japanese, Korean and Chinese. Else Latin-1, or MacRoman on an HFS+ iPod for a file without type and creator |
+
+Write UTF-8 files with a byte order mark. In a vCard, `CHARSET` knows only `macintosh` and `x-mac-japanese`. A note can name its encoding in an XML tag: `<?XML ENCODING="utf-8"?>`. Characters above U+FFFF are not supported.
+
+The firmware loads `ContactsLoader_MaxContacts` contacts and `NotesLoader_MaxNotes` notes. It cuts a note at `Note_MaxFileBytes`.
+
+Notes have four more tags. `<ROT13>` decodes the text up to `</ROT13>`. `<ERRORS>` and `<INSTRUCTIONS>` replace the text of the note with the error list or an instructions text. `<SHOWPREFERENCES>` puts the settings in place of the tag.
+
 ## Contacts
 
 `ContactsModel_Get` gives the model. `ContactArray_Get(model + ContactsModel_contacts, index)` gives a contact for index 0 to `ContactsModel_contact_count` minus 1. `Contact_GetProperty` and `Contact_GetIndexedProperty` read its texts without a change to the current contact.
