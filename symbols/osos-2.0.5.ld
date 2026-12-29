@@ -1917,6 +1917,7 @@ ITunesDB_ZeroHeaderTail = 0x0809b5c0;
 ITunesUEpisodes_BuildAndShowContextualMenu = 0x08230d2c;
 ITunesUEpisodes_DispatchAction = 0x08230ad8;
 IconMenuRow_Initialize = 0x08254934;
+IconTitleMenuRow_Initialize = 0x082544e4;
 Id3File_ReadLyrics = 0x0815cb9c;
 IdleClock_Create = 0x0820df38;
 IdleClock_Delete = 0x08217c48;
