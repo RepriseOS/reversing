@@ -1141,9 +1141,9 @@ ChargerPin_Suspend = 0x5f
 ChargerPin_DoubleCurrent = 0x60
 ChargerPin_Disable = 0x61
 ChargerPin_ReportsSuspended = 0x62
-# UsbPower_SetCurrentLevel. The currents come from the thresholds in 0x08289ca8, which turns the
-# milliamps of a USB request into a level. The external charger gets the same pins for 100 and 200
-# mA, which is 100 mA by the table in Rockbox.
+# UsbPower_SetCurrentLevel. The currents come from the thresholds in USB_SetHostCurrent, which turns
+# the milliamps of a USB request into a level. The external charger gets the same pins for 100 and
+# 200 mA, which is 100 mA by the table in Rockbox.
 UsbPowerLevel_Suspend = 1
 UsbPowerLevel_Sleep = 2
 UsbPowerLevel_Unplugged = 3

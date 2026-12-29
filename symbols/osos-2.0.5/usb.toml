@@ -51,6 +51,99 @@ USBMSC_Run = { at = 0x081565f4 }
 # Checks a USBC command wrapper, runs its SCSI command and sends the status wrapper. Returns 1 for an
 # accepted wrapper, 0 otherwise.
 USBMSC_ProcessCommandBlockWrapper = { at = 0x08156174, c = "int USBMSC_ProcessCommandBlockWrapper(void *msc, uint8_t *cbw)" }
+# Blocking bulk transfers of the mass storage interface: endpoint 0x02 receives and 0x83 sends. They
+# return the bytes moved, 0 on error. Task context. msc is the object of USBMSC_Run. The interface
+# with USBMSC_vtable, which USBMSC_Activate and USBMSC_Deactivate take, starts at msc + 4.
+USBMSC_Receive = { at = 0x081566c0, c = "uint32_t USBMSC_Receive(void *msc, void *buffer, uint32_t bytes)" }
+USBMSC_Send = { at = 0x08156710, c = "uint32_t USBMSC_Send(void *msc, const void *buffer, uint32_t bytes)" }
+USBMSC_Activate = { at = 0x081564c8 }
+USBMSC_Deactivate = { at = 0x08156494 }
+# Builds the 0x760-byte SCSI context.
+SCSI_InitContext = { at = 0x080f3228 }
+# Runs the command whose bytes transport returns through SCSITransport_get_command_method. Every
+# handler takes the same three arguments and fills the 4-byte SCSIResult. An unknown opcode gives
+# ILLEGAL REQUEST 0x2000. Runs in the mass storage task.
+SCSI_DispatchCommand = { at = 0x080eda30, c = "void SCSI_DispatchCommand(void *out_result, void *context, void *transport)" }
+SCSIResult_Initialize = { at = 0x08279b60 }
+# asc_ascq holds the additional sense code in its high byte and the qualifier in its low byte.
+SCSIResult_SetSense = { at = 0x08279b2c, c = "void SCSIResult_SetSense(void *result, uint32_t status, uint32_t sense_key, uint32_t asc_ascq)" }
+SCSIResult_IsSuccess = { at = 0x08279b3c }
+SCSIResult_Clear = { at = 0x08279b4c }
+# Starts the disk when needed. NOT READY 0x3a00 without the volume, 0x0401 while it becomes ready.
+# With wait set it polls every 50 ms for up to 8 s.
+SCSI_CheckMedium = { at = 0x080f1c78, c = "void SCSI_CheckMedium(void *out_result, void *context, int wait)" }
+# Gives the volume back. When the firmware partition was changed, it clears the arbiter's owner
+# instead, so the OS does not get the volume, and sets SCSIContext_restart_pending.
+SCSI_ReleaseMedium = { at = 0x080f0c6c }
+# Releases the volume. ILLEGAL REQUEST 0x5302 while the host prevents removal.
+SCSI_Eject = { at = 0x080edd84 }
+# Opcode 0x12. The standard reply is 56 bytes. Byte 48 holds flags: 0x02 always, 0x10 with USB
+# power, 0x20 from 0x0809f994 (unverified), 0x80 with either.
+SCSI_HandleInquiry = { at = 0x080ee540, c = "void SCSI_HandleInquiry(void *out_result, void *context, void *transport)" }
+# Vital product data pages: 0x00 list, 0x80 serial number, 0x83 device id, 0xb0 block limits, and
+# 0xc0 to 0xff through SysInfo_HandleVpdPage.
+SCSI_HandleVpdPage = { at = 0x080f19b4 }
+# Builds VPD page 0x80 and returns its length; SCSI_HandleVpdPage sends it. The page is 36 bytes
+# long but at most 35 are returned, so byte 32 of the serial field is missing. Whether that byte
+# carries data is unverified.
+SCSI_BuildSerialNumberPage = { at = 0x080f2c74 }
+# Shared body of MODE SENSE(6) and (10). Pages 1, 5, 6, 8, 0x1c, 0x20, 0x23, 0x24 and 0x3f. 0x23 and
+# 0x24 carry FairPlay data and are not part of 0x3f.
+SCSI_SendModePages = { at = 0x080f00a0 }
+# Shared body of MODE SELECT(6) and (10). Page 0x21 posts hardware event source 12 with its byte.
+# Pages 0x20 and 0x25 are also accepted.
+SCSI_ApplyModePages = { at = 0x080f09c0 }
+# Opcode 0x3c. Mode 1 returns the clock as three big-endian words. It needs command byte 2 to be 0
+# (else 0x2601) and byte 3 to be at least 12 (else 0x2602). Mode 0x18 returns 64 KiB slices of a 1
+# MiB read from the media object; its content is unverified. Other modes give 0x2601.
+SCSI_HandleReadBuffer = { at = 0x080efa24, c = "void SCSI_HandleReadBuffer(void *out_result, void *context, void *transport)" }
+# Opcode 0x3b. Mode 1 sets the clock from the 12-byte layout of SCSI_HandleReadBuffer, with the same
+# tests of bytes 2 and 3, and posts hardware event source 17. Fewer than 12 received bytes change
+# nothing and report success.
+SCSI_HandleWriteBuffer = { at = 0x080eff88, c = "void SCSI_HandleWriteBuffer(void *out_result, void *context, void *transport)" }
+# Opcode 0x1c. Page 0 lists 0x46, 0x48, 0x49, 0x50, 0x52 and 0x56. Pages 0x46, 0x48, 0x50 to 0x53,
+# 0x56 and 0x57 answer with 516 bytes from the drive. 0x49 is refused. SMART data by inference,
+# unverified.
+SCSI_HandleReceiveDiagnostic = { at = 0x080f28b8, c = "void SCSI_HandleReceiveDiagnostic(void *out_result, void *context, void *transport)" }
+# Opcode 0x1d. With byte 1 bit 2 set, codes 0 to 4 pass 0, 1, 2, 0xf0 and 0x7f to the drive's
+# self-test method. With bit 2 clear, bit 0 stops the disk and starts it after 300 ms. The effect of
+# each self-test code is unverified.
+SCSI_HandleSendDiagnostic = { at = 0x080f1778, c = "void SCSI_HandleSendDiagnostic(void *out_result, void *context, void *transport)" }
+# Opcode 0x1b. With the load/eject bit it calls SCSI_AcquireMedium (start set) or SCSI_Eject (start
+# clear). Otherwise it checks the medium and passes the start, stop or power condition to the drive.
+SCSI_HandleStartStopUnit = { at = 0x080f1124, c = "void SCSI_HandleStartStopUnit(void *out_result, void *context, void *transport)" }
+# Opcode 0xc6, subcommands SCSIFirmwareCommand_*. They write the firmware partition without a check
+# of the content. Resets SCSIContext_firmware_cursor, sets SCSIContext_firmware_changed and flushes
+# the write cache when it is on. Keeps a copy of the record FairPlay_ReadPersistentRecordSlice
+# reads, which SCSI_FinishFirmwareTransfer writes back. When that read fails, no copy is kept.
+SCSI_BeginFirmwareTransfer = { at = 0x080f0688, c = "void SCSI_BeginFirmwareTransfer(void *out_result, void *context)" }
+# Receives blocks and writes them at SCSIContext_firmware_start_block plus the cursor. Command byte
+# 2 holds the count (big-endian uint16, 0 counts as 1). The cursor advances 4096 bytes per block,
+# also when the write fails. The blocks count from the start of the disk. The range check uses the
+# last block of the data unit: the last block of the disk minus DiskDeviceMedia_base_block. A write
+# can therefore reach past the firmware partition into the data volume. The cursor is undefined
+# before the first SCSI_BeginFirmwareTransfer.
+SCSI_WriteFirmwareBlocks = { at = 0x080f1394, c = "void SCSI_WriteFirmwareBlocks(void *out_result, void *context, void *transport)" }
+# Flushes the write cache when it is on, writes the kept record back and frees the copy. It does not
+# clear the pointer to the copy: a second call without SCSI_BeginFirmwareTransfer writes back and
+# frees released memory. SCSIContext_firmware_changed stays set.
+SCSI_FinishFirmwareTransfer = { at = 0x080f10a8, c = "void SCSI_FinishFirmwareTransfer(void *out_result, void *context)" }
+# Rewrites the partition table for a firmware partition of the big-endian uint32 of KiB at command
+# byte 2. Every call writes a new MBR, zeroes the first block of the new FAT32 partition and
+# overwrites the first block of the firmware partition, so the data volume is lost. A smaller size
+# also zeroes the freed blocks, shifted by one block. It always reports success and does not check
+# that the host owns the volume. Read from the code.
+SCSI_ResizeFirmwarePartition = { at = 0x080f1ed4 }
+# Sends the size in KiB as a little-endian uint32.
+SCSI_ReadFirmwarePartitionSize = { at = 0x080f1d64 }
+# Returns when SCSIContext_restart_pending is clear, else resets the iPod. The mass storage task
+# calls it after a command's status and when USBMSC_Run ends.
+SCSI_RestartIfUpdatePending = { at = 0x080eef90, c = "void SCSI_RestartIfUpdatePending(void *context)" }
+# Opcode 0xd5. Subcommand 0 receives up to 1024 bytes. Subcommand 1 processes them with the device
+# id and sends the result. Its purpose is unverified. Both give sense key 9 when nothing was
+# received and subcommand 1 gives 0xb when the processing fails. It frees the received data either
+# way.
+SCSI_HandleCommandD5 = { at = 0x080f1550, c = "void SCSI_HandleCommandD5(void *out_result, void *context, void *transport)" }
 # USB_DispatchControlRead's handler for standard device requests: GET_STATUS (0), GET_DESCRIPTOR (6)
 # and GET_CONFIGURATION (8). Other requests return NULL with *inout_length untouched.
 USB_HandleStandardDeviceRead = { at = 0x08289bac, c = "void *USB_HandleStandardDeviceRead(void *usb, uint32_t *inout_length)" }
@@ -85,8 +178,9 @@ USBController_TakeCompletion = { at = 0x080fd200 }
 USBController_HandleInterrupt = { at = 0x08076854, c = "void USBController_HandleInterrupt(void)" }
 # Clears the controller's +0x84 (USBController_TakeCompletion's batch counter) and +0x88 and the
 # byte at 0x08a125d8. Masks USB_Interrupt (Interrupt_Disable) and attaches
-# USBController_HandleInterrupt to it with Interrupt_Attach. The core setup that follows, through
-# a DCTL write of 0xd00 at 0x080fd438, is unverified. The caller at 0x0828b2d0 tests the result.
+# USBController_HandleInterrupt to it with Interrupt_Attach. Then sets up the core and writes 0xd00
+# to the device control register at 0x080fd438. That clears the soft disconnect (bit meaning from
+# the Linux dwc2 header). USBPhy_SetMode(1) follows. The caller at 0x0828b2d0 tests the result.
 USBController_Start = { at = 0x080fd3b4, c = "int USBController_Start(void *controller)" }
 USBController_IsHighSpeed = { at = 0x080fd0e4, c = "int USBController_IsHighSpeed(void)" }
 # Index 0..3 of `endpoint` (address with direction bit) in USBEndpointSlots, -1 when none matches.
@@ -117,12 +211,148 @@ USB_SubmitTransfer = { at = 0x08289dec, c = "int USB_SubmitTransfer(void *usb, u
 # Waits on the slot's semaphore until it is no longer enabled and busy. Stores the residual byte count
 # and returns USBEndpointSlot_status. USB_RunDeviceLoop posts the semaphore when the transfer ends.
 USB_WaitTransfer = { at = 0x0828ab6c, c = "int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual)" }
+# Counted switch for the USB clocks: calls ClockGate_Set_thunk for (0, 8) and (4, 0) on the first on
+# and the last off. Takes a lock, so task context only. Every on needs an off.
+USB_SetClocks = { at = 0x080bd9a0, c = "void USB_SetClocks(int on)" }
+# The state of the two data lines, 0 to 3. Holds the USB clocks on while it reads. Task context.
+USB_ReadLineState = { at = 0x080d08c4, c = "uint32_t USB_ReadLineState(void)" }
+# Adds USBDeviceState_extra_milliamps to milliamps and passes the matching UsbPowerLevel_* to
+# UsbPower_SetCurrentLevel: the levels for 1000, 500, 200 and 100 mA, and UsbPowerLevel_Suspend
+# below 100. The device layer passes 500 when configured and 100 when not. It also passes 500 when
+# both data lines read high at start.
+USB_SetHostCurrent = { at = 0x08289ca8, c = "void USB_SetHostCurrent(void *usb, uint32_t milliamps)" }
+# Stalls an endpoint or clears its stall, then posts its slot's semaphore. That wakes a
+# USB_SubmitTransfer that waits for the stall to clear. A transfer already started stays blocked,
+# because the slot stays busy. An endpoint without a slot posts through a wrong pointer. Returns 0.
+USB_SetEndpointStall = { at = 0x082899a8, c = "int USB_SetEndpointStall(void *usb, uint32_t endpoint, int stall)" }
+USB_AbortEndpoint = { at = 0x08289bf0, c = "void USB_AbortEndpoint(void *usb, uint32_t endpoint)" }
+# USB_SubmitTransfer for an OUT endpoint. -1 for an IN address.
+USB_SubmitOutTransfer = { at = 0x0828b300, c = "int USB_SubmitOutTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_received, int no_wait)" }
+# Queues one batch of isochronous packets in the layout of USBController_QueueIsoPackets and sets
+# each packet's byte +4 to 0xfd. Four batches fit; it blocks while all four are queued. packets must
+# stay valid until sent. -1 when the endpoint has no enabled slot. Also -1 when the packet ring is
+# full or the endpoint is not the reserved one; the batch stays queued then.
+USB_QueueIsoPackets = { at = 0x0828b7b4, c = "int USB_QueueIsoPackets(void *usb, uint32_t endpoint, uint32_t count, void *packets)" }
+# The interface of the current configuration that owns an endpoint. 0 when no configuration is set.
+# Asks each interface through USBInterface_owns_endpoint_method. It does not stop at the end marker
+# of the interface list: an endpoint that no interface owns makes it call through a null pointer.
+USB_FindInterfaceByEndpoint = { at = 0x0828aabc, c = "void *USB_FindInterfaceByEndpoint(void *usb, uint32_t endpoint)" }
+# Builds a configuration descriptor from the descriptors of its interfaces. index counts from 0.
+# other_speed builds it for the speed not in use. *inout_length receives 0 for an index above the
+# configuration count. An index equal to the count is not rejected.
+USB_BuildConfigurationDescriptor = { at = 0x0828ae0c, c = "void *USB_BuildConfigurationDescriptor(void *usb, uint32_t *inout_length, int other_speed, uint32_t index)" }
+# Bus event handlers of USB_RunDeviceLoop. Reset clears both extra currents.
+USB_HandleBusReset = { at = 0x0828b458 }
+# Deactivates a configured device's interfaces, sets USBDeviceState_suspended_configured and stops
+# the PHY clock.
+USB_HandleSuspend = { at = 0x0828b72c }
+# Restarts the PHY clock and activates the interfaces of a device that was configured.
+USB_HandleResume = { at = 0x0828b53c }
 # 1 while the controller sees a valid B session (GOTGCTL bit 19) and bit 0 of the PHY register at
 # 0x3c400028 is set.
 USBController_IsSessionValid = { at = 0x080fcb7c, c = "int USBController_IsSessionValid(void *controller)" }
 # Sets DCTL to soft disconnect, waits up to 1 ms for the line state (HPRT bits 10-11), and powers the
 # controller and PHY down.
 USBController_Shutdown = { at = 0x080fd460, c = "void USBController_Shutdown(void *controller)" }
+# The controller functions below take the controller object that USBController_Init fills. Endpoint
+# arguments are USB addresses: bit 7 set is IN. Allocates the uncached setup buffer and creates the
+# controller's event. The object lives on the USB device task's stack. Task context.
+USBController_Init = { at = 0x080fd984, c = "void *USBController_Init(void *controller)" }
+# Reads the core's id and four configuration registers (0x40-0x50) into the controller object.
+USBController_ReadHardwareConfig = { at = 0x0817e574 }
+# Sizes the receive FIFO and the transmit FIFOs, only when USBController_dynamic_fifos is set.
+# Receive: the smaller of the reset value and 0x110 + 4 per control endpoint + 2 per OUT endpoint,
+# in words. Endpoint 0 transmit: 32 words with dedicated FIFOs, 256 with shared ones. The first
+# further transmit FIFO gets at most 512 words and the others share the rest evenly. No transmit
+# FIFO exceeds the low half of its register's reset value or the space left.
+USBController_ConfigureFifos = { at = 0x080fd810 }
+# The transmit FIFO number for an endpoint. OUT gives 0. With dedicated FIFOs it is the endpoint's
+# rank among the IN-capable endpoints. With shared ones an isochronous endpoint (type 1) gets 1, and
+# an interrupt endpoint (type 3) gets 2 when the core has more than one periodic IN endpoint. Every
+# other endpoint gets 0.
+USBController_PickTxFifo = { at = 0x080fd5e4, c = "uint32_t USBController_PickTxFifo(void *controller, uint32_t endpoint, uint32_t type)" }
+# Powers the PHY up, disconnects and resets the core, then programs DMA, the 16-bit PHY interface,
+# the interrupt mask, the FIFOs and the device registers. Task context, busy-waits.
+USBController_ResetCore = { at = 0x080fd4f8 }
+# Soft-disconnects, waits up to 1 ms for both data lines to read low, then resets the core.
+# *out_lines_low receives 1 when they did. Busy-waits.
+USBController_DisconnectAndReset = { at = 0x080fd694, c = "void USBController_DisconnectAndReset(void *controller, uint8_t *out_lines_low)" }
+# Waits for the controller's event. Enables the core's interrupts first. timeout is in kernel ticks
+# and is waited in slices of 20, so it rounds up to a multiple of 20; 0 waits without limit. Returns
+# 0 on an event, -6 on timeout. Task context.
+USBController_WaitEvent = { at = 0x080fca48, c = "int USBController_WaitEvent(void *controller, uint32_t timeout)" }
+# Copies the last setup packet and aborts endpoint 0 in both directions. 1 when there was one, else
+# 0.
+USBController_TakeSetupPacket = { at = 0x080fc930, c = "int USBController_TakeSetupPacket(void *controller, uint8_t *out_setup)" }
+# Arms endpoint 0 OUT for up to three setup packets into the setup buffer.
+USBController_ArmSetup = { at = 0x080e4d74 }
+# 1 when a bus reset was recorded since the last call, else 0. Clears the record.
+USBController_TakeReset = { at = 0x080fd1a4, c = "int USBController_TakeReset(void *controller)" }
+# 1 while the bus is suspended.
+USBController_IsSuspended = { at = 0x080fc8d0, c = "int USBController_IsSuspended(void)" }
+# Programs the device address. Does nothing when apply is 0. SET_ADDRESS calls it before the status
+# stage with apply set and again after it with apply 0.
+USBController_SetAddress = { at = 0x080fc398, c = "void USBController_SetAddress(void *controller, uint32_t address, int apply)" }
+# Stores a USB test mode selector in USBController_test_mode. Returns 1. The mode takes effect in
+# USBController_ApplyTestMode. SET_FEATURE(TEST_MODE) on the device calls it with the high byte of
+# wIndex.
+USBController_RequestTestMode = { at = 0x080fd0d8, c = "int USBController_RequestTestMode(void *controller, uint32_t selector)" }
+# Writes a nonzero USBController_test_mode to the device control register. USB_HandleSetupPacket
+# ends with it, after the status stage has started. Only USBController_Start clears the stored mode.
+USBController_ApplyTestMode = { at = 0x080fd1c0, c = "void USBController_ApplyTestMode(void *controller)" }
+# Starts a DMA transfer. buffer is a cached or uncached address: bit 31 is cleared for the DMA. It
+# does no cache maintenance. Endpoint 0 takes at most 64 bytes, more returns -1. Completion arrives
+# through USBController_TakeCompletion. USB_SubmitTransfer is the blocking, slot-checked path.
+USBController_StartTransfer = { at = 0x080fcd08, c = "int USBController_StartTransfer(void *controller, uint32_t endpoint, void *buffer, uint32_t length)" }
+# Stops the endpoint's transfer and drops its completion. For the isochronous IN endpoint it also
+# empties the packet ring. Busy-waits.
+USBController_AbortTransfer = { at = 0x080fc5d8, c = "void USBController_AbortTransfer(void *controller, uint32_t endpoint)" }
+# Aborts the transfer, then stalls the endpoint, or with stall 0 clears the stall and resets the
+# data toggle. Endpoint 0 with stall 0 does nothing.
+USBController_SetEndpointStall = { at = 0x080fd7b0, c = "void USBController_SetEndpointStall(void *controller, uint32_t endpoint, int stall)" }
+USBController_IsEndpointStalled = { at = 0x080fc544, c = "int USBController_IsEndpointStalled(void *controller, uint32_t endpoint)" }
+# Aborts the endpoint's transfer and marks the endpoint inactive.
+USBController_DeactivateEndpoint = { at = 0x080fc8e0, c = "void USBController_DeactivateEndpoint(void *controller, uint32_t endpoint)" }
+# Resets the data toggle of endpoints 1 to 6 in both directions. SET_CONFIGURATION runs it.
+USBController_ResetDataToggles = { at = 0x080fcba8, c = "void USBController_ResetDataToggles(void)" }
+# Refuses new packets on an IN endpoint, disables it and flushes its transmit FIFO. Each wait is
+# limited to 100 us.
+USBController_StopInEndpoint = { at = 0x080a3a94, c = "void USBController_StopInEndpoint(uint32_t endpoint)" }
+# Flushes one transmit FIFO. phase 0 starts the flush and waits up to 100 us, 1 only starts it, 2
+# only waits.
+USBController_FlushTxFifo = { at = 0x080e9b98, c = "void USBController_FlushTxFifo(uint32_t fifo, int phase)" }
+# Adds packets to the 44-entry ring of the reserved isochronous endpoint. Each packet is 12 bytes:
+# the data address at +0 and an int16 length at +6. last marks the end of a batch. -1 when endpoint
+# is not the reserved one or the ring is full, else 0. USB_QueueIsoPackets is the blocking layer
+# above.
+USBController_QueueIsoPackets = { at = 0x080fc76c, c = "int USBController_QueueIsoPackets(void *controller, uint32_t endpoint, void *packets, uint32_t count, int last)" }
+# Starts the next packet of the isochronous ring. Runs in the USB interrupt and from
+# USBController_QueueIsoPackets. An empty ring stops the stream. Data of up to 192 bytes that is not
+# 32-byte aligned goes through a bounce buffer. A longer unaligned packet is passed to the DMA as it
+# is.
+USBController_StartNextIsoPacket = { at = 0x0809c910, c = "int USBController_StartNextIsoPacket(void)" }
+# The bus frame number, 14 bits. Any context while the controller is clocked.
+USBController_GetFrameNumber = { at = 0x0807dc70, c = "uint32_t USBController_GetFrameNumber(void)" }
+# Stops the PHY clock through register 0xe00, then waits 10 us. Bus suspend uses it.
+USBController_StopPhyClock = { at = 0x080a6d10, c = "void USBController_StopPhyClock(void)" }
+# Restarts the PHY clock, then waits 800 us.
+USBController_StartPhyClock = { at = 0x080b081c, c = "void USBController_StartPhyClock(void)" }
+# 1 when both data lines read high, the state UsbPower_DetectCharger requires.
+USBController_AreBothLinesHigh = { at = 0x080fc5bc, c = "int USBController_AreBothLinesHigh(void)" }
+# Powers the PHY up, resets and tunes it with USBPhy_ResetAndTune, and leaves its clock stopped.
+# Busy-waits.
+USBPhy_PowerUp = { at = 0x08364bdc, c = "void USBPhy_PowerUp(void)" }
+# Soft-disconnects, holds the PHY in reset, writes its tuning fields at +0x40, +0x44 and +0x100, and
+# releases the reset. The meaning of each tuning field is unverified.
+USBPhy_ResetAndTune = { at = 0x08087580 }
+# Writes 0x1f to the PHY power register and 1 to its reset register, then stops the PHY clock.
+USBPhy_PowerDown = { at = 0x08364ba8, c = "void USBPhy_PowerDown(void)" }
+# Writes USBPhyRegisters_mode: 0x400 for mode 0; 0 for mode 1 and 2. Mode 1 clears bit 2 of +0x30
+# and mode 2 sets it. USBController_Start uses mode 1 and USBController_Shutdown mode 0. Mode 2 has
+# no caller. The electrical meaning is unverified. Leaves the PHY clock stopped.
+USBPhy_SetMode = { at = 0x08364b4c, c = "void USBPhy_SetMode(int mode)" }
+# Bit 0 of USBPhyRegisters_status, which USBController_IsSessionValid tests.
+USBPhy_IsSessionValid = { at = 0x08364b98, c = "uint32_t USBPhy_IsSessionValid(void)" }
 # Initialises `task` as a USBRoleClient of role 1 with USBDeviceTask_vtable and state 1, and spawns the
 # "USBDeviceTask" process (priority 0x20, 4 KiB stack, 0x14-entry queue). Returns task.
 USBDeviceTask_Create = { at = 0x0813e644, c = "void *USBDeviceTask_Create(void *task)" }
@@ -244,6 +474,14 @@ USBReportMap_FindInReport = { at = 0x0815b7b4, c = "uint16_t USBReportMap_FindIn
 # The USB OTG controller (Synopsys DWC2) register block. USBController_HandleInterrupt and
 # USBController_ConfigureEndpoint, among others, load its address as an immediate.
 USBController_Registers = { at = 0x38400000, c = "volatile uint32_t USBController_Registers[]" }
+USBPhy_Registers = { at = 0x3c400000, c = "volatile uint32_t USBPhy_Registers[]" }
+# The mass storage interface's vtable, laid out as the USBInterface offsets.
+USBMSC_vtable = { at = 0x089af338, c = "void *const USBMSC_vtable[]" }
+# The audio control interface's vtable, laid out as the USBInterface offsets.
+USBAudioControl_vtable = { at = 0x089886b0, c = "void *const USBAudioControl_vtable[]" }
+# Two pointers to byte lists of interface indices (USBDevice_interfaces), each list ended by 4.
+# USB_SelectConfigurationOrder sets them; they are 0 before.
+USB_ConfigurationInterfaces = { at = 0x089d8b14, c = "const uint8_t *USB_ConfigurationInterfaces[2]" }
 # USB_InitDevice's state: stop_requested, the device and the endpoint slots.
 USBDeviceState = { at = 0x089d8af4, c = "uint8_t USBDeviceState[]" }
 # Four slots of USBEndpointSlot_size bytes, inside USBDeviceState.
@@ -310,6 +548,69 @@ doepint0 = 0xb08
 doeptsiz0 = 0xb10
 doepdma0 = 0xb14
 endpoint_stride = 0x20
+# What the bits below do comes from the Linux dwc2 header and Rockbox's usb-designware.h. The
+# accesses are from this firmware. The capitals are the names both use. Bit 19: B session valid.
+# GOTGCTL.
+session_control = 0x0
+# GAHBCFG. USBController_ResetCore writes 0x2b: DMA on, bursts of 8, interrupts on.
+bus_config = 0x8
+# GUSBCFG. USBController_ResetCore writes 0x1408: 16-bit PHY interface, turnaround 5.
+phy_interface_config = 0xc
+# GRSTCTL. Bit 0 resets the core, bit 5 flushes the transmit FIFO in bits 6-10.
+reset_control = 0x10
+# GINTSTS and GINTMSK. Bit 11 suspend, bit 12 bus reset, bit 31 wake.
+interrupt_status = 0x14
+interrupt_mask = 0x18
+# FIFO sizes in words. GRXFSIZ, GNPTXFSIZ, and the first of the further transmit FIFOs.
+receive_fifo_size = 0x24
+transmit_fifo0_size = 0x28
+transmit_fifo1_size = 0x104
+# GSNPSID, then GHWCFG1 to GHWCFG4.
+core_id = 0x40
+hardware_config1 = 0x44
+# HPRT. Only bits 10-11, the data line state, are read.
+host_port = 0x440
+# DCFG. Bits 4-10 hold the device address.
+device_config = 0x800
+# DCTL. Bit 1 soft disconnect, bits 4-6 test mode. Bit 0, remote wake, is never written.
+device_control = 0x804
+# IN endpoint 0. Add endpoint_stride per endpoint. DIEPCTL, DIEPINT, DIEPTSIZ, DIEPDMA.
+in_control0 = 0x900
+in_interrupt0 = 0x908
+in_transfer_size0 = 0x910
+in_dma_address0 = 0x914
+# PCGCCTL. Bit 0 stops the PHY clock.
+phy_clock_gate = 0xe00
+
+# The PHY block at USBPhy_Registers. Rockbox names +0 OPHYPWR, +4 OPHYCLK and +8 ORSTCON.
+[offsets.USBPhyRegisters]
+# 0 powers the PHY up. USBPhy_PowerDown writes 0x1f.
+power = 0x0
+# USBPhy_PowerUp writes 0. That it is a clock setting comes from Rockbox.
+clock = 0x4
+# Nonzero holds the PHY in reset.
+reset = 0x8
+# 0, 0x400 or 0x600. USBPhy_SetMode writes it. Its meaning is unverified.
+mode = 0x18
+# Bit 0: session valid.
+status = 0x28
+
+# Read from the core by USBController_ReadHardwareConfig, up to 0x35. Field meaning from the Linux
+# dwc2 header.
+[offsets.USBController]
+# One byte per endpoint 0-15: 0 both directions, 1 IN, 2 OUT.
+endpoint_directions = 0x4
+dynamic_fifos = 0x17
+# Endpoints besides 0. USBController_ConfigureFifos limits it to 8.
+endpoint_count = 0x1a
+# uint16, total FIFO memory in words.
+fifo_words = 0x20
+dedicated_tx_fifos = 0x2b
+control_endpoint_count = 0x31
+test_mode = 0x88
+saved_interrupt_mask = 0x8c
+# Uncached, 16-byte buffer.
+setup_buffer = 0x94
 
 [offsets.USBInterface]
 activate_method = 0x18
@@ -320,6 +621,15 @@ control_read_method = 0x20
 no_data_request_method = 0x24
 write_buffer_method = 0x28
 control_write_method = 0x2c
+# before activate_method. The object's uint8 at +4 is its alternate setting.
+alternate_setting = 0x4
+# (interface, uint32_t *out_length, high_speed, first_interface) returns the descriptor bytes.
+get_descriptors_method = 0x8
+# (interface, type, uint32_t *out_length, high_speed): GET_DESCRIPTOR sent to the interface.
+get_class_descriptor_method = 0xc
+set_device_method = 0x10
+# (interface, endpoint), nonzero when the interface owns it.
+owns_endpoint_method = 0x14
 
 [offsets.USBDevice]
 controller = 0x34
@@ -347,11 +657,26 @@ data_length = 0xbc
 device_state = 0xc1
 configuration = 0xc4
 bytes = 0xd0
+# Four batches: packet pointers, uint32 counts, then the write and read index.
+iso_batch_packets = 0xc
+iso_batch_counts = 0x1c
+iso_batch_write = 0x2c
+iso_batch_read = 0x30
+# 0xff when no address is pending.
+pending_address = 0xc0
+suspended = 0xcc
 
 [offsets.USBDeviceState]
 stop_requested = 0x1
 device = 0x10
 endpoint_slots = 0x28
+suspended_configured = 0x0
+# uint16 mA from wValue and wIndex of vendor request 0x40. The first applies at suspend, or at least
+# 2 s later when no setup packet has arrived since the start or the last bus reset. The second
+# applies while the bus is active, where USB_SetHostCurrent adds it as a signed value.
+suspend_extra_milliamps = 0x2
+extra_milliamps = 0x4
+address = 0xc
 
 [offsets.USBEndpointSlot]
 endpoint = 0x0
@@ -364,6 +689,34 @@ interrupt = 0x12
 enabled = 0x13
 busy = 0x14
 size = 0x18
+
+[offsets.SCSIContext]
+media = 0x0
+# A ScsiDiskClient, embedded.
+disk_client = 0x8
+buffer = 0x30
+prevent_removal = 0x50
+medium_started = 0x51
+# The result REQUEST SENSE reports.
+last_result = 0x5c
+# Byte position of the next firmware write. SCSI_BeginFirmwareTransfer sets it to 0.
+firmware_cursor = 0x454
+firmware_start_block = 0x458
+firmware_changed = 0x45c
+restart_pending = 0x45d
+
+# Vtable slots. receive and send take (transport, bytes, buffer descriptor).
+[offsets.SCSITransport]
+get_command_method = 0x8
+receive_method = 0xc
+send_method = 0x10
+
+[offsets.SCSIResult]
+# 2 is CHECK CONDITION.
+status = 0x0
+sense_key = 0x1
+# uint16
+asc_ascq = 0x2
 
 # A USBRoleClient of role 1.
 [offsets.USBDeviceTask]
@@ -457,3 +810,10 @@ power_prints = 0x35
 
 [constants]
 USB_Interrupt = 19
+SCSICommand_Firmware = 0xc6
+# Command byte 1 of SCSICommand_Firmware. Other values succeed without data.
+SCSIFirmwareCommand_Begin = 0x90
+SCSIFirmwareCommand_Write = 0x91
+SCSIFirmwareCommand_Finish = 0x92
+SCSIFirmwareCommand_Resize = 0x94
+SCSIFirmwareCommand_ReadSize = 0x95
