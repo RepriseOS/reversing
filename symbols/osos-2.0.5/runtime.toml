@@ -849,6 +849,46 @@ Array_ElementBytes4 = { at = 0x0829b3d8, c = "uint32_t Array_ElementBytes4(void 
 # Array_element_bytes_method of the arrays with an element size field. Returns Array_element_bytes.
 Array_ElementBytesField = { at = 0x08291abc, c = "uint32_t Array_ElementBytesField(void *array)" }
 Array_ElementAt = { at = 0x0829b708, c = "void *Array_ElementAt(void *array, int index)" }
+# WordArray is the Array for 4-byte elements, 0x10 bytes. It owns its storage and never frees what
+# an element points to. No function takes a lock.
+WordArray_Init = { at = 0x082686e4, c = "void *WordArray_Init(void *array)" }
+# Constructs array as a copy of source. Pointers are copied, not their targets.
+WordArray_InitCopy = { at = 0x08268690, c = "void *WordArray_InitCopy(void *array, const void *source)" }
+# Frees the storage, not the array object.
+WordArray_Destroy = { at = 0x08268724, c = "void WordArray_Destroy(void *array)" }
+# The next six work on every Array. Values are passed by address. A failure returns -1.
+# Array_Find gives the index of the first equal element.
+Array_Find = { at = 0x0829b1c8, c = "int Array_Find(void *array, const void *value)" }
+# Inserts before index and returns the new index. A sorted array picks the index itself.
+# A negative index inserts at 0, and one above the count appends.
+Array_InsertAt = { at = 0x082684d0, c = "int Array_InsertAt(void *array, int index, const void *value)" }
+# Replaces an element. A sorted array removes it and inserts the value in order.
+Array_SetAt = { at = 0x08268434, c = "int Array_SetAt(void *array, int index, const void *value)" }
+# The index 0x7fffffff removes the last element.
+Array_RemoveAt = { at = 0x082685e4, c = "int Array_RemoveAt(void *array, int index)" }
+# Removes the first equal element and returns its old index.
+Array_Remove = { at = 0x082683f8, c = "int Array_Remove(void *array, const void *value)" }
+Array_Clear = { at = 0x0826867c, c = "void Array_Clear(void *array)" }
+
+# Utf16Array is an Array of uint16_t, 0x14 bytes. WordArray_Destroy frees its storage.
+Utf16Array_Init = { at = 0x083955d8, c = "void *Utf16Array_Init(void *array)" }
+Utf16Array_Append = { at = 0x083955c0, c = "void Utf16Array_Append(void *array, uint32_t unit)" }
+# The first unit. The units have no NUL at the end. An empty array gives a shared static address.
+Utf16Array_GetData = { at = 0x083cce08, c = "const uint16_t *Utf16Array_GetData(void *array)" }
+
+# sprintf without a size limit. NativeString_Format and Runtime_Snprintf have one.
+Runtime_Sprintf = { at = 0x080e2e0c, c = "void Runtime_Sprintf(char *out, const char *format, ...)" }
+
+# Byte streams share the vtable of [offsets.ByteStream]. MemoryStream is 0x24 bytes and reads the
+# caller's buffer without a copy. Destroy does not free the buffer: MemoryStream_owns_data is 0
+# after Init.
+MemoryStream_Init = { at = 0x08139744, c = "void *MemoryStream_Init(void *stream, const void *data, uint32_t bytes)" }
+MemoryStream_Destroy = { at = 0x08139790, c = "void MemoryStream_Destroy(void *stream)" }
+# FileStream is 0x34 bytes and reads through a buffer of buffer_bytes. read_only and volume go to
+# FileHandle_Open. The contacts and calendar loaders pass 1, 0 and 0x8000. Opening and reading block
+# on the disk. FileStream_Destroy closes the file.
+FileStream_Init = { at = 0x0813f2fc, c = "void *FileStream_Init(void *stream, const char *path, int read_only, int volume, uint32_t buffer_bytes)" }
+FileStream_Destroy = { at = 0x0813f3cc, c = "void FileStream_Destroy(void *stream)" }
 
 [sites]
 TimeZone_IsDSTActive_GetOffsetMinutes_call = { at = 0x080f50b4, kind = "call", in = "TimeZone_IsDSTActive+0x34", to = "TimeZone_GetOffsetMinutes" }
@@ -923,6 +963,31 @@ get_method = 0x3c
 # void *element(array, index): storage + index * the element size from vtable +0x18, without a
 # bounds check.
 element_method = 0x40
+# The methods of Array_InsertAt, Array_SetAt, Array_RemoveAt, Array_Remove, Array_Clear and
+# Array_Find.
+insert_at_method = 0x20
+set_at_method = 0x24
+remove_at_method = 0x2c
+remove_method = 0x28
+clear_method = 0x30
+find_method = 0x4c
+
+[offsets.ByteStream]
+# int at_end(stream).
+at_end_method = 0x18
+# uint32_t read_byte(stream), and the same without a move.
+read_byte_method = 0x20
+peek_byte_method = 0x24
+# uint32_t read(stream, void *out, uint32_t bytes): returns the bytes read.
+read_method = 0x2c
+
+[offsets.MemoryStream]
+data = 0xc
+size = 0x10
+position = 0x18
+# uint8. Nonzero makes MemoryStream_Destroy free data.
+owns_data = 0x23
+bytes = 0x24
 
 # The SysInfo copy Platform_ImportBootSysInfo builds and Platform_GetImportedSysInfo returns.
 [offsets.ImportedSysInfo]
