@@ -15,7 +15,8 @@ jobs:
             # GitHub checks out a synthetic merge commit for pull requests.
             range="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
           elif [ "${{ github.event.before }}" = 0000000000000000000000000000000000000000 ]; then
-            range="HEAD"
+            # The first push of a branch checks the commits that main lacks.
+            range="origin/main..${{ github.sha }}"
           else
             range="${{ github.event.before }}..${{ github.sha }}"
           fi
