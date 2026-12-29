@@ -1785,6 +1785,7 @@ int ITunesDB_UpdateHash(void *hash, const void *data, uint32_t bytes);
 int ITunesUEpisodes_BuildAndShowContextualMenu(void *controller);
 int ITunesUEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
 void *IconMenuRow_Initialize(void *row, int submenu);
+void *IconTitleMenuRow_Initialize(void *row, int submenu);
 int Id3File_ReadLyrics(void *file, void **out_data, uint32_t *out_bytes);
 void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *text, uint32_t count);
 void Indexed16_ToRgb565(const void *source, uint16_t *target, int width, int height);
@@ -6721,6 +6722,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesUEpisodes_BuildAndShowContextualMenu 0x08230d2c
 #define ADDR_ITunesUEpisodes_DispatchAction 0x08230ad8
 #define ADDR_IconMenuRow_Initialize 0x08254934
+#define ADDR_IconTitleMenuRow_Initialize 0x082544e4
 #define ADDR_Id3File_ReadLyrics 0x0815cb9c
 #define ADDR_IdleClock_Create 0x0820df38
 #define ADDR_IdleClock_Delete 0x08217c48
@@ -16027,6 +16029,8 @@ extern const uint8_t tt_driver_class[];
 #define MenuRowStyle_CheckIndented 0x4
 #define MenuRowStyle_Icon 0x11
 #define MenuRowStyle_IconSubmenu 0x12
+#define MenuRowStyle_IconTitle 0xf
+#define MenuRowStyle_IconTitleSubmenu 0x10
 #define MenuRowStyle_InlineValue 0xc
 #define MenuRowStyle_ModelLayout 0x1
 #define MenuRowStyle_Refresh 0x13

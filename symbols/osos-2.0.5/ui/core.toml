@@ -2135,8 +2135,8 @@ Property_ItemChanged = 0x4c697445
 Event_ModelChange = 0x13
 SourceDestination_InlineValue = 0xa
 SourceDestination_RowBitmap = 0xc
-# The left picture of MenuRowStyle_Icon and MenuRowStyle_IconSubmenu, for a normal and a selected
-# row.
+# The left picture of MenuRowStyle_IconTitle, MenuRowStyle_Icon and their Submenu styles, for a
+# normal and a selected row.
 SourceDestination_RowIconBitmap = 0x11
 SourceDestination_RowIconSelectedBitmap = 0x12
 SourceDestination_RowStatusBitmap = 0x13

@@ -108,6 +108,8 @@ MenuList_SetItemTable = { at = 0x08194d1c, c = "int MenuList_SetItemTable(void *
 TextMenuRow_Initialize = { at = 0x0820f2c4, c = "void *TextMenuRow_Initialize(void *row, int submenu)" }
 # The shared constructor of the row models. height is in pixels and submenu 1 adds the chevron.
 MenuRowModel_Construct = { at = 0x0820f05c, c = "void *MenuRowModel_Construct(void *row, uint32_t style, uint32_t view_id, uint32_t cell_count, int height, int submenu)" }
+# The row models of MenuRowStyle_IconTitle and MenuRowStyle_IconTitleSubmenu.
+IconTitleMenuRow_Initialize = { at = 0x082544e4, c = "void *IconTitleMenuRow_Initialize(void *row, int submenu)" }
 # The row models of MenuRowStyle_Icon and MenuRowStyle_IconSubmenu, and of MenuRowStyle_Refresh and
 # MenuRowStyle_TallSubmenu. submenu 1 makes the second style of each pair.
 IconMenuRow_Initialize = { at = 0x08254934, c = "void *IconMenuRow_Initialize(void *row, int submenu)" }
@@ -459,6 +461,8 @@ id = 0x30
 style = 0x60
 visible = 0x64
 title = 0x68
+# uint8. With 1 each cell uses the SORC binding of its own destination. With 0 every cell uses the
+# first binding of the title source.
 title_from_model = 0x94
 # Every ITEM resource is a ResourceBlockListResource whose blocks are rows; ResourceBlockList_Load
 # appends each through ResourceBlockList_AppendBorrowedBlock. All 438 blocks of the 84 ITEM
@@ -544,6 +548,10 @@ MenuRowStyle_TwoLineSubmenu = 7
 MenuRowStyle_Artwork = 13
 MenuRowStyle_ArtworkSubmenu = 14
 MenuRowStyle_InlineValue = 12
+# A picture on the left and one title.
+MenuRowStyle_IconTitle = 15
+MenuRowStyle_IconTitleSubmenu = 16
+# A picture on the left, a title and a second line.
 MenuRowStyle_Icon = 17
 MenuRowStyle_IconSubmenu = 18
 # A refresh picture on every row.
