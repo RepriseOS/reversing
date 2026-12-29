@@ -27,6 +27,7 @@ struct MediaTrack;
 struct Mem;
 struct NativePath;
 struct NativeString;
+struct SearchRow;
 struct ThreeBandEQ;
 struct sqlite3;
 struct sqlite3_blob;
@@ -3360,24 +3361,68 @@ void *ScsiDiskClient_Create(void *memory, void *scsi_context);
 void ScsiDiskClient_Request(void *client);
 int ScsiDiskMedia_HandlePowerEvent(void *media, uint32_t event);
 int SearchController_AddRowToOnTheGo(void *controller, int row);
+void *SearchController_Construct(void *memory, void *argument);
 uint32_t SearchController_Deactivate(void *controller, uint32_t leaving);
+int SearchController_HandleBusy(void *controller);
+int SearchController_HandleEvent(void *controller, void *event);
+int SearchController_HandleKeyboard(void *controller, void *event);
+int SearchController_HandleResults(void *controller);
+int SearchController_HideKeyboard(void *controller);
 int SearchController_PlayRow(void *controller, int row);
+int SearchController_SelectRow(void *controller, int row, int changed);
+int SearchController_SortRows(void *controller, void *event);
+int SearchResults_CountHits(void *results);
 void *SearchResults_Create(void *memory, uint32_t songs, uint32_t artists, uint32_t albums);
+void SearchResults_FreeScores(void *results);
+int SearchResults_HasAllScores(void *results);
+void *SearchResults_InitCopy(void *memory, const void *source);
+void SearchResults_Reserve(void *results, uint32_t items, int query_length);
+void SearchRows_AppendNew(void *rows);
+void SearchRows_Assign(void *rows, void *results_reference);
+int SearchRows_Compare(const struct SearchRow *a, const struct SearchRow *b, struct NativeString *title_b);
+int SearchRows_GetCount(void *rows);
+struct SearchRow *SearchRows_GetRow(void *rows, int index);
+int SearchRows_IsComplete(void *rows);
+void SearchRows_Sort(void *rows, uint32_t milliseconds);
+void SearchRows_SortNext(void *rows);
+void SearchRows_Update(void *rows);
 void SearchService_CancelQuery(void *service);
+void SearchService_CopyBrowserRef(void *reference_out, void *service);
+void SearchService_CopyQuery(void *service, uint16_t **text_out, uint8_t *flag_out);
+void SearchService_CopyRowDetail(struct NativeString *out, void *service, const struct SearchRow *row);
+void SearchService_CopyRowTitle(struct NativeString *out, void *service, const struct SearchRow *row);
 int SearchService_CountResults(void *service);
 void *SearchService_Create(void *memory);
+int SearchService_GetProperty(void *service, uint32_t type, uint32_t property, void **out);
+struct SearchRow *SearchService_GetRow(void *service, int index);
+int SearchService_HandleEvent(void *service, void *event);
+int SearchService_HandlePollTimer(void *service);
 void SearchService_HelperThread(void *service);
 int SearchService_IsBusy(void *service);
+void SearchService_NotifyProgress(void *service);
+void SearchService_NotifyTopResults(void *service, int first);
 void SearchService_Prepare(void *service);
 int SearchService_PublishResults(void *service);
+void SearchService_ReadRowTitle(void *service, const struct SearchRow *row, struct NativeString *out);
+int SearchService_RejectsItem(void *service, void *item);
 int SearchService_RequestQuery(void *service);
 void SearchService_RequestStop(void *service);
 void SearchService_ResetBrowser(void *service);
+int SearchService_RowsComplete(void *service);
 int SearchService_RunFullQuery(void *service);
 int SearchService_RunQuery(void *service);
 int SearchService_ScoreMatch(void *service, const struct NativeString *text, const uint16_t *query, uint32_t unused);
+int SearchService_ScoreWord(void *service, const struct NativeString *text, const uint16_t *word, int length);
 void SearchService_SelectAlbum(void *value_out, void *service, int row);
+void SearchService_SelectArtist(void *value_out, void *service, uint32_t number);
 void SearchService_SetKindMode(void *service, uint32_t mode);
+int SearchService_SetProperty(void *service, uint32_t type, uint32_t property, const char *text);
+int SearchService_ShowsAlbums(void *service);
+int SearchService_ShowsArtists(void *service);
+int SearchService_ShowsSongs(void *service);
+int SearchService_ShowsVideos(void *service);
+int SearchService_SortRows(void *service, uint32_t milliseconds);
+void SearchService_StopPollTimer(void *service);
 void *SelectionGradient_GetBitmap(void);
 void *SelectionModel_FindView(void *model, uint32_t view_id);
 void SelectionModel_FlashRow(void *model, int row);
@@ -4796,6 +4841,7 @@ extern const uint32_t MediaEngine_WindowBase;
 extern void *const MediaFile_vtable[];
 extern uint8_t MediaGroupAccumulator[];
 extern const char *const MediaListNavigatorKeys[5];
+extern void *MediaListNavigatorModel;
 extern void *const MediaListView_vtable[];
 extern uint32_t MediaObject_next_id;
 extern const uint64_t MediaOrder_TitleSortFields[];
@@ -4892,6 +4938,7 @@ extern void *const ScalableFont_vtable[];
 extern uint8_t ScreenBitmap[];
 extern void *const ScrollBarView_vtable[];
 extern void *const ScsiDiskClient_vtable[];
+extern void *const SearchController_vtable[];
 extern void *SearchService_Instance;
 extern void *const SearchService_vtable[];
 extern void *const SelectedRowTextView_vtable[];
@@ -4918,6 +4965,7 @@ extern uint32_t SongText_CompareOptions;
 extern const uint32_t SongText_WeightEntries[256];
 extern uint32_t SongText_Weights[3];
 extern void *const SongsController_vtable[];
+extern void *const SongsScreenController_vtable[];
 extern void *const SportTimerChosenDispatcher_vtable[];
 extern const void *const SqliteFile_methods[];
 extern const void *const Sqlite_apis[150];
@@ -8659,30 +8707,74 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ScsiDiskMedia_HandlePowerEvent 0x08130be8
 #define ADDR_SearchController_Activate 0x08125c14
 #define ADDR_SearchController_AddRowToOnTheGo 0x08126604
+#define ADDR_SearchController_Construct 0x08126964
 #define ADDR_SearchController_Deactivate 0x08125d20
+#define ADDR_SearchController_HandleBusy 0x081267cc
+#define ADDR_SearchController_HandleEvent 0x081268b4
+#define ADDR_SearchController_HandleKeyboard 0x08125e94
+#define ADDR_SearchController_HandleResults 0x081265e4
+#define ADDR_SearchController_HideKeyboard 0x08125af4
 #define ADDR_SearchController_PlayRow 0x081266a0
+#define ADDR_SearchController_SelectRow 0x08126248
+#define ADDR_SearchController_SortRows 0x0812681c
 #define ADDR_SearchModule_PrepareService 0x080f8eb4
 #define ADDR_SearchModule_ReloadService 0x080f8e04
+#define ADDR_SearchResults_CountHits 0x08164c18
 #define ADDR_SearchResults_Create 0x08164df4
+#define ADDR_SearchResults_FreeScores 0x08164c4c
+#define ADDR_SearchResults_HasAllScores 0x08164cbc
+#define ADDR_SearchResults_InitCopy 0x08164d44
+#define ADDR_SearchResults_Reserve 0x08164c74
+#define ADDR_SearchRows_AppendNew 0x08154df8
+#define ADDR_SearchRows_Assign 0x08154b04
+#define ADDR_SearchRows_Compare 0x080b3944
+#define ADDR_SearchRows_GetCount 0x08292a34
+#define ADDR_SearchRows_GetRow 0x08292a28
+#define ADDR_SearchRows_IsComplete 0x0815497c
+#define ADDR_SearchRows_Sort 0x08154d68
+#define ADDR_SearchRows_SortNext 0x081549bc
+#define ADDR_SearchRows_Update 0x08154bec
 #define ADDR_SearchService_CancelQuery 0x08128018
+#define ADDR_SearchService_CopyBrowserRef 0x081272d8
+#define ADDR_SearchService_CopyQuery 0x08127998
+#define ADDR_SearchService_CopyRowDetail 0x08127540
+#define ADDR_SearchService_CopyRowTitle 0x081270fc
 #define ADDR_SearchService_CountResults 0x081276cc
 #define ADDR_SearchService_Create 0x08129134
 #define ADDR_SearchService_GetIndexedProperty 0x08128a90
+#define ADDR_SearchService_GetProperty 0x081272e0
+#define ADDR_SearchService_GetRow 0x08291858
+#define ADDR_SearchService_HandleEvent 0x08128f98
+#define ADDR_SearchService_HandlePollTimer 0x08128068
 #define ADDR_SearchService_HelperThread 0x081284dc
 #define ADDR_SearchService_HelperThreadEntry 0x0812836c
 #define ADDR_SearchService_InsertTopResult 0x08129040
 #define ADDR_SearchService_IsBusy 0x08126b74
+#define ADDR_SearchService_NotifyProgress 0x08128e84
+#define ADDR_SearchService_NotifyTopResults 0x08128ddc
 #define ADDR_SearchService_Prepare 0x08128124
 #define ADDR_SearchService_PublishResults 0x08128980
+#define ADDR_SearchService_ReadRowTitle 0x08127120
+#define ADDR_SearchService_RejectsItem 0x081280bc
 #define ADDR_SearchService_RequestQuery 0x08128248
 #define ADDR_SearchService_RequestStop 0x08127fe8
 #define ADDR_SearchService_ResetBrowser 0x08128f1c
+#define ADDR_SearchService_RowsComplete 0x08127990
 #define ADDR_SearchService_RunFullQuery 0x08127a80
 #define ADDR_SearchService_RunQuery 0x08126b90
 #define ADDR_SearchService_ScoreMatch 0x08126a54
+#define ADDR_SearchService_ScoreWord 0x0812837c
 #define ADDR_SearchService_SelectAlbum 0x08128fe0
+#define ADDR_SearchService_SelectArtist 0x08126afc
 #define ADDR_SearchService_SetKindMode 0x08127818
+#define ADDR_SearchService_SetProperty 0x08127764
 #define ADDR_SearchService_SetResults 0x08128ec8
+#define ADDR_SearchService_ShowsAlbums 0x0812795c
+#define ADDR_SearchService_ShowsArtists 0x081280a0
+#define ADDR_SearchService_ShowsSongs 0x081278d4
+#define ADDR_SearchService_ShowsVideos 0x08127978
+#define ADDR_SearchService_SortRows 0x081271a8
+#define ADDR_SearchService_StopPollTimer 0x081278f0
 #define ADDR_SelectionGradient_GetBitmap 0x0809353c
 #define ADDR_SelectionModel_FindView 0x0817d4b8
 #define ADDR_SelectionModel_FlashRow 0x0817cd78
@@ -10188,6 +10280,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaFile_vtable 0x08997e94
 #define ADDR_MediaGroupAccumulator 0x089d2bcc
 #define ADDR_MediaListNavigatorKeys 0x089d84a4
+#define ADDR_MediaListNavigatorModel 0x089d84b8
 #define ADDR_MediaListView_vtable 0x089ae504
 #define ADDR_MediaObject_next_id 0x089d831c
 #define ADDR_MediaOrder_TitleSortFields 0x083ea7b0
@@ -10284,6 +10377,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ScreenBitmap 0x08a80294
 #define ADDR_ScrollBarView_vtable 0x0898f420
 #define ADDR_ScsiDiskClient_vtable 0x0898c96c
+#define ADDR_SearchController_vtable 0x0898bee4
 #define ADDR_SearchService_Instance 0x089d8694
 #define ADDR_SearchService_vtable 0x0898c044
 #define ADDR_SelectedRowTextView_vtable 0x08993504
@@ -10310,6 +10404,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongText_WeightEntries 0x089070c4
 #define ADDR_SongText_Weights 0x08aed440
 #define ADDR_SongsController_vtable 0x089a6eec
+#define ADDR_SongsScreenController_vtable 0x089a3000
 #define ADDR_SportTimerChosenDispatcher_vtable 0x089a72dc
 #define ADDR_SqliteFile_methods 0x0890d5b0
 #define ADDR_Sqlite_apis 0x08902794
@@ -14610,14 +14705,38 @@ extern const uint8_t tt_driver_class[];
 #define ScsiDiskMedia_last_block 0x58
 #define ScsiDiskMedia_lba48 0x5c
 #define ScsiDiskMedia_block_bytes 0x64
+#define SearchController_service 0xbc
+#define SearchController_sort_timer 0xc0
+#define SearchResults_published 0x0
+#define SearchResults_songs 0x4
+#define SearchResults_artists 0x8
+#define SearchResults_albums 0xc
+#define SearchResults_query 0x10
+#define SearchResults_top 0x14
+#define SearchResults_scores 0x68
+#define SearchResults_bytes 0x74
+#define SearchRow_number 0x0
+#define SearchRow_kind 0x4
+#define SearchRow_score 0x6
+#define SearchRow_bytes 0x8
+#define SearchRows_results 0x0
+#define SearchRows_sorted_count 0x4
+#define SearchRows_followed_index 0x8
+#define SearchRows_rows_begin 0xc
+#define SearchRows_rows_end 0x10
 #define SearchService_library_browser 0x28
 #define SearchService_query_active 0x19
 #define SearchService_kind_mode 0x1a
+#define SearchService_query 0x1c
 #define SearchService_results 0x2c
 #define SearchService_empty_results 0x30
+#define SearchService_cache 0x34
+#define SearchService_cache_count 0x48
 #define SearchService_rows 0x4c
 #define SearchService_request 0x64
+#define SearchService_top_changed 0x66
 #define SearchService_busy 0x6c
+#define SearchService_poll_timer 0x80
 #define SeasonRow_number 0x0
 #define SeasonRow_episode_count 0x4
 #define SeasonRow_bytes 0x8
@@ -16857,6 +16976,7 @@ extern const uint8_t tt_driver_class[];
 #define Property_AudiobookAuthor 0x7829
 #define Property_AudiobookTitle 0x7827
 #define Property_Bitmap 0x424d6170
+#define Property_Boolean 0x426f6f6c
 #define Property_ChapterTitle 0x782a
 #define Property_ComposerName 0x7812
 #define Property_Control 0x436e746c
@@ -16922,6 +17042,17 @@ extern const uint8_t tt_driver_class[];
 #define Property_ScreenLockFocus1 0x579a
 #define Property_ScreenLockFocus2 0x579b
 #define Property_ScreenLockFocus3 0x579c
+#define Property_SearchBusy 0x7681
+#define Property_SearchCountText 0x7692
+#define Property_SearchQuery 0x7684
+#define Property_SearchQueryText 0x7691
+#define Property_SearchResults 0x7682
+#define Property_SearchRowCountText 0x7693
+#define Property_SearchRowDetail 0x7695
+#define Property_SearchRowIcon 0x7697
+#define Property_SearchRowPlayingIcon 0x7698
+#define Property_SearchRowTitle 0x7694
+#define Property_SearchTitle 0x7683
 #define Property_ShuffleImage 0x7f15
 #define Property_SongArtist 0x7805
 #define Property_SongTitle 0x7802
@@ -16987,6 +17118,9 @@ extern const uint8_t tt_driver_class[];
 #define ScsiDiskClientState_Granted 0x2
 #define ScsiDiskClientState_Pending 0x1
 #define ScsiDiskClientState_Refused 0x0
+#define SearchRowKind_Album 0x1
+#define SearchRowKind_Artist 0x0
+#define SearchRowKind_Song 0x2
 #define SelectionBarColor_BottomLine 0x4386
 #define SelectionBarColor_GradientEnd 0x63d3
 #define SelectionBarColor_GradientStart 0x9a4e1

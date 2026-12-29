@@ -69,19 +69,20 @@ SearchController_PlayRow = { at = 0x081266a0, c = "int SearchController_PlayRow(
 # SearchService vtable +0x80, properties 0x7692 to 0x7698; 0x7694 to 0x7698 read a result row
 # (the song icon 0x7697 through LibraryBrowser_ReadSongItem), 0x7692 and 0x7693 go to vtable +0x64.
 SearchService_GetIndexedProperty = { at = 0x08128a90 }
-# Splits the UTF-16 query at spaces and scores each word against text with FUN_0812837c; returns 0
-# when any word scores 0, else the sum of the word scores, a first word scoring 1000 counting 10000.
-# SearchService_RunQuery and SearchService_RunFullQuery score artist, album and song names with it.
+# Splits the UTF-16 query at spaces and scores each word against text with SearchService_ScoreWord;
+# returns 0 when any word scores 0, else the sum of the word scores, a first word scoring 1000
+# counting 10000. SearchService_RunQuery and SearchService_RunFullQuery score artist, album and song
+# names with it.
 SearchService_ScoreMatch = { at = 0x08126a54, c = "int SearchService_ScoreMatch(void *service, const struct NativeString *text, const uint16_t *query, uint32_t unused)" }
 # The full pass of the search helper thread; returns 1 at once when SearchService_query_active is
-# clear. Sizes the results (FUN_08164c74) to the sum of LibraryBrowser_build_songs_method,
+# clear. Sizes the results (SearchResults_Reserve) to the sum of LibraryBrowser_build_songs_method,
 # build_artists_method and build_albums_method, then scores with SearchService_ScoreMatch every
-# artist name (vtable +0x168) when FUN_081280a0 answers nonzero, every album name
-# (LibraryBrowser_album_name_method) when FUN_0812795c does, and every song title
-# (LibraryBrowser_ReadSongItem, MediaItem_GetTitle) that FUN_081280bc does not reject when
-# FUN_081278d4 or FUN_08127978 does. A hit sets the item's result bit and goes through
-# SearchService_InsertTopResult with kind 0, 1 or 2; a miss clears the bit. Every 300 items it
-# returns 0 when SearchService_request is set; returns 1 when done.
+# artist name (vtable +0x168) when SearchService_ShowsArtists, every album name
+# (LibraryBrowser_album_name_method) when SearchService_ShowsAlbums, and every song title
+# (LibraryBrowser_ReadSongItem, MediaItem_GetTitle) that SearchService_RejectsItem accepts when
+# SearchService_ShowsSongs or SearchService_ShowsVideos. A hit sets the item's result bit and goes
+# through SearchService_InsertTopResult with kind 0, 1 or 2; a miss clears the bit. Every 300 items
+# it returns 0 when SearchService_request is set; returns 1 when done.
 SearchService_RunFullQuery = { at = 0x08127a80, c = "int SearchService_RunFullQuery(void *service)" }
 # The Search module's (vtable 0x08988520) +0xbc, run by the boot broadcast after the base +0xbc,
 # and +0xdc, run by App_HandleReloadTimer: SearchService_Prepare on its service. Module +0xe0
@@ -89,7 +90,115 @@ SearchService_RunFullQuery = { at = 0x08127a80, c = "int SearchService_RunFullQu
 SearchModule_PrepareService = { at = 0x080f8eb4 }
 SearchModule_ReloadService = { at = 0x080f8e04 }
 
+# Query text. Vtable +0x68 behind ResourceService_SetResource, for Property_String and
+# Property_SearchQuery only. Copies the UTF-8 text of any length to SearchService_query.
+# SearchService_query_active becomes 1 for a text and 0 for an empty one. Runs
+# SearchService_RequestQuery unless both the text and the one before are empty. Returns 1, or 0 for
+# another property.
+SearchService_SetProperty = { at = 0x08127764, c = "int SearchService_SetProperty(void *service, uint32_t type, uint32_t property, const char *text)" }
+# Vtable +0x64 behind ResourceService_GetResource: the Property_Search* values without an index.
+SearchService_GetProperty = { at = 0x081272e0, c = "int SearchService_GetProperty(void *service, uint32_t type, uint32_t property, void **out)" }
+# Allocates the query as uppercase UTF-16 (Unicode_ToUpperLatin1).
+SearchService_CopyQuery = { at = 0x08127998, c = "void SearchService_CopyQuery(void *service, uint16_t **text_out, uint8_t *flag_out)" }
+# Finds word, length units long, in text and scores it by what stands before the hit: 1000 for the
+# start of the text, 100 for an ASCII space or punctuation, else 10. 0 without a hit. A unit is
+# compared with a one-byte letter weight, so a unit above 0xff has no hit.
+SearchService_ScoreWord = { at = 0x0812837c, c = "int SearchService_ScoreWord(void *service, const struct NativeString *text, const uint16_t *word, int length)" }
+
+# What SearchService_kind_mode includes, whatever the results hold: artists in mode 0, 5 and 7,
+# albums in 1, 5 and 7, songs in 2, 5 and 7, videos in 6 and 7.
+SearchService_ShowsArtists = { at = 0x081280a0, c = "int SearchService_ShowsArtists(void *service)" }
+SearchService_ShowsAlbums = { at = 0x0812795c, c = "int SearchService_ShowsAlbums(void *service)" }
+SearchService_ShowsSongs = { at = 0x081278d4, c = "int SearchService_ShowsSongs(void *service)" }
+SearchService_ShowsVideos = { at = 0x08127978, c = "int SearchService_ShowsVideos(void *service)" }
+# 1 for a video item (MediaItem_is_video_method) without SearchService_ShowsVideos and for another
+# item without SearchService_ShowsSongs.
+SearchService_RejectsItem = { at = 0x081280bc, c = "int SearchService_RejectsItem(void *service, void *item)" }
+
+# Rows. SearchService_PublishResults makes them, SearchService_SortRows sorts them. All of it
+# belongs to the UI task.
+# The row at index, without a range check; the count is SearchRows_GetCount.
+SearchService_GetRow = { at = 0x08291858, c = "struct SearchRow *SearchService_GetRow(void *service, int index)" }
+# Adds the hits found since, then sorts up to milliseconds long; 0 has no limit. Notifies
+# Property_SearchRowTitle, Property_SearchTitle and Property_SearchRowCountText. Returns 1 when
+# SearchRows_IsComplete and SearchService_IsBusy is 0. A query without hits always returns 0.
+SearchService_SortRows = { at = 0x081271a8, c = "int SearchService_SortRows(void *service, uint32_t milliseconds)" }
+SearchService_RowsComplete = { at = 0x08127990, c = "int SearchService_RowsComplete(void *service)" }
+# Title of a row: the artist name, album name or song title. CopyRowTitle and CopyRowDetail
+# construct out, which NativeString_Destroy frees; ReadRowTitle assigns to a constructed one.
+SearchService_CopyRowTitle = { at = 0x081270fc, c = "void SearchService_CopyRowTitle(struct NativeString *out, void *service, const struct SearchRow *row)" }
+SearchService_ReadRowTitle = { at = 0x08127120, c = "void SearchService_ReadRowTitle(void *service, const struct SearchRow *row, struct NativeString *out)" }
+# Second line of a row: "1 Album" for an artist, "8 Songs" for an album, the artist for a song.
+SearchService_CopyRowDetail = { at = 0x08127540, c = "void SearchService_CopyRowDetail(struct NativeString *out, void *service, const struct SearchRow *row)" }
+# Selects artist number on the service's LibraryBrowser and constructs its BrowserValue at
+# value_out, which BrowserValue_Destroy frees. SearchService_SelectAlbum does the same for an album.
+# LibraryBrowser_build_albums_method and LibraryBrowser_build_songs_method then count what is left.
+# SearchService_ResetBrowser clears the selection.
+SearchService_SelectArtist = { at = 0x08126afc, c = "void SearchService_SelectArtist(void *value_out, void *service, uint32_t number)" }
+# Constructs a LibraryModelRef to the service's LibraryBrowser; LibraryModelRef_Release frees it.
+SearchService_CopyBrowserRef = { at = 0x081272d8, c = "void SearchService_CopyBrowserRef(void *reference_out, void *service)" }
+
+# SearchService vtable +0x30: an event of SearchService_poll_timer runs
+# SearchService_HandlePollTimer.
+SearchService_HandleEvent = { at = 0x08128f98, c = "int SearchService_HandleEvent(void *service, void *event)" }
+# Starts the timer again while SearchService_IsBusy, then SearchService_NotifyProgress.
+SearchService_HandlePollTimer = { at = 0x08128068, c = "int SearchService_HandlePollTimer(void *service)" }
+SearchService_StopPollTimer = { at = 0x081278f0, c = "void SearchService_StopPollTimer(void *service)" }
+# SearchService_NotifyTopResults when SearchService_top_changed is set, then
+# Property_SearchCountText.
+SearchService_NotifyProgress = { at = 0x08128e84, c = "void SearchService_NotifyProgress(void *service)" }
+# Notifies the titles and icons of the best hits from first on and clears SearchService_top_changed.
+SearchService_NotifyTopResults = { at = 0x08128ddc, c = "void SearchService_NotifyTopResults(void *service, int first)" }
+
+# SearchService_rows. SearchRows_Assign takes another results object and empties the rows.
+# SearchRows_Update adds the hits found so far and moves the best six to the front.
+SearchRows_Assign = { at = 0x08154b04, c = "void SearchRows_Assign(void *rows, void *results_reference)" }
+SearchRows_Update = { at = 0x08154bec, c = "void SearchRows_Update(void *rows)" }
+# Appends a SearchRow per new hit: artists, then albums, then songs.
+SearchRows_AppendNew = { at = 0x08154df8, c = "void SearchRows_AppendNew(void *rows)" }
+# SearchRows_AppendNew, then SearchRows_SortNext until all rows are sorted or the time is up.
+SearchRows_Sort = { at = 0x08154d68, c = "void SearchRows_Sort(void *rows, uint32_t milliseconds)" }
+# Moves the row at SearchRows_sorted_count to its place in front and counts it.
+SearchRows_SortNext = { at = 0x081549bc, c = "void SearchRows_SortNext(void *rows)" }
+# Order of the rows: higher score first, then the title. title_b is the title of b.
+SearchRows_Compare = { at = 0x080b3944, c = "int SearchRows_Compare(const struct SearchRow *a, const struct SearchRow *b, struct NativeString *title_b)" }
+# 1 when all hits are scored and all rows are sorted.
+SearchRows_IsComplete = { at = 0x0815497c, c = "int SearchRows_IsComplete(void *rows)" }
+SearchRows_GetRow = { at = 0x08292a28, c = "struct SearchRow *SearchRows_GetRow(void *rows, int index)" }
+SearchRows_GetCount = { at = 0x08292a34, c = "int SearchRows_GetCount(void *rows)" }
+
+# Copies the bitsets and the best six.
+SearchResults_InitCopy = { at = 0x08164d44, c = "void *SearchResults_InitCopy(void *memory, const void *source)" }
+# Empties SearchResults_scores and makes room for items / (2 * query_length) of them.
+SearchResults_Reserve = { at = 0x08164c74, c = "void SearchResults_Reserve(void *results, uint32_t items, int query_length)" }
+SearchResults_FreeScores = { at = 0x08164c4c, c = "void SearchResults_FreeScores(void *results)" }
+# Songs, artists and albums together.
+SearchResults_CountHits = { at = 0x08164c18, c = "int SearchResults_CountHits(void *results)" }
+SearchResults_HasAllScores = { at = 0x08164cbc, c = "int SearchResults_HasAllScores(void *results)" }
+
+# TSearchCntlr, a MediaListController on SearchService_CopyBrowserRef.
+SearchController_Construct = { at = 0x08126964, c = "void *SearchController_Construct(void *memory, void *argument)" }
+SearchController_HandleEvent = { at = 0x081268b4, c = "int SearchController_HandleEvent(void *controller, void *event)" }
+# Keys of the search keyboard: a character changes the query through ResourceService_SetResource, a
+# deletion that empties it also runs SearchService_CancelQuery, Done runs
+# SearchController_HideKeyboard.
+SearchController_HandleKeyboard = { at = 0x08125e94, c = "int SearchController_HandleKeyboard(void *controller, void *event)" }
+SearchController_HideKeyboard = { at = 0x08125af4, c = "int SearchController_HideKeyboard(void *controller)" }
+# Property_SearchResults was notified: SearchService_PublishResults, then SearchController_SortRows.
+SearchController_HandleResults = { at = 0x081265e4, c = "int SearchController_HandleResults(void *controller)" }
+# SearchService_SortRows for 100 ms; starts SearchController_sort_timer while it returns 0.
+SearchController_SortRows = { at = 0x0812681c, c = "int SearchController_SortRows(void *controller, void *event)" }
+# Property_SearchBusy was notified.
+SearchController_HandleBusy = { at = 0x081267cc, c = "int SearchController_HandleBusy(void *controller)" }
+# MediaListController_select_row_method. An artist row selects the artist; with one album it selects
+# that album too and emits GotoSongs, else GotoAlbums. An album row selects the album and emits
+# GotoSongs. Both set the title of the next list and hand the browser over in
+# NavigatorKey_LibraryToUse and MediaListNavigatorModel. A song row runs
+# MediaListController_PlaySongRow and emits GotoNowPlaying.
+SearchController_SelectRow = { at = 0x08126248, c = "int SearchController_SelectRow(void *controller, int row, int changed)" }
+
 [data]
+SearchController_vtable = { at = 0x0898bee4, c = "void *const SearchController_vtable[]" }
 SearchService_vtable = { at = 0x0898c044, c = "void *const SearchService_vtable[]" }
 SearchService_Instance = { at = 0x089d8694, c = "void *SearchService_Instance" }
 
@@ -110,8 +219,84 @@ SearchController_PlayRow_ResetBrowser_call = { at = 0x0812679c, kind = "call", i
 library_browser = 0x28
 query_active = 0x19
 kind_mode = 0x1a
+# NativeString.
+query = 0x1c
+# Counted reference to the SearchResults the helper thread fills.
 results = 0x2c
 empty_results = 0x30
+# List of the results of up to 10 earlier queries and its length.
+cache = 0x34
+cache_count = 0x48
+# SearchRows, the rows on screen.
 rows = 0x4c
+# 0 idle, 1 stop, 2 query.
 request = 0x64
+# uint8, the best six changed since SearchService_NotifyTopResults.
+top_changed = 0x66
 busy = 0x6c
+# Event timer, 200 ms, made by the first query.
+poll_timer = 0x80
+
+[offsets.SearchRows]
+# Counted reference to the SearchResults the rows come from.
+results = 0x0
+# uint32, rows from the front that are sorted. SearchRows_Assign sets 1.
+sorted_count = 0x4
+# int32, an index that follows its row when rows move.
+followed_index = 0x8
+# SearchRow vector {begin, end, capacity}.
+rows_begin = 0xc
+rows_end = 0x10
+
+[offsets.SearchRow]
+# uint32, the row of the item in the unfiltered artist, album or song group of the browser.
+number = 0x0
+# uint8, a SearchRowKind.
+kind = 0x4
+# uint16, SearchService_ScoreMatch.
+score = 0x6
+bytes = 0x8
+
+[offsets.SearchResults]
+# uint8, 1 once SearchService_PublishResults took it.
+published = 0x0
+# BitSet pointers; the word at +0x4 of each is its number of hits.
+songs = 0x4
+artists = 0x8
+albums = 0xc
+# uint16_t pointer, the query of SearchService_CopyQuery; 0 until the full pass is done.
+query = 0x10
+# Six of {uint32 number, uint8 kind, uint16 score at +0x6, uint32 hit index}, score 0 when free.
+top = 0x14
+# uint16 vector, one score per hit in the order artists, albums, songs.
+scores = 0x68
+bytes = 0x74
+
+[offsets.SearchController]
+service = 0xbc
+sort_timer = 0xc0
+
+[constants]
+SearchRowKind_Artist = 0
+SearchRowKind_Album = 1
+SearchRowKind_Song = 2
+# Properties of Service_Search. Property_Boolean, 1 while a query runs; notified when it starts and
+# when it ends.
+Property_SearchBusy = 0x7681
+# Property_Boolean without a value; notified by SearchService_SetResults for a new results object.
+Property_SearchResults = 0x7682
+# Property_String: "Search Results: 11" or "Search".
+Property_SearchTitle = 0x7683
+# Property_String: the query, the one property that can be set.
+Property_SearchQuery = 0x7684
+# Property_String: "Results for: a".
+Property_SearchQueryText = 0x7691
+# Property_String: the hit count and the row count as text.
+Property_SearchCountText = 0x7692
+Property_SearchRowCountText = 0x7693
+# Property_Count is the number of rows. The indexed ones are the title and the second line as
+# Property_String and the icon and the playing mark as Property_Bitmap.
+Property_SearchRowTitle = 0x7694
+Property_SearchRowDetail = 0x7695
+Property_SearchRowIcon = 0x7697
+Property_SearchRowPlayingIcon = 0x7698
