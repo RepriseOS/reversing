@@ -1021,9 +1021,42 @@ ScreenLockService_SaveLockFile = { at = 0x08276140, c = "int ScreenLockService_S
 # Volume_Get, sets ScreenLockService_lock_state from the record's locked byte and writes the
 # record's combination to combination (callers pass service +0xac).
 ScreenLockService_LoadLockFile = { at = 0x082764d8, c = "void ScreenLockService_LoadLockFile(void *service, void *combination)" }
+# Service property getter. Property_ScreenLockDigit0 to 3 give the digits of the combination being
+# typed as text, Property_ScreenLockFocus0 to 3 the focus bitmaps, 0x5785 the prompt, 0x578f
+# ScreenLockService_combination, 0x579d the caption and 0x579e the padlock picture. Returns 1 when
+# it answered.
+ScreenLockService_GetProperty = { at = 0x082755ec, c = "int ScreenLockService_GetProperty(void *service, uint32_t type, uint32_t property, uintptr_t *out)" }
+# Turn the digit under focus one up (9 to 0) or one down (0 to 9) and notify its
+# Property_ScreenLockDigit0 to 3. They change ScreenLockService_volume_typed while
+# ScreenLockService_volume_entry is 1, else ScreenLockService_typed.
+ScreenLockService_IncrementDigit = { at = 0x08275ba0, c = "void ScreenLockService_IncrementDigit(void *service)" }
+ScreenLockService_DecrementDigit = { at = 0x08275b24, c = "void ScreenLockService_DecrementDigit(void *service)" }
+# Set ScreenLockService_volume_entry to 1 or 0 and ScreenLockService_focused_digit to 0.
+ScreenLockService_BeginVolumeEntry = { at = 0x08276074, c = "void ScreenLockService_BeginVolumeEntry(void *service)" }
+ScreenLockService_EndVolumeEntry = { at = 0x08275b14, c = "void ScreenLockService_EndVolumeEntry(void *service)" }
+# Select on a digit of the screen lock. The fourth digit runs ScreenLockService_Unlock while
+# locked, else it compares typed with ScreenLockService_new_combination and stores the new
+# combination. Returns ScreenLockService_screen_state, or ScreenLockState_Mismatch when the two
+# differ.
+ScreenLockService_SelectDigit = { at = 0x08275528, c = "int ScreenLockService_SelectDigit(void *service)" }
+# Select on a digit of the volume limit lock. The fourth digit runs
+# ScreenLockService_CheckVolumeCombination while locked, else it stores the new combination.
+# Returns ScreenLockService_lock_state.
+ScreenLockService_SelectVolumeDigit = { at = 0x08276384, c = "int ScreenLockService_SelectVolumeDigit(void *service)" }
+# Compares ScreenLockService_volume_typed with ScreenLockService_volume_combination. With check_only
+# it returns 0 for a match, else 1. Without it a match unlocks through
+# ScreenLockService_SaveLockFile, and it returns ScreenLockService_lock_state.
+ScreenLockService_CheckVolumeCombination = { at = 0x08276648, c = "int ScreenLockService_CheckVolumeCombination(void *service, int check_only)" }
+# Locks the iPod: writes the _locked file, sets DebugOptions_locked and resets typed and
+# focused_digit.
+ScreenLockService_Lock = { at = 0x08275cc8, c = "void ScreenLockService_Lock(void *service)" }
+# Compares ScreenLockService_typed with ScreenLockService_combination. With check_only it returns 0
+# for a match, else 1. Without it a match unlocks the iPod and clears DebugOptions_locked, and it
+# returns ScreenLockService_screen_state.
+ScreenLockService_Unlock = { at = 0x08275e7c, c = "int ScreenLockService_Unlock(void *service, int check_only)" }
 # TC_VolumeLimitLockScreen select (caller 0x08204c58); controller +0xb0 is App and +0xb4 the
-# service. Ignores selects while controller byte +0xbc is set. Each select runs 0x08276384, which
-# advances ScreenLockService_focused_digit and judges the combination on the fourth digit. Result
+# service. Ignores selects while controller byte +0xbc is set. Each select runs
+# ScreenLockService_SelectVolumeDigit. Result
 # ScreenLockState_NewCombination runs App_CommitVolumeLimitEdit and
 # ScreenLockService_SetLockState(ScreenLockState_Locked) and emits "Done". A wrong combination
 # emits SwitchLayout_IncorrectCombo, sets +0xbc and starts a 1000 ms timer. Unlocking from
@@ -1384,13 +1417,25 @@ note_count = 0xfac
 bytes = 0xfb0
 
 [offsets.ScreenLockService]
+# int32, a ScreenLockState for the screen lock.
+screen_state = 0x68
+# NativeStrings of four digits: the combination being typed, the saved one, and the new one to
+# confirm.
+typed = 0x6c
+combination = 0x74
+new_combination = 0x7c
 # int32, the tumbler digit (0 to 3) that has focus on TC_LockScreen, TC_LockediPod and
 # TC_VolumeLimitLockScreen. UIKey_Next moves it right and UIKey_Previous moves it left, both with
 # wraparound. Select moves it one digit right; Select on the fourth digit checks the combination
 # and sets it back to 0. The key and Select handlers notify Property_ScreenLockFocus0 to
 # Property_ScreenLockFocus3 with Notify_All after each step.
 focused_digit = 0x8c
-# int32, a ScreenLockState.
+# int32, 1 while the volume limit combination is entered.
+volume_entry = 0xa0
+# NativeStrings of four digits: the volume limit combination being typed and the saved one.
+volume_typed = 0xa4
+volume_combination = 0xac
+# int32, a ScreenLockState for the volume limit.
 lock_state = 0xb4
 # uint8, set from the saved locked byte by 0x08275f28. Settings_OpenVolumeLimitOrLock sets it to 1
 # when the limit is locked and clears it otherwise. SettingsVolumeLimit_HandleMenu then locks it
@@ -2069,6 +2114,11 @@ Property_ScreenLockFocus0 = 0x5799
 Property_ScreenLockFocus1 = 0x579a
 Property_ScreenLockFocus2 = 0x579b
 Property_ScreenLockFocus3 = 0x579c
+# Text properties of Service_ScreenLock: the digits of the combination being typed.
+Property_ScreenLockDigit0 = 0x5795
+Property_ScreenLockDigit1 = 0x5796
+Property_ScreenLockDigit2 = 0x5797
+Property_ScreenLockDigit3 = 0x5798
 ScreenLockState_Unlocked = 0
 ScreenLockState_Locked = 1
 # A new combination was entered; VolumeLimitLockScreen_HandleSelect locks it.
@@ -2077,12 +2127,18 @@ ScreenLockState_NewCombination = 2
 # ScreenLockState_Locked in the same call. ScreenLockService_GetLockState loads the lock file
 # while it is set. Meaning unverified.
 ScreenLockState_NotLoaded = 3
+# Result of ScreenLockService_SelectDigit alone: the second entry of a new combination differs.
+ScreenLockState_Mismatch = 4
 Property_Drawable = 0x44726177
 Property_ItemId = 0x4c69746d
 Property_ItemChanged = 0x4c697445
 Event_ModelChange = 0x13
 SourceDestination_InlineValue = 0xa
 SourceDestination_RowBitmap = 0xc
+# The left picture of MenuRowStyle_Icon and MenuRowStyle_IconSubmenu, for a normal and a selected
+# row.
+SourceDestination_RowIconBitmap = 0x11
+SourceDestination_RowIconSelectedBitmap = 0x12
 SourceDestination_RowStatusBitmap = 0x13
 SourceDestination_RowStatusSelectedBitmap = 0x14
 UITask_stack_bytes = 0x20000
@@ -2376,6 +2432,10 @@ PhotosMenu_Items = 0x0000003a
 PhotosMenu_AllPhotos_Item = 0x0dad0a41
 PhotosMenu_Settings_Item = 0x0dad0a42
 PhotosMenu_Album_Item = 0x0dad0a43
+# The All Photos row of the album list, and the title of the photo grid for album 0. The texts
+# differ in Czech and Polish.
+Photos_All_Photos_Menu_String = 0x0dad0a0f
+Photos_All_Photos_Browse_String = 0x0dad0a12
 # No_Photos_Screen's rows: All Photos and Settings; its event table binds only Settings.
 # No_Photos_Screen alone uses this table.
 NoPhotosMenu_Items = 0x0000003b

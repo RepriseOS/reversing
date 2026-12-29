@@ -567,6 +567,10 @@ season_rows_capacity = 0xee8
 podcasts_active = 0xf4c
 itunes_u_active = 0xf4d
 track_data = 0xf60
+# Four words each, indexed by the kind Library_LoadPhotoDatabase takes. The ArtworkDatabase of each
+# kind and its selected PhotoAlbum. Kind 0 is the photo database and kind 2 the music ArtworkDB.
+photo_databases = 0xf7c
+selected_albums = 0xf8c
 # The ArtworkDatabase Library_LoadArtworkDatabase loads with the library; 0 until then.
 artwork_database = 0xf9c
 # artists and albums are row vectors: begin, end, capacity. The rows grow in Runtime_OperatorNew

@@ -82,10 +82,10 @@ The row-style table holds one object per style, 2 to 27 and 31. Every style draw
 | `MenuRowStyle_Artwork` (13) | tall | yes | broken: drawn in the empty artwork slot | no | Songs (artwork layout), Movies |
 | `MenuRowStyle_ArtworkSubmenu` (14) | tall | yes | broken: drawn in the empty artwork slot | yes | Albums, TV Shows, Games |
 | 15, 16 | tall, indented | no; the left area stays empty | no | 16 only | none |
-| 17 | tall | yes | no | no | none |
-| 18 | tall | yes | no | yes | none |
-| 19 | one line in a 44-pixel row | no | no | a fixed refresh icon on every row | Genius |
-| 20 | one line in a 44-pixel row | no | no | yes | Genius |
+| `MenuRowStyle_Icon` (17) | tall | yes | no | no | none |
+| `MenuRowStyle_IconSubmenu` (18) | tall | yes | no | yes | none |
+| `MenuRowStyle_Refresh` (19) | one line in a 44-pixel row | no | no | a fixed refresh icon on every row | Genius |
+| `MenuRowStyle_TallSubmenu` (20) | one line in a 44-pixel row | no | no | yes | Genius |
 | 21, 23 | tall | yes | broken: drawn in the empty left slot | no | none |
 | 22, 24 | tall | yes | broken: drawn in the empty left slot | yes | Podcasts (24) |
 | 25, 26, 27, 31 | — | — | — | — | crash the firmware when built this way |
@@ -94,6 +94,10 @@ Supported:
 - One line: 2, 5 (chevron), 12 (value on the right), 20 (chevron).
 - Two lines: 7 (chevron), 8, 9 (chevron), 10, 11 (chevron).
 - Tall two lines: 13, 14 (chevron), 17, 18 (chevron), 21 to 24 (22 and 24 chevron).
+
+Styles 17 and 18 have a picture slot on the left. `SourceDestination_RowIconBitmap` fills it on a normal row and `SourceDestination_RowIconSelectedBitmap` on the selected one.
+
+`MenuRowModels` holds the object of each style. The first menu list that is built creates all of them. `MenuRowModel_height` is the row height, and `MenuRowModel_create_cells_method` of the object's vtable builds the cell views of a row (read from the code).
 
 Styles 2 to 26 and 31 have a fixed height in pixels. An immediate in the constructor sets it. Style 27 takes its height from its content.
 

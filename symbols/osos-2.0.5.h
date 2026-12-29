@@ -251,6 +251,8 @@ void *ArtworkDatabase_Create(void *argument);
 void ArtworkDatabase_Destroy(void *database);
 void *ArtworkDatabase_FindById(void *database, uint32_t artwork_id);
 void *ArtworkDatabase_FindForRecord(void *database, void *record);
+void *ArtworkDatabase_GetAlbumAt(void *database, uint32_t index);
+void *ArtworkDatabase_GetFirstAlbum(void *database);
 int ArtworkDatabase_IsValid(const void *database);
 int ArtworkDatabase_ReadAlbumList(void *reader);
 int ArtworkDatabase_ReadImageList(void *reader);
@@ -1775,6 +1777,7 @@ int ITunesDB_ReadImportBytes(void *reader, void *destination, uint32_t bytes);
 int ITunesDB_SkipImportBytes(void *reader, int bytes);
 int ITunesUEpisodes_BuildAndShowContextualMenu(void *controller);
 int ITunesUEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
+void *IconMenuRow_Initialize(void *row, int submenu);
 int Id3File_ReadLyrics(void *file, void **out_data, uint32_t *out_bytes);
 void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *text, uint32_t count);
 void Indexed16_ToRgb565(const void *source, uint16_t *target, int width, int height);
@@ -2623,6 +2626,7 @@ void MenuList_RebuildVisibleItems(void *menu_list, void *view, int refresh_subsc
 void MenuList_SaveState(void *state, void *list);
 int MenuList_SetItemTable(void *menu_list, uint32_t table_id, void *view);
 void MenuRowBitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
+void *MenuRowModel_Construct(void *row, uint32_t style, uint32_t view_id, uint32_t cell_count, int height, int submenu);
 void *MessageQueue_Create(int32_t entries);
 int MessageQueue_FindPending(void *queue, int (*match)(void *node, void *argument), void *argument);
 int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node);
@@ -2860,10 +2864,23 @@ int Partition_FindFirmware(void *device, uint32_t *out_start, uint32_t *out_coun
 int Partition_MountData(void *device, int flag);
 int Partition_QueryFirmwareExtent(void *block_buffer, uint32_t *out_start, uint32_t *out_count);
 int Partition_WriteFirmwareLayout(uint32_t start, uint32_t count, void *block_buffer, uint32_t *out_free_start, uint32_t *out_free_count);
+int PhotoAlbum_CopyName(void *album, char *out, int bytes);
 void *PhotoAlbum_Create(void *database, uint32_t id);
+void *PhotoAlbum_FindImageById(void *album, uint32_t artwork_id);
+void *PhotoAlbum_GetImageAt(void *album, uint32_t index);
+void PhotoAlbum_GetName(struct NativeString *out, void *const *album_ref);
+void *PhotoAlbum_GetNext(void *album);
+int PhotoAlbum_IsValid(const void *album);
 int PhotoAlbum_ReleaseImages(void *album, uint32_t first, uint32_t last);
+void PhotoBrowseService_Attach(void *service);
 void *PhotoBrowseService_Get(void);
 int PhotoBrowseService_GetAlbumPhotoCount(void *service, uint32_t album);
+void PhotoBrowseService_Release(void *service);
+void PhotoBrowseService_SetAlbum(void *service, int album);
+void PhotoBrowseService_SetPhoto(void *service, int photo);
+void PhotoBrowseService_SetSlidePeriod(void *service, int milliseconds);
+void PhotoBrowseService_StartGrid(void *service);
+void PhotoBrowseService_StartPreview(void *service);
 void *PhotosMenuController_Construct(void *memory, const char *name);
 void *PhotosMenuController_CreateNamed(const char *name);
 void *PhotosMenuController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
@@ -3088,6 +3105,7 @@ int Rect_IsEmpty(const int32_t *rect);
 void Rect_Offset(int32_t *rect, int dx, int dy);
 void Rect_SetEmpty(int32_t *rect);
 void Rect_Union(int32_t *rect, const int32_t *other);
+void *RefreshMenuRow_Initialize(void *row, int submenu);
 int RemoteUI_Activate(void *controller, int entering);
 void RemoteUI_ApplyState(void *remote_ui_service, int active, int remote_ui, int argument);
 void *RemoteUI_Get(void);
@@ -3201,12 +3219,22 @@ void ScreenController_StopTimer(void *controller);
 void ScreenController_SwitchLayoutDefault(void *controller);
 void *ScreenDefinition_Destruct(void *definition);
 void *ScreenDefinition_GetOrInsertLayout(void *definition, uint32_t layout_id);
+void ScreenLockService_BeginVolumeEntry(void *service);
+int ScreenLockService_CheckVolumeCombination(void *service, int check_only);
+void ScreenLockService_DecrementDigit(void *service);
+void ScreenLockService_EndVolumeEntry(void *service);
 void *ScreenLockService_Get(void);
 int ScreenLockService_GetFocusedDigit(void *service);
 int ScreenLockService_GetLockState(void *service);
+int ScreenLockService_GetProperty(void *service, uint32_t type, uint32_t property, uintptr_t *out);
+void ScreenLockService_IncrementDigit(void *service);
 void ScreenLockService_LoadLockFile(void *service, void *combination);
+void ScreenLockService_Lock(void *service);
 int ScreenLockService_SaveLockFile(void *service, int lock);
+int ScreenLockService_SelectDigit(void *service);
+int ScreenLockService_SelectVolumeDigit(void *service);
 int ScreenLockService_SetLockState(void *service, int state);
+int ScreenLockService_Unlock(void *service, int check_only);
 void *ScreenState_Init(void *state);
 void *ScsiDiskClient_Create(void *memory, void *scsi_context);
 void ScsiDiskClient_Request(void *client);
@@ -3362,6 +3390,7 @@ int SilverGlobalController_HandlePrevious(void *controller);
 int SingleAppDataLoader_Run(void *task);
 void *SlideTransition_Construct(void *memory, void *old_surface, void *new_surface, void *x, uint8_t overlay_is_old);
 int SlideshowLCD_ShowPhoto(void *controller, int kind, const void *old_image, const void *new_image);
+void *SlideshowModel_Get(void);
 void SlideshowModel_OpenScreen(void *model, int from_question);
 int Slideshow_PickTransition(void *controller);
 int SocClock_Configure(uint32_t clock, uint32_t source, uint32_t divider);
@@ -4569,6 +4598,7 @@ extern void *const MenuListModel_vtable[];
 extern void *const MenuList_vtable[];
 extern void *const MenuRowBitmapView_vtable[];
 extern const uint32_t MenuRowHolder_Descriptor[23];
+extern void *MenuRowModels[32];
 extern const int32_t MenuRow_RightOffsets[2];
 extern const int32_t MenuRow_ScrollingTitleRightOffsets[2];
 extern void *const MenuViewQuickScrollModel_vtable[];
@@ -4667,6 +4697,7 @@ extern const uint16_t SocClock_source_mhz[3];
 extern uint8_t SocClock_sources[17];
 extern volatile uint32_t SocTimerRegister_Status32;
 extern volatile uint32_t SocTimers[];
+extern void *const SongArtworkProvider_vtable[];
 extern uint32_t SongText_CompareOptions;
 extern const uint32_t SongText_WeightEntries[256];
 extern uint32_t SongText_Weights[3];
@@ -4987,6 +5018,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkDatabase_FindByDbid 0x08045668
 #define ADDR_ArtworkDatabase_FindById 0x08045534
 #define ADDR_ArtworkDatabase_FindForRecord 0x080457d8
+#define ADDR_ArtworkDatabase_GetAlbumAt 0x080476a8
+#define ADDR_ArtworkDatabase_GetFirstAlbum 0x08047390
 #define ADDR_ArtworkDatabase_Import 0x08059000
 #define ADDR_ArtworkDatabase_IsValid 0x0804cd80
 #define ADDR_ArtworkDatabase_ReadAlbumList 0x08074aac
@@ -6666,6 +6699,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesDB_ZeroHeaderTail 0x0809b5c0
 #define ADDR_ITunesUEpisodes_BuildAndShowContextualMenu 0x08230d2c
 #define ADDR_ITunesUEpisodes_DispatchAction 0x08230ad8
+#define ADDR_IconMenuRow_Initialize 0x08254934
 #define ADDR_Id3File_ReadLyrics 0x0815cb9c
 #define ADDR_IdleClock_Create 0x0820df38
 #define ADDR_IdleClock_Delete 0x08217c48
@@ -7606,6 +7640,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MenuList_SelectRow 0x0827d1b4
 #define ADDR_MenuList_SetItemTable 0x08194d1c
 #define ADDR_MenuRowBitmapView_Draw 0x081911f8
+#define ADDR_MenuRowModel_Construct 0x0820f05c
 #define ADDR_MessageQueue_Create 0x0806f244
 #define ADDR_MessageQueue_FindPending 0x0809bde8
 #define ADDR_MessageQueue_ReceiveWait 0x0806f4ac
@@ -7856,10 +7891,23 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Partition_QueryFirmwareExtent 0x082b3c40
 #define ADDR_Partition_WriteFirmwareLayout 0x082b3d3c
 #define ADDR_PcfPowerMgrTask_Run 0x0838a2cc
+#define ADDR_PhotoAlbum_CopyName 0x080474a4
 #define ADDR_PhotoAlbum_Create 0x080530d4
+#define ADDR_PhotoAlbum_FindImageById 0x080454a8
+#define ADDR_PhotoAlbum_GetImageAt 0x08047700
+#define ADDR_PhotoAlbum_GetName 0x080fc22c
+#define ADDR_PhotoAlbum_GetNext 0x08048cc4
+#define ADDR_PhotoAlbum_IsValid 0x0804cd08
 #define ADDR_PhotoAlbum_ReleaseImages 0x08061144
+#define ADDR_PhotoBrowseService_Attach 0x081c2ca8
 #define ADDR_PhotoBrowseService_Get 0x081c165c
 #define ADDR_PhotoBrowseService_GetAlbumPhotoCount 0x081c2268
+#define ADDR_PhotoBrowseService_Release 0x081c2350
+#define ADDR_PhotoBrowseService_SetAlbum 0x081c16a0
+#define ADDR_PhotoBrowseService_SetPhoto 0x081c2064
+#define ADDR_PhotoBrowseService_SetSlidePeriod 0x081c25a0
+#define ADDR_PhotoBrowseService_StartGrid 0x081c2488
+#define ADDR_PhotoBrowseService_StartPreview 0x081c289c
 #define ADDR_PhotosMenuController_Construct 0x08193790
 #define ADDR_PhotosMenuController_CreateNamed 0x081934a0
 #define ADDR_PhotosMenuController_CreateScreen 0x08193738
@@ -8111,6 +8159,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Rect_Offset 0x08262f00
 #define ADDR_Rect_SetEmpty 0x08262f34
 #define ADDR_Rect_Union 0x08262d64
+#define ADDR_RefreshMenuRow_Initialize 0x0822b494
 #define ADDR_RemoteUI_Activate 0x080f422c
 #define ADDR_RemoteUI_ApplyState 0x081245d4
 #define ADDR_RemoteUI_Get 0x081243c4
@@ -8249,12 +8298,22 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ScreenController_SwitchLayoutDefault 0x08129994
 #define ADDR_ScreenDefinition_Destruct 0x0813cb3c
 #define ADDR_ScreenDefinition_GetOrInsertLayout 0x0813ca2c
+#define ADDR_ScreenLockService_BeginVolumeEntry 0x08276074
+#define ADDR_ScreenLockService_CheckVolumeCombination 0x08276648
+#define ADDR_ScreenLockService_DecrementDigit 0x08275b24
+#define ADDR_ScreenLockService_EndVolumeEntry 0x08275b14
 #define ADDR_ScreenLockService_Get 0x08275c10
 #define ADDR_ScreenLockService_GetFocusedDigit 0x08275b98
 #define ADDR_ScreenLockService_GetLockState 0x082760a0
+#define ADDR_ScreenLockService_GetProperty 0x082755ec
+#define ADDR_ScreenLockService_IncrementDigit 0x08275ba0
 #define ADDR_ScreenLockService_LoadLockFile 0x082764d8
+#define ADDR_ScreenLockService_Lock 0x08275cc8
 #define ADDR_ScreenLockService_SaveLockFile 0x08276140
+#define ADDR_ScreenLockService_SelectDigit 0x08275528
+#define ADDR_ScreenLockService_SelectVolumeDigit 0x08276384
 #define ADDR_ScreenLockService_SetLockState 0x082760c4
+#define ADDR_ScreenLockService_Unlock 0x08275e7c
 #define ADDR_ScreenState_Init 0x0827dc70
 #define ADDR_ScsiDiskClient_Create 0x08130648
 #define ADDR_ScsiDiskClient_Request 0x08130620
@@ -8428,6 +8487,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SleepService_HandleTimer 0x0828049c
 #define ADDR_SlideTransition_Construct 0x08139a0c
 #define ADDR_SlideshowLCD_ShowPhoto 0x0814bac4
+#define ADDR_SlideshowModel_Get 0x080f8764
 #define ADDR_SlideshowModel_OpenScreen 0x080f877c
 #define ADDR_Slideshow_PickTransition 0x08101e2c
 #define ADDR_SocClock_Configure 0x2200200c
@@ -9712,6 +9772,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MenuList_vtable 0x08992c60
 #define ADDR_MenuRowBitmapView_vtable 0x089923e4
 #define ADDR_MenuRowHolder_Descriptor 0x08900494
+#define ADDR_MenuRowModels 0x08ae0318
 #define ADDR_MenuRow_RightOffsets 0x089092cc
 #define ADDR_MenuRow_ScrollingTitleRightOffsets 0x089092d4
 #define ADDR_MenuViewQuickScrollModel_vtable 0x0898f268
@@ -9810,6 +9871,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SocClock_sources 0x089d2b60
 #define ADDR_SocTimerRegister_Status32 0x3c700118
 #define ADDR_SocTimers 0x3c700000
+#define ADDR_SongArtworkProvider_vtable 0x089996ec
 #define ADDR_SongText_CompareOptions 0x089d37fc
 #define ADDR_SongText_WeightEntries 0x089070c4
 #define ADDR_SongText_Weights 0x08aed440
@@ -10507,6 +10569,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_SleepService_HandleTimer_call 0x082806c0
 #define SITE_Sleep_Idle_call 0x0819b32c
 #define SITE_Sleep_Request_call 0x0819bba8
+#define SITE_SongArtworkProvider_GetArtworkId_slot 0x089996f8
+#define SITE_SongArtworkProvider_GetCount_slot 0x089996f4
 #define SITE_SongList_CancelAppend_call 0x082195ec
 #define SITE_SongList_DispatchAction_entry 0x08218b24
 #define SITE_SongRecord_GetFullPath_CreateFileRecord_call 0x080cc3e0
@@ -10928,7 +10992,10 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkDatabase_image_count 0x8
 #define ArtworkDatabase_first_image 0xc
 #define ArtworkDatabase_last_image 0x10
+#define ArtworkDatabase_album_count 0x14
+#define ArtworkDatabase_first_album 0x18
 #define ArtworkDatabase_thumb_count 0x24
+#define ArtworkDatabase_next_album_id 0x28
 #define ArtworkDatabase_image_pool 0x2c
 #define ArtworkDatabase_thumb_pool 0x30
 #define ArtworkDatabase_base_path 0x7c4
@@ -10982,9 +11049,10 @@ extern const uint8_t tt_driver_class[];
 #define ArtworkThumb_image 0x4
 #define ArtworkThumb_format 0x8
 #define ArtworkThumb_time 0xc
-#define ArtworkThumb_padding 0x10
-#define ArtworkThumb_height 0x14
-#define ArtworkThumb_width 0x16
+#define ArtworkThumb_top 0x10
+#define ArtworkThumb_left 0x12
+#define ArtworkThumb_bottom 0x14
+#define ArtworkThumb_right 0x16
 #define ArtworkThumb_offset 0x18
 #define ArtworkThumb_size 0x1c
 #define ArtworkThumb_file 0x20
@@ -12996,6 +13064,8 @@ extern const uint8_t tt_driver_class[];
 #define MediaBrowser_podcasts_active 0xf4c
 #define MediaBrowser_itunes_u_active 0xf4d
 #define MediaBrowser_track_data 0xf60
+#define MediaBrowser_photo_databases 0xf7c
+#define MediaBrowser_selected_albums 0xf8c
 #define MediaBrowser_artwork_database 0xf9c
 #define MediaBrowser_artists 0xe64
 #define MediaBrowser_artists_end 0xe68
@@ -13463,6 +13533,12 @@ extern const uint8_t tt_driver_class[];
 #define MenuRow_title 0x68
 #define MenuRow_title_from_model 0x94
 #define MenuRow_bytes 0x98
+#define MenuRowModel_flags 0x4
+#define MenuRowModel_height 0x8
+#define MenuRowModel_style 0xb4
+#define MenuRowModel_create_row_view_method 0x0
+#define MenuRowModel_get_property_method 0x4
+#define MenuRowModel_create_cells_method 0xc
 #define MenuSettingsRow_item 0x0
 #define MenuSettingsRow_title 0x4
 #define MenuSettingsRow_layout_kind 0x8
@@ -13570,7 +13646,25 @@ extern const uint8_t tt_driver_class[];
 #define OptionBarView_context 0xd8
 #define OptionBarView_remove_tick_client 0x1ac
 #define OptionBarViewDescriptor_source 0x5c
+#define PhotoAlbum_next 0x0
+#define PhotoAlbum_database 0x4
+#define PhotoAlbum_id 0xc
+#define PhotoAlbum_photo_count 0x18
+#define PhotoAlbum_photos 0x1c
+#define PhotoAlbum_name 0x20
 #define PhotoAlbum_play_music 0x27
+#define PhotoAlbum_playlist_id 0x38
+#define PhotoAlbum_track_id 0x40
+#define PhotoAlbum_bytes 0x48
+#define PhotoBrowseService_mode 0x18
+#define PhotoBrowseService_session 0x1c
+#define PhotoBrowseService_photo 0x8b8
+#define PhotoBrowseService_first_photo 0x8bc
+#define PhotoBrowseService_last_photo 0x8c0
+#define PhotoBrowseService_album 0x8c4
+#define PhotoBrowseService_slide_period 0x8cc
+#define PhotoBrowseService_slide_timer 0x8dc
+#define PhotoBrowseService_bytes 0x8fc
 #define PhotosMenuScreenController_screen_definition 0xb0
 #define PhotosMenuScreenController_bytes 0xec
 #define PictureTransition_old_surface 0x10
@@ -13930,7 +14024,14 @@ extern const uint8_t tt_driver_class[];
 #define ScreenLayoutEntry_kind 0x4
 #define ScreenLayoutEntry_refresh 0x8
 #define ScreenLayoutEntry_bytes 0xc
+#define ScreenLockService_screen_state 0x68
+#define ScreenLockService_typed 0x6c
+#define ScreenLockService_combination 0x74
+#define ScreenLockService_new_combination 0x7c
 #define ScreenLockService_focused_digit 0x8c
+#define ScreenLockService_volume_entry 0xa0
+#define ScreenLockService_volume_typed 0xa4
+#define ScreenLockService_volume_combination 0xac
 #define ScreenLockService_lock_state 0xb4
 #define ScreenLockService_relock 0xb8
 #define ScreenState_top_row 0x0
@@ -14034,6 +14135,9 @@ extern const uint8_t tt_driver_class[];
 #define SongArtworkProvider_model 0x8
 #define SongArtworkProvider_artwork_model 0xc
 #define SongArtworkProvider_bytes 0x10
+#define SongArtworkProvider_get_count_method 0x8
+#define SongArtworkProvider_get_artwork_id_method 0xc
+#define SongArtworkProvider_get_image_location_method 0x20
 #define SongListController_context_row 0xd4
 #define SongListScreenController_screen_definition 0xd8
 #define SongListScreenController_layout 0x108
@@ -15882,9 +15986,13 @@ extern const uint8_t tt_driver_class[];
 #define MenuRowStyle_ArtworkSubmenu 0xe
 #define MenuRowStyle_Check 0x3
 #define MenuRowStyle_CheckIndented 0x4
+#define MenuRowStyle_Icon 0x11
+#define MenuRowStyle_IconSubmenu 0x12
 #define MenuRowStyle_InlineValue 0xc
 #define MenuRowStyle_ModelLayout 0x1
+#define MenuRowStyle_Refresh 0x13
 #define MenuRowStyle_Submenu 0x5
+#define MenuRowStyle_TallSubmenu 0x14
 #define MenuRowStyle_Text 0x2
 #define MenuRowStyle_TwoLine 0x6
 #define MenuRowStyle_TwoLineSubmenu 0x7
@@ -15958,6 +16066,11 @@ extern const uint8_t tt_driver_class[];
 #define PanicKind_Undefined 0x1
 #define PartitionKind_Firmware 0x2
 #define PartitionKind_FirmwareAlternate 0x1
+#define PhotoBrowseMode_Grid 0x1
+#define PhotoBrowseMode_None 0x0
+#define PhotoBrowseMode_Photo 0x2
+#define PhotoBrowseMode_Preview 0x4
+#define PhotoBrowseMode_Slideshow 0x3
 #define PlayCounts_Magic 0x7064686d
 #define PmuAdcKind_Accessory 0x1
 #define PmuAdcKind_Battery 0x2
@@ -16103,6 +16216,10 @@ extern const uint8_t tt_driver_class[];
 #define Property_RentalTitle 0x7824
 #define Property_RepeatImage 0x7f16
 #define Property_RowArtwork 0x7811
+#define Property_ScreenLockDigit0 0x5795
+#define Property_ScreenLockDigit1 0x5796
+#define Property_ScreenLockDigit2 0x5797
+#define Property_ScreenLockDigit3 0x5798
 #define Property_ScreenLockFocus0 0x5799
 #define Property_ScreenLockFocus1 0x579a
 #define Property_ScreenLockFocus2 0x579b
@@ -16159,6 +16276,7 @@ extern const uint8_t tt_driver_class[];
 #define SCSIFirmwareCommand_Resize 0x94
 #define SCSIFirmwareCommand_Write 0x91
 #define ScreenLockState_Locked 0x1
+#define ScreenLockState_Mismatch 0x4
 #define ScreenLockState_NewCombination 0x2
 #define ScreenLockState_NotLoaded 0x3
 #define ScreenLockState_Unlocked 0x0
@@ -16257,6 +16375,8 @@ extern const uint8_t tt_driver_class[];
 #define SortBy_Last 0x60dd
 #define SourceDestination_InlineValue 0xa
 #define SourceDestination_RowBitmap 0xc
+#define SourceDestination_RowIconBitmap 0x11
+#define SourceDestination_RowIconSelectedBitmap 0x12
 #define SourceDestination_RowStatusBitmap 0x13
 #define SourceDestination_RowStatusSelectedBitmap 0x14
 #define SourceDestination_Title 0x1
@@ -16974,6 +17094,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Lock_Screen_Confirm_Layout 0x0dad06b0
 #define RES_Lock_Screen_Default_Layout 0x0dad06ad
 #define RES_Lock_Screen_Enter_Layout 0x0dad06ae
+#define RES_Lock_Screen_Incorrect_Layout 0x0dad06b1
 #define RES_Lock_Screen_New_Layout 0x0dad06af
 #define RES_LockediPod_Default_Layout 0x0dad06a4
 #define RES_LockediPod_Incorrect_Layout 0x0dad06a7
@@ -17405,6 +17526,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_PhotosMenu_Screen 0x0dad0a3f
 #define RES_PhotosMenu_Settings_Item 0x0dad0a42
 #define RES_PhotosSettings_Screen 0x0dad0a46
+#define RES_Photos_All_Photos_Browse_String 0x0dad0a12
+#define RES_Photos_All_Photos_Menu_String 0x0dad0a0f
 #define RES_Photos_SettingsMenu 0x0dad0a47
 #define RES_Photos_Slideshow_Top_Strip 0x0dad0a36
 #define RES_Playlist_Folder_Icon 0x0dad073c
@@ -17872,6 +17995,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_VolumeLimitLockScreen_TumblerDigit2_View 0x0dad069a
 #define RES_VolumeLimitLockScreen_TumblerDigit3_View 0x0dad069b
 #define RES_VolumeLimitLock_Screen 0x0dad06b2
+#define RES_VolumeLimitLock_Screen_Incorrect_Layout 0x0dad06b7
+#define RES_VolumeLimitLock_Screen_Locked 0x0dad06b3
+#define RES_VolumeLimitLock_Screen_Unlocked 0x0dad06b6
 #define RES_VolumeLimit_EU_Dialog_Caption_String 0x0dad0ba7
 #define RES_VolumeLimit_EU_Dialog_Main_String 0x0dad0ba6
 #define RES_WorldClock_Graybar_Image 0x0dad0489
