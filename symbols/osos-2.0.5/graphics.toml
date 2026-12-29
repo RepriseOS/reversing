@@ -34,9 +34,22 @@ GraphicsContext_MeasureUtf8 = { at = 0x08259d10, c = "int GraphicsContext_Measur
 # moved by the context origin, fade_rect is passed unchanged.
 GraphicsContext_CopyRect = { at = 0x08259568, c = "void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, const int32_t *fade_rect)" }
 # Draws a line one pixel wide from x0, y0 to x1, y1 in GraphicsContext_color, without anti-aliasing,
-# and leaves the text pen at its end. The last argument of 0x080dca50 turns anti-aliasing on for
-# 32-bit targets; all four callers pass 0.
+# and leaves the text pen at its end. A slanted line draws nothing with GraphicsDrawMode_Blend.
 GraphicsContext_DrawLine = { at = 0x0825aab8, c = "void GraphicsContext_DrawLine(void *context, int x0, int y0, int x1, int y1)" }
+# Draws a line between whole pixels. width applies to horizontal and vertical lines. Without smooth
+# a slanted line is one pixel wide and draws nothing with a mode above 7, such as
+# GraphicsDrawMode_Blend. With smooth set and a 32-bit Surface it calls Surface_DrawSmoothLine with
+# coordinates and width shifted left by 16. All four callers pass smooth 0. ARM and Thumb callers.
+Surface_DrawLine = { at = 0x080dca50, c = "void Surface_DrawLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip, int smooth)" }
+# Draws a line with smooth edges on a 32-bit Surface and returns at once for other depths.
+# Coordinates and width are 16.16. The alpha of rgba has no effect on the mixing; it is written to
+# the pixel. A mode above 7 draws nothing. clip is top, left, bottom, right; 0 uses the bounds of
+# the surface. A line of length 0 draws nothing. ARM and Thumb callers.
+Surface_DrawSmoothLine = { at = 0x080df614, c = "void Surface_DrawSmoothLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip)" }
+# Draws the four edges of rect (top, left, bottom, right) with the line width, color and mode of
+# context. The corners are filled twice, which shows with a translucent color and
+# GraphicsDrawMode_Blend. ARM and Thumb callers.
+GraphicsContext_FrameRect = { at = 0x0825adbc, c = "void GraphicsContext_FrameRect(void *context, const int32_t *rect)" }
 GraphicsContext_InitWithBitmap = { at = 0x0825aefc, c = "void *GraphicsContext_InitWithBitmap(void *context, void *bitmap)" }
 GraphicsContext_InitFromBitmapResource = { at = 0x0825af2c, c = "void *GraphicsContext_InitFromBitmapResource(void *context, void *bitmap, const void *resource)" }
 GraphicsContext_SetOrigin = { at = 0x0825aef0, c = "void GraphicsContext_SetOrigin(void *context, int x, int y)" }
@@ -448,9 +461,9 @@ GraphicsContext_GetFontLineHeight = { at = 0x0829878c, c = "int GraphicsContext_
 # pen: the pen starts at Rect_left with the first baseline GraphicsContext_GetFontAscent below
 # Rect_top, each line advances by GraphicsContext_GetFontLineHeight plus line_gap, and drawing stops
 # when the text runs out or the pen y passes Rect_bottom by more than one line step. Lines break
-# where FUN_080d1aac allows and each is placed by align (TextAlign_*). lines, when not NULL, is
-# emptied and gets one {line start, pen x after the line, pen y, offset} record per line; offset is
-# only filled with layout. Both may be NULL.
+# where LineBreak_GetPairAction allows and each is placed by align (TextAlign_*). lines, when not
+# NULL, is emptied and gets one {line start, pen x after the line, pen y, offset} record per line;
+# offset is only filled with layout. Both may be NULL.
 GraphicsContext_DrawWrappedUtf8 = { at = 0x08259b30, c = "void GraphicsContext_DrawWrappedUtf8(void *context, const char *text, const int32_t *rect, uint32_t align, int line_gap, void *lines, void *layout)" }
 # Draws a UTF-8 string from the text pen within width pixels and returns the width of the drawn
 # text. FUN_080e5228 counts the code points and Text_FitWidth how many of them fit in width;
