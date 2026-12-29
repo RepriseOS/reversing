@@ -1808,7 +1808,13 @@ void Interrupt_Init(void *interrupt, uint32_t number);
 void Interrupt_SetHandler(void *interrupt, void (*handler)(void));
 uint32_t Interrupts_MaskAll(void);
 void Interrupts_Restore(uint32_t mask);
+int JpegDecoder_Decode(int from_memory, const char *path, const void *data, uint32_t bytes, uint8_t *y, uint8_t *cb, uint8_t *cr, uint32_t width, uint32_t height);
 void JpegDecoder_StartPass(void *decoder, void *buffer);
+void *JpegRequests_Construct(void *requests);
+void JpegRequests_Destroy(void *requests);
+void *JpegRequests_TakePixels(void *requests, int format_index);
+int JpegThumbs_DecodeMemory(void *decoder, const void *data, uint32_t bytes, void *requests);
+int JpegThumbs_DecodeToFormats(void *decoder, int from_memory, const char *path, const void *data, uint32_t bytes, void *requests);
 int KernelLock_Wait(int *handle);
 uint32_t KernelSemaphore_Allocate(void);
 void KernelSemaphore_Free(uint32_t semaphore);
@@ -3568,6 +3574,7 @@ void TVOut_EnableFieldInterrupt(void);
 void *TVOut_Get(void);
 int TVOut_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes);
 void TVOut_OnFieldInterrupt(void);
+void TVOut_ResetScaler(void);
 void TVOut_ResetWindows(void *display);
 int TVOut_SetBackgroundColor(void *display, uint32_t color);
 int TVOut_SetConnection(void *display, uint32_t connection);
@@ -3899,7 +3906,21 @@ int Utf8_ToUtf16Bounded(uint16_t *out, const char *text, int max_units);
 void Utf8_Write(char **cursor, uint32_t character);
 void VideoCodec_Reset(void);
 void VideoCodec_StartUnit(uint32_t unit, uint32_t command);
+void *VideoHeap_Allocate(void *heap, uint32_t bytes, uint32_t alignment, uint32_t uncached);
+void *VideoHeap_Create(uint32_t bytes, const char *name);
+void *VideoHeap_Destruct(void *heap);
+void VideoHeap_Free(void *allocation, void *heap);
+void *VideoPicturePool_Destruct(void *pool);
+void VideoPicturePool_Return(void *pool, void *picture);
+void *VideoPicturePool_Take(void *pool);
+void VideoPicture_AddReference(void *picture);
+void VideoPicture_Release(void *picture);
 int VideoPlaylistsController_Activate(void *controller, int entering);
+void VideoSession_Close(void *video);
+void *VideoSession_Construct(void *video);
+int VideoSession_Open(void *video, const void *info);
+int VideoSession_Start(void *video);
+int VideoSession_Stop(void *video);
 int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
 void View_AttachWindow(void *view, void *window);
 void View_BindGraphicsContext(void *view, void *context);
@@ -4039,6 +4060,9 @@ int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume);
 void *XmlNode_Construct(void *node);
 void XmlNode_Destroy(void *node);
 uint32_t XmlNode_GetChildCount(void *node);
+void Yuv420_Scale(const void *scale);
+void Yuv420_ToBgra8888(int width, int height, const uint8_t *y, const uint8_t *cb, const uint8_t *cr, void *pixels);
+void Yuv420_ToRgb565(int width, int height, const uint8_t *y, const uint8_t *cb, const uint8_t *cr, void *pixels);
 uint32_t Zlib_Adler32(uint32_t adler, const uint8_t *data, uint32_t bytes);
 uint32_t Zlib_Crc32(uint32_t crc, const uint8_t *data, uint32_t bytes);
 int Zlib_Inflate(struct z_stream_s *stream, int flush);
@@ -4430,6 +4454,8 @@ extern void *const ITunesUEpisodesScreenController_vtable[];
 extern void *const ITunesUScreenController_vtable[];
 extern const char *const InputEventNameWords[14];
 extern uint8_t InterruptController[];
+extern uint32_t JpegDecoder_output[];
+extern uint8_t JpegDecoder_state[];
 extern const int32_t JpegNaturalOrder[64];
 extern const uint32_t JpegStdChrominanceQuant[64];
 extern const uint32_t JpegStdLuminanceQuant[64];
@@ -4537,6 +4563,7 @@ extern void *const MediaPlayer_ListenerList_vtable[];
 extern void *const MediaPlayer_vtable[];
 extern void *const MediaStream_vtable[];
 extern volatile uint32_t MemoryController[];
+extern volatile uint32_t MemoryControllerRegister_VideoSelect;
 extern uint8_t MemoryWindow[16];
 extern void *const MenuListModel_vtable[];
 extern void *const MenuList_vtable[];
@@ -6682,13 +6709,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Interrupt_SetHandler 0x0815c2a8
 #define ADDR_Interrupts_MaskAll 0x22001e70
 #define ADDR_Interrupts_Restore 0x22001e84
+#define ADDR_JpegDecoder_Cleanup 0x080ac7e8
 #define ADDR_JpegDecoder_Decode 0x0807c094
+#define ADDR_JpegDecoder_OnInterrupt 0x080721d8
 #define ADDR_JpegDecoder_ParseFrame 0x080df3b0
 #define ADDR_JpegDecoder_ParseHuffmanTables 0x080df094
 #define ADDR_JpegDecoder_ParseQuantTables 0x080df24c
 #define ADDR_JpegDecoder_ParseScan 0x080df4b4
+#define ADDR_JpegDecoder_ReadSegment 0x0806f974
 #define ADDR_JpegDecoder_Run 0x0807e878
 #define ADDR_JpegDecoder_StartPass 0x08090d50
+#define ADDR_JpegDecoder_WriteBlocks 0x080a4fc8
+#define ADDR_JpegRequests_Add 0x08206534
+#define ADDR_JpegRequests_Construct 0x08206658
+#define ADDR_JpegRequests_Destroy 0x08206680
+#define ADDR_JpegRequests_TakePixels 0x082064c0
 #define ADDR_JpegThumbs_DecodeMemory 0x081583ac
 #define ADDR_JpegThumbs_DecodeToFormats 0x0815810c
 #define ADDR_KernelLock_Wait 0x08098e58
@@ -8616,9 +8651,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TVOut_ConfigureWindow 0x0815e3d4
 #define ADDR_TVOut_DisableFieldInterrupt 0x080bc584
 #define ADDR_TVOut_EnableFieldInterrupt 0x080b392c
+#define ADDR_TVOut_FitVideo 0x0815e960
 #define ADDR_TVOut_Get 0x0815e904
 #define ADDR_TVOut_GetWindowPlanes 0x0815ef88
 #define ADDR_TVOut_OnFieldInterrupt 0x0808b66c
+#define ADDR_TVOut_ResetScaler 0x0815ec94
 #define ADDR_TVOut_ResetWindows 0x0815ff2c
 #define ADDR_TVOut_SetBackgroundColor 0x0815f3d4
 #define ADDR_TVOut_SetConnection 0x0815fce8
@@ -8998,7 +9035,24 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Utf8_Write 0x0826c8c4
 #define ADDR_VideoCodec_Reset 0x08074764
 #define ADDR_VideoCodec_StartUnit 0x08083358
+#define ADDR_VideoHeap_Allocate 0x0826610c
+#define ADDR_VideoHeap_Create 0x08265fe4
+#define ADDR_VideoHeap_Destruct 0x08266170
+#define ADDR_VideoHeap_Free 0x082a1740
+#define ADDR_VideoPicturePool_Construct 0x081cbbb8
+#define ADDR_VideoPicturePool_Destruct 0x081cbcec
+#define ADDR_VideoPicturePool_Return 0x081cbae4
+#define ADDR_VideoPicturePool_Take 0x081cbb44
+#define ADDR_VideoPicture_AddReference 0x08113cf4
+#define ADDR_VideoPicture_Construct 0x08113d90
+#define ADDR_VideoPicture_Release 0x08113d1c
 #define ADDR_VideoPlaylistsController_Activate 0x0822d700
+#define ADDR_VideoSession_Close 0x081b1730
+#define ADDR_VideoSession_Construct 0x081b17d4
+#define ADDR_VideoSession_GetPictureInfo 0x081b1278
+#define ADDR_VideoSession_Open 0x081b13e0
+#define ADDR_VideoSession_Start 0x081b1338
+#define ADDR_VideoSession_Stop 0x081b1690
 #define ADDR_VideosMenu_DispatchAction 0x0822a780
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_View_ApplyPropertyBindings 0x08175b7c
@@ -9150,6 +9204,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_XmlNode_Construct 0x082530dc
 #define ADDR_XmlNode_Destroy 0x0825311c
 #define ADDR_XmlNode_GetChildCount 0x082985d4
+#define ADDR_Yuv420_Scale 0x08084c00
+#define ADDR_Yuv420_ToBgra8888 0x080dafe8
+#define ADDR_Yuv420_ToRgb565 0x080d97a0
 #define ADDR_Zlib_Adler32 0x082a99bc
 #define ADDR_Zlib_Crc32 0x082bbbf4
 #define ADDR_Zlib_Inflate 0x082cb8bc
@@ -9540,6 +9597,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesUScreenController_vtable 0x089a4534
 #define ADDR_InputEventNameWords 0x089d2e48
 #define ADDR_InterruptController 0x22010200
+#define ADDR_JpegDecoder_output 0x08b24df0
+#define ADDR_JpegDecoder_state 0x08a12df4
 #define ADDR_JpegNaturalOrder 0x08a12fd0
 #define ADDR_JpegStdChrominanceQuant 0x0890d724
 #define ADDR_JpegStdLuminanceQuant 0x0890d624
@@ -9647,6 +9706,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_vtable 0x08990da4
 #define ADDR_MediaStream_vtable 0x08996bdc
 #define ADDR_MemoryController 0x38100000
+#define ADDR_MemoryControllerRegister_VideoSelect 0x38100314
 #define ADDR_MemoryWindow 0x08a18d70
 #define ADDR_MenuListModel_vtable 0x08992c70
 #define ADDR_MenuList_vtable 0x08992c60
@@ -12375,6 +12435,21 @@ extern const uint8_t tt_driver_class[];
 #define InterruptController_vic_enable 0x0
 #define InterruptController_handlers 0x8
 #define ItemTableBinding_item_table 0x4
+#define JpegOutput_y 0x20
+#define JpegOutput_cb 0x24
+#define JpegOutput_cr 0x28
+#define JpegOutput_width 0x2c
+#define JpegOutput_height 0x30
+#define JpegRequest_format_index 0x0
+#define JpegRequest_height 0x4
+#define JpegRequest_width 0x8
+#define JpegRequest_row_bytes 0xc
+#define JpegRequest_pixel_format 0x20
+#define JpegRequest_flag 0x24
+#define JpegRequest_pixel_bytes 0x28
+#define JpegRequest_block 0x2c
+#define JpegRequest_pixels 0x30
+#define JpegRequest_bytes 0x34
 #define KernelMailbox_messages 0x0
 #define KernelMailbox_waiters 0x4
 #define KernelMailbox_semaphore 0xc
@@ -14094,6 +14169,30 @@ extern const uint8_t tt_driver_class[];
 #define TVOutState_needs_video_setup 0x8
 #define TVOutState_width 0x24
 #define TVOutState_lines 0x20
+#define TVScalerRegs_control 0x0
+#define TVScalerRegs_reset 0x4
+#define TVScalerRegs_update 0x8
+#define TVScalerRegs_field 0xc
+#define TVScalerRegs_luma 0x28
+#define TVScalerRegs_cr_or_cbcr 0x2c
+#define TVScalerRegs_cb 0x30
+#define TVScalerRegs_luma_second 0x34
+#define TVScalerRegs_cbcr_second 0x38
+#define TVScalerRegs_source_x 0x44
+#define TVScalerRegs_source_y 0x48
+#define TVScalerRegs_source_width 0x4c
+#define TVScalerRegs_source_height 0x50
+#define TVScalerRegs_x 0x54
+#define TVScalerRegs_y 0x58
+#define TVScalerRegs_width 0x5c
+#define TVScalerRegs_height 0x60
+#define TVScalerRegs_horizontal_ratio 0x64
+#define TVScalerRegs_vertical_ratio 0x68
+#define TVScalerRegs_luma_horizontal_filter 0x6c
+#define TVScalerRegs_three_planes 0x3c0
+#define TVScalerRegs_luma_stride 0x3c4
+#define TVScalerRegs_chroma_stride 0x3c8
+#define TVScalerRegs_endian 0x3cc
 #define TVSeasonsScreenController_screen_definition 0xdc
 #define TVSeasonsScreenController_layout 0x10c
 #define TVShowsScreenController_screen_definition 0xd8
@@ -14430,8 +14529,39 @@ extern const uint8_t tt_driver_class[];
 #define VideoCodecRegs_output_y 0x6003c
 #define VideoCodecRegs_output_cbcr 0x60044
 #define VideoCodecRegs_size 0x6006c
+#define VideoPicture_pool 0x54
+#define VideoPicture_layout 0x58
+#define VideoPicture_flags 0x5c
+#define VideoPicture_height 0x60
+#define VideoPicture_width 0x64
+#define VideoPicture_stride 0x68
+#define VideoPicture_references 0x6c
+#define VideoPicture_plane_bytes 0x70
+#define VideoPicture_y 0x74
+#define VideoPicture_cbcr 0x78
+#define VideoPicture_cb 0x7c
+#define VideoPicture_cr 0x80
+#define VideoPicture_time 0x84
+#define VideoPicture_frame_time 0x88
+#define VideoPicture_heap 0x8c
+#define VideoPicture_lock 0x90
+#define VideoPicture_bytes 0xa4
+#define VideoPicturePool_count 0x0
+#define VideoPicturePool_layout 0x8
+#define VideoPicturePool_pictures 0xc
+#define VideoPicturePool_in_use 0x34
+#define VideoPicturePool_lock 0x40
+#define VideoPicturePool_condition 0x48
+#define VideoPicturePool_bytes 0x54
 #define VideoPlaylistsScreenController_screen_definition 0xd4
 #define VideoPlaylistsScreenController_layout 0x104
+#define VideoSession_decoder 0x0
+#define VideoSession_picture_pool 0x4
+#define VideoSession_avs_manager 0x8
+#define VideoSession_is_open 0xc
+#define VideoSession_is_stopped 0xf
+#define VideoSession_reopen 0x10
+#define VideoSession_info 0x18
 #define View_fit_children_method 0x84
 #define View_layout_method 0x88
 #define View_parent 0x34
@@ -14614,6 +14744,17 @@ extern const uint8_t tt_driver_class[];
 #define XmlNode_children_begin 0x14
 #define XmlNode_children_end 0x18
 #define XmlNode_children_capacity 0x1c
+#define Yuv420Scale_source_y 0x0
+#define Yuv420Scale_source_cb 0x4
+#define Yuv420Scale_source_cr 0x8
+#define Yuv420Scale_source_width 0xc
+#define Yuv420Scale_source_height 0x10
+#define Yuv420Scale_y 0x14
+#define Yuv420Scale_cb 0x18
+#define Yuv420Scale_cr 0x1c
+#define Yuv420Scale_width 0x20
+#define Yuv420Scale_height 0x24
+#define Yuv420Scale_bytes 0x28
 #define z_stream_next_in 0x0
 #define z_stream_avail_in 0x4
 #define z_stream_total_in 0x8

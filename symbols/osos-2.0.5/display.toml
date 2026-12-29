@@ -137,6 +137,13 @@ TVOut_Stop = { at = 0x0815ff18, c = "int TVOut_Stop(void *display)" }
 # for bit 1 of the same register. When that bit stays 0 it answers -1 and leaves the encoder and the
 # clocks on.
 TVOut_SetPower = { at = 0x0815e7a8, c = "int TVOut_SetPower(void *display, int on)" }
+# Clears bit 0 of the scaler control register at TV_SCALER_BASE, writes defaults and loads the
+# filter tables. TVOut_SetPower calls it.
+TVOut_ResetScaler = { at = 0x0815ec94, c = "void TVOut_ResetScaler(void)" }
+# Computes how the video fits on the TV and writes the source, destination and ratio registers of
+# TVScalerRegs. The first two arguments are the source width and height. The fourth is 0 to crop and
+# 1 for bars; another value returns -1. The meanings of the other arguments are unverified.
+TVOut_FitVideo = { at = 0x0815e960 }
 # Clears the window registers at 0x39200000, among them all window enable bits.
 TVOut_ResetWindows = { at = 0x0815ff2c, c = "void TVOut_ResetWindows(void *display)" }
 # Vtable +0x3c. The register 0x39200004 has bit 3 for the windows 0 to 3 together, bit 4 for window 5
@@ -825,6 +832,49 @@ needs_video_setup = 0x8
 # Width in square pixels: 640 or 768, times 4/3 for 16:9. lines is 480 or 576.
 width = 0x24
 lines = 0x20
+
+# Registers at TV_SCALER_BASE. It reads YUV planes from memory and feeds the TV mixer. No register
+# that writes a result to memory was found. The plane, stride, size and ratio fields are read from
+# TVOut_SetWindowSource and TVOut_ConfigureWindow. The meanings of reset, update, field, endian and
+# the filter come from the Linux header drivers/media/platform/s5p-tv/regs-vp.h (v4.0, GPL-2.0).
+# That header lays the plane registers out differently.
+[offsets.TVScalerRegs]
+# Bit 0 runs the scaler, bit 1 reads as stopped.
+control = 0x0
+# TVOut_ResetScaler writes 0 to reset, update and field.
+reset = 0x4
+update = 0x8
+field = 0xc
+luma = 0x28
+# Cr of three planes, or the CbCr pairs.
+cr_or_cbcr = 0x2c
+# Three planes only.
+cb = 0x30
+# Two planes only: the addresses one row further, for the second field. luma_second is 0 with three
+# planes.
+luma_second = 0x34
+cbcr_second = 0x38
+# In 1/16 pixels.
+source_x = 0x44
+# In whole pixels, as the source and destination fields after it.
+source_y = 0x48
+source_width = 0x4c
+source_height = 0x50
+x = 0x54
+y = 0x58
+width = 0x5c
+height = 0x60
+# Source size / size on screen: 0x200 is 1:1.
+horizontal_ratio = 0x64
+# The same: 0x100 is 1:1.
+vertical_ratio = 0x68
+# Filter coefficients, 8 taps for luma.
+luma_horizontal_filter = 0x6c
+# 1 for three planes, 0 for two.
+three_planes = 0x3c0
+luma_stride = 0x3c4
+chroma_stride = 0x3c8
+endian = 0x3cc
 
 # Registers at TV_MIXER_BASE.
 [offsets.TVMixerRegs]

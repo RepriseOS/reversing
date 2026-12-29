@@ -87,6 +87,39 @@ Two hardware blocks decode video. Both decoders take one frame at a time and wai
 
 Both interrupts are latched at `EDGE_INTERRUPT_BASE`. The handler has to acknowledge its bit there. The registers were confirmed by playing videos in the emulator. Many registers of both blocks have no known meaning yet.
 
+### Decode a JPEG
+
+1. Allocate a luma plane of width × height bytes and two chroma planes of a quarter each, all 4-byte aligned. Use a width and height that are multiples of 8. Add 32 rows to the luma plane and 16 to each chroma plane: at the original size the decoder writes whole blocks past the last row. A JPEG whose own size is not a multiple of 16 then also gets a damaged left edge. Another size avoids both.
+2. Fill the chroma planes with 0x80. A grey JPEG leaves them unwritten.
+3. Call `JpegDecoder_Decode` from a task. It returns 0 on success.
+4. Call `Yuv420_ToRgb565` or `Yuv420_ToBgra8888` for pixels.
+
+The decoder reads baseline JPEGs only. It scales the picture to the size asked for. Avoid exactly 1/8 of the original size: the brightness is expected to be wrong there.
+
+Only one JPEG can be decoded at a time, and nothing guards it. Close any open video first. The decoder waits for interrupt 0x2d without a timeout.
+
+TODO: find out whether interrupt 0x2d is enabled before the first MPEG-4 video.
+
+### Decode a video frame
+
+`H264Decoder_Get` and `Mpeg4Decoder_Get` return the one decoder object of each kind. The player uses the same objects, so stop playback first.
+
+1. Open it (vtable + 0x10) with a `MediaTrackInfo` that has the codec header at + 0x34 and its length at + 0x38. The record has to be writable: `Mpeg4Decoder_Open` can move both fields past the header.
+2. Read the size (vtable + 0x44).
+3. Make pictures with `VideoHeap_Create` and `VideoPicturePool_Construct`.
+4. Put one frame of at most 0x40000 bytes into uncached memory. Decode it (vtable + 0x40) into a picture from `VideoPicturePool_Take`.
+5. Drop your reference to each picture with `VideoPicture_Release`. `VideoPicturePool_Take` waits forever when none is free.
+6. Close the decoder (vtable + 0x14). It holds references to pictures until then.
+7. Free the pool with `VideoPicturePool_Destruct` and the heap with `VideoHeap_Destruct`, each followed by `Runtime_OperatorDelete`. `VideoPicturePool_Destruct` waits forever for a picture that still has a reference.
+
+Both decoders return 0 even after a timeout.
+
+### Scale a picture
+
+No hardware that scales, rotates or converts from memory to memory was found. Video window 5 scales a picture while showing it (`DisplayLayer_SetRects`), and the TV scaler does the same for TV out. Video playback, preview panes and menu slides use window 5 too.
+
+`Yuv420_Scale` scales in software.
+
 ## TV out
 
 `GraniteLayerManager_Get(1)` is the TV-out manager. `GraniteLayerManager_layers_in_use` holds one byte per layer. TV out starts with the first byte that becomes 1 and stops when all six are 0. A `GraniteLayerManager_driver_callback` keeps it running too.

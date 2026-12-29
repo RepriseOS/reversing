@@ -560,7 +560,7 @@ gapless_valid = 0x58
 path = 0x60
 # TrackLoader_StartStream builds the block from sp+8 to sp+0x170 of its 0x174-byte frame. For a
 # video track Audio_StartStream also writes MediaTrackInfo +0x10 and +0x14 to +0x160 and +0x164,
-# then hands the block to 0x081b13e0, which copies bytes of it to its object +0x18.
+# then hands the block to VideoSession_Open, which copies bytes of it to its object +0x18.
 bytes = 0x168
 
 # MediaTrackCodec_AAC, _ALAC and _HEAAC (0, 3 and 7) are in media/streams.toml,
