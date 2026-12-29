@@ -80,6 +80,73 @@ Runtime_Memcpy = { at = 0x22000020, c = "void Runtime_Memcpy(void *destination, 
 # copy 0x0826ce6c and DateTime_GetCurrent tail-branch to it. 0x0802cef8 is a second one. ARM callers
 # only, as Runtime_Memcpy.
 Runtime_Memcpy_thunk = { at = 0x0802ced8, c = "void Runtime_Memcpy_thunk(void *destination, const void *source, uint32_t bytes)" }
+# IRAM. Copies bytes; the ranges may overlap. ARM callers only: it returns with mov pc, lr. r0 does
+# not hold destination on return.
+Runtime_Memmove = { at = 0x220000d4, c = "void Runtime_Memmove(void *destination, const void *source, uint32_t bytes)" }
+# Fills bytes with the low byte of value. The byte count is the second argument, unlike C memset.
+# ARM callers only: it returns with mov pc, lr.
+Runtime_Memset = { at = 0x0802610c, c = "void Runtime_Memset(void *destination, uint32_t bytes, uint32_t value)" }
+# The difference of the first two unsigned bytes that differ, or 0. ARM callers only: it returns
+# with mov pc, lr.
+Runtime_Memcmp = { at = 0x0802608c, c = "int Runtime_Memcmp(const void *left, const void *right, uint32_t bytes)" }
+# The number of bytes before the terminator. Returns with bx lr.
+Runtime_Strlen = { at = 0x08388eac, c = "uint32_t Runtime_Strlen(const char *text)" }
+# Unsigned 32-bit divide. r0 (the low word) is the quotient, r1 the remainder. Changes only r0 to r3
+# and ip. A zero divisor ends in Runtime_Panic. ARM callers only: it returns with mov pc, lr.
+Runtime_UDivMod = { at = 0x0802c03c, c = "uint64_t Runtime_UDivMod(uint32_t numerator, uint32_t divisor)" }
+# Signed 32-bit divide. r0 (the low word) is the quotient, r1 the remainder with the sign of the
+# numerator. Changes only r0 to r3 and ip. A zero divisor ends in Runtime_Panic. ARM callers only:
+# it returns with mov pc, lr.
+Runtime_IDivMod = { at = 0x08026690, c = "uint64_t Runtime_IDivMod(int32_t numerator, int32_t divisor)" }
+# Signed 64-bit divide with Runtime_UDiv64. The remainder is in r2:r3 and has the sign of the
+# numerator. A zero divisor ends in Runtime_Panic. ARM and Thumb callers.
+Runtime_IDiv64 = { at = 0x08023f5c, c = "int64_t Runtime_IDiv64(int64_t numerator, int64_t divisor)" }
+# Sorts count elements of size bytes in place. The order of equal elements is not kept. compare gets
+# two element pointers and is called with blx, so it can be ARM or Thumb code. A count or size of 0
+# returns at once. No recursion; the worst case is quadratic. 200 bytes of stack, no heap, no lock.
+# ARM and Thumb callers.
+Runtime_Qsort = { at = 0x080ddab0, c = "void Runtime_Qsort(void *base, uint32_t count, uint32_t size, int (*compare)(const void *, const void *))" }
+# Sorts like Runtime_Qsort, for an ARM compare only: it is called with mov pc. A count or size of 0
+# returns at once. 328 bytes of stack. ARM and Thumb callers.
+Runtime_QsortArm = { at = 0x08025dfc, c = "void Runtime_QsortArm(void *base, uint32_t count, uint32_t size, int (*compare)(const void *, const void *))" }
+# Binary search in count sorted elements of size bytes. Returns an element for which compare(key,
+# element) is 0, else 0. With several equal elements it can be any of them. compare is called with
+# blx. No heap, no lock. ARM and Thumb callers.
+Runtime_Bsearch = { at = 0x08053c54, c = "void *Runtime_Bsearch(const void *key, const void *base, uint32_t count, uint32_t size, int (*compare)(const void *, const void *))" }
+# Sorts count words in place. compare gets two words and context and is called with blx. The order
+# of equal words is not kept. No recursion; the worst case is quadratic. 568 bytes of stack, no
+# heap, no lock. MediaList_SortOrderIndex sorts order indexes with it. ARM and Thumb callers.
+Runtime_SortWords = { at = 0x08056e64, c = "void Runtime_SortWords(uint32_t *words, uint32_t count, int (*compare)(uint32_t left, uint32_t right, uint32_t context), uint32_t context)" }
+# Runtime_SortWords for elements of 8 bytes. compare gets two element pointers and context. The
+# right pointer can point at a copy on the stack, so compare must read the element and not derive an
+# index from its address. 576 bytes of stack. ARM and Thumb callers.
+Runtime_SortPairs = { at = 0x08057010, c = "void Runtime_SortPairs(void *pairs, uint32_t count, int (*compare)(const void *left, const void *right, uint32_t context), uint32_t context)" }
+# The square root of value with 8 fraction bits; shifted right by 8 it is the integer root. 0
+# returns 0x80. The fraction is up to 23/256 too high for small values, most at 3. Both follow from
+# a calculation of its steps. No loop, no memory access. ARM and Thumb callers.
+Runtime_SquareRootQ8 = { at = 0x0824df84, c = "uint32_t Runtime_SquareRootQ8(uint32_t value)" }
+# Writes at most size bytes with the terminator and returns the length of the full text, also when
+# it is cut. The text is always terminated unless size is 0, which writes nothing. Conversions: d i
+# u o x X p c s n e E f F g G and %%, with flags, width, precision, * and the lengths hh h l ll j z
+# t L. %a was not traced. Another letter prints itself and takes no argument. It has no %1$s style
+# arguments. A cut can split a UTF-8 character. No heap, no lock. ARM and Thumb callers.
+Runtime_Snprintf = { at = 0x08024890, c = "int Runtime_Snprintf(char *out, uint32_t size, const char *format, ...)" }
+# Runtime_Snprintf with a pointer to the first variable argument. ARM and Thumb callers.
+Runtime_Vsnprintf = { at = 0x080280bc, c = "int Runtime_Vsnprintf(char *out, uint32_t size, const char *format, void *arguments)" }
+# Runtime_Vsnprintf without a size limit. ARM and Thumb callers.
+Runtime_Vsprintf = { at = 0x0802477c, c = "int Runtime_Vsprintf(char *out, const char *format, void *arguments)" }
+# IEEE double arithmetic in core registers, low word first. A denormal counts as 0. Double_Divide by
+# 0 gives infinity, 0 / 0 gives NaN. ARM callers only: some exits return with mov pc, lr.
+Double_Add = { at = 0x083e1bfc, c = "double Double_Add(double left, double right)" }
+Double_Subtract = { at = 0x083e2d6c, c = "double Double_Subtract(double left, double right)" }
+Double_Multiply = { at = 0x083e2718, c = "double Double_Multiply(double left, double right)" }
+Double_Divide = { at = 0x083e1f08, c = "double Double_Divide(double numerator, double divisor)" }
+# Both return with bx lr. ARM and Thumb callers.
+Double_FromInt = { at = 0x083e25d8, c = "double Double_FromInt(int32_t value)" }
+Double_FromUnsigned = { at = 0x083e2684, c = "double Double_FromUnsigned(uint32_t value)" }
+# Rounds toward 0. A value outside the range gives the nearest int32_t, NaN gives 0. ARM callers
+# only: it returns with mov pc, lr.
+Double_ToInt = { at = 0x083e24a0, c = "int32_t Double_ToInt(double value)" }
 Mutex_Lock = { at = 0x08258b34, c = "int Mutex_Lock(void *mutex)" }
 Mutex_Unlock = { at = 0x08258b38, c = "int Mutex_Unlock(void *mutex)" }
 Mutex_Init = { at = 0x08258b3c, c = "void *Mutex_Init(void *mutex)" }

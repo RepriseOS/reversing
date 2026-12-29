@@ -254,9 +254,9 @@ Volume_Get = { at = 0x081557d0, c = "void *Volume_Get(void)" }
 # Volume_GetRegionalCeiling, stores Volume_current, multiplies by Volume_track_adjustment and sends the
 # result as channel 0 through Audio_SetOutputLevel.
 Volume_Apply = { at = 0x08155d00, c = "void Volume_Apply(void *volume, uint32_t level, int notify)" }
-# Volume_set_limit_method. Volume_limit becomes the larger of limit and FUN_0802c03c(ceiling_method,
-# 10). Then Preferences_SetVolumeLimit, and a tail call of Volume_apply_method with Volume_current and
-# notify 0.
+# Volume_set_limit_method. Volume_limit becomes the larger of limit and
+# Runtime_UDivMod(ceiling_method, 10). Then Preferences_SetVolumeLimit, and a tail call of
+# Volume_apply_method with Volume_current and notify 0.
 Volume_SetLimit = { at = 0x08155854, c = "void Volume_SetLimit(void *volume, uint32_t limit)" }
 # Volume_get_limit_method: Volume_limit.
 Volume_GetLimit = { at = 0x0815584c, c = "uint32_t Volume_GetLimit(void *volume)" }

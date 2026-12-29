@@ -628,6 +628,7 @@ void CpuSpeed_SetRequest_thunk(int set, uint32_t bits);
 void CpuSpeed_StepFaster(void);
 void CpuSpeed_StepSlower(void);
 void Cpu_HaltWithClocksOff(void);
+void Crc32Msb_BuildTable(void);
 int DMA_ConfigureChannel(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_ConfigureChannel_thunk(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_Copy(void *destination, const void *source, uint32_t bytes);
@@ -786,6 +787,13 @@ void DisplaySurface_SetReleased(void *surface, uint8_t released);
 void DisplaySurface_WaitReleased(void *surface);
 void DmaChannel_SetBurst(void *channel, uint8_t burst_index);
 void DmaChannel_SetWidth(void *channel, uint8_t width_index);
+double Double_Add(double left, double right);
+double Double_Divide(double numerator, double divisor);
+double Double_FromInt(int32_t value);
+double Double_FromUnsigned(uint32_t value);
+double Double_Multiply(double left, double right);
+double Double_Subtract(double left, double right);
+int32_t Double_ToInt(double value);
 int EAppBlockManager_HandleMessage(void *manager, void *message);
 void EAppBlocks_Acquire(void *manager);
 void EAppBlocks_Release(void *manager);
@@ -1541,6 +1549,7 @@ int GraphicsContext_DrawUtf8InWidth(void *context, const char *text, int width, 
 int GraphicsContext_DrawUtf8Truncated(void *context, const char *text, const char *ellipsis, int width, uint32_t align, uint32_t mode);
 void GraphicsContext_DrawWrappedUtf8(void *context, const char *text, const int32_t *rect, uint32_t align, int line_gap, void *lines, void *layout);
 void GraphicsContext_FillRect(void *context, const int32_t *rect);
+void GraphicsContext_FrameRect(void *context, const int32_t *rect);
 int GraphicsContext_GetFontAscent(void *context);
 int GraphicsContext_GetFontDescent(void *context);
 int GraphicsContext_GetFontLineHeight(void *context);
@@ -1943,6 +1952,7 @@ int Library_RemoveList(void *browser, struct MediaList *list);
 void Library_SelectPhotoAlbum(void *browser, uint32_t kind, uint32_t index);
 void Library_UnloadArtworkDatabase(void *browser);
 void Library_UnloadPhotoDatabase(void *browser, uint32_t kind);
+uint8_t LineBreak_GetPairAction(uint32_t before, uint32_t after);
 void ListArtworkSession_Destroy(void);
 void *ListArtworkSession_Get(void);
 int ListArtworkSession_SetSource(void *session, uint32_t selector);
@@ -2583,6 +2593,7 @@ struct NativeString *NativeString_Assign(struct NativeString *string, const stru
 void NativeString_AssignUtf16(struct NativeString *string, const uint16_t *text, int characters);
 void NativeString_AssignUtf8(struct NativeString *string, const char *text);
 int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8);
+void NativeString_Compose(struct NativeString *string);
 struct NativeString *NativeString_Destroy(struct NativeString *string);
 int NativeString_Equals(const struct NativeString *left, const struct NativeString *right);
 char *NativeString_GetUtf8(struct NativeString *string);
@@ -2985,17 +2996,33 @@ void ResourceService_SetResource(void *service, uint32_t type, uint32_t id, cons
 void *RomResourceIndex_Find(void *index, uint32_t resource_type, uint32_t resource_id, uint32_t *out_length);
 void RootView_RunLayout(void *root);
 void Runtime_Abort(void);
+void *Runtime_Bsearch(const void *key, const void *base, uint32_t count, uint32_t size, int (*compare)(const void *, const void *));
 void Runtime_Free(void *allocation);
+int64_t Runtime_IDiv64(int64_t numerator, int64_t divisor);
+uint64_t Runtime_IDivMod(int32_t numerator, int32_t divisor);
 void *Runtime_Malloc(uint32_t byte_count);
+int Runtime_Memcmp(const void *left, const void *right, uint32_t bytes);
 void Runtime_Memcpy(void *destination, const void *source, uint32_t bytes);
 void Runtime_Memcpy_thunk(void *destination, const void *source, uint32_t bytes);
+void Runtime_Memmove(void *destination, const void *source, uint32_t bytes);
+void Runtime_Memset(void *destination, uint32_t bytes, uint32_t value);
 void Runtime_OperatorDelete(void *allocation);
 void *Runtime_OperatorNew(uint32_t byte_count);
 void *Runtime_OperatorNewChecked(uint32_t byte_count);
 void Runtime_Panic(uint32_t *frame, uint32_t kind);
+void Runtime_Qsort(void *base, uint32_t count, uint32_t size, int (*compare)(const void *, const void *));
+void Runtime_QsortArm(void *base, uint32_t count, uint32_t size, int (*compare)(const void *, const void *));
 void *Runtime_Realloc(void *allocation, uint32_t byte_count);
 void Runtime_ReportUncaughtException(int kind, const char *what);
+int Runtime_Snprintf(char *out, uint32_t size, const char *format, ...);
+void Runtime_SortPairs(void *pairs, uint32_t count, int (*compare)(const void *left, const void *right, uint32_t context), uint32_t context);
+void Runtime_SortWords(uint32_t *words, uint32_t count, int (*compare)(uint32_t left, uint32_t right, uint32_t context), uint32_t context);
+uint32_t Runtime_SquareRootQ8(uint32_t value);
+uint32_t Runtime_Strlen(const char *text);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
+uint64_t Runtime_UDivMod(uint32_t numerator, uint32_t divisor);
+int Runtime_Vsnprintf(char *out, uint32_t size, const char *format, void *arguments);
+int Runtime_Vsprintf(char *out, const char *format, void *arguments);
 void SCSIResult_SetSense(void *result, uint32_t status, uint32_t sense_key, uint32_t asc_ascq);
 void SCSI_AcquireMedium(void *out_result, void *context, int set_sense);
 void SCSI_BeginFirmwareTransfer(void *out_result, void *context);
@@ -3172,6 +3199,7 @@ int SettingsVolumeLimit_HandleEvent(void *controller, void *event);
 int SettingsVolumeLimit_HandleMenu(void *controller, void *event);
 int SettingsVolumeLimit_HandlePlay(void *controller, void *event);
 int SettingsVolumeLimit_HandleWheel(void *controller, void *event);
+void Settings_FormatByteCount(uint32_t unused0, uint32_t unused1, uint64_t bytes, struct NativeString *out);
 uint8_t Settings_GetEUVolumeLimit(void *browser);
 int Settings_HandleAction(void *controller, const char *action, uint32_t argument);
 int Settings_HandleLanguage(void *controller);
@@ -3182,6 +3210,7 @@ void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
 int Settings_ShowBacklightTimer(void *controller);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
 int Settings_UpdateRadioItems(void);
+int Sha1Hw_Process(void *state, const void *data, uint32_t bytes);
 uint8_t *Sha1_Digest(const void *data, uint32_t bytes, uint8_t *digest);
 int Sha1_Final(uint8_t *digest, void *context);
 int Sha1_Init(void *context);
@@ -3369,6 +3398,8 @@ int String_CompareUtf8(const char *left, const char *right);
 int String_CompareUtf8IgnoreCase(const char *left, const char *right);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
+void Surface_DrawLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip, int smooth);
+void Surface_DrawSmoothLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
 void Surface_FillRows(const void *fill);
 void SysInfo_BuildExtendedXml(void *info);
@@ -3680,6 +3711,9 @@ int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t byte
 int USB_SubmitOutTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_received, int no_wait);
 int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
+void Unicode_ComposeCounted(uint16_t *counted);
+uint32_t Unicode_ComposePair(uint32_t base, uint32_t mark);
+int Unicode_ComposeUtf16(const uint16_t *text, int units, uint16_t *out);
 uint8_t UsbPower_DetectCharger(void);
 int UsbPower_GetCurrentLevel(void);
 void UsbPower_ReduceForSleep(void);
@@ -4096,6 +4130,7 @@ extern uint8_t CoverFlow_EaseExponent[];
 extern uint32_t CpuSpeed_dividers[4][4];
 extern uint32_t CpuSpeed_level;
 extern uint32_t CpuSpeed_state[6];
+extern uint32_t Crc32Msb_Table[256];
 extern uint32_t DMA_ChannelEvents[16];
 extern uint8_t DMA_ChannelInUse[2][8];
 extern const uint32_t DMA_DestinationBurstBits[13];
@@ -5129,6 +5164,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CpuSpeed_StepFaster 0x22004538
 #define ADDR_CpuSpeed_StepSlower 0x22004454
 #define ADDR_Cpu_HaltWithClocksOff 0x22002dcc
+#define ADDR_Crc32Msb_BuildTable 0x0806a364
 #define ADDR_DMA_ConfigureChannel 0x22008468
 #define ADDR_DMA_ConfigureChannel_thunk 0x0802d120
 #define ADDR_DMA_Copy 0x22008580
@@ -5313,6 +5349,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DmaChannel_Construct 0x080ecff8
 #define ADDR_DmaChannel_SetBurst 0x080ecfe8
 #define ADDR_DmaChannel_SetWidth 0x080ecff0
+#define ADDR_Double_Add 0x083e1bfc
+#define ADDR_Double_Divide 0x083e1f08
+#define ADDR_Double_FromInt 0x083e25d8
+#define ADDR_Double_FromUnsigned 0x083e2684
+#define ADDR_Double_Multiply 0x083e2718
+#define ADDR_Double_Subtract 0x083e2d6c
+#define ADDR_Double_ToInt 0x083e24a0
 #define ADDR_EAppBlockManager_HandleMessage 0x0819d67c
 #define ADDR_EAppBlocks_Acquire 0x0819d870
 #define ADDR_EAppBlocks_Release 0x0819d40c
@@ -6137,6 +6180,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsContext_DrawUtf8Truncated 0x0825a29c
 #define ADDR_GraphicsContext_DrawWrappedUtf8 0x08259b30
 #define ADDR_GraphicsContext_FillRect 0x0825ae34
+#define ADDR_GraphicsContext_FrameRect 0x0825adbc
 #define ADDR_GraphicsContext_GetFontAscent 0x08298784
 #define ADDR_GraphicsContext_GetFontDescent 0x082987b8
 #define ADDR_GraphicsContext_GetFontLineHeight 0x0829878c
@@ -6598,6 +6642,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Library_SelectPhotoAlbum 0x0805b874
 #define ADDR_Library_UnloadArtworkDatabase 0x08039e64
 #define ADDR_Library_UnloadPhotoDatabase 0x08039eb8
+#define ADDR_LineBreak_GetPairAction 0x080d1aac
 #define ADDR_ListArtworkSession_Destroy 0x082006fc
 #define ADDR_ListArtworkSession_Get 0x0820068c
 #define ADDR_ListArtworkSession_SetSource 0x082006f4
@@ -7304,6 +7349,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_NativeString_AssignUtf16 0x0826cfa0
 #define ADDR_NativeString_AssignUtf8 0x0826cd94
 #define ADDR_NativeString_CompareUtf8 0x0829bd78
+#define ADDR_NativeString_Compose 0x0826d7ac
 #define ADDR_NativeString_Destroy 0x0826de7c
 #define ADDR_NativeString_Equals 0x082a1758
 #define ADDR_NativeString_GetUtf8 0x0829bac0
@@ -7751,17 +7797,33 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RootView_RunLayout 0x081134e0
 #define ADDR_RtcTimerMgrTask_Run 0x0838a3e4
 #define ADDR_Runtime_Abort 0x0802606c
+#define ADDR_Runtime_Bsearch 0x08053c54
 #define ADDR_Runtime_Free 0x08023ef0
+#define ADDR_Runtime_IDiv64 0x08023f5c
+#define ADDR_Runtime_IDivMod 0x08026690
 #define ADDR_Runtime_Malloc 0x08023ed4
+#define ADDR_Runtime_Memcmp 0x0802608c
 #define ADDR_Runtime_Memcpy 0x22000020
 #define ADDR_Runtime_Memcpy_thunk 0x0802ced8
+#define ADDR_Runtime_Memmove 0x220000d4
+#define ADDR_Runtime_Memset 0x0802610c
 #define ADDR_Runtime_OperatorDelete 0x082a1730
 #define ADDR_Runtime_OperatorNew 0x082a17e0
 #define ADDR_Runtime_OperatorNewChecked 0x0825d5fc
 #define ADDR_Runtime_Panic 0x0803930c
+#define ADDR_Runtime_Qsort 0x080ddab0
+#define ADDR_Runtime_QsortArm 0x08025dfc
 #define ADDR_Runtime_Realloc 0x08023f14
 #define ADDR_Runtime_ReportUncaughtException 0x0825de34
+#define ADDR_Runtime_Snprintf 0x08024890
+#define ADDR_Runtime_SortPairs 0x08057010
+#define ADDR_Runtime_SortWords 0x08056e64
+#define ADDR_Runtime_SquareRootQ8 0x0824df84
+#define ADDR_Runtime_Strlen 0x08388eac
 #define ADDR_Runtime_UDiv64 0x08024024
+#define ADDR_Runtime_UDivMod 0x0802c03c
+#define ADDR_Runtime_Vsnprintf 0x080280bc
+#define ADDR_Runtime_Vsprintf 0x0802477c
 #define ADDR_SCSIResult_Clear 0x08279b4c
 #define ADDR_SCSIResult_Initialize 0x08279b60
 #define ADDR_SCSIResult_IsSuccess 0x08279b3c
@@ -7969,6 +8031,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsVolumeLimit_HandlePlay 0x081f90d8
 #define ADDR_SettingsVolumeLimit_HandleWheel 0x081f8f00
 #define ADDR_Settings_CollectPropertyResources 0x08295174
+#define ADDR_Settings_FormatByteCount 0x081e1f24
 #define ADDR_Settings_GetEUVolumeLimit 0x0804b06c
 #define ADDR_Settings_HandleAction 0x0821daf4
 #define ADDR_Settings_HandleLanguage 0x0821e360
@@ -7980,6 +8043,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Settings_ShowBacklightTimer 0x0821e504
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
 #define ADDR_Settings_UpdateRadioItems 0x082851cc
+#define ADDR_Sha1Hw_Process 0x0805a11c
 #define ADDR_Sha1_Digest 0x0805a0c4
 #define ADDR_Sha1_Final 0x0805a1b8
 #define ADDR_Sha1_Init 0x0805a334
@@ -8176,6 +8240,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_String_CompareUtf8IgnoreCase 0x0826ca94
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
+#define ADDR_Surface_DrawLine 0x080dca50
+#define ADDR_Surface_DrawSmoothLine 0x080df614
 #define ADDR_Surface_FillRect 0x08069a5c
 #define ADDR_Surface_FillRows 0x080e6384
 #define ADDR_SvcVector 0x0802dd14
@@ -8542,6 +8608,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_SubmitTransfer 0x08289dec
 #define ADDR_USB_WaitTransfer 0x0828ab6c
 #define ADDR_UndefinedVector 0x0802dcfc
+#define ADDR_Unicode_ComposeCounted 0x081066a8
+#define ADDR_Unicode_ComposePair 0x080884d0
+#define ADDR_Unicode_ComposeUtf16 0x0803afa8
 #define ADDR_UsbPower_DetectCharger 0x080c8eac
 #define ADDR_UsbPower_GetCurrentLevel 0x080c1b1c
 #define ADDR_UsbPower_ReduceForSleep 0x080817e0
@@ -8969,6 +9038,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CpuSpeed_dividers 0x2200add8
 #define ADDR_CpuSpeed_level 0x2200add4
 #define ADDR_CpuSpeed_state 0x2200af7c
+#define ADDR_Crc32Msb_Table 0x08adfec4
 #define ADDR_DMA_ChannelEvents 0x2200af3c
 #define ADDR_DMA_ChannelInUse 0x22010000
 #define ADDR_DMA_DestinationBurstBits 0x22008b64
@@ -13355,6 +13425,13 @@ extern const uint8_t tt_driver_class[];
 #define SettingsModel_main_radio_row 0x18
 #define SettingsModel_music_radio_row 0x20
 #define SettingsModel_backlight_preview_index 0x2c
+#define Sha1HwState_partial 0x0
+#define Sha1HwState_count_low 0x40
+#define Sha1HwState_count_high 0x44
+#define Sha1HwState_control 0x48
+#define Sha1HwState_digest 0x4c
+#define Sha1HwState_flags 0x50
+#define Sha1HwState_bytes 0x54
 #define SilverBridgeView_state 0x109
 #define SilverBridgeView_font_index 0x11c
 #define SilverBridgeView_build_count 0x120
@@ -15397,6 +15474,8 @@ extern const uint8_t tt_driver_class[];
 #define SettingsProperty_MainMenuRows 0x8909
 #define SettingsProperty_MusicMenuRows 0x890a
 #define SettingsProperty_VolumeLimitText 0x8917
+#define Sha1HwFlag_Finish 0x2
+#define Sha1HwFlag_Start 0x1
 #define ShowReason_Push 0x0
 #define ShowReason_Return 0x1
 #define ShowReason_Switch 0x2
