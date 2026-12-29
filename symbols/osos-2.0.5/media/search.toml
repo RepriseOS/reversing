@@ -171,8 +171,13 @@ SearchRows_GetRow = { at = 0x08292a28, c = "struct SearchRow *SearchRows_GetRow(
 SearchRows_GetCount = { at = 0x08292a34, c = "int SearchRows_GetCount(void *rows)" }
 
 # Empties a list of SearchResults references, SearchService_cache, and releases each. The helper
-# thread works on the list without a lock, so SearchService_IsBusy has to be 0.
+# thread works on the list without a lock, so SearchService_IsBusy has to be 0. Put a reference in
+# with SearchResultsList_PushFront before the next query: after an interrupted pass the helper
+# thread drops the first entry and takes the results of the next one without a test for the end of
+# the list.
 SearchResultsList_Clear = { at = 0x083d2ea8, c = "void SearchResultsList_Clear(void *list)" }
+# Copies the counted reference into a new first entry and counts it.
+SearchResultsList_PushFront = { at = 0x083d2dc8, c = "void SearchResultsList_PushFront(void *list, const void *reference)" }
 # Copies the bitsets and the best six.
 SearchResults_InitCopy = { at = 0x08164d44, c = "void *SearchResults_InitCopy(void *memory, const void *source)" }
 # Empties SearchResults_scores and makes room for items / (2 * query_length) of them.
@@ -229,6 +234,7 @@ kind_mode = 0x1a
 query = 0x1c
 # Counted reference to the SearchResults the helper thread fills.
 results = 0x2c
+# Counted reference to results without hits and without a SearchResults_query, made once.
 empty_results = 0x30
 # List of the results of up to 10 earlier queries and its length.
 cache = 0x34

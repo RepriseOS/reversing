@@ -22,7 +22,12 @@ A hit contains each word of the query. Case and accents of the name are ignored.
 
 Each further word adds 1000, 100 or 10.
 
-The service keeps the results of up to 10 earlier queries in `SearchService_cache`. A text that starts with one of them is searched only in the results of the last query. After "a" and "zzz", "album" finds nothing (seen). `SearchResultsList_Clear(service + SearchService_cache)` before each query makes every search complete. Call it when `SearchService_IsBusy` is 0.
+The service keeps the results of up to 10 earlier queries in `SearchService_cache`. A text that starts with one of them is searched only in the results of the last query. After "a" and "zzz", "album" finds nothing (seen). Two calls before each query make every search complete:
+
+1. `SearchResultsList_Clear(service + SearchService_cache)` empties the list.
+2. `SearchResultsList_PushFront(service + SearchService_cache, service + SearchService_empty_results)` puts one entry in.
+
+Both need `SearchService_IsBusy` 0. The entry is required: a query that is interrupted falls back to the entry before it, and reads invalid memory in an empty list. An entry without a query matches no text.
 
 The mode of `SearchService_ResetBrowser` (5) finds artists, albums and audio items. Mode 6 finds videos.
 

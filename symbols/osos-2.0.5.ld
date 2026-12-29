@@ -3660,6 +3660,7 @@ SearchController_SortRows = 0x0812681c;
 SearchModule_PrepareService = 0x080f8eb4;
 SearchModule_ReloadService = 0x080f8e04;
 SearchResultsList_Clear = 0x083d2ea8;
+SearchResultsList_PushFront = 0x083d2dc8;
 SearchResults_CountHits = 0x08164c18;
 SearchResults_Create = 0x08164df4;
 SearchResults_FreeScores = 0x08164c4c;
