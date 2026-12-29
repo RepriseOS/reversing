@@ -47,3 +47,4 @@ To write, call `PlistWriter_Construct` with a buffer, `PlistWriter_Begin`, `Plis
 - **Division:** a zero divisor in an integer division stops the firmware. Test the divisor first. `Double_Divide` returns infinity or NaN.
 - **Sorting:** the order of equal elements can change in all four sort functions.
 - **Accents:** `Unicode_ComposePair` joins a letter and a combining mark.
+- **Formatting:** [formatting.md](formatting.md) compares the two formatters.

@@ -128,8 +128,9 @@ Runtime_SquareRootQ8 = { at = 0x0824df84, c = "uint32_t Runtime_SquareRootQ8(uin
 # Writes at most size bytes with the terminator and returns the length of the full text, also when
 # it is cut. The text is always terminated unless size is 0, which writes nothing. Conversions: d i
 # u o x X p c s n e E f F g G and %%, with flags, width, precision, * and the lengths hh h l ll j z
-# t L. %a was not traced. Another letter prints itself and takes no argument. It has no %1$s style
-# arguments. A cut can split a UTF-8 character. No heap, no lock. ARM and Thumb callers.
+# t L. %a prints nothing and takes its argument. The decimal separator is ".". Another letter prints
+# itself and takes no argument. It has no %1$s style arguments. A cut can split a UTF-8 character. No
+# heap, no lock. ARM and Thumb callers.
 Runtime_Snprintf = { at = 0x08024890, c = "int Runtime_Snprintf(char *out, uint32_t size, const char *format, ...)" }
 # Runtime_Snprintf with a pointer to the first variable argument. ARM and Thumb callers.
 Runtime_Vsnprintf = { at = 0x080280bc, c = "int Runtime_Vsnprintf(char *out, uint32_t size, const char *format, void *arguments)" }
@@ -879,8 +880,9 @@ Utf16Array_Append = { at = 0x083955c0, c = "void Utf16Array_Append(void *array, 
 # The first unit. The units have no NUL at the end. An empty array gives a shared static address.
 Utf16Array_GetData = { at = 0x083cce08, c = "const uint16_t *Utf16Array_GetData(void *array)" }
 
-# sprintf without a size limit. NativeString_Format and Runtime_Snprintf have one.
-Runtime_Sprintf = { at = 0x080e2e0c, c = "void Runtime_Sprintf(char *out, const char *format, ...)" }
+# sprintf without a size limit, with the conversions of SmallFormat_Write. Returns the length.
+# NativeString_Format and Runtime_Snprintf have a limit.
+Runtime_Sprintf = { at = 0x080e2e0c, c = "int Runtime_Sprintf(char *out, const char *format, ...)" }
 
 # Byte streams share the vtable of [offsets.ByteStream]. MemoryStream is 0x24 bytes and reads the
 # caller's buffer without a copy. Destroy does not free the buffer: MemoryStream_owns_data is 0

@@ -696,12 +696,16 @@ void DateTimeSettings_SelectTimeZone(void *settings, uint32_t row);
 void DateTimeSettings_Toggle24HourClock(void *settings);
 void DateTimeSettings_ToggleDaylightSaving(void *settings);
 void DateTimeSettings_ToggleTimeInTitle(void *settings);
+int DateTime_Compare(const struct DateTime *left, const struct DateTime *right);
+int DateTime_FormatEnglish(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date);
+void DateTime_FormatEnglishRecent(struct DateTime *date, int recent, char *out);
 void DateTime_FromDayNumber(uint32_t day, struct DateTime *out);
 void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out);
 void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local);
 void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToDayNumber(struct DateTime *time);
+int DateTime_ToFields(const struct DateTime *date, int32_t *fields);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
 void *DebugMenu_CreateProvider(void);
@@ -1943,6 +1947,11 @@ void *LanguageBanks_Create(void);
 void *LanguageBanks_Get(void);
 void LanguageBanks_Register(void *banks, void *service);
 void *LanguageResourceService_Construct(void *service, void *parent);
+int LanguageResourceService_FormatDate(void *service, char *out, uint32_t out_bytes, uint32_t kind, struct DateTime *date);
+void LanguageResourceService_FormatDateString(void *service, struct NativeString *out, uint32_t kind, struct DateTime *date);
+int LanguageResourceService_FormatPattern(void *service, char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date);
+int LanguageResourceService_FormatPatternRaw(void *service, char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date);
+void *LanguageResourceService_GetDateStrings(void *service);
 int LanguageResourceService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 void LanguageResourceService_SelectLanguage(void *service, uint32_t code);
 void *Layout_Destruct(void *layout);
@@ -2070,6 +2079,10 @@ void LoadProgress_Reset(void *progress);
 void LoadProgress_SetFileWeight(uint32_t stage, const void *path);
 void LoadProgress_Step(void *progress, uint32_t stage);
 void LoadProgress_SumWeights(void *progress);
+int LocaleDateTime_Format(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date, const void *strings);
+int LocaleDateTime_FormatFields(char *out, uint32_t out_bytes, const char *pattern, const int32_t *fields, const void *strings);
+int LocaleDateTime_FormatRaw(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date, const void *strings);
+int LocaleDateTime_FormatRecent(char *out, uint32_t out_bytes, struct DateTime *date, const void *strings);
 void LocaleDateTime_Load(void *service, const void *resource, void *out);
 int LockConfirmation_HandleEvent(void *controller, void *event);
 int LockConfirmation_HandleMenu(void *controller);
@@ -3193,7 +3206,7 @@ void Runtime_ReportUncaughtException(int kind, const char *what);
 int Runtime_Snprintf(char *out, uint32_t size, const char *format, ...);
 void Runtime_SortPairs(void *pairs, uint32_t count, int (*compare)(const void *left, const void *right, uint32_t context), uint32_t context);
 void Runtime_SortWords(uint32_t *words, uint32_t count, int (*compare)(uint32_t left, uint32_t right, uint32_t context), uint32_t context);
-void Runtime_Sprintf(char *out, const char *format, ...);
+int Runtime_Sprintf(char *out, const char *format, ...);
 uint32_t Runtime_SquareRootQ8(uint32_t value);
 uint32_t Runtime_Strlen(const char *text);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
@@ -3288,6 +3301,7 @@ void *SelectionGradient_GetBitmap(void);
 void *SelectionModel_FindView(void *model, uint32_t view_id);
 void SelectionModel_FlashRow(void *model, int row);
 int SelectionModel_GetCurrentIndex(void *model);
+int SelectionModel_GetResource(void *model, uint32_t type, uint32_t property, void **out);
 int SelectionModel_GlyphsReady(void *model);
 void SelectionModel_MarkAlarmWaiting(void *model);
 int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta);
@@ -3423,6 +3437,10 @@ int SlideshowLCD_ShowPhoto(void *controller, int kind, const void *old_image, co
 void *SlideshowModel_Get(void);
 void SlideshowModel_OpenScreen(void *model, int from_question);
 int Slideshow_PickTransition(void *controller);
+int SmallFormat_Snprintf(char *out, uint32_t size, const char *format, ...);
+int SmallFormat_Vsnprintf(char *out, uint32_t size, const char *format, void *arguments);
+int SmallFormat_Vsprintf(char *out, const char *format, void *arguments);
+int SmallFormat_Write(void (*write)(uint32_t character, void *context), void *context, uint32_t limit, const char *format, void *arguments);
 int SocClock_Configure(uint32_t clock, uint32_t source, uint32_t divider);
 uint32_t SocClock_GetMHz(uint32_t clock);
 int SocClock_SetEnabled(uint32_t clock, uint32_t on);
@@ -4577,6 +4595,7 @@ extern int32_t ListRow_TextHeights[18];
 extern void *const ListViewEx_vtable[];
 extern void *const ListView_vtable[];
 extern void *LoadProgress_Instance;
+extern const uint8_t LocaleDateTime_English[];
 extern void *const LockConfirmationScreenController_vtable[];
 extern void *const LockScreenController_vtable[];
 extern void *const LockediPodScreenController_vtable[];
@@ -5541,12 +5560,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTimeSettings_Toggle24HourClock 0x081fa0f8
 #define ADDR_DateTimeSettings_ToggleDaylightSaving 0x081fa190
 #define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
+#define ADDR_DateTime_Compare 0x08088cbc
+#define ADDR_DateTime_FormatEnglish 0x0807beec
+#define ADDR_DateTime_FormatEnglishRecent 0x080bfa00
 #define ADDR_DateTime_FromDayNumber 0x08073cc0
 #define ADDR_DateTime_FromFat 0x0809f90c
 #define ADDR_DateTime_FromHfs 0x0809fb30
 #define ADDR_DateTime_FromUnixSeconds 0x0808b694
 #define ADDR_DateTime_GetCurrent 0x0809ba6c
 #define ADDR_DateTime_ToDayNumber 0x08073c2c
+#define ADDR_DateTime_ToFields 0x0806b1b4
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
 #define ADDR_DebugMenu_CreateProvider 0x0812b23c
@@ -6932,6 +6955,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LanguageBanks_Get 0x081957fc
 #define ADDR_LanguageBanks_Register 0x08195810
 #define ADDR_LanguageResourceService_Construct 0x08122e88
+#define ADDR_LanguageResourceService_FormatDate 0x0829085c
+#define ADDR_LanguageResourceService_FormatDateString 0x08290a0c
+#define ADDR_LanguageResourceService_FormatPattern 0x08290830
+#define ADDR_LanguageResourceService_FormatPatternRaw 0x08290dc4
+#define ADDR_LanguageResourceService_GetDateStrings 0x08290a78
 #define ADDR_LanguageResourceService_GetResource 0x08122cfc
 #define ADDR_LanguageResourceService_SelectLanguage 0x08122df0
 #define ADDR_LayoutManager_HandleEvent 0x0817a10c
@@ -7069,6 +7097,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LoadProgress_SetFileWeight 0x080a1240
 #define ADDR_LoadProgress_Step 0x081f0470
 #define ADDR_LoadProgress_SumWeights 0x081f0440
+#define ADDR_LocaleDateTime_Format 0x080bfc80
+#define ADDR_LocaleDateTime_FormatFields 0x080a1b28
+#define ADDR_LocaleDateTime_FormatRaw 0x080d7190
+#define ADDR_LocaleDateTime_FormatRecent 0x080cfd40
 #define ADDR_LocaleDateTime_Load 0x080c7a88
 #define ADDR_LockConfirmation_HandleEvent 0x08134d08
 #define ADDR_LockConfirmation_HandleMenu 0x08134af8
@@ -8419,6 +8451,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SelectionModel_FindView 0x0817d4b8
 #define ADDR_SelectionModel_FlashRow 0x0817cd78
 #define ADDR_SelectionModel_GetCurrentIndex 0x0817de04
+#define ADDR_SelectionModel_GetResource 0x0817d15c
 #define ADDR_SelectionModel_GlyphPreloadStep 0x0817dc20
 #define ADDR_SelectionModel_GlyphsReady 0x0817da70
 #define ADDR_SelectionModel_MarkAlarmWaiting 0x0817da9c
@@ -8564,6 +8597,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SlideshowModel_Get 0x080f8764
 #define ADDR_SlideshowModel_OpenScreen 0x080f877c
 #define ADDR_Slideshow_PickTransition 0x08101e2c
+#define ADDR_SmallFormat_Snprintf 0x080e8dc8
+#define ADDR_SmallFormat_Vsnprintf 0x08069d64
+#define ADDR_SmallFormat_Vsprintf 0x080e8e04
+#define ADDR_SmallFormat_Write 0x0806ce58
 #define ADDR_SocClock_Configure 0x2200200c
 #define ADDR_SocClock_GetMHz 0x0836193c
 #define ADDR_SocClock_SetEnabled 0x083617dc
@@ -9795,6 +9832,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ListViewEx_vtable 0x089893b0
 #define ADDR_ListView_vtable 0x089ae744
 #define ADDR_LoadProgress_Instance 0x089d2c14
+#define ADDR_LocaleDateTime_English 0x083ee84d
 #define ADDR_LockConfirmationScreenController_vtable 0x0899d78c
 #define ADDR_LockScreenController_vtable 0x0899d8bc
 #define ADDR_LockediPodScreenController_vtable 0x0899d9ec
@@ -12686,6 +12724,10 @@ extern const uint8_t tt_driver_class[];
 #define LanguageBanks_bytes 0x30
 #define LanguageResourceService_date_strings 0x48
 #define LanguageResourceService_time_format_24 0x4c8
+#define LanguageResourceService_format_date_method 0x84
+#define LanguageResourceService_format_date_string_method 0x88
+#define LanguageResourceService_format_pattern_method 0x8c
+#define LanguageResourceService_format_pattern_raw_method 0x90
 #define Layout_screen_list_record 0x4
 #define Layout_id 0x8
 #define Layout_instances 0x10
@@ -12865,6 +12907,24 @@ extern const uint8_t tt_driver_class[];
 #define LocaleDateTime_am 0x31e
 #define LocaleDateTime_pm 0x326
 #define LocaleDateTime_ampm_width 0x32e
+#define LocaleDateTime_full 0x32f
+#define LocaleDateTime_long_date 0x36f
+#define LocaleDateTime_time_24_seconds 0x38f
+#define LocaleDateTime_day_month_time 0x39f
+#define LocaleDateTime_month_day 0x3bf
+#define LocaleDateTime_day_short_month 0x3cf
+#define LocaleDateTime_numeric_month_year 0x3df
+#define LocaleDateTime_short_month_year 0x3ef
+#define LocaleDateTime_numeric_date 0x3ff
+#define LocaleDateTime_medium_date 0x40f
+#define LocaleDateTime_medium_date_short_year 0x41f
+#define LocaleDateTime_short_time 0x42f
+#define LocaleDateTime_short_time_no_ampm 0x43f
+#define LocaleDateTime_date_order_first 0x457
+#define LocaleDateTime_date_separator_first 0x458
+#define LocaleDateTime_date_order_second 0x45c
+#define LocaleDateTime_date_separator_second 0x45d
+#define LocaleDateTime_date_order_third 0x461
 #define LocaleDateTime_bytes 0x480
 #define LocaleDateTimeResource_month_names 0x0
 #define LocaleDateTimeResource_short_month_names 0x30
@@ -12872,6 +12932,24 @@ extern const uint8_t tt_driver_class[];
 #define LocaleDateTimeResource_short_weekday_names 0x7c
 #define LocaleDateTimeResource_am 0x98
 #define LocaleDateTimeResource_pm 0x9c
+#define LocaleDateTimeResource_full 0xa4
+#define LocaleDateTimeResource_long_date 0xa8
+#define LocaleDateTimeResource_time_24_seconds 0xac
+#define LocaleDateTimeResource_day_month_time 0xb0
+#define LocaleDateTimeResource_month_day 0xb4
+#define LocaleDateTimeResource_day_short_month 0xb8
+#define LocaleDateTimeResource_numeric_month_year 0xbc
+#define LocaleDateTimeResource_short_month_year 0xc0
+#define LocaleDateTimeResource_numeric_date 0xc4
+#define LocaleDateTimeResource_medium_date 0xc8
+#define LocaleDateTimeResource_medium_date_short_year 0xcc
+#define LocaleDateTimeResource_short_time 0xd0
+#define LocaleDateTimeResource_short_time_no_ampm 0xd4
+#define LocaleDateTimeResource_date_order_first 0xdc
+#define LocaleDateTimeResource_date_separator_first 0xe0
+#define LocaleDateTimeResource_date_order_second 0xe4
+#define LocaleDateTimeResource_date_separator_second 0xe8
+#define LocaleDateTimeResource_date_order_third 0xec
 #define LocaleDateTimeResource_bytes 0x108
 #define MP3Parser_file 0x4
 #define MP3Parser_duration_ms 0x8
@@ -14182,6 +14260,8 @@ extern const uint8_t tt_driver_class[];
 #define SelectionModel_alarm_timer 0x78
 #define SelectionModel_alarm_waiting 0x190
 #define SelectionModel_glyphs_ready 0x118
+#define SelectionModel_clock_date 0x14c
+#define SelectionModel_clock_text 0x156
 #define SerialContext_transport_id 0x0
 #define SerialContext_port 0x1
 #define SerialContext_resource 0x4
@@ -15290,6 +15370,26 @@ extern const uint8_t tt_driver_class[];
 #define DRAM_BASE 0x8000000
 #define DRAM_END 0xc000000
 #define DRAM_UNCACHED_ALIAS 0x80000000
+#define DateFormatKind_AM 0x4
+#define DateFormatKind_DateTime 0x6
+#define DateFormatKind_DayMonthTime 0x7
+#define DateFormatKind_DayShortMonth 0xa
+#define DateFormatKind_LongDate 0x8
+#define DateFormatKind_MediumDate 0xe
+#define DateFormatKind_MediumDateShortYear 0xf
+#define DateFormatKind_Month 0x0
+#define DateFormatKind_MonthDay 0x9
+#define DateFormatKind_NumericDate 0xd
+#define DateFormatKind_NumericMonthYear 0xb
+#define DateFormatKind_PM 0x5
+#define DateFormatKind_Recent 0x13
+#define DateFormatKind_ShortMonth 0x1
+#define DateFormatKind_ShortMonthYear 0xc
+#define DateFormatKind_ShortTime 0x11
+#define DateFormatKind_ShortTimeNoAmPm 0x12
+#define DateFormatKind_ShortWeekday 0x3
+#define DateFormatKind_Time24Seconds 0x10
+#define DateFormatKind_Weekday 0x2
 #define DateTime_DefaultYear 0x7d2
 #define DebugMenu_DemoMode_Item 0xdad0d60
 #define DebugMenu_DiskBrowser_Item 0xdad0d5e
@@ -15920,6 +16020,7 @@ extern const uint8_t tt_driver_class[];
 #define LoadProgressStage_PostImport 0x4
 #define LoadProgressStage_Prepare 0x0
 #define LoadProgressStage_ScreenGlyphs 0x5
+#define LocaleDateTimeResource_Id 0x80
 #define Lock_bytes 0x8
 #define MMIO_BASE 0x38000000
 #define MMU_TRANSLATION_TABLE 0x2200c000
@@ -16382,6 +16483,7 @@ extern const uint8_t tt_driver_class[];
 #define Resource_Draw 0x44726177
 #define Resource_FONT 0x464f4e54
 #define Resource_ITEM 0x4954454d
+#define Resource_LDTm 0x4c44546d
 #define Resource_SCST 0x53435354
 #define Resource_SEVT 0x53455654
 #define Resource_SLst 0x534c7374
@@ -16416,6 +16518,15 @@ extern const uint8_t tt_driver_class[];
 #define SelectionBarColor_GradientEnd 0x63d3
 #define SelectionBarColor_GradientStart 0x9a4e1
 #define SelectionBarColor_TopLine 0x96c5da
+#define SelectionModelProperty_DateTime 0x80aa
+#define SelectionModelProperty_LongDate 0x80ab
+#define SelectionModelProperty_MediumDate 0x80ad
+#define SelectionModelProperty_MonthDay 0x80ac
+#define SelectionModelProperty_MonthDayTime 0x80b0
+#define SelectionModelProperty_NumericDateTime 0x80b1
+#define SelectionModelProperty_Time 0x80ae
+#define SelectionModelProperty_TimeNoAmPm 0x80af
+#define SelectionModelProperty_Weekday 0x80b2
 #define Semaphore_RTXCbug 0x38
 #define SemihostOp_Open 0x1
 #define SemihostOp_Read 0x6
@@ -16760,6 +16871,13 @@ extern const uint8_t tt_driver_class[];
 #define WorldClockProperty_Date 0x6185
 #define WorldClockProperty_Time 0x6181
 
+#define RES_AboutScreen_FractionalGB_String 0x0dad0b13
+#define RES_AboutScreen_FractionalKB_String 0x0dad0b17
+#define RES_AboutScreen_FractionalMB_String 0x0dad0b15
+#define RES_AboutScreen_WholeBytes_String 0x0dad0b18
+#define RES_AboutScreen_WholeGB_String 0x0dad0b12
+#define RES_AboutScreen_WholeKB_String 0x0dad0b16
+#define RES_AboutScreen_WholeMB_String 0x0dad0b14
 #define RES_About_AccessoryID_Template 0x0dad0b32
 #define RES_About_Accessory_Screen 0x0dad0b70
 #define RES_About_Band_Image 0x0dad0ae0
@@ -17349,10 +17467,18 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_OneAlbum_String 0x0dad06de
 #define RES_MediaLists_OneArtist_String 0x0dad06e0
 #define RES_MediaLists_OneEpisode_String 0x0dad06e2
+#define RES_MediaLists_OnePhoto_String 0x0dad06ea
+#define RES_MediaLists_OnePlaylist_String 0x0dad06d9
+#define RES_MediaLists_OnePodcast_String 0x0dad06d7
+#define RES_MediaLists_OneSeason_String 0x0dad06e4
 #define RES_MediaLists_OneSong_String 0x0dad06d5
+#define RES_MediaLists_OneVideo_String 0x0dad06da
+#define RES_MediaLists_PhotoCount_String 0x0dad06eb
+#define RES_MediaLists_PlaylistCount_String 0x0dad06d8
 #define RES_MediaLists_Playlists_Screen 0x0dad0806
 #define RES_MediaLists_Playlists_Screen_Default 0x0dad0807
 #define RES_MediaLists_Playlists_String 0x0dad06c3
+#define RES_MediaLists_PodcastCount_String 0x0dad06d6
 #define RES_MediaLists_PodcastEpisodes_Plain_Layout 0x0dad07f9
 #define RES_MediaLists_PodcastEpisodes_Screen 0x0dad07f8
 #define RES_MediaLists_Podcasts_Screen 0x0dad07f6
@@ -17366,6 +17492,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_SavePlaylist_String 0x0dad06f7
 #define RES_MediaLists_SeasonCount_String 0x0dad06e3
 #define RES_MediaLists_Season_String 0x0dad06e5
+#define RES_MediaLists_SecondCount_String 0x0dad06e9
 #define RES_MediaLists_SongCount_String 0x0dad06d4
 #define RES_MediaLists_Songs_Plain_Layout 0x0dad07ea
 #define RES_MediaLists_Songs_Screen 0x0dad07e9
@@ -17385,6 +17512,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_UnknownTrack_String 0x0dad06f0
 #define RES_MediaLists_Unknown_String 0x0dad06e8
 #define RES_MediaLists_VariousArtists_String 0x0dad06f4
+#define RES_MediaLists_VideoCount_String 0x0dad06db
 #define RES_MediaLists_VideoPlaylists_Screen 0x0dad080e
 #define RES_MediaLists_VideoPlaylists_Screen_Default 0x0dad080f
 #define RES_MediaLists_VideoPlaylists_String 0x0dad06c4
@@ -17601,6 +17729,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_StatusBarWhite_Template 0x0dad05ee
 #define RES_NowPlaying_StatusBarWhite_Template_Default 0x0dad05ef
 #define RES_NowPlaying_StatusBar_Image 0x0dad0863
+#define RES_NowPlaying_TrackCount_String 0x0dad0855
 #define RES_NowPlaying_White_Background_View 0x0dad08c5
 #define RES_NowPlaying_White_FF_Image 0x0dad0872
 #define RES_NowPlaying_White_Pause_Image 0x0dad086e
