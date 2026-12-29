@@ -127,7 +127,7 @@ PMU_DecodeInterrupts = { at = 0x0836414c, c = "uint32_t PMU_DecodeInterrupts(con
 # Masks b0 00 fe fc ff fd through PMU_WriteInterruptMasks, then df aa 48 05 27 to registers
 # 0x0d..0x11 (PMU_WakeConfiguration). PcfPowerMgrTask_Run calls it once.
 PMU_ConfigureInterrupts = { at = 0x082dc10c }
-# Locked PMU_ReadInterrupts, PMU_DecodeInterrupts, 0x08362068(0x7b, 1), then
+# Locked PMU_ReadInterrupts, PMU_DecodeInterrupts, GpioInterrupt_Enable(0x7b, 1), then
 # HardwareEvent_HandleChanges.
 PMU_HandleInterrupt = { at = 0x08051c38 }
 # The "PCFPowerMgr" task: PMU_ConfigureInterrupts, the GPIO 0x7b interrupt and PMU_HandleInterrupt
@@ -509,7 +509,7 @@ HardwareEvent_PostWithArgument = { at = 0x0807c5bc, c = "void HardwareEvent_Post
 HardwareEvent_MapSource = { at = 0x080d9f18, c = "int HardwareEvent_MapSource(uint32_t source, uint8_t *out_index)" }
 HardwareEvent_Dispatch = { at = 0x081dc214, c = "int HardwareEvent_Dispatch(uint32_t index, uint32_t *argument)" }
 # Handles a mask of hardware change bits. Bit 0x200 reads the hold switch with
-# HoldSwitch_ReadHardwareBit, passes it to HoldSwitch_NotifyRawChange and calls FUN_08361fe4 for
+# HoldSwitch_ReadHardwareBit, passes it to HoldSwitch_NotifyRawChange and calls Gpio_Configure for
 # 0x72/0x74. Bits 0x80/0x100 and 0x20/0x40 test the matching state and post HardwareEvent 1 or 5;
 # bits 0x1, 0x2, 0x4 and 0x18 call per-bit handlers. The bits are HardwareChange_*; 0x400 is
 # unverified. HardwareChange_SystemVoltageLow without external power turns the iPod off at once.
@@ -671,10 +671,10 @@ App_IsVolumeLimitOff = { at = 0x08108114, c = "int App_IsVolumeLimitOff(void *ap
 MusicLoadingTask_Create = { at = 0x081aec48, c = "void *MusicLoadingTask_Create(void *memory)" }
 MusicLoadingTask_Run = { at = 0x081aec04, c = "int MusicLoadingTask_Run(void *task)" }
 System_CheckVolumeOrRestart = { at = 0x081dc1d0 }
-# Allocates a zeroed 24-byte message with tone_value at +0x10 and duration at +0x14 and posts it
-# with event 5 to queue 2 through Kernel_SendMessage_thunk. GameSound_Play passes 500 and 2; what the receiver
-# plays and the meaning of duration are unverified. 0x08056194 is a one-word branch to it.
-System_QueueTone = { at = 0x0807c718, c = "void System_QueueTone(uint32_t tone_value, uint32_t duration)" }
+# Allocates a zeroed 24-byte message with hertz at +0x10 and milliseconds at +0x14 and posts it with
+# event 5 to queue 2 through Kernel_SendMessage_thunk. AsyncPiezoTask_Run plays it; 0 hertz is a
+# rest. GameSound_Play passes 500 and 2. 0x08056194 is a one-word branch to it.
+System_QueueTone = { at = 0x0807c718, c = "void System_QueueTone(uint32_t hertz, uint32_t milliseconds)" }
 # Maps a 0..100 brightness setting to the backlight percent: linear from 6 at 0 to 55 at 50 and
 # from 55 to 100 above (the constants come from FUN_08048b14 and FUN_08046f4c). The result goes to
 # Backlight_SetLevel.
@@ -753,9 +753,10 @@ ClockGate_Set_thunk = { at = 0x0802cf10, c = "int ClockGate_Set_thunk(uint32_t g
 ClockGate_IsOn = { at = 0x083618f8, c = "int ClockGate_IsOn(uint32_t gate0, uint32_t gate1, uint32_t *out)" }
 # Reads bit pin & 7 of the port register 0x3cf00000 + (pin >> 3) * 0x20 + 4 into *value.
 Gpio_ReadPin = { at = 0x08362100, c = "int Gpio_ReadPin(uint32_t pin, uint32_t *value)" }
-# a goes to 0x08362130 and is the fifth argument of 0x080594d0, where a == 2 sets a per-pin mask
-# bit. b goes to 0x08362068. The IRAM dispatcher 0x22002ee0 calls handler(argument), then posts
-# semaphore from interrupt context.
+# a: 0 for low or falling, 1 for high or rising (GpioInterrupt_SetPolarity), 2 for both edges. b: 1
+# for level, 0 for edge (GpioInterrupt_Enable). It enables the pin and acknowledges every pending
+# pin of the group. GpioInterrupt_HandleGroup calls handler(argument), then posts semaphore, in
+# interrupt context.
 GpioInterrupt_Install = { at = 0x080404c4, c = "int GpioInterrupt_Install(uint32_t pin, uint32_t a, uint32_t b, void (*handler)(void *), void *argument, void *semaphore)" }
 
 [sites]
@@ -848,8 +849,8 @@ CpuSpeed_dividers = { at = 0x2200add8, c = "uint32_t CpuSpeed_dividers[4][4]" }
 LoadProgress_Instance = { at = 0x089d2c14, c = "void *LoadProgress_Instance" }
 I2C0Controller = { at = 0x3c600000, c = "volatile uint32_t I2C0Controller[]" }
 ClockRegister_PowerGate1 = { at = 0x3c50004c, c = "volatile uint32_t ClockRegister_PowerGate1" }
-# Clock dividers that 0x2200200c (clock, source, divider) writes: clock 0 in bits 24-28, clock 2
-# in 16-20 (0x22001fa4), clock 4 in 8-12.
+# Clock dividers that SocClock_Configure (clock, source, divider) writes: clock 0 in bits 24-28,
+# clock 2 in 16-20 (0x22001fa4), clock 4 in 8-12.
 ClockRegister_Control1 = { at = 0x3c500004, c = "volatile uint32_t ClockRegister_Control1" }
 # Rockbox's s5l8702.h names it WDTCON. ResetSocAndWait is the only firmware code that touches it:
 # it writes 0 before writing 0xaa5 to 0x3c500050.
@@ -1096,7 +1097,8 @@ PowerGate1_I2C0 = 0x10
 # CpuSpeedState_requests bit. PowerController_HandleBacklightOn sets it and
 # PowerController_HandleBacklightOff clears it.
 CpuSpeedRequest_Backlight = 0x20
-# CpuSpeed_RunGovernor prints this divided by the CPU divider as the clock in MHz.
+# CpuSpeed_RunGovernor prints this divided by the CPU divider as the clock in MHz. SocClock_GetMHz
+# uses 216 for the same source.
 CpuSpeed_FullMHz = 192
 DiskStorageKind_ATA = 2
 DiskStorageKind_CEATA = 3

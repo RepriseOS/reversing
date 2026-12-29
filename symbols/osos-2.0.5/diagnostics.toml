@@ -109,11 +109,6 @@ MockupMode_LoadImage = { at = 0x08150180 }
 # in the firmware was found to have such a row.
 MockupMode_CreateScreen = { at = 0x08150e20, c = "int MockupMode_CreateScreen(void *service)" }
 
-# Plays a tone on SoC timer 0 (3 on hardware 0x10, revision 6 or later) and busy-waits for its
-# duration in microseconds. It takes no lock and needs no heap. The _hibe_beep option uses 1000 Hz
-# for 100 ms.
-Piezo_PlayToneBlocking = { at = 0x082b2f24, c = "void Piezo_PlayToneBlocking(uint32_t hertz, uint32_t microseconds)" }
-
 [data]
 EventLog_Instance = { at = 0x089d4f70, c = "void *EventLog_Instance" }
 # uint8. Kernel_HandleTick does no work while it is 1.
