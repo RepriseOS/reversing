@@ -31,11 +31,12 @@ GameMetadata_PhotoLibraryGetImageById = { at = 0x082bf09c, c = "int32_t GameMeta
 GameMetadata_PhotoLibraryGetFormatIdAt = { at = 0x082befc0, c = "int32_t GameMetadata_PhotoLibraryGetFormatIdAt(int32_t photo_library, uint32_t index)" } # Metadata 9
 GameMetadata_PhotoLibraryGetFormat = { at = 0x082beef0, c = "void GameMetadata_PhotoLibraryGetFormat(struct GameImageFormat *out, int32_t photo_library, int16_t format_id)" } # Metadata 10
 # PhotoAlbum. CopyName reads at most 254 bytes. GetPlayMusic is PhotoAlbum_play_music, ArtworkDB
-# mhba +0x1f. GetPlaylist and GetTrack resolve the persistent ids at album +0x38 and +0x40 (mhba
-# +0x2c and +0x34) through a temporary SMusicLibrary and answer a playlist or track handle (an empty
-# one when the id is 0). The slideshow reads the same fields: FUN_0803cdf0 answers +0x27 of the
-# current album, and FUN_08101864 (called by the slideshow start FUN_08101ed4) plays music in music
-# mode 0 only when it is nonzero, from the album's +0x38 playlist starting at its +0x40 track.
+# mhba +0x1f. GetPlaylist and GetTrack resolve PhotoAlbum_playlist_id and
+# PhotoAlbum_track_id through a temporary SMusicLibrary and answer a playlist or track handle (an
+# empty one when the id is 0). The slideshow reads the same fields: FUN_0803cdf0 answers
+# PhotoAlbum_play_music of the current album. FUN_08101864 (called by the slideshow start
+# FUN_08101ed4) plays music in music mode 0 only when it is nonzero, from PhotoAlbum_playlist_id
+# starting at PhotoAlbum_track_id.
 GameMetadata_PhotoAlbumDestroy = { at = 0x082be258, c = "void GameMetadata_PhotoAlbumDestroy(int32_t album)" } # Metadata 11
 GameMetadata_PhotoAlbumIsValid = { at = 0x082bee78, c = "int GameMetadata_PhotoAlbumIsValid(int32_t album)" } # Metadata 12
 GameMetadata_PhotoAlbumCopyName = { at = 0x082bee14, c = "void GameMetadata_PhotoAlbumCopyName(int32_t album, char *buffer, uint32_t *inout_bytes)" } # Metadata 13

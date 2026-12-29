@@ -81,8 +81,16 @@ ListArtworkSession_Destroy = { at = 0x082006fc, c = "void ListArtworkSession_Des
 [data]
 # The word at +0 is 0; the methods start at +4.
 GameArtworkProvider_vtable = { at = 0x0898c814, c = "void *const GameArtworkProvider_vtable[]" }
+# +0 destroys the provider and +4 deletes it.
+SongArtworkProvider_vtable = { at = 0x089996ec, c = "void *const SongArtworkProvider_vtable[]" }
 
 [sites]
+# SongArtworkProvider_vtable + SongArtworkProvider_get_count_method and + get_artwork_id_method. A
+# source bind and a window move of the session call them on the task of their caller, with the lock
+# of the session's window held. The callers found are UI code. The worker reads the ids the window
+# stored. Read from the code.
+SongArtworkProvider_GetCount_slot = { at = 0x089996f4, kind = "slot" }
+SongArtworkProvider_GetArtworkId_slot = { at = 0x089996f8, kind = "slot" }
 GameArtworkProvider_GetImageLocation_entry = { at = 0x0812c8fc, kind = "entry" }
 # GameArtworkProvider_vtable + GameArtworkProvider_get_image_location_method.
 GameArtworkProvider_GetImageLocation_slot = { at = 0x0898c834, kind = "slot" }
@@ -103,6 +111,9 @@ source_kind = 0x4
 model = 0x8
 artwork_model = 0xc
 bytes = 0x10
+get_count_method = 0x8
+get_artwork_id_method = 0xc
+get_image_location_method = 0x20
 
 [offsets.GameArtworkProvider]
 games_service = 0x4
