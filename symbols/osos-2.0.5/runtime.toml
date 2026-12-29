@@ -565,27 +565,51 @@ RTC_ReadDateTime = { at = 0x08083ba4, c = "int RTC_ReadDateTime(struct DateTime 
 RTC_GetZoneOffsets = { at = 0x080a072c, c = "int RTC_GetZoneOffsets(int16_t *zone_minutes, uint8_t *dst_minutes)" }
 # DateTimeSettings_ToggleDaylightSaving, PreferencesService_SetTimeZone and 0x0817cf2c call it. It
 # passes zone and dst (0 or 60) to RTC_WriteFields with mask 0x180, which stores zone / 15 at
-# 0x08a6e938 +6 and dst / 60 at +7 through 0x0806205c. It calls the hook at 0x089d2948 when
+# 0x08a6e938 +6 and dst / 60 at +7 through 0x0806205c. It calls the hook at RTC_zone_hook when
 # set. Then it rewrites the RTC time shifted by the change in zone plus DST minutes
 # (RTC_SetDateTime), so the local clock moves with it. It does not write the preferences file.
 # Returns 1.
 RTC_SetZoneOffsets = { at = 0x080d15bc, c = "int RTC_SetZoneOffsets(int zone_minutes, int dst_minutes)" }
 # Copies second, minute, hour, day, month and year into a zeroed 0x14-byte record at +2, +3, +4,
 # +5, +6 and +8. It writes them with RTC_WriteFields(record, 0x7f), then calls the hook at
-# 0x089d2944 when set. Returns 0. RTC_SetZoneOffsets, DateTimeScreen_Activate and
+# RTC_time_hook when set. Returns 0. RTC_SetZoneOffsets, DateTimeScreen_Activate and
 # DateTimeSettings_CommitDate call it with 0x3f in r1, which it does not read.
 RTC_SetDateTime = { at = 0x0808d7bc, c = "int RTC_SetDateTime(const struct DateTime *date)" }
-# Reads the current 12-byte clock record (0x08059408). Mask bits 0x70 replace the date from record
-# +5, +6 and +8, and bits 0xf the time from +2, +3 and +4. Any of 0x7f sets bit 0 of byte +0xb and
-# writes it with RTC_WriteClock. Bit 0x80 stores the int16 zone minutes at +0xa / 15 and bit 0x100
-# the int8 DST minutes at +0xc / 60, both through 0x0806205c. RTC_SetDateTime, RTC_SetZoneOffsets
-# and 0x0825203c call it.
+# Reads the current 12-byte clock record (RTC_ReadClock). Mask bits 0x70 replace the date from
+# record +5, +6 and +8, and bits 0xf the time from +2, +3 and +4. Any of 0x7f sets bit 0 of byte
+# +0xb and writes it with RTC_WriteClock. Bit 0x80 stores the int16 zone minutes at +0xa / 15 and
+# bit 0x100 the int8 DST minutes at +0xc / 60, both through 0x0806205c. RTC_SetDateTime,
+# RTC_SetZoneOffsets and 0x0825203c call it.
 RTC_WriteFields = { at = 0x0804b954, c = "void RTC_WriteFields(const void *record, uint32_t mask)" }
-# Copies the 12-byte clock record, filling it through 0x080cc204 when byte +2 is 0. Under kernel
-# resource 3 it calls RTC_ApplyDateTime(0, ...). On success it copies bytes +6, +7 and +0xb to
-# 0x08a6e938. Then it runs 0x08051bf8 and WakeAlarm_ProgramEarliest. RTC_WriteFields and
+# Copies the 12-byte clock record, filling it through Clock_SetMonthDay when byte +2 is 0. Under
+# kernel resource 3 it calls RTC_ApplyDateTime(0, ...). On success it copies bytes +6, +7 and +0xb
+# to 0x08a6e938. Then it runs 0x08051bf8 and WakeAlarm_ProgramEarliest. RTC_WriteFields and
 # 0x080efd7c call it.
 RTC_WriteClock = { at = 0x0805c5f0, c = "void RTC_WriteClock(const void *clock)" }
+# Current time as a ClockRecord, with the zone and day of the year. ClockRecord_flags is 0 in bit 0
+# when the clock was never set. It can talk to the PMU, so only a task may call it.
+# The time can be up to 1 s old.
+RTC_ReadClock = { at = 0x08059408, c = "void RTC_ReadClock(void *clock)" }
+# Fills the 0x14-byte record of RTC_WriteFields: seconds +2, minute +3, hour +4, day +5, month +6,
+# year +8, zone minutes +0xa, DST minutes +0xc. A clock that was never set gives 1 January of
+# DateTime_DefaultYear. Returns 1 when a zone is set.
+RTC_ReadFields = { at = 0x0804b678, c = "int RTC_ReadFields(void *record)" }
+# The PMU clock without RTC_GetClockOffset. day is a Julian day number: the Unix time is
+# (day - 2440588) x 86400 + second_of_day. RTC_SetDateTime and the computer do not change it.
+# Returns 0, or -5 when the PMU does not answer.
+RTC_GetRawTime = { at = 0x0804b2a4, c = "int RTC_GetRawTime(uint32_t *day, uint32_t *second_of_day)" }
+# out = clock plus the amounts, ClockRecord records. days may be negative; hours, minutes and
+# seconds may not. The result may lie one year before or after clock's year, not further.
+# ClockRecord_month and ClockRecord_day of clock are not read. out may be clock.
+Clock_Add = { at = 0x08030ed0, c = "void Clock_Add(void *out, const void *clock, int days, int hours, int minutes, int seconds)" }
+# Computes ClockRecord_day_of_year from the month and day, and the other way round.
+Clock_SetDayOfYear = { at = 0x080cc1ac, c = "void Clock_SetDayOfYear(void *clock)" }
+Clock_SetMonthDay = { at = 0x080cc204, c = "void Clock_SetMonthDay(void *clock)" }
+# 1 for a leap year of the Gregorian calendar, else 0.
+Calendar_IsLeapYear = { at = 0x080695d4, c = "int Calendar_IsLeapYear(uint32_t year)" }
+# Store RTC_time_hook and RTC_zone_hook. 0x0817dd7c calls both when the selection model starts.
+RTC_SetTimeHook = { at = 0x080c10f8, c = "void RTC_SetTimeHook(void (*hook)(void))" }
+RTC_SetZoneHook = { at = 0x080d0040, c = "void RTC_SetZoneHook(void (*hook)(void))" }
 # The two words RTC_ApplyDateTime bank 0 keeps at 0x089d30e4 and 0x089d30e8. Returns 0.
 # Preferences_StoreClockOffset, SysInfo_BuildExtendedXml and 0x080635a0 (a FairPlay time reader)
 # call it.
@@ -597,11 +621,13 @@ Preferences_StoreClockOffset = { at = 0x0805ae6c, c = "void Preferences_StoreClo
 # Stores a 0x14-byte alarm record (date at +0, +0xf set, semaphore 9, 10 or 11 at +0x10) for kind
 # 0, 1 or 2 in slot 2, 3 or 4 through WakeAlarm_SetSlot. Returns -50 for another kind.
 WakeAlarm_Set = { at = 0x0805aeb8, c = "int WakeAlarm_Set(uint32_t kind, const void *date)" }
-# Clears slot (0 to 5) and runs WakeAlarm_ProgramEarliest; -3 when it was not set, -1 for a slot
+# Clears slot (0 to 4) and runs WakeAlarm_ProgramEarliest; -3 when it was not set, -1 for a slot
 # above 5.
 WakeAlarm_Clear = { at = 0x080393fc, c = "int WakeAlarm_Clear(uint32_t slot)" }
 # Copies the 0x14-byte record into slot under kernel resource 4, sets +0xb and +0xe (active) and
-# runs WakeAlarm_ProgramEarliest. -1 for a slot above 5.
+# runs WakeAlarm_ProgramEarliest. -1 for a slot above 5. record is a WakeAlarmSlot. Only slots 0 to
+# 4 exist. Slot 5 passes the test and overwrites the clock that RTC_ReadClock caches at 0x08a6e9a8.
+# No direct caller uses slot 0.
 WakeAlarm_SetSlot = { at = 0x0805c668, c = "int WakeAlarm_SetSlot(uint32_t slot, const void *record)" }
 # Index of the earliest active slot among 0 to 4, -1 for none.
 WakeAlarm_FindEarliest = { at = 0x080bfbf4, c = "int WakeAlarm_FindEarliest(void)" }
@@ -612,10 +638,10 @@ WakeAlarm_FindEarliest = { at = 0x080bfbf4, c = "int WakeAlarm_FindEarliest(void
 WakeAlarm_ProgramEarliest = { at = 0x080d6eec, c = "int WakeAlarm_ProgramEarliest(void)" }
 # 1 when the earliest slot's time is not after the current time.
 WakeAlarm_IsDue = { at = 0x08039b6c, c = "int WakeAlarm_IsDue(void)" }
-# Slot 1 at the current time plus delay (unit unverified) with semaphore 0x11.
+# Slot 1 at the current time plus minutes with semaphore 0x11.
 # PowerController_HandleIdleSleep calls it before Power_EnterLightSleep with the nonzero word at
 # 0x089d35d4, 240 in place of 30 while 0x08189ab8 answers nonzero.
-WakeAlarm_SetSleepTimeout = { at = 0x0805d654, c = "void WakeAlarm_SetSleepTimeout(uint32_t delay)" }
+WakeAlarm_SetSleepTimeout = { at = 0x0805d654, c = "void WakeAlarm_SetSleepTimeout(uint32_t minutes)" }
 # Run by 0x080e585c: creates kernel resources 3 and 4, clears the active byte of slots 0 to 4 and,
 # while bit 0 of byte +0xb at 0x08a6e938 is set, runs WakeAlarm_ProgramEarliest.
 WakeAlarm_ResetSlots = { at = 0x0804d658 }
@@ -662,7 +688,7 @@ TimeZone_FindSortedRow = { at = 0x080f4d44, c = "uint32_t TimeZone_FindSortedRow
 # Preferences_SetTimeZoneId, and the zone's TimeZone_IsDSTActive with
 # Preferences_SetDaylightSaving. It then calls RTC_SetZoneOffsets(TimeZone_GetOffsetMinutes, 60 or
 # 0). When either store changed, it runs Model_notify_method '****' 0x6094, 0x6095 and 0x6096 on
-# the service and posts system event 0x60000004 (0x081c7fc8). It ends with
+# the service and posts system event 0x60000004 (UI_PostSystemEvent). It ends with
 # Preferences_StoreClockOffset. DateTimeSettings_SelectTimeZone,
 # PreferencesService_ReconcileTimeZone and PreferencesService_Start call it.
 PreferencesService_SetTimeZone = { at = 0x08165048, c = "void PreferencesService_SetTimeZone(void *service, uint32_t zone_id)" }
@@ -1085,6 +1111,36 @@ minutes = 0x0
 key = 0x2
 bytes = 0x4
 
+# The 12-byte time of RTC_ReadClock and RTC_WriteClock, in local time.
+[offsets.ClockRecord]
+# uint16.
+year = 0x0
+# 1 to 12. 0 makes RTC_WriteClock take the date from day_of_year.
+month = 0x2
+day = 0x3
+# uint16, 0 for 1 January.
+day_of_year = 0x4
+# int8, the zone in quarter hours east of UTC.
+zone_quarters = 0x6
+# 1 while daylight saving is on.
+dst = 0x7
+hour = 0x8
+minute = 0x9
+second = 0xa
+# Bit 0: the time was set. Bit 1: the zone was set.
+flags = 0xb
+bytes = 0xc
+
+# A record of WakeAlarm_SetSlot: a ClockRecord, then the fields below. WakeAlarm_SetSlot sets flags
+# and active itself.
+[offsets.WakeAlarmSlot]
+active = 0xe
+# Nonzero restarts the idle timer (120000 ms) when the alarm runs out.
+restart_idle = 0xf
+# Kernel semaphore that RtcTimerMgrTask_Run signals when the alarm runs out.
+semaphore = 0x10
+bytes = 0x14
+
 [offsets.DirectoryIterator]
 bytes = 0x44
 
@@ -1203,6 +1259,12 @@ TimeZone_sorted_records = { at = 0x089d3aa4, c = "uint8_t *TimeZone_sorted_recor
 TimeManager_timers = { at = 0x089d293c, c = "void *TimeManager_timers" }
 # The 0x20-entry message queue TimeManager_Run sends expired timers from.
 TimeManager_queue = { at = 0x089d2940, c = "void *TimeManager_queue" }
+# Called by RTC_SetDateTime after the write, on the calling task. Holds 0x0809c65c, which refreshes
+# the selection model's clock. NULL before the selection model starts.
+RTC_time_hook = { at = 0x089d2944, c = "void (*RTC_time_hook)(void)" }
+# Called by RTC_SetZoneOffsets after it stores the zone and before it shifts the time. Holds
+# 0x080bc46c.
+RTC_zone_hook = { at = 0x089d2948, c = "void (*RTC_zone_hook)(void)" }
 # Posted by TimeManager_Arm and TimeManager_Unlink to wake TimeManager_Run.
 TimeManager_semaphore = { at = 0x089d294c, c = "void *TimeManager_semaphore" }
 # Clock_GetMicroseconds at which TimeManager_Run plans to wake, written before it waits. After the
@@ -1211,8 +1273,8 @@ TimeManager_wake_us = { at = 0x089d2950, c = "uint32_t TimeManager_wake_us" }
 # A Lock over TimeManager_timers and TimeManager_wake_us. TimeManager_Run writes the time after its
 # wait without it.
 TimeManager_lock = { at = 0x089d2954, c = "uint8_t TimeManager_lock[]" }
-# Signalled by TimeManager_FinishExpiry. The wait (0x080e2bbc) releases TimeManager_lock once, so a
-# task that holds the lock twice blocks TimeManager_FinishExpiry and never wakes.
+# Signalled by TimeManager_FinishExpiry. The wait (Condition_Wait) releases TimeManager_lock once,
+# so a task that holds the lock twice blocks TimeManager_FinishExpiry and never wakes.
 TimeManager_condition = { at = 0x08a18d64, c = "uint8_t TimeManager_condition[]" }
 IRQ_Nesting = { at = 0x22008af4, c = "uint8_t IRQ_Nesting" }
 

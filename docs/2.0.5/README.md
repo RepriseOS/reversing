@@ -6,6 +6,7 @@ iPod Classic (7th generation) running Apple OSOS 2.0.5. Names refer to `symbols/
 |---|---|
 | [memory.md](memory.md) | CPU, DRAM, IRAM, MMU section map, OSOS image layout, heap, interrupts |
 | [soc.md](soc.md) | Clocks, GPIO pins, timers, DMA, waits and caches |
+| [services.md](services.md) | Tasks, semaphores, queues, timers, events to subscribe to, wake alarms |
 | [nor.md](nor.md) | NOR image types and keys, loader: EFI volume, PreEfi, DXE |
 | [startup.md](startup.md) | OSOS startup: relocation, SysInfo, task start |
 | [storage.md](storage.md) | File API and when the data volume becomes readable |
