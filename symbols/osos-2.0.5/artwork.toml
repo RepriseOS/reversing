@@ -33,8 +33,27 @@ ArtworkImage_FindThumb = { at = 0x08045824, c = "void *ArtworkImage_FindThumb(vo
 # The image's thumb of format whose ArtworkThumb_time equals time, else the one with the latest time
 # before it; 0 when none matches. With time 0 a thumb with time 0xffffffff matches too.
 ArtworkImage_FindThumbAtTime = { at = 0x080464d8, c = "void *ArtworkImage_FindThumbAtTime(void *image, uint32_t format, uint32_t time)" }
-# A 0x48-byte album for database (id 0 takes the next id), linked at +0x18 and counted at +0x14.
+# A PhotoAlbum_bytes album, appended to the albums of database. id 0 takes
+# ArtworkDatabase_next_album_id.
 PhotoAlbum_Create = { at = 0x080530d4, c = "void *PhotoAlbum_Create(void *database, uint32_t id)" }
+# NULL for an invalid database or album, or at the end of the list.
+ArtworkDatabase_GetFirstAlbum = { at = 0x08047390, c = "void *ArtworkDatabase_GetFirstAlbum(void *database)" }
+PhotoAlbum_GetNext = { at = 0x08048cc4, c = "void *PhotoAlbum_GetNext(void *album)" }
+# The album at index, counted from 0. NULL for an invalid database or an index past the last album.
+# Album 0 of the photo database is the whole library.
+ArtworkDatabase_GetAlbumAt = { at = 0x080476a8, c = "void *ArtworkDatabase_GetAlbumAt(void *database, uint32_t index)" }
+# The ArtworkImage at index of PhotoAlbum_photos, counted from 0, or NULL.
+PhotoAlbum_GetImageAt = { at = 0x08047700, c = "void *PhotoAlbum_GetImageAt(void *album, uint32_t index)" }
+# The album's image whose ArtworkImage_id is artwork_id, or NULL.
+PhotoAlbum_FindImageById = { at = 0x080454a8, c = "void *PhotoAlbum_FindImageById(void *album, uint32_t artwork_id)" }
+# 1 for an album whose PhotoAlbum_database is valid, 0 for NULL.
+PhotoAlbum_IsValid = { at = 0x0804cd08, c = "int PhotoAlbum_IsValid(const void *album)" }
+# Copies the name as UTF-8 with a terminator, at most bytes - 1 bytes of text. Returns 0, -0x32 for
+# an invalid album, a NULL out or bytes 0, else the error of StringCache_ReadToken.
+PhotoAlbum_CopyName = { at = 0x080474a4, c = "int PhotoAlbum_CopyName(void *album, char *out, int bytes)" }
+# Constructs out with the name of *album_ref, at most 254 bytes, composed by NativeString_Compose.
+# out is empty when PhotoAlbum_CopyName fails. The caller destroys out.
+PhotoAlbum_GetName = { at = 0x080fc22c, c = "void PhotoAlbum_GetName(struct NativeString *out, void *const *album_ref)" }
 # A 0x178-byte record with an "ImageLibrary::ThumbLocationCache" StringCache at +0x10;
 # ArtworkThumb_GetNameCache makes one for formats 1000 and up.
 ArtworkDatabase_AddThumbLocationCache = { at = 0x0805313c, c = "void *ArtworkDatabase_AddThumbLocationCache(void *database, uint32_t format)" }
@@ -47,15 +66,16 @@ ArtworkImage_IsValid = { at = 0x0804cd30, c = "int ArtworkImage_IsValid(const vo
 ArtworkDatabase_IsValid = { at = 0x0804cd80, c = "int ArtworkDatabase_IsValid(const void *database)" }
 # Destroys the albums, 22 string caches and file records, both FixedPools, then frees the database.
 ArtworkDatabase_Destroy = { at = 0x0803e1dc, c = "void ArtworkDatabase_Destroy(void *database)" }
-# Loads iPod_Control/Artwork/ArtworkDB into the browser (+0xf9c, also +0xf84); 1 on success.
+# Loads iPod_Control/Artwork/ArtworkDB into MediaBrowser_artwork_database and the word of kind 2 in
+# MediaBrowser_photo_databases; 1 on success.
 Library_LoadArtworkDatabase = { at = 0x0804d384, c = "int Library_LoadArtworkDatabase(void *browser)" }
-# ArtworkDatabase_Destroy of browser +0xf9c.
+# ArtworkDatabase_Destroy of MediaBrowser_artwork_database.
 Library_UnloadArtworkDatabase = { at = 0x08039e64, c = "void Library_UnloadArtworkDatabase(void *browser)" }
-# Stores the album at index of the kind's photo database (+0xf7c + 4 x kind) into browser +0xf8c +
-# 4 x kind; nothing for kind > 3 or without a database.
+# Stores ArtworkDatabase_GetAlbumAt(database, index) of the kind's MediaBrowser_photo_databases word
+# in the kind's MediaBrowser_selected_albums word; nothing for kind > 3 or without a database.
 Library_SelectPhotoAlbum = { at = 0x0805b874, c = "void Library_SelectPhotoAlbum(void *browser, uint32_t kind, uint32_t index)" }
-# Loads a photo database of kind 0..3 (kind 2 is the music ArtworkDB and returns 1) into browser
-# +0xf7c + 4 x kind, its first album into +0xf8c + 4 x kind.
+# Loads a photo database of kind 0..3 (kind 2 is the music ArtworkDB and returns 1) into the kind's
+# word of MediaBrowser_photo_databases and its first album into MediaBrowser_selected_albums.
 Library_LoadPhotoDatabase = { at = 0x0804d848, c = "int Library_LoadPhotoDatabase(void *browser, uint32_t kind, const char *path)" }
 # Kinds 0, 1 and 3: PhotoAlbum_ReleaseImages of the album, then ArtworkDatabase_Destroy.
 Library_UnloadPhotoDatabase = { at = 0x08039eb8, c = "void Library_UnloadPhotoDatabase(void *browser, uint32_t kind)" }
@@ -87,8 +107,8 @@ ArtworkLibrary_GetTrackArtwork = { at = 0x0815e318, c = "void *ArtworkLibrary_Ge
 # and ArtworkThumb_size. The thumb comes from ArtworkImage_FindThumb. Returns 1, or 0 with the outputs
 # untouched when the id, the thumb or its path is missing.
 ArtworkLibrary_GetImageLocation = { at = 0x08133ec4, c = "int ArtworkLibrary_GetImageLocation(void *library, uint32_t artwork_id, uint32_t format, void *out_path, uint32_t *out_offset, uint32_t *out_bytes)" }
-# ArtworkThumb_width and ArtworkThumb_height less the two ArtworkThumb_padding values, for the same
-# thumb. Returns 1, or 0 without one.
+# The size of the picture inside the same thumb: ArtworkThumb_right less ArtworkThumb_left and
+# ArtworkThumb_bottom less ArtworkThumb_top. Returns 1, or 0 without a thumb.
 ArtworkLibrary_GetImageSize = { at = 0x08133e64, c = "int ArtworkLibrary_GetImageSize(void *library, uint32_t artwork_id, uint32_t format, int32_t *out_width, int32_t *out_height)" }
 ArtworkLibrary_DescribeFormat = { at = 0x08134004, c = "void ArtworkLibrary_DescribeFormat(struct GameImageFormat *out, void *library, int16_t format_id)" }
 ArtworkValue_IsValid = { at = 0x082665a0, c = "int ArtworkValue_IsValid(const void *value)" }
@@ -154,7 +174,11 @@ ArtworkFormatId_1069 = 0x42d # 142x142, row 284
 image_count = 0x8
 first_image = 0xc
 last_image = 0x10
+# The albums, linked through PhotoAlbum_next. PhotoAlbum_Create appends at the end.
+album_count = 0x14
+first_album = 0x18
 thumb_count = 0x24
+next_album_id = 0x28
 image_pool = 0x2c
 thumb_pool = 0x30
 # The LegacyPath of the artwork folder (copied in by ArtworkDatabase_Create);
@@ -188,18 +212,30 @@ format = 0x8
 # thumb by it, and the iAP artwork replies send it as the artwork time. ArtworkImage_FindThumb takes
 # 0 and 0xffffffff. Values of a track with chapter pictures are unverified.
 time = 0xc
-# int16 at +0x10 from mhni +0x1c and int16 at +0x12 from mhni +0x1e (libgpod's vertical and
-# horizontal padding, unverified).
-padding = 0x10
-# int16, from mhni +0x20 and +0x22.
-height = 0x14
-width = 0x16
+# int16, from ArtworkDB mhni +0x1c to +0x22. The edges of the picture inside the stored image, whose
+# size the format sets. The picture is right - left wide and bottom - top high.
+top = 0x10
+left = 0x12
+bottom = 0x14
+right = 0x16
 offset = 0x18
 size = 0x1c
 file = 0x20
 bytes = 0x24
 
 [offsets.PhotoAlbum]
+next = 0x0
+database = 0x4
+id = 0xc
+photo_count = 0x18
+# Pointer to photo_count ArtworkImage pointers.
+photos = 0x1c
+# A StringCache token; PhotoAlbum_CopyName reads it.
+name = 0x20
 # Copied from ArtworkDB mhba +0x1f by ArtworkDatabase_ReadAlbumList (libgpod playmusic). The
 # slideshow plays the album's music only when it is set.
 play_music = 0x27
+# uint64, from mhba +0x2c and +0x34. The playlist and the track the slideshow starts with.
+playlist_id = 0x38
+track_id = 0x40
+bytes = 0x48

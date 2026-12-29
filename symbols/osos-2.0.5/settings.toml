@@ -177,8 +177,8 @@ SettingsModel_NotifyVolumeLimit = { at = 0x081e3620, c = "void SettingsModel_Not
 # and '****' 0x8921.
 SettingsModel_NotifyBrightness = { at = 0x081e3388, c = "void SettingsModel_NotifyBrightness(void *model)" }
 # The GotoVolumeLimit_or_Lock_Screen action. With ScreenLockService_GetLockState of controller
-# +0xb8 at ScreenLockState_Locked it sets ScreenLockService_relock to 1, stores 1 at service +0xa0
-# and 0 in ScreenLockService_focused_digit (0x08276074) and emits
+# +0xb8 at ScreenLockState_Locked it sets ScreenLockService_relock to 1, runs
+# ScreenLockService_BeginVolumeEntry and emits
 # GotoScreen_VolumeLimitLock_Locked. Otherwise it clears ScreenLockService_relock and emits
 # GotoScreen_VolumeLimit. Returns 1.
 Settings_OpenVolumeLimitOrLock = { at = 0x0821e584, c = "int Settings_OpenVolumeLimitOrLock(void *controller)" }

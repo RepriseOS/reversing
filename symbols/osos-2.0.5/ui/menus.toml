@@ -12,6 +12,8 @@ SettingsModel_IsVideoFit = { at = 0x081e3a74, c = "int SettingsModel_IsVideoFit(
 # The same test for preference 0x60be. The video player passes the inverse as full_screen to
 # TVOut_ApplyPictureSettings.
 SettingsModel_IsTVWideScreen = { at = 0x081e3fc8, c = "int SettingsModel_IsTVWideScreen(void *settings)" }
+# The model of service 0x8300, or NULL without the service.
+SlideshowModel_Get = { at = 0x080f8764, c = "void *SlideshowModel_Get(void)" }
 # Opens the slideshow: TVOutSlideshowAsk_Screen when the setting is ask and the model holds no answer,
 # Slideshow_Screen_TVOut_ConnectCable for TV out without an accepted accessory, else
 # TVOutSlideshow_Screen or Slideshow_Screen. The answer is byte +0x29 and +0x28 marks it as given; the
@@ -37,6 +39,21 @@ PhotoBrowseService_Get = { at = 0x081c165c, c = "void *PhotoBrowseService_Get(vo
 # The photo count of album index album of the kind-0 photo database; album 0 is the whole library.
 # Returns 0 when that database is missing or has no albums. service is not read.
 PhotoBrowseService_GetAlbumPhotoCount = { at = 0x081c2268, c = "int PhotoBrowseService_GetAlbumPhotoCount(void *service, uint32_t album)" }
+# Sets up PhotoBrowseService_session with format indexes 0, 3, 4, 5 and 6 and sets the album to -1.
+# The Photos menu calls it when it is entered and PhotoBrowseService_Release when it is left.
+PhotoBrowseService_Attach = { at = 0x081c2ca8, c = "void PhotoBrowseService_Attach(void *service)" }
+# Stops the timer at +0x8e4, sets PhotoBrowseMode_None and stops and closes the session.
+PhotoBrowseService_Release = { at = 0x081c2350, c = "void PhotoBrowseService_Release(void *service)" }
+# Selects the album and its first photo and notifies. album counts from 0 and 0 is the whole
+# library. Nothing happens for the album already selected.
+PhotoBrowseService_SetAlbum = { at = 0x081c16a0, c = "void PhotoBrowseService_SetAlbum(void *service, int album)" }
+# Selects a photo of the album, limited to PhotoBrowseService_first_photo and last_photo.
+PhotoBrowseService_SetPhoto = { at = 0x081c2064, c = "void PhotoBrowseService_SetPhoto(void *service, int photo)" }
+# Start PhotoBrowseMode_Preview (album 0 when none is selected) and PhotoBrowseMode_Grid.
+PhotoBrowseService_StartPreview = { at = 0x081c289c, c = "void PhotoBrowseService_StartPreview(void *service)" }
+PhotoBrowseService_StartGrid = { at = 0x081c2488, c = "void PhotoBrowseService_StartGrid(void *service)" }
+# Stores the time per slide and starts PhotoBrowseService_slide_timer; 0 or less only stops it.
+PhotoBrowseService_SetSlidePeriod = { at = 0x081c25a0, c = "void PhotoBrowseService_SetSlidePeriod(void *service, int milliseconds)" }
 # HandlePhotosSelected and HandlePhotosHilited of the Main menu.
 # PhotoBrowseService_GetAlbumPhotoCount of album 0 picks PhotosSelected or EmptyPhotosSelected
 # (PhotosHilited or EmptyPhotosHilited). The main layout pushes PhotosMenu_Screen or
@@ -51,7 +68,8 @@ MainMediaMenu_HandlePodcastsSelected = { at = 0x08226040 }
 # TPhotosMenuCntlr's action method: HandleHiliteAlbum, HandleBrowseAlbum and HandlePlayPause.
 PhotosMenu_DispatchAction = { at = 0x081933d0, c = "int PhotosMenu_DispatchAction(void *controller, const char *action, uint32_t argument)" }
 # Each reads SelectionModel_GetCurrentIndex. Row 1 is the Settings row and returns at once. Any
-# other row selects album row - 1 (row 0 selects album 0) through FUN_081c16a0.
+# other row selects album row - 1 (row 0 selects album 0) through
+# PhotoBrowseService_SetAlbum.
 PhotosMenu_HandleHiliteAlbum = { at = 0x081936bc }
 PhotosMenu_HandleBrowseAlbum = { at = 0x08193640 }
 PhotosMenu_HandlePlayPause = { at = 0x08193550 }
@@ -88,6 +106,12 @@ MenuList_SetItemTable = { at = 0x08194d1c, c = "int MenuList_SetItemTable(void *
 # MenuRow_title_from_model it answered, the row pointer and a block list from
 # Source_LoadDescriptors over the row's MenuRow_title source, reused while the row pointer matches.
 TextMenuRow_Initialize = { at = 0x0820f2c4, c = "void *TextMenuRow_Initialize(void *row, int submenu)" }
+# The shared constructor of the row models. height is in pixels and submenu 1 adds the chevron.
+MenuRowModel_Construct = { at = 0x0820f05c, c = "void *MenuRowModel_Construct(void *row, uint32_t style, uint32_t view_id, uint32_t cell_count, int height, int submenu)" }
+# The row models of MenuRowStyle_Icon and MenuRowStyle_IconSubmenu, and of MenuRowStyle_Refresh and
+# MenuRowStyle_TallSubmenu. submenu 1 makes the second style of each pair.
+IconMenuRow_Initialize = { at = 0x08254934, c = "void *IconMenuRow_Initialize(void *row, int submenu)" }
+RefreshMenuRow_Initialize = { at = 0x0822b494, c = "void *RefreshMenuRow_Initialize(void *row, int submenu)" }
 MenuItems_RegisterResourceType = { at = 0x08194df0, c = "void MenuItems_RegisterResourceType(uint32_t type)" }
 ContextMenuModel_Get = { at = 0x081debd0, c = "void *ContextMenuModel_Get(void)" }
 ContextMenuModel_SetItems = { at = 0x081decd0, c = "void ContextMenuModel_SetItems(void *model, const void *items)" }
@@ -289,6 +313,8 @@ GamesMenuController_vtable = { at = 0x08988dbc, c = "void *const GamesMenuContro
 SettingsMenuListController_vtable = { at = 0x089a7b28, c = "void *const SettingsMenuListController_vtable[]" }
 MenuList_vtable = { at = 0x08992c60, c = "void *const MenuList_vtable[]" }
 TextMenuRow_vtable = { at = 0x0899b904, c = "void *const TextMenuRow_vtable[]" }
+# The row models, indexed by MenuRowStyle. The first MenuList built fills it (0x081952f4).
+MenuRowModels = { at = 0x08ae0318, c = "void *MenuRowModels[32]" }
 MenuListModel_vtable = { at = 0x08992c70, c = "void *const MenuListModel_vtable[]" }
 
 [sites]
@@ -398,6 +424,36 @@ right_reference = 0x40
 right_mode = 0x44
 right_offset = 0x48
 
+# The object that lays out the rows of one style, in MenuRowModels.
+[offsets.MenuRowModel]
+# uint8, bit 0: the row has a chevron.
+flags = 0x4
+# int32, the row height in pixels.
+height = 0x8
+# uint8, a MenuRowStyle.
+style = 0xb4
+# Vtable: builds the view of a row, answers a property of it, and builds its cells.
+create_row_view_method = 0x0
+get_property_method = 0x4
+create_cells_method = 0xc
+
+[offsets.PhotoBrowseService]
+# uint8, a PhotoBrowseMode.
+mode = 0x18
+# An artwork session, attached while the word at +0x14 is nonzero and bit 0 of +0x24 is set. Bit 0
+# of +0x5f8 picks the window in use: +0x38 when set, +0x330 when clear.
+session = 0x1c
+# int32, counted from 0 in the album.
+photo = 0x8b8
+first_photo = 0x8bc
+last_photo = 0x8c0
+# int32, 0 for the whole library, -1 for none.
+album = 0x8c4
+# int32, milliseconds.
+slide_period = 0x8cc
+slide_timer = 0x8dc
+bytes = 0x8fc
+
 [offsets.MenuRow]
 id = 0x30
 style = 0x60
@@ -488,6 +544,17 @@ MenuRowStyle_TwoLineSubmenu = 7
 MenuRowStyle_Artwork = 13
 MenuRowStyle_ArtworkSubmenu = 14
 MenuRowStyle_InlineValue = 12
+MenuRowStyle_Icon = 17
+MenuRowStyle_IconSubmenu = 18
+# A refresh picture on every row.
+MenuRowStyle_Refresh = 19
+MenuRowStyle_TallSubmenu = 20
+PhotoBrowseMode_None = 0
+PhotoBrowseMode_Grid = 1
+PhotoBrowseMode_Photo = 2
+PhotoBrowseMode_Slideshow = 3
+# The picture beside the album list.
+PhotoBrowseMode_Preview = 4
 # SsinInstance_enter_style and _leave_style values, decoded in UI_AnimateInstanceIn and
 # UI_AnimateInstanceOut.
 # The view shows or hides at once.
@@ -600,8 +667,12 @@ Lock_Screen_Default_Layout = 0x0dad06ad
 Lock_Screen_Enter_Layout = 0x0dad06ae
 Lock_Screen_New_Layout = 0x0dad06af
 Lock_Screen_Confirm_Layout = 0x0dad06b0
+Lock_Screen_Incorrect_Layout = 0x0dad06b1
 # The combination entry of Settings > Volume Limit.
 VolumeLimitLock_Screen = 0x0dad06b2
+VolumeLimitLock_Screen_Locked = 0x0dad06b3
+VolumeLimitLock_Screen_Unlocked = 0x0dad06b6
+VolumeLimitLock_Screen_Incorrect_Layout = 0x0dad06b7
 # Screens that fill the display for one task: TCClock, TPhotosBrowseCntlr,
 # TCSlideshowLCD and TCSlideshowTVOut. Stopwatch_Screen (TCSportTimer) is another.
 Clock_Screen = 0x0dad05d0
