@@ -2,7 +2,7 @@
 
 ## Clocks
 
-The NOR loader sets up the PLLs. OSOS changes sources and dividers with `SocClock_Configure`.
+The NOR loader starts one PLL: 12 MHz × 36 / 2 = 216 MHz, taking the crystal and the register format from Rockbox. It is source 3 of every clock below. `SocClock_source_mhz` holds 216 for it too. OSOS changes sources and dividers with `SocClock_Configure`.
 
 | Clock | Rate at `CpuSpeed_level` 0 / 1 / 2 / 3 |
 |---|---|

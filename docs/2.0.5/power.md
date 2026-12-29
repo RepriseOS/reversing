@@ -60,14 +60,14 @@ Idle sleep (mode 0) does not call `Platform_InitMicrosecondCounter`. It gates mo
 
 `CpuSpeed_level` runs from 0 (fastest) to 3. `CpuSpeed_Apply` picks it from the request bits, the boost and the governor's level. `CpuSpeed_dividers` holds the clock dividers of each level. The core voltage is 1200 mV at level 0 and 1100 mV at the others.
 
-| Level | CPU clock | Bus dividers |
-|---|---|---|
-| 0 | 192 MHz | 2, 4 |
-| 1 | 96 MHz | 4, 8 |
-| 2 | 32 MHz | 12, 24 |
-| 3 | 16 MHz | 24, 24 |
+| Level | CPU clock | Bus clocks | Bus dividers |
+|---|---|---|---|
+| 0 | 216 MHz | 108, 54 MHz | 2, 4 |
+| 1 | 108 MHz | 54, 27 MHz | 4, 8 |
+| 2 | 36 MHz | 18, 9 MHz | 12, 24 |
+| 3 | 18 MHz | 9, 9 MHz | 24, 24 |
 
-The CPU clocks are the figures the firmware prints in its power log. If the buses divide the same 192 MHz, they run at 96 and 48 MHz at level 0 (unverified).
+The clocks follow from the PLL setup in [soc.md](soc.md#clocks). The power log of the firmware prints 192, 96, 32 and 16 MHz for the four levels: it divides the constant `CpuSpeed_FullMHz`.
 
 The disk holds level 0 while it has power (`CpuSpeedRequest_Disk`), idle or busy. The bit can be cleared while the powered disk is idle. Set it again and call `CpuSpeed_Apply` before the next read; reads are then correct (seen on an iPod Classic with a flash adapter).
 

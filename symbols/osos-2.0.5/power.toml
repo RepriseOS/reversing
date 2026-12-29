@@ -1164,8 +1164,8 @@ CpuSpeedRequest_Backlight = 0x20
 CpuSpeedRequest_Disk = 0x02
 # The highest CpuSpeed_level. CpuSpeed_StepSlower and CpuSpeed_RunGovernor stop at it.
 CpuSpeedLevel_Slowest = 3
-# CpuSpeed_RunGovernor prints this divided by the CPU divider as the clock in MHz. SocClock_GetMHz
-# uses 216 for the same source.
+# CpuSpeed_RunGovernor prints this divided by the CPU divider as the clock in MHz. The clock itself
+# is 216 MHz at divider 1: the loader sets the PLL to that and SocClock_GetMHz uses it.
 CpuSpeed_FullMHz = 192
 DiskStorageKind_ATA = 2
 DiskStorageKind_CEATA = 3
