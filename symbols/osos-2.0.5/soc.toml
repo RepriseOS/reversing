@@ -240,6 +240,9 @@ SocTimers = { at = 0x3c700000, c = "volatile uint32_t SocTimers[]" }
 # acknowledges.
 SocTimerRegister_Status32 = { at = 0x3c700118, c = "volatile uint32_t SocTimerRegister_Status32" }
 MemoryController = { at = 0x38100000, c = "volatile uint32_t MemoryController[]" }
+# Bit 0 is set by H264Decoder_Open and cleared by Mpeg4Decoder_Open and JpegDecoder_Run. No other
+# access was found. The meaning of the bit is unverified.
+MemoryControllerRegister_VideoSelect = { at = 0x38100314, c = "volatile uint32_t MemoryControllerRegister_VideoSelect" }
 # 1 per channel taken, controller 1 first.
 DMA_ChannelInUse = { at = 0x22010000, c = "uint8_t DMA_ChannelInUse[2][8]" }
 # Per peripheral number, the controllers that serve it: bit 0 controller 1, bit 1 controller 2. 0
