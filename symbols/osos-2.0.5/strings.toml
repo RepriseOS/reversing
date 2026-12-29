@@ -145,16 +145,17 @@ String_CompareUtf8IgnoreCase = { at = 0x0826ca94, c = "int String_CompareUtf8Ign
 # heap, no state. ARM and Thumb callers.
 Unicode_ComposePair = { at = 0x080884d0, c = "uint32_t Unicode_ComposePair(uint32_t base, uint32_t mark)" }
 # Composes units UTF-16 units of text with Unicode_ComposePair. out gets the count at +0 and the
-# text from +2. units of 0 or less leaves out unwritten. Returns 0. ITunesDB_ImportString uses it.
-# ARM and Thumb callers.
+# text from +2. units of 0 or less leaves out unwritten. Returns 0. ITunesDB_ImportString uses it
+# for a UTF-16 string with 0 in byte +0x8 of its string header. With 1 there the text stays as
+# stored. ARM and Thumb callers.
 Unicode_ComposeUtf16 = { at = 0x0803afa8, c = "int Unicode_ComposeUtf16(const uint16_t *text, int units, uint16_t *out)" }
 # Composes a counted UTF-16 string (count at +0) in place. ARM and Thumb callers.
 Unicode_ComposeCounted = { at = 0x081066a8, c = "void Unicode_ComposeCounted(uint16_t *counted)" }
 # Composes a NativeString in place. Uses the heap. ARM and Thumb callers.
 NativeString_Compose = { at = 0x0826d7ac, c = "void NativeString_Compose(struct NativeString *string)" }
-# The line break rule between two characters: 0 allows no break, 1 breaks always, 2 allows a break.
-# GraphicsContext_DrawWrappedUtf8 and GraphicsContext_MeasureWrappedUtf8 use it. It reads constant
-# tables only. ARM and Thumb callers.
+# The line break rule between two characters, a LineBreakAction value: LineBreak_PairActions at
+# [class of before][class of after]. GraphicsContext_DrawWrappedUtf8 and
+# GraphicsContext_MeasureWrappedUtf8 use it. It reads constant tables only. ARM and Thumb callers.
 LineBreak_GetPairAction = { at = 0x080d1aac, c = "uint8_t LineBreak_GetPairAction(uint32_t before, uint32_t after)" }
 SongText_CompareUtf16 = { at = 0x0803a574, c = "int SongText_CompareUtf16(void *collation, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units)" }
 # Skips leading units below 0x21 on both sides, sorts an empty string after a nonempty one and
@@ -239,6 +240,20 @@ StringCache_FinalizeAll = { at = 0x080d799c, c = "int StringCache_FinalizeAll(vo
 SongText_CompareOptions = { at = 0x089d37fc, c = "uint32_t SongText_CompareOptions" }
 # A SongTextWeights, filled at start-up (0x082a79a0) with SongText_WeightEntries, 256 and 0x596.
 SongText_Weights = { at = 0x08aed440, c = "uint32_t SongText_Weights[3]" }
+# Pairs {character, value}, ascending: how a composed character splits, among them the Hebrew
+# presentation forms. With bit 13 of value set, bits 0 to 11 are the index of two units in
+# Unicode_DecompositionUnits. With bit 12 set, they are the one character it stands for. Bit 15 is
+# set when the first unit splits again. No code was found to read either table: no word in the image
+# holds their addresses.
+Unicode_Decompositions = { at = 0x083ef06c, c = "const uint16_t Unicode_Decompositions[970][2]" }
+Unicode_DecompositionUnits = { at = 0x083eff94, c = "const uint16_t Unicode_DecompositionUnits[1888]" }
+# Pairs {first character, class}, ascending. A character has the class of the last pair at or below
+# it. Latin, Greek, Cyrillic, Hebrew and Arabic letters share class 24. Combining marks, Hebrew
+# points, Arabic vowel signs, U+200C to U+200F and U+202A to U+202E have class 3, Latin and Arabic
+# digits 19, the space 8, the newline 2 and U+200B 5. U+2066 to U+2069 are in class 24.
+LineBreak_Classes = { at = 0x083f21d0, c = "const uint16_t LineBreak_Classes[544][2]" }
+# LineBreakAction values.
+LineBreak_PairActions = { at = 0x083f2a50, c = "const uint8_t LineBreak_PairActions[29][29]" }
 # One weight word for each character from 0 to 0xff.
 SongText_WeightEntries = { at = 0x089070c4, c = "const uint32_t SongText_WeightEntries[256]" }
 # Slots: +0 NativeString_Destroy, +4 deleting destructor 0x0826de50 (Runtime_OperatorDelete), +8
@@ -251,6 +266,9 @@ NativeString_vtable = { at = 0x089adf48, c = "void *const NativeString_vtable[]"
 SongText_CompareByWeight_CompareWeights_call = { at = 0x08060b34, kind = "call", in = "SongText_CompareByWeight+0x38", to = "SongText_CompareWeights" }
 
 [constants]
+LineBreakAction_None = 0
+LineBreakAction_Always = 1
+LineBreakAction_Allowed = 2
 # StringCache_flags bits. Counted keeps a count per token: a new string starts at 1, a string found
 # by the linear search adds a reference, a string found through the hash index (flag 4, set while
 # the library imports) adds none, and StringCache_ReleaseToken drops one and frees the slot at 0.
