@@ -38,6 +38,16 @@ SettingsModel_ToggleSoundCheck = { at = 0x081e37e0, c = "void SettingsModel_Togg
 # 0x0dad0c02), then 0x8911 (Settings_SoundCheckOffDetailed_String or
 # Settings_SoundCheckOnDetailed_String by Preference_SoundCheck).
 SettingsModel_NotifySoundCheck = { at = 0x081e33e0, c = "void SettingsModel_NotifySoundCheck(void *model)" }
+# The stored slideshow transition, SlideshowTransition_Random or another SlideshowTransition_ kind.
+SettingsModel_GetSlideshowTransition = { at = 0x081e3d0c, c = "int SettingsModel_GetSlideshowTransition(void *model)" }
+# Stores the kind without a range check and runs PreferencesService_StoreSlideshow. A kind that has
+# no row makes the settings screen select Cross Fade.
+SettingsModel_SetSlideshowTransition = { at = 0x081e3d2c, c = "void SettingsModel_SetSlideshowTransition(void *model, int kind)" }
+SettingsModel_GetSlideshowShuffle = { at = 0x081e3a54, c = "int SettingsModel_GetSlideshowShuffle(void *model)" }
+SettingsModel_GetSlideshowRepeat = { at = 0x081e3a04, c = "int SettingsModel_GetSlideshowRepeat(void *model)" }
+# Adds delta to SettingsModel_scrolling_speed and notifies. A sum below 10 is ignored. Only the
+# Scrolling Speed screen calls it.
+SettingsModel_AdjustScrollingSpeed = { at = 0x081e3f98, c = "void SettingsModel_AdjustScrollingSpeed(void *model, int delta)" }
 SettingsModel_GetProperty = { at = 0x081e11f4, c = "int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out)" }
 # The size as text in GB, MB, KB or bytes with a string of the interface language. Below 100 of a unit
 # it adds a decimal. Returns the text buffer at model +0x44 (0x300 bytes), which
@@ -457,6 +467,9 @@ SettingsInfo_Template_Brightness_Layout = 0x0dad0c39
 SettingsInfo_Template_Legal_Layout = 0x0dad0c40
 Settings_Icon_View = 0x0dad0c30
 Settings_InfoDetail_View = 0x0dad0c31
+# TCSettings_AdjustScrollingCntlr. No code or event that opens it was found.
+SettingsMenus_AdjustScrolling_Screen = 0x0dad0cb8
+SettingsMenus_AdjustScrolling_Default_Layout = 0x0dad0cb9
 
 [offsets.MenuSettingsRow]
 item = 0x0
@@ -474,6 +487,10 @@ music_radio_row = 0x20
 # The SettingsBacklightRows row property 0x891b shows. SettingsModel_LoadPreferences sets it to
 # PreferencesService_backlight_timer.
 backlight_preview_index = 0x2c
+# The PreferencesService.
+preferences = 0x378
+# int32, 700 at start, shown as 7.0. Only the Scrolling Speed screen reads it. It is not saved.
+scrolling_speed = 0x37c
 
 [offsets.DateTimeSettings]
 # uint8, set by DateTimeScreen_Activate, cleared by DateTimeScreen_Deactivate.

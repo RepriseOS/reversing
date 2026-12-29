@@ -670,7 +670,7 @@ Outside the GL covers, stock views draw pictures, filled rects and straight line
 - The moving pictures beside the menus (`TBitmapShowcaseView`) are windows. They move by whole pixels with `Window_SetOrigin` and fade with the window alpha. `BitmapShowcaseView_BeforeFrame` counts UI ticks and reads no clock. A picture moves one pixel every 4 ticks, fades from tick 180 and gives way to the next at tick 200. At 33 ms per tick that is 6.6 seconds. A longer tick slows the movement down. The pictures stand still in `PowerState_BacklightOff` (`PowerController_showcase_enabled`).
 - Each moving picture has two copies, made by `BitmapShowcaseView_CreateStep`. Both are mixed with the neighbouring pixels along the line of movement. One takes a quarter of the neighbour, the other three quarters. The view shows them in turn, and the picture appears to move by half a pixel. `BitmapShowcaseView_LoadNext` picks the angle (`BitmapShowcaseView_angle`).
 
-Photos are scaled by the display controller. The transition converts the picture to YUV 4:2:0, shows it on layer 5 and changes the size with `DisplayLayer_SetRects`. The [video window](display.md#video-window) filters it. `0x0814bac4` starts a slideshow transition on the LCD:
+Photos are scaled by the display controller. The transition converts the picture to YUV 4:2:0, shows it on layer 5 and changes the size with `DisplayLayer_SetRects`. The [video window](display.md#video-window) filters it. `SlideshowLCD_ShowPhoto` starts a slideshow transition on the LCD:
 
 | Transition | Effect | Draw |
 |---|---|---|
@@ -680,7 +680,26 @@ Photos are scaled by the display controller. The transition converts the picture
 | 16 to 19 | slide | `0x081398bc` |
 | 20 | a growing rect, unscaled, with a fade | `0x08105334` |
 | 21, 22, 24 | zoom with a fade | `0x08125868`, `0x08102d5c`, `0x081d5488` |
+| 0 | the old photo stays, then a cut to the new one | `0x08163760` |
 | others | cross-fade | `0x08163760` |
+
+The settings screen offers 0, 1, 3, 5, 14, 24 and Random. 15 is the wipe for a step back. 15 to 23 have code for the LCD and no row. `SettingsModel_SetSlideshowTransition(SettingsModel_GetInstance(), kind)` stores any kind. TV out has no code for 16 to 20.
+
+### Transitions between two pictures
+
+The slideshow effects also work for other pictures. All steps run on the UI task.
+
+1. Hide the UI window with `Window_SetHidden(UI_GetCompositorLayer(compositor, 0), 1)`. `compositor` is the pointer at `RootView_compositor` of `UI_GetRootView`. Then call `DisplayLayer_Disable` on layer 0, because its last picture stays in front of layers 1 and 5.
+2. Make two surfaces with `DisplaySurface_Create(3, 240, 320, 320, 2, 0, 0, 0, 0)`. Write the pixels to `DisplaySurface_GetPlane(surface, DisplaySurfacePlane_ARGB8888)`.
+3. Build an `AnimationTimer`, two `AnimationConstant_Construct` nodes for the end values, and an `AnimationBlend_Construct` node over them.
+4. Build the transition, for example with `CrossFadeTransition_Construct`. Its memory comes from `Runtime_OperatorNew`.
+5. Keep its `Animation_id` and pass the transition to `AnimationScheduler_Add`.
+6. When the time is over, call `AnimationScheduler_Finish` with the id. This call deletes the transition. It blocks for about 20 ms.
+7. Drop both surfaces through their vtable +4. Layer 1 keeps its own reference to the new one.
+8. Delete each node before the nodes it reads: the blend first, then the constants and the timer.
+9. To return to the UI, call `DisplayLayer_Disable` on layer 1 and `GraniteLayerManager_SetLayerOrder(NULL, 0, 3, 1, 2, 4)`. Show the UI window again and call `GraniteLayerManager_Update`. The next redraw of the UI switches layer 0 on.
+
+A cross fade between two own pictures ran this way on stock 2.0.5 in the emulator. Its opacity reached the display register. The emulator draws layer 5 without that opacity. TODO: see one on an iPod.
 
 Opening a photo from its thumbnail zooms in the same way (`0x081fbbb0`). All transitions keep the picture upright.
 

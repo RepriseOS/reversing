@@ -234,6 +234,14 @@ TitleClock_RestartTitleTimer = { at = 0x0819cf48, c = "void TitleClock_RestartTi
 # TextView_CreateFromDescriptor is the only caller.
 TextView_InitOptionsFromDescriptor = { at = 0x08266ef0, c = "void TextView_InitOptionsFromDescriptor(const void *descriptor, void *options, void *resources)" }
 TextView_CreateFromDescriptor = { at = 0x0817b238, c = "void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor)" }
+# The factory of ViewType_BitmapDigits. The view draws a text with one bitmap per character.
+# Descriptor byte +0x64 selects the bitmaps: 1 the digits of NowPlaying_Idle_Screen, 2 the radio
+# digits.
+BitmapDigitsView_CreateFromDescriptor = { at = 0x081a92e0, c = "void *BitmapDigitsView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor)" }
+# The factory of ViewType_Sprite. The radio tuning template is its only user in the resources.
+SpriteView_CreateFromDescriptor = { at = 0x08112d58, c = "void *SpriteView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor)" }
+# The factory of ViewType_Picker, a TPickerView. No resource uses the type.
+PickerView_CreateFromDescriptor = { at = 0x081af94c, c = "void *PickerView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor)" }
 TextView_DrawTextWithColor = { at = 0x08287218 }
 # The set-text method (vtable +0x128) of SelectedRowTextView_vtable, the marquee text view: copies
 # the text to MarqueeTextView_text and splits it at newlines into at most MarqueeTextView_MaxLines
@@ -1164,6 +1172,11 @@ ViewType_OptionBar = 0x6f706272
 ViewType_Calendar = 0x63616c76
 ViewType_GeniusSlider = 0x736c7377
 ViewType_Star = 0x73746172
+ViewType_List = 0x6c697374
+ViewType_Date = 0x64617465
+ViewType_BitmapDigits = 0x626d6467
+ViewType_Sprite = 0x73707274
+ViewType_Picker = 0x70636b72
 
 [resources]
 Capacity_View = 0x0dad0b4f

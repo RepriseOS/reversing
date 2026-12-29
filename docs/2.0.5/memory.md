@@ -52,3 +52,15 @@ The IRQ vector enters `IRQ_Entry` in IRAM. It switches to SVC mode, pushes an `I
 IRAM runs from `IRAM_BASE` to `IRAM_END`. OSOS's IRAM sections end well below that, and the boot descriptor lives near the top.
 
 Some Apple routines return with `mov pc, lr`, which stays in ARM state: `IRQ_RestoreState` and anything that tail-calls it, such as `Event_Signal`. A Thumb caller comes back in ARM state and crashes, so call them from an ARM function, not as a tail call. `IRQ_DisableSave` masks interrupts and returns the previous CPSR for `IRQ_RestoreState`. `Clock_GetMicroseconds` reads the free-running microsecond counter in one load and is safe in interrupts.
+
+## Memory window
+
+One user at a time can hold the 1 MiB at `MemoryWindow`. The UI holds it for sliding windows while the menus show. A game holds it while it runs. Most slideshow transitions and the photo zoom take it for their duration.
+
+1. On the UI task, read `LayoutManager_memory_window_token`. -1 means that the UI does not hold the window.
+2. Call `UI_SetSlideMemoryWindow(UI_GetLayoutManager(), 0)`.
+3. Call `MemoryWindowOwner_Take(MemoryWindowOwner_Get(), &token)`. It returns the physical address, which is mapped cached. 0 means that someone else holds the window.
+4. Return it with `MemoryWindowOwner_GiveBack` and the same token.
+5. Call `UI_SetSlideMemoryWindow` with 1 when the UI held the window in step 1, also after a failed take.
+
+Without the window, slides take their bitmaps from the heap. These steps ran in the emulator with the menus showing. TODO: test this while screens slide.
