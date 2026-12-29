@@ -112,6 +112,14 @@ Note_GetHighlightedLink = { at = 0x08280c84, c = "int Note_GetHighlightedLink(vo
 # else 0.
 NoteLinks_HighlightNext = { at = 0x0812aeec, c = "int NoteLinks_HighlightNext(void *links)" }
 NoteLinks_HighlightPrevious = { at = 0x0812afa8, c = "int NoteLinks_HighlightPrevious(void *links)" }
+# Copies the path of the vCard file into path, a constructed string, and Contact_picture_offset and
+# Contact_picture_length into the other two. Returns 1, or 0 for a contact without a picture. The
+# path is UTF-8 on FileVolume_Disk and starts with "Contacts/".
+Contact_GetPictureLocation = { at = 0x0828f33c, c = "int Contact_GetPictureLocation(void *contact, struct NativeString *path, uint32_t *offset, uint32_t *length)" }
+# Stores the place of the picture. Appends path to ContactPicturePaths when it is missing there.
+Contact_SetPictureLocation = { at = 0x08119330, c = "void Contact_SetPictureLocation(void *contact, const struct NativeString *path, uint32_t offset, uint32_t length)" }
+# array is ContactPicturePaths. index starts at 0.
+ContactPicturePaths_Get = { at = 0x083cd778, c = "struct NativeString *ContactPicturePaths_Get(void *array, int index)" }
 # Loads the contacts of one vCard file. It stops at ContactsLoader_MaxContacts for all files
 # together and returns 0 then.
 ContactsLoader_ReadFile = { at = 0x08083658 }
@@ -129,6 +137,10 @@ NoteParser_DecodeRot13 = { at = 0x0810d704, c = "void NoteParser_DecodeRot13(voi
 # 1 from ContactsModel_Clear until a load ends.
 ContactsModel_Loading = { at = 0x089d83bc, c = "uint8_t ContactsModel_Loading" }
 ContactsModel_Instance = { at = 0x089d83c0, c = "void *ContactsModel_Instance" }
+# Array object of NativeString pointers with the count at +4: the vCard files with pictures, once
+# each. Contact_vcard_file is an index in it. The paths stay for the whole run, and each load uses
+# them again.
+ContactPicturePaths = { at = 0x08aed44c, c = "uint8_t ContactPicturePaths[0x18]" }
 CalendarService_Instance = { at = 0x089d83fc, c = "void *CalendarService_Instance" }
 # Seconds from UTC to local time.
 CalendarZone_local_offset = { at = 0x089d8438, c = "int32_t CalendarZone_local_offset" }
@@ -176,9 +188,13 @@ phones = 0x9c
 phone_count = 0xa0
 # ContactNameSource.
 name_source = 0xb4
-# Index of the vCard file, then the place and length of the picture in it. Length 0 without one.
+# int32, index in ContactPicturePaths. -1 without a picture.
 vcard_file = 0xb8
+# Byte offset in the file of the first character after the colon of the PHOTO line. That can be a
+# line break.
 picture_offset = 0xbc
+# Counts only the base64 letters, digits, + and / of the picture, without line breaks, spaces and
+# =. 0 without a picture.
 picture_length = 0xc0
 bytes = 0xc4
 
@@ -439,6 +455,8 @@ NoteLinkType_Music = 2
 # video= and ipod:video? links.
 NoteLinkType_Video = 3
 ContactsLoader_MaxContacts = 4000
+# The characters the loader keeps of one vCard value. Contact_picture_length ends there too.
+ContactsLoader_MaxValueCharacters = 0x7040
 # The loader also stops when the memory figure it reads from 0x08070360 is below 0x80000. That this
 # is free memory is unverified.
 NotesLoader_MaxNotes = 1000
