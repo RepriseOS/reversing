@@ -27,6 +27,10 @@ The media player and the radio tell the power controller when playback starts an
 
 The clock needs battery power. On external power `PowerController_HandlePlayingBacklightOff` starts no timer.
 
+### While the recording screen is open
+
+`RES_VoiceMemos_Screen` posts `PowerEvent_RecordingOpened` when it opens and `PowerEvent_RecordingClosed` when it closes. Between them the state is `PowerState_RecordingBacklightOn` or `PowerState_RecordingBacklightOff`. Both ignore `PowerEvent_Sleep` and `PowerEvent_IdleTimer`, so the iPod stays awake, also during a pause. The backlight follows its timer.
+
 ### Charging screen
 
 On external power the way to sleep ends in `PowerState_Charging`. `PowerController_HandleCharging` opens the screen of `ChargingScreen_Create`. Its layout is `RES_ChargingMode_Charging_Layout` or `RES_ChargingMode_Charged_Layout`.

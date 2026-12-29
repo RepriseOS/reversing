@@ -76,7 +76,7 @@ SettingsModel_InitMusicMenuRows = { at = 0x081e2bac, c = "void SettingsModel_Ini
 # MainMenu_Radio_Item to the Main Radio row's MenuSettingsRow_visible and MusicMenu_Radio_Item to
 # the Music Radio row's, both 0 without a tuner. It returns MenuItem_SetVisible's result. It does
 # not read r0. SettingsModel_ToggleMainMenuItem, SettingsModel_ToggleMusicMenuItem,
-# MusicMenu_Activate, RadioModel_vtable +0x30 (0x081115c4) and 0x0828061c call it.
+# MusicMenu_Activate, RadioModel_HandleEvent and 0x0828061c call it.
 Settings_UpdateRadioItems = { at = 0x082851cc, c = "int Settings_UpdateRadioItems(void)" }
 SettingsModel_LoadPreferences = { at = 0x081e3f00 }
 # For a menu_index of EQ_PresetCount or more (-1 included) it returns a text pointer, the same one as

@@ -111,10 +111,40 @@ VoiceMemos_GetState = { at = 0x081998c0, c = "int VoiceMemos_GetState(void *memo
 VoiceMemos_FinishRecording = { at = 0x0819965c, c = "int VoiceMemos_FinishRecording(void *memos, int last)" }
 # Stops an open recording and deletes its file.
 VoiceMemos_DiscardRecording = { at = 0x08198a40, c = "int VoiceMemos_DiscardRecording(void *memos)" }
+# Prepares the next file: name, path and format by VoiceMemos_quality. It saves the volume state,
+# which VoiceMemos_FinishRecording and VoiceMemos_DiscardRecording restore. first is 0 for the next
+# file of a long recording, else 1. Returns 0 without a file. With less than 51200 KB free it pushes
+# an alert and returns 0.
+VoiceMemos_PrepareRecording = { at = 0x081993f4, c = "int VoiceMemos_PrepareRecording(void *memos, uint32_t first)" }
+# The action StartRecord of VoiceMemos_Main_Menu_Screen (TCVoiceMemosMainMenu). Needs a microphone.
+# Stops the player and the radio, runs VoiceMemos_PrepareRecording(memos, 1) and pushes
+# VoiceMemos_Screen with controller's ScreenController_push_method, the only use of controller.
+# Returns 1 when it pushed the screen.
+VoiceMemosMainMenu_StartRecording = { at = 0x081dda7c, c = "int VoiceMemosMainMenu_StartRecording(void *controller)" }
+# StartRecord, ToglleQuality, DeleteAll, HandleSelectIndexedRecording and
+# HandlePlaySelectIndexedRecording. Returns 0 for another action.
+VoiceMemosMainMenu_HandleAction = { at = 0x081ddb00, c = "int VoiceMemosMainMenu_HandleAction(void *controller, const char *action, uint32_t event)" }
+# The event handler of VoiceMemos_Screen. Notification_LayoutShown runs VoiceMemos_RefreshElapsed,
+# Notification_LayoutChanged VoiceMemosController_StartOnShown. Every event then goes to the
+# handlers at vtable +0x10c or +0x110. Returns nonzero for a handled event.
+VoiceMemosController_HandleEvent = { at = 0x08398628, c = "int VoiceMemosController_HandleEvent(void *controller, void *event)" }
+# HandlePlayPause runs VoiceMemos_ToggleRecording while VoiceMemos_recording is set,
+# ToggleRecordState always. HandleFinishRecording runs VoiceMemos_FinishRecording(memos, 1).
+# HandleWheel, HandleSelectDown and HandleHilite do nothing and return 1. Returns 0 for another
+# action. No action changes the screen.
+VoiceMemosController_HandleAction = { at = 0x0811b518, c = "int VoiceMemosController_HandleAction(void *controller, const char *action, uint32_t event)" }
 # The controller of VoiceMemos_Screen (TCVoiceMemos) runs it on Notification_LayoutChanged. With the
 # byte at controller +0xb0 set it starts the recording and clears the byte.
 VoiceMemosController_StartOnShown = { at = 0x0811b7dc, c = "int VoiceMemosController_StartOnShown(void *controller)" }
-# VoiceMemos_Context_Menu_Screen: resumes the recording and closes the menu.
+# The controller of VoiceMemos_Context_Menu_Screen (TCVoiceMemosMenu). PauseRecord toggles the
+# recording and closes the menu. ResumeRecord runs VoiceMemosMenu_Resume, ToggleRecordState
+# VoiceMemos_ToggleRecording, FinishRecord VoiceMemos_FinishRecording(memos, 1) and StopAndDelete
+# VoiceMemos_DiscardRecording. These last three leave the menu open. Returns 0 for another action.
+VoiceMemosMenu_HandleAction = { at = 0x08190b3c, c = "int VoiceMemosMenu_HandleAction(void *controller, const char *action, uint32_t event)" }
+# Takes the disk hold TaskMessageClient_ResumeRecording and starts VoiceMemosMenu_resume_timer with
+# 2000 ms. The timer runs VoiceMemosMenu_ResumeNow. Returns 0 without a microphone.
+VoiceMemosMenu_Resume = { at = 0x08190c78, c = "int VoiceMemosMenu_Resume(void *controller)" }
+# Resumes the recording, closes the menu and ends the hold of VoiceMemosMenu_Resume after 1000 ms.
 VoiceMemosMenu_ResumeNow = { at = 0x08190dfc, c = "int VoiceMemosMenu_ResumeNow(void *controller)" }
 
 # The "TopPlugTask" task. After 60 ms it builds the jack's pin object, stores it at
@@ -166,6 +196,10 @@ Mikey_SetMode = { at = 0x08364ccc, c = "int Mikey_SetMode(uint32_t mode)" }
 # call it around headset recording, MikeyTask_Run with activity 0, and
 # PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep with activity 2.
 Mikey_SetActivity = { at = 0x082d00b0, c = "int Mikey_SetActivity(uint32_t type, uint32_t activity)" }
+
+[sites]
+# In the vtable of the VoiceMemos_Screen controller (0x0899d000).
+VoiceMemosController_HandleEvent_slot = { at = 0x0899d030, kind = "slot" }
 
 [data]
 HeadphoneJack_state = { at = 0x089d3520, c = "uint8_t HeadphoneJack_state[]" }
@@ -227,8 +261,14 @@ elapsed_hours = 0x82
 recording = 0x8a
 # uint8, valid while VoiceMemos_recording is set.
 paused = 0x8c
+# uint8: 1 from VoiceMemos_PrepareRecording until the recording is saved or deleted.
+prepared = 0x8e
 # uint8 VoiceMemosQuality_*.
 quality = 0xa1
+
+[offsets.VoiceMemosMenu]
+# EventTimer.
+resume_timer = 0xb0
 
 [offsets.WavWriter]
 file = 0x4

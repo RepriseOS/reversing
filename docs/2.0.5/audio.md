@@ -131,6 +131,37 @@ Step 4 has a race. The writer can finish before `Recorder_Stop` sets `Recorder_r
 
 `RES_VoiceMemos_Screen` starts the recording when its layout is shown (`VoiceMemosController_StartOnShown`). `VoiceMemos_ToggleRecording` pauses and resumes it. The `VoiceMemos_elapsed_*` fields change once a second. Call `VoiceMemos_RefreshElapsed` for the exact time.
 
+### Pause, save and delete
+
+The stock keys and the pause menu work like this:
+
+| Where | Input | Effect |
+|---|---|---|
+| recording screen | Menu or Play | pauses and opens `RES_VoiceMemos_Context_Menu_Screen` |
+| recording screen | Menu held | saves, then `Navigator_PopToMainScreen` |
+| pause menu | Menu, Play or Resume | `VoiceMemosMenu_Resume` |
+| pause menu | Menu held | saves, then `Navigator_PopToMainScreen` |
+| pause menu | Stop and Save | saves, then pops to `RES_VoiceMemos_Main_Menu_Screen` |
+| pause menu | Delete | `VoiceMemos_DiscardRecording`, then pops to `RES_VoiceMemos_Main_Menu_Screen` |
+
+The event tables of the layouts change the screens. The action handlers only change the recording.
+
+To save or delete from the recording screen and return to the list:
+
+1. Call `VoiceMemos_FinishRecording(memos, 1)` or `VoiceMemos_DiscardRecording(memos)`. The first deletes a recording below one second.
+2. Check with `Navigator_has_screen_method` that `RES_VoiceMemos_Main_Menu_Screen` is open.
+3. Call `Navigator_PopToScreen(RES_VoiceMemos_Main_Menu_Screen, 1, 0)`. The disk full alert uses the same call.
+
+`VoiceMemosMenu_Resume` waits two seconds before it resumes. It holds the disk during that time. The recorder does not need the wait: `Voice_ResumeRecording` clears `Recorder_paused`, and the writer takes its own disk hold for each block. `VoiceMemos_ToggleRecording` therefore resumes at once, and two quick calls pause and resume. The purpose of the wait is unverified. When the pause menu closes within the two seconds without a resume, no code ends the disk hold. `TaskMessage_PostEndAfter(TaskMessageClient_ResumeRecording, 0)` ends it.
+
+### Start a recording from another screen
+
+`VoiceMemosMainMenu_StartRecording(controller)` works with any screen controller on top. Open `RES_VoiceMemos_Main_Menu_Screen` first. The pause menu, the disk full alert and the removal of the microphone pop to that screen, and [the iPod panics when it is not open](ui.md#navigation).
+
+The backlight must be on. With the backlight off the power controller drops `PowerEvent_RecordingOpened`, and the iPod can sleep during a pause.
+
+This section is read from the code.
+
 ## FM radio
 
 `RadioModel_Get` returns the state of the radio. `RadioModel_presets` is an `Array` of the region's presets, sorted by frequency. `RadioPresets_Find` returns NULL when the frequency has no preset. `RadioModel_Start` sets the state to playing even without a tuner, so check `RadioModel_IsTunerAttached` first.

@@ -233,6 +233,10 @@ PowerController_ForgetScreen = { at = 0x0819c258, c = "void PowerController_Forg
 # them. For a video the player calls 0x0819b41c and 0x0819b444 while its byte +0x944 is set.
 PowerController_NotifyPlaybackStarted = { at = 0x0819afd8, c = "void PowerController_NotifyPlaybackStarted(void *controller)" }
 PowerController_NotifyPlaybackStopped = { at = 0x0819afe0, c = "void PowerController_NotifyPlaybackStopped(void *controller)" }
+# Post PowerEvent_RecordingOpened and PowerEvent_RecordingClosed. VoiceMemos_Screen calls the first
+# when it is pushed and the second when it is popped. A screen on top of it calls neither.
+PowerController_NotifyRecordingOpened = { at = 0x0819bcf8, c = "void PowerController_NotifyRecordingOpened(void *controller)" }
+PowerController_NotifyRecordingClosed = { at = 0x0819b5f4, c = "void PowerController_NotifyRecordingClosed(void *controller)" }
 # A controller of ChargingMode_Screen, with ChargingMode_Charged_Layout when the charge state is 3,
 # else ChargingMode_Charging_Layout.
 ChargingScreen_Create = { at = 0x081c05f8, c = "void *ChargingScreen_Create(void)" }
@@ -1067,6 +1071,8 @@ PowerProperty_LockWhite = 0x8c02
 # view's property. BatteryRange is a Property_Control range: the level and its limits 0 and 22.
 AppProperty_BatteryRange = 0x6407
 AppProperty_PowerStatus = 0x6408
+# The client of VoiceMemosMenu_Resume.
+TaskMessageClient_ResumeRecording = 0xd
 # The client of UI_PreloadScreenGlyphs and the single-string glyph builds (PostEndAfter 3000), and of
 # the glyph steps of CalendarService_Load, NotesService_Load and ContactsModel_Load (1001).
 TaskMessageClient_GlyphBuild = 0x21
@@ -1108,6 +1114,15 @@ PowerEvent_PlaybackStopped = 0x2
 PowerState_PlayingBacklightOn = 0x2
 PowerState_PlayingBacklightOff = 0x3
 PowerState_IdleClock = 0x4
+# RecordingOpened moves PowerState_BacklightOn, PowerState_PlayingBacklightOn and state 0x21 to
+# PowerState_RecordingBacklightOn. Other states drop it. RecordingClosed moves both recording states
+# to PowerState_BacklightOn.
+PowerEvent_RecordingOpened = 0x2d
+PowerEvent_RecordingClosed = 0x2e
+# The states while VoiceMemos_Screen is open. PowerEvent_BacklightTimeout leads from the first to
+# the second. Both drop PowerEvent_Sleep and PowerEvent_IdleTimer.
+PowerState_RecordingBacklightOn = 0x25
+PowerState_RecordingBacklightOff = 0x26
 # Entered from PowerState_EnteringSleep by event 0x13, which PowerController_HandleEnteringSleep posts
 # on external power.
 PowerState_Charging = 0xe
