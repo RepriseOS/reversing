@@ -517,6 +517,7 @@ void CalendarView_DrawClipped(void *view, void *draw_argument, const int32_t *cl
 void CalendarZone_RefreshLocalOffset(void);
 void Calendar_CollectEvents(void *calendar, const uint32_t range[4], void *out_array);
 int Calendar_HasEventOnDay(void *calendar, const uint32_t *day);
+int Calendar_IsLeapYear(uint32_t year);
 void *CatalogRecord_Destroy(void *record);
 void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
@@ -530,6 +531,7 @@ void Clicker_PlayClick_thunk(void);
 int ClockGate_IsOn(uint32_t gate0, uint32_t gate1, uint32_t *out);
 int ClockGate_Set(uint32_t gate0, uint32_t gate1, int clear);
 int ClockGate_Set_thunk(uint32_t gate0, uint32_t gate1, int clear);
+void Clock_Add(void *out, const void *clock, int days, int hours, int minutes, int seconds);
 int Clock_BusyWaitMicroseconds(uint32_t microseconds);
 int Clock_BusyWaitMilliseconds(uint32_t milliseconds);
 uint32_t Clock_GetMicroseconds(void);
@@ -537,6 +539,8 @@ uint32_t Clock_GetMilliseconds(void);
 int Clock_HasElapsed(uint32_t start, uint32_t microseconds);
 int Clock_HasElapsedMilliseconds(uint32_t start, uint32_t milliseconds);
 void Clock_ReadMicroseconds(uint32_t *out_microseconds);
+void Clock_SetDayOfYear(void *clock);
+void Clock_SetMonthDay(void *clock);
 int ComposersController_SelectRow(void *controller, int index, int reset_selection);
 void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 void CompositeView_FitChildren(void *view);
@@ -548,7 +552,9 @@ void CompositeView_UpdateVisibleBounds(void *view);
 void Compositor_PresentLayers(void *compositor, int present);
 int Compositor_TakeDirtyWindow(void *compositor, void **out_window, int32_t *out_rect);
 void Condition_Broadcast(void *condition);
+void Condition_Init(void *condition, void *lock);
 void Condition_Signal(void *condition, int from_interrupt);
+void Condition_Wait(void *condition);
 int Condition_WaitTimeout(void *condition, uint32_t timeout);
 int Condition_WaitTimeoutCore(void *condition, uint32_t timeout);
 void *ContactArray_Get(void *array, int index);
@@ -831,8 +837,10 @@ void EventManager_FreeEvent(void *event);
 int EventManager_PostMessage(const void *message, int priority_queue);
 void EventMessage_ReceiveWait(void *queue, void *out, void **out_node);
 int EventMessage_TryReceive(void *queue, void *out, void **out_node);
+void *EventRecipient_Construct(void *memory, int in_chain);
 int EventRecipient_PostEvent(void *event, void *recipient, int no_wait, void *source_queue, int wait_for_node);
 void EventTimer_Init(void *timer, uint32_t argument, void *recipient, void *event_queue);
+void *Event_Construct(void *memory, uint32_t kind);
 void Event_Signal(uint32_t event);
 const char *ExtrasDatabase_GetPath(void *database);
 int ExtrasMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
@@ -1575,11 +1583,13 @@ int H264Decoder_Open(void *decoder, const void *info);
 void H264Decoder_Reset(void *decoder);
 int H264Decoder_RunHardware(void *decoder, void *surface, void *second_surface);
 void HPhoneDetTask_Run(void);
+void HardwareEvent_Deliver(uint32_t index, uint32_t *argument);
 int HardwareEvent_Dispatch(uint32_t index, uint32_t *argument);
 void HardwareEvent_HandleChanges(uint32_t changes);
 int HardwareEvent_MapSource(uint32_t source, uint8_t *out_index);
 void HardwareEvent_Post(uint32_t source);
 void HardwareEvent_PostWithArgument(uint32_t source, uint32_t argument);
+int HardwareEvent_SetHandler(int (*handler)(uint32_t index, uint32_t *argument));
 void *HardwareTest_Get(void);
 void HardwareTest_PlayTone(void *self, uint32_t tone_value, uint32_t duration);
 void HardwareTest_PostKey(void *self, uint32_t key, int down);
@@ -1760,26 +1770,48 @@ uint32_t Interrupts_MaskAll(void);
 void Interrupts_Restore(uint32_t mask);
 void JpegDecoder_StartPass(void *decoder, void *buffer);
 int KernelLock_Wait(int *handle);
+uint32_t KernelSemaphore_Allocate(void);
+void KernelSemaphore_Free(uint32_t semaphore);
+int KernelSemaphore_WaitTimeout(uint32_t semaphore, uint32_t ticks);
 int Kernel_AckMessage(void *message);
 int Kernel_AckMessage_thunk(void *message);
 uint32_t Kernel_AllocateTask(void);
 uint32_t Kernel_AllocateTask_thunk(void);
+void *Kernel_AllocateTimer(void);
+void *Kernel_AllocateTimer_thunk(void);
 void Kernel_BlockTasks(uint32_t first, uint32_t last);
+void Kernel_CallService(uint32_t *request);
 void Kernel_ClearSemaphore(uint32_t semaphore);
+int Kernel_DefineQueue(uint32_t queue, uint32_t width, uint32_t depth, void *body, uint32_t count);
+int Kernel_DefineQueue_thunk(uint32_t queue, uint32_t width, uint32_t depth, void *body, uint32_t count);
 int Kernel_DefineTask(uint32_t task, uint32_t priority, void *stack, uint32_t bytes, void (*entry)(void));
 void Kernel_DelayTask(uint32_t task, uint32_t ticks);
 void Kernel_DelayTask_thunk(uint32_t task, uint32_t ticks);
+int Kernel_Dequeue(uint32_t queue, void *out);
+int Kernel_Dequeue_thunk(uint32_t queue, void *out);
 uint32_t Kernel_Elapsed(uint32_t *stamp);
 uint32_t Kernel_Elapsed_thunk(uint32_t *stamp);
+int Kernel_Enqueue(uint32_t queue, const void *entry);
+int Kernel_Enqueue_thunk(uint32_t queue, const void *entry);
+void Kernel_FreeTimer(void *timer);
+void Kernel_FreeTimer_thunk(void *timer);
 uint32_t Kernel_GetCurrentTask(void);
 uint32_t Kernel_GetCurrentTask_thunk(void);
 uint32_t Kernel_GetPriority(uint32_t task);
 uint32_t Kernel_GetPriority_thunk(uint32_t task);
+uint32_t Kernel_GetResourceOwner(uint32_t resource);
+uint32_t Kernel_GetResourceOwner_thunk(uint32_t resource);
 const char *Kernel_GetSemaphoreName(uint32_t semaphore);
 int32_t Kernel_GetSemaphoreState(uint32_t semaphore);
+uint32_t Kernel_GetStepCount(void);
+uint32_t Kernel_GetStepCount_thunk(void);
 const char *Kernel_GetTaskName(uint32_t task);
+void *Kernel_GetTaskThread(uint32_t task);
+void *Kernel_GetTaskThread_thunk(uint32_t task);
 const char *Kernel_GetVersion(void);
 int Kernel_LockResource(uint32_t resource);
+int Kernel_LockResourceTimeout(uint32_t resource, uint32_t ticks);
+int Kernel_LockResourceTimeout_thunk(uint32_t resource, uint32_t ticks);
 int Kernel_LockResource_thunk(uint32_t resource);
 void Kernel_PaintStack(void *stack, uint32_t bytes);
 void *Kernel_ReceiveMessageTimeout(uint32_t mailbox, uint32_t sender, uint32_t ticks, uint32_t *out_status);
@@ -1794,10 +1826,19 @@ void Kernel_SendMessage_thunk(uint32_t mailbox, void *message, uint32_t priority
 void Kernel_SetCurrentPriority(uint32_t priority);
 void Kernel_SetPriority(uint32_t task, uint32_t priority);
 void Kernel_SetPriority_thunk(uint32_t task, uint32_t priority);
+int Kernel_SetResourceInherit(uint32_t resource, uint32_t inherit);
+int Kernel_SetResourceInherit_thunk(uint32_t resource, uint32_t inherit);
+void Kernel_SetTaskThread(uint32_t task, void *thread);
+void Kernel_SetTaskThread_thunk(uint32_t task, void *thread);
 void Kernel_SetTimeSlice(uint32_t task, uint32_t ticks);
 int Kernel_SignalSemaphore(uint32_t semaphore);
 int Kernel_SignalSemaphore_thunk(uint32_t semaphore);
 void Kernel_StartTask(uint32_t task);
+void *Kernel_StartTimer(void *timer, uint32_t ticks, uint32_t period, uint32_t semaphore);
+void *Kernel_StartTimer_thunk(void *timer, uint32_t ticks, uint32_t period, uint32_t semaphore);
+void Kernel_StopTickTimer(void);
+int Kernel_StopTimer(void *timer);
+int Kernel_StopTimer_thunk(void *timer);
 void Kernel_SuspendCurrentTask(void);
 void Kernel_SuspendTask(uint32_t task);
 void Kernel_SuspendTask_thunk(uint32_t task);
@@ -2679,6 +2720,7 @@ void *Object_GetInterface(void *object, uint32_t interface);
 void Observer_AddSubscription(void *subject, void *observer);
 int Observer_Notify(void *subject, void *event, int other_contexts, int no_wait, uint32_t wait_for_node);
 int Observer_NotifyAndDelete(void *subject, void *event, uint32_t wait_for_node);
+void Observer_RemoveFromAllSubjects(void *observer);
 void Observer_RemoveSubscription(void *subject, void *observer, int remove_all);
 int OnTheGo_AddBrowserSelection(void *otg, int row, void *browser, int save);
 int OnTheGo_AddSelection(void *browser, int row, void *source_list);
@@ -2916,9 +2958,14 @@ void RGB565_BlendRight_ThreeQuarters(const uint16_t *source, uint16_t *target, i
 void RGB565_ToYuv420(int width, int height, const void *pixels, uint8_t *y, uint8_t *u, uint8_t *v);
 int RTC_ApplyDateTime(uint32_t bank, const void *date);
 int RTC_GetClockOffset(uint32_t *first, uint32_t *second);
+int RTC_GetRawTime(uint32_t *day, uint32_t *second_of_day);
 int RTC_GetZoneOffsets(int16_t *zone_minutes, uint8_t *dst_minutes);
+void RTC_ReadClock(void *clock);
 int RTC_ReadDateTime(struct DateTime *out);
+int RTC_ReadFields(void *record);
 int RTC_SetDateTime(const struct DateTime *date);
+void RTC_SetTimeHook(void (*hook)(void));
+void RTC_SetZoneHook(void (*hook)(void));
 int RTC_SetZoneOffsets(int zone_minutes, int dst_minutes);
 void RTC_WriteClock(const void *clock);
 void RTC_WriteFields(const void *record, uint32_t mask);
@@ -3110,6 +3157,7 @@ int SelectionModel_ScrollViewInLayout(void *model, void *layout, uint32_t view_i
 void SelectionModel_ShowTriggeredAlarm(void *model);
 void SelectionModel_StartGlyphPreload(void *model, int deferred);
 void *Semaphore_Create(void);
+void Semaphore_Destroy(void *semaphore);
 void Semaphore_Post(void *semaphore);
 void Semaphore_PostFromInterrupt(void *semaphore);
 void Semaphore_PostHandle(void **handle, int from_interrupt);
@@ -3411,6 +3459,8 @@ void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, u
 void Surface_FillRows(const void *fill);
 void SysInfo_BuildExtendedXml(void *info);
 void SysInfo_PopulateDeviceCapabilities(void *info);
+void *SystemEvent_Construct(void *memory, uint32_t code, const void *data, uint32_t bytes);
+void SystemInput_EmitEvent(void *input, uint32_t code, const void *data, uint32_t bytes, void *source_queue);
 int SystemUI_HandleEvent(void *system, void *event);
 void SystemUI_HandleHoldChange(void *system, int locked);
 int System_Create(void **out_state);
@@ -3580,6 +3630,7 @@ void *UI_GetLayoutEventTable(void *layout);
 void *UI_GetLayoutManager(void);
 void *UI_GetResourceBank(void);
 void *UI_GetResourceService(void);
+void *UI_GetRootController(void);
 void *UI_GetRootOwner(void);
 void *UI_GetRootView(void);
 void *UI_GetScreenState(void *manager, uint32_t screen_id, uint32_t key, int create);
@@ -3593,10 +3644,14 @@ uint32_t UI_IsListSliding(void *manager);
 void UI_LoadLayoutEventTables(void *layout);
 void UI_LoadLayoutInstances(void *layout);
 void UI_LoadScreenLayouts(void *definition);
+void UI_PostEventKind(uint32_t kind);
+void UI_PostRootEvent(void *event);
+void UI_PostSystemEvent(uint32_t code);
 void UI_PreloadScreenDefinitionGlyphs(void *preloader, uint32_t screen);
 int UI_ProcessMessage(int wait, uint8_t *out_quit);
 void UI_RegisterBuiltinViewFactories(void);
 void UI_RegisterControllerFactories(void *registry, const char *name, void *ordinary_factory, void *resource_factory);
+void UI_RegisterService(void *service, uint32_t service_id);
 void UI_RegisterViewFactory(uint32_t view_type, void *create);
 void UI_RemoveFrameClient(void *client);
 void UI_RemovePendingAnimation(void *manager, uint32_t animation_id);
@@ -3605,7 +3660,10 @@ void UI_RestoreScreenState(void *manager, uint32_t screen_id, uint32_t key);
 void UI_RunAnimationEndAction(uint32_t animation_id);
 void UI_RunMessageLoop(void);
 void UI_SaveScreenState(void *manager, uint32_t screen_id, uint32_t key);
+void UI_SendEventKind(uint32_t kind);
+void UI_SendSystemEvent(uint32_t code);
 void UI_SetResourceBank(void *bank);
+void UI_SetRootEventHandler(void *root, uint32_t kind, void *handler);
 void UI_SetScreenState(void *manager, uint32_t screen_id, uint32_t state0, uint32_t state1, uint32_t state2, uint32_t state3);
 void UI_SetScreenStateIndex(void *manager, uint32_t index);
 void UI_ShowContextMenuItems(void *controller, void *items);
@@ -3810,7 +3868,7 @@ int WakeAlarm_FindEarliest(void);
 int WakeAlarm_IsDue(void);
 int WakeAlarm_ProgramEarliest(void);
 int WakeAlarm_Set(uint32_t kind, const void *date);
-void WakeAlarm_SetSleepTimeout(uint32_t delay);
+void WakeAlarm_SetSleepTimeout(uint32_t minutes);
 int WakeAlarm_SetSlot(uint32_t slot, const void *record);
 int WheelAccumulator_AccumulateMotion(void *state, int motion, uint32_t speed);
 int WheelAccumulator_ConsumeMotion(void *state, int motion, uint32_t speed);
@@ -4230,6 +4288,7 @@ extern volatile uint32_t GpioPorts[];
 extern volatile uint32_t GpioRegister_Command;
 extern const uint32_t Gpio_SleepConfig[16][2];
 extern const uint32_t Gpio_State6Config[16][2];
+extern int (*HardwareEvent_handler)(uint32_t index, uint32_t *argument);
 extern uint8_t HeadphoneJack_state[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
@@ -4254,9 +4313,14 @@ extern const uint32_t JpegStdLuminanceQuant[64];
 extern const int32_t JpegZigzagOrder[64];
 extern const char Kernel_ResourceNames[][17];
 extern const char Kernel_SemaphoreNames[][17];
+extern void *Kernel_active_timers;
 extern const uint32_t Kernel_boot_task_count;
 extern void *volatile Kernel_current_task;
 extern void *Kernel_free_tasks;
+extern void *Kernel_free_timers;
+extern uint8_t Kernel_mailboxes[];
+extern uint32_t Kernel_pending_signals[32];
+extern uint8_t Kernel_queues[];
 extern uint8_t Kernel_resources[][0x20];
 extern int32_t Kernel_semaphores[];
 extern const uint32_t Kernel_spare_task_count;
@@ -4265,6 +4329,7 @@ extern uint8_t Kernel_tasks[][0x34];
 extern volatile uint32_t Kernel_tick_count;
 extern const uint32_t Kernel_tick_milliseconds;
 extern const uint32_t Kernel_ticks_per_step;
+extern uint8_t Kernel_timers[];
 extern uint8_t KeyRepeat[];
 extern uint8_t KeyRepeat_modes[0x7f];
 extern const uint8_t LanguageBankImages[];
@@ -4407,6 +4472,8 @@ extern void *const PreferencesService_vtable[];
 extern void *const ProgressBarStyle8_vtable[];
 extern void *const ProgressBar_vtable[];
 extern void *const QuickScrollModel_vtable[];
+extern void (*RTC_time_hook)(void);
+extern void (*RTC_zone_hook)(void);
 extern uint32_t RTXCbug_State[6];
 extern volatile uint8_t RTXCbug_active;
 extern void *RadioModel_instance;
@@ -4462,6 +4529,7 @@ extern void *const StarView_vtable[];
 extern uint8_t StorageArbiter[];
 extern void *StreamCache_wake_semaphore;
 extern void *const StreamController_vtable[];
+extern void *SystemInput_Instance;
 extern void *const TVEpisodesController_vtable[];
 extern void *const TVEpisodesScreenController_vtable[];
 extern uint8_t TVOut_state[0x34];
@@ -5051,6 +5119,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CalendarZone_RefreshLocalOffset 0x08135c68
 #define ADDR_Calendar_CollectEvents 0x0827b1f8
 #define ADDR_Calendar_HasEventOnDay 0x0827b140
+#define ADDR_Calendar_IsLeapYear 0x080695d4
 #define ADDR_CapacityView_CreateFromDescriptor 0x081d587c
 #define ADDR_CapacityView_Draw 0x08137738
 #define ADDR_CapacityView_LoadSegments 0x081370f4
@@ -5067,6 +5136,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ClockGate_IsOn 0x083618f8
 #define ADDR_ClockGate_Set 0x22000318
 #define ADDR_ClockGate_Set_thunk 0x0802cf10
+#define ADDR_Clock_Add 0x08030ed0
 #define ADDR_Clock_BusyWaitMicroseconds 0x22001f78
 #define ADDR_Clock_BusyWaitMilliseconds 0x22001f38
 #define ADDR_Clock_GetMicroseconds 0x0804b7ac
@@ -5074,6 +5144,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Clock_HasElapsed 0x22001ee8
 #define ADDR_Clock_HasElapsedMilliseconds 0x22001f04
 #define ADDR_Clock_ReadMicroseconds 0x0807bffc
+#define ADDR_Clock_SetDayOfYear 0x080cc1ac
+#define ADDR_Clock_SetMonthDay 0x080cc204
 #define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_CompositeView_DrawClipped 0x0814da34
 #define ADDR_CompositeView_FitChildren 0x0814d634
@@ -5086,7 +5158,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Compositor_PresentLayers 0x0826e0c0
 #define ADDR_Compositor_TakeDirtyWindow 0x0826df20
 #define ADDR_Condition_Broadcast 0x08074790
+#define ADDR_Condition_Init 0x080e2ba8
 #define ADDR_Condition_Signal 0x080bb928
+#define ADDR_Condition_Wait 0x080e2bbc
 #define ADDR_Condition_WaitTimeout 0x080cde64
 #define ADDR_Condition_WaitTimeoutCore 0x08074870
 #define ADDR_ContactArray_Get 0x083ccbcc
@@ -5406,8 +5480,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_EventManager_Run 0x081217ec
 #define ADDR_EventMessage_ReceiveWait 0x081218fc
 #define ADDR_EventMessage_TryReceive 0x0812157c
+#define ADDR_EventRecipient_Construct 0x0810640c
 #define ADDR_EventRecipient_PostEvent 0x081062ac
 #define ADDR_EventTimer_Init 0x0812197c
+#define ADDR_Event_Construct 0x0825d3d4
 #define ADDR_Event_Signal 0x0802cfa8
 #define ADDR_ExtrasDatabase_GetPath 0x08295764
 #define ADDR_ExtrasMenu_DispatchAction 0x0811a664
@@ -6216,11 +6292,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_H264Decoder_Reset 0x081b6a64
 #define ADDR_H264Decoder_RunHardware 0x081b65c4
 #define ADDR_HPhoneDetTask_Run 0x08389e8c
+#define ADDR_HardwareEvent_Deliver 0x08059984
 #define ADDR_HardwareEvent_Dispatch 0x081dc214
 #define ADDR_HardwareEvent_HandleChanges 0x080559dc
 #define ADDR_HardwareEvent_MapSource 0x080d9f18
 #define ADDR_HardwareEvent_Post 0x0807c5b4
 #define ADDR_HardwareEvent_PostWithArgument 0x0807c5bc
+#define ADDR_HardwareEvent_SetHandler 0x08059580
 #define ADDR_HardwareTest_Get 0x08251074
 #define ADDR_HardwareTest_PlayTone 0x08251320
 #define ADDR_HardwareTest_PostKey 0x082513cc
@@ -6447,28 +6525,50 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_JpegThumbs_DecodeMemory 0x081583ac
 #define ADDR_JpegThumbs_DecodeToFormats 0x0815810c
 #define ADDR_KernelLock_Wait 0x08098e58
+#define ADDR_KernelSemaphore_Allocate 0x0804b8dc
+#define ADDR_KernelSemaphore_Free 0x0804b640
+#define ADDR_KernelSemaphore_WaitTimeout 0x0804bab0
 #define ADDR_Kernel_AckMessage 0x22003b84
 #define ADDR_Kernel_AckMessage_thunk 0x0802d1b0
 #define ADDR_Kernel_AllocateTask 0x22003b8c
 #define ADDR_Kernel_AllocateTask_thunk 0x0802cf50
+#define ADDR_Kernel_AllocateTimer 0x22003bac
+#define ADDR_Kernel_AllocateTimer_thunk 0x0802d040
 #define ADDR_Kernel_ApplyPriority 0x082b9c04
 #define ADDR_Kernel_BlockTasks 0x22003bd0
+#define ADDR_Kernel_CallService 0x0802dca8
 #define ADDR_Kernel_ClearSemaphore 0x220040ac
+#define ADDR_Kernel_DefineQueue 0x22003c08
+#define ADDR_Kernel_DefineQueue_thunk 0x0802cf90
 #define ADDR_Kernel_DefineTask 0x22003cb8
 #define ADDR_Kernel_DelayTask 0x22003d64
 #define ADDR_Kernel_DelayTask_thunk 0x0802cfb0
+#define ADDR_Kernel_Dequeue 0x22003d90
+#define ADDR_Kernel_Dequeue_thunk 0x0802cf98
 #define ADDR_Kernel_Elapsed 0x22003dc8
 #define ADDR_Kernel_Elapsed_thunk 0x0802d390
+#define ADDR_Kernel_Enqueue 0x22003de8
+#define ADDR_Kernel_Enqueue_thunk 0x0802cf68
+#define ADDR_Kernel_FreeTimer 0x22003e3c
+#define ADDR_Kernel_FreeTimer_thunk 0x0802d038
 #define ADDR_Kernel_GetCurrentTask 0x22003ed0
 #define ADDR_Kernel_GetCurrentTask_thunk 0x0802cf88
 #define ADDR_Kernel_GetPriority 0x22003e64
 #define ADDR_Kernel_GetPriority_thunk 0x0802cff0
+#define ADDR_Kernel_GetResourceOwner 0x22003e90
+#define ADDR_Kernel_GetResourceOwner_thunk 0x0802d078
 #define ADDR_Kernel_GetSemaphoreName 0x0839000c
 #define ADDR_Kernel_GetSemaphoreState 0x22003ec0
+#define ADDR_Kernel_GetStepCount 0x22003f0c
+#define ADDR_Kernel_GetStepCount_thunk 0x0802d0c8
 #define ADDR_Kernel_GetTaskName 0x08390058
+#define ADDR_Kernel_GetTaskThread 0x22003ee4
+#define ADDR_Kernel_GetTaskThread_thunk 0x0802cf80
 #define ADDR_Kernel_GetVersion 0x2200437c
 #define ADDR_Kernel_HandleTick 0x22001d74
 #define ADDR_Kernel_LockResource 0x22003ff0
+#define ADDR_Kernel_LockResourceTimeout 0x22003f28
+#define ADDR_Kernel_LockResourceTimeout_thunk 0x0802d070
 #define ADDR_Kernel_LockResource_thunk 0x0802cf30
 #define ADDR_Kernel_PaintStack 0x08388770
 #define ADDR_Kernel_ReceiveMessageTimeout 0x220040cc
@@ -6483,11 +6583,20 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Kernel_SetCurrentPriority 0x080d94d4
 #define ADDR_Kernel_SetPriority 0x22003bec
 #define ADDR_Kernel_SetPriority_thunk 0x0802cff8
+#define ADDR_Kernel_SetResourceInherit 0x22003c48
+#define ADDR_Kernel_SetResourceInherit_thunk 0x0802cfd8
+#define ADDR_Kernel_SetTaskThread 0x22003d20
+#define ADDR_Kernel_SetTaskThread_thunk 0x0802cf60
 #define ADDR_Kernel_SetTimeSlice 0x22003c7c
 #define ADDR_Kernel_SignalSemaphore 0x220041ec
 #define ADDR_Kernel_SignalSemaphore_thunk 0x0802cfa0
 #define ADDR_Kernel_StartTask 0x22003e20
 #define ADDR_Kernel_StartTickTimer 0x22003b28
+#define ADDR_Kernel_StartTimer 0x2200421c
+#define ADDR_Kernel_StartTimer_thunk 0x0802d048
+#define ADDR_Kernel_StopTickTimer 0x22003b20
+#define ADDR_Kernel_StopTimer 0x22004250
+#define ADDR_Kernel_StopTimer_thunk 0x0802d030
 #define ADDR_Kernel_SuspendCurrentTask 0x0804ba50
 #define ADDR_Kernel_SuspendTask 0x22004280
 #define ADDR_Kernel_SuspendTask_thunk 0x0802cfc0
@@ -7447,6 +7556,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Observer_AddSubscription 0x08119e10
 #define ADDR_Observer_Notify 0x0811a310
 #define ADDR_Observer_NotifyAndDelete 0x08119f7c
+#define ADDR_Observer_RemoveFromAllSubjects 0x0811a008
 #define ADDR_Observer_RemoveSubscription 0x0811a0d8
 #define ADDR_OnTheGo_AddBrowserSelection 0x081095f8
 #define ADDR_OnTheGo_AddSelection 0x0807c758
@@ -7713,9 +7823,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RGB565_ToYuv420 0x080d95f0
 #define ADDR_RTC_ApplyDateTime 0x080639a8
 #define ADDR_RTC_GetClockOffset 0x0804b284
+#define ADDR_RTC_GetRawTime 0x0804b2a4
 #define ADDR_RTC_GetZoneOffsets 0x080a072c
+#define ADDR_RTC_ReadClock 0x08059408
 #define ADDR_RTC_ReadDateTime 0x08083ba4
+#define ADDR_RTC_ReadFields 0x0804b678
 #define ADDR_RTC_SetDateTime 0x0808d7bc
+#define ADDR_RTC_SetTimeHook 0x080c10f8
+#define ADDR_RTC_SetZoneHook 0x080d0040
 #define ADDR_RTC_SetZoneOffsets 0x080d15bc
 #define ADDR_RTC_WriteClock 0x0805c5f0
 #define ADDR_RTC_WriteFields 0x0804b954
@@ -7943,6 +8058,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SelectionModel_ShowTriggeredAlarm 0x0817d9d0
 #define ADDR_SelectionModel_StartGlyphPreload 0x0817d5f0
 #define ADDR_Semaphore_Create 0x0804b8b0
+#define ADDR_Semaphore_Destroy 0x0804b604
 #define ADDR_Semaphore_Post 0x0804b8fc
 #define ADDR_Semaphore_PostFromInterrupt 0x0804b924
 #define ADDR_Semaphore_PostHandle 0x080cfefc
@@ -8263,6 +8379,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SysInfo_GenerateExtendedXml 0x08147930
 #define ADDR_SysInfo_HandleVpdPage 0x080f2e04
 #define ADDR_SysInfo_PopulateDeviceCapabilities 0x081451c8
+#define ADDR_SystemEvent_Construct 0x080f8644
+#define ADDR_SystemInput_EmitEvent 0x0815c914
 #define ADDR_SystemUI_DispatchSystemEvent 0x0810acd0
 #define ADDR_SystemUI_HandleEvent 0x0810c160
 #define ADDR_SystemUI_HandleHoldChange 0x08108c14
@@ -8451,6 +8569,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_GetLayoutManager 0x081747ec
 #define ADDR_UI_GetResourceBank 0x0819579c
 #define ADDR_UI_GetResourceService 0x08268d34
+#define ADDR_UI_GetRootController 0x081c7dc4
 #define ADDR_UI_GetRootOwner 0x0813e204
 #define ADDR_UI_GetRootView 0x08113600
 #define ADDR_UI_GetScreenState 0x08178660
@@ -8470,12 +8589,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_LoadLayoutInstances 0x081d64cc
 #define ADDR_UI_LoadScreenLayouts 0x0813c91c
 #define ADDR_UI_MoveViewToLayer 0x08179684
+#define ADDR_UI_PostEventKind 0x081c7bd8
+#define ADDR_UI_PostRootEvent 0x081c7bb4
+#define ADDR_UI_PostSystemEvent 0x081c7fc8
 #define ADDR_UI_PreloadScreenDefinitionGlyphs 0x081af798
 #define ADDR_UI_PreloadScreenGlyphs 0x081af324
 #define ADDR_UI_ProcessMessage 0x081215d8
 #define ADDR_UI_RegisterBuiltinViewFactories 0x081d7110
 #define ADDR_UI_RegisterControllerFactories 0x081d5ac8
 #define ADDR_UI_RegisterMessageHandlers 0x08105f24
+#define ADDR_UI_RegisterService 0x081c7fb8
 #define ADDR_UI_RegisterViewFactory 0x081d70d8
 #define ADDR_UI_RemoveFrameClient 0x082892e0
 #define ADDR_UI_RemovePendingAnimation 0x081743a0
@@ -8484,7 +8607,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_RunAnimationEndAction 0x08179abc
 #define ADDR_UI_RunMessageLoop 0x08288a94
 #define ADDR_UI_SaveScreenState 0x0817a17c
+#define ADDR_UI_SendEventKind 0x081c7938
+#define ADDR_UI_SendSystemEvent 0x081c7d18
 #define ADDR_UI_SetResourceBank 0x081957c0
+#define ADDR_UI_SetRootEventHandler 0x081c7e40
 #define ADDR_UI_SetScreenState 0x08176af8
 #define ADDR_UI_SetScreenStateIndex 0x08179338
 #define ADDR_UI_ShowContextMenuItems 0x08129d78
@@ -9145,6 +9271,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GpioRegister_Command 0x3cf00200
 #define ADDR_Gpio_SleepConfig 0x083f6ae0
 #define ADDR_Gpio_State6Config 0x083f6a60
+#define ADDR_HardwareEvent_handler 0x089d2c24
 #define ADDR_HeadphoneJack_state 0x089d3520
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
@@ -9169,9 +9296,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_JpegZigzagOrder 0x08a12ed0
 #define ADDR_Kernel_ResourceNames 0x083e4d64
 #define ADDR_Kernel_SemaphoreNames 0x083e92f0
+#define ADDR_Kernel_active_timers 0x22008b0c
 #define ADDR_Kernel_boot_task_count 0x083ea5c8
 #define ADDR_Kernel_current_task 0x2200adb4
 #define ADDR_Kernel_free_tasks 0x22008b04
+#define ADDR_Kernel_free_timers 0x22008b08
+#define ADDR_Kernel_mailboxes 0x08a24084
+#define ADDR_Kernel_pending_signals 0x08a240fc
+#define ADDR_Kernel_queues 0x08a2437c
 #define ADDR_Kernel_resources 0x08a24480
 #define ADDR_Kernel_semaphores 0x08a2c760
 #define ADDR_Kernel_spare_task_count 0x083ea5cc
@@ -9180,6 +9312,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Kernel_tick_count 0x2200adbc
 #define ADDR_Kernel_tick_milliseconds 0x083e4cc0
 #define ADDR_Kernel_ticks_per_step 0x083e4cc4
+#define ADDR_Kernel_timers 0x08a2417c
 #define ADDR_KeyRepeat 0x089d38f4
 #define ADDR_KeyRepeat_modes 0x08a800e7
 #define ADDR_LanguageBankImages 0x08833a00
@@ -9322,6 +9455,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ProgressBarStyle8_vtable 0x0899ab84
 #define ADDR_ProgressBar_vtable 0x0899a3dc
 #define ADDR_QuickScrollModel_vtable 0x0898f1bc
+#define ADDR_RTC_time_hook 0x089d2944
+#define ADDR_RTC_zone_hook 0x089d2948
 #define ADDR_RTXCbug_State 0x089d29fc
 #define ADDR_RTXCbug_active 0x2200adb0
 #define ADDR_RadioModel_instance 0x089d4964
@@ -9377,6 +9512,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StorageArbiter 0x08a7e8f8
 #define ADDR_StreamCache_wake_semaphore 0x08a123d0
 #define ADDR_StreamController_vtable 0x0899bbcc
+#define ADDR_SystemInput_Instance 0x089d8474
 #define ADDR_TVEpisodesController_vtable 0x089a9f38
 #define ADDR_TVEpisodesScreenController_vtable 0x089a5b4c
 #define ADDR_TVOut_state 0x089d500c
@@ -10864,6 +11000,17 @@ extern const uint8_t tt_driver_class[];
 #define CatalogRecord_parent 0x20c
 #define CatalogRecord_name 0x210
 #define CatalogRecord_bytes 0x238
+#define ClockRecord_year 0x0
+#define ClockRecord_month 0x2
+#define ClockRecord_day 0x3
+#define ClockRecord_day_of_year 0x4
+#define ClockRecord_zone_quarters 0x6
+#define ClockRecord_dst 0x7
+#define ClockRecord_hour 0x8
+#define ClockRecord_minute 0x9
+#define ClockRecord_second 0xa
+#define ClockRecord_flags 0xb
+#define ClockRecord_bytes 0xc
 #define ComposersScreenController_screen_definition 0xd4
 #define ComposersScreenController_layout 0x104
 #define CompositeView_visible_bounds 0xd0
@@ -11948,11 +12095,29 @@ extern const uint8_t tt_driver_class[];
 #define InterruptController_vic_enable 0x0
 #define InterruptController_handlers 0x8
 #define ItemTableBinding_item_table 0x4
+#define KernelMailbox_messages 0x0
+#define KernelMailbox_waiters 0x4
+#define KernelMailbox_semaphore 0xc
+#define KernelMailbox_received 0x10
+#define KernelMailbox_bytes 0x14
 #define KernelMessage_next 0x0
 #define KernelMessage_sender 0x4
 #define KernelMessage_priority 0x8
 #define KernelMessage_semaphore 0xc
 #define KernelMessage_payload 0x10
+#define KernelQueue_body 0x0
+#define KernelQueue_width 0x4
+#define KernelQueue_depth 0x8
+#define KernelQueue_index 0xc
+#define KernelQueue_count 0x10
+#define KernelQueue_waiters 0x14
+#define KernelQueue_full_semaphore 0x1c
+#define KernelQueue_not_empty_semaphore 0x20
+#define KernelQueue_empty_semaphore 0x24
+#define KernelQueue_not_full_semaphore 0x28
+#define KernelQueue_puts 0x2c
+#define KernelQueue_peak 0x30
+#define KernelQueue_bytes 0x34
 #define KernelResource_owner 0x0
 #define KernelResource_nesting 0x4
 #define KernelResource_waiters 0x8
@@ -11976,6 +12141,15 @@ extern const uint8_t tt_driver_class[];
 #define KernelTask_timer 0x8
 #define KernelTask_time_slice_left 0x28
 #define KernelTask_time_slice 0x29
+#define KernelTimer_next 0x0
+#define KernelTimer_previous 0x4
+#define KernelTimer_expiry_tick 0x8
+#define KernelTimer_period 0xc
+#define KernelTimer_task 0x10
+#define KernelTimer_active 0x14
+#define KernelTimer_kind 0x18
+#define KernelTimer_semaphore 0x1c
+#define KernelTimer_bytes 0x20
 #define KeyRepeat_held_key 0x2
 #define KeyRepeat_repeat_delay 0xc
 #define KeyRepeat_repeat_period 0x10
@@ -13002,6 +13176,8 @@ extern const uint8_t tt_driver_class[];
 #define NotesService_focus_timer 0x574
 #define Notification_code 0x4
 #define Notification_data 0xc
+#define NotificationObserver_accessory_method 0x0
+#define NotificationObserver_notify_method 0x4
 #define NowPlayingModel_idle_timer 0xc0
 #define NowPlayingModel_screen_opening 0xbc
 #define NowPlayingModel_screen_open 0xbd
@@ -14045,6 +14221,10 @@ extern const uint8_t tt_driver_class[];
 #define WAVParser_position 0x438
 #define WAVParser_descriptor 0x43c
 #define WAVParser_bytes 0x440
+#define WakeAlarmSlot_active 0xe
+#define WakeAlarmSlot_restart_idle 0xf
+#define WakeAlarmSlot_semaphore 0x10
+#define WakeAlarmSlot_bytes 0x14
 #define WheelAccumulator_last_event_time 0x0
 #define WheelAccumulator_acceleration_deadline 0x4
 #define WheelAccumulator_gesture_deadline 0x8
@@ -14191,15 +14371,24 @@ extern const uint8_t tt_driver_class[];
 #define AnimationEndKind_RemoveView 0x4
 #define AnimationEndKind_ResetWindow 0x9
 #define AnimationEndKind_ShowView 0x2
+#define AppMessage_AlarmDue 0x63800025
+#define AppMessage_ClockSetByHost 0x63800026
 #define AppMessage_DiskActivity 0x63800006
 #define AppMessage_DiskBusyActivity 0x63800007
 #define AppMessage_DiskGranted 0x63800004
 #define AppMessage_DiskModeExited 0x6380002e
 #define AppMessage_DiskModeRequest 0x63800003
+#define AppMessage_ExternalPowerConnected 0x6380000e
+#define AppMessage_ExternalPowerDisconnected 0x6380000f
+#define AppMessage_FiveMinutes 0x63800012
+#define AppMessage_HalfMinute 0x63800011
 #define AppMessage_HeadphonesConnected 0x63800015
 #define AppMessage_HeadphonesDisconnected 0x63800016
 #define AppMessage_HoldOff 0x63800014
 #define AppMessage_HoldOn 0x63800013
+#define AppMessage_SleepTimerEnded 0x63800022
+#define AppMessage_UsbPowerOff 0x6380000b
+#define AppMessage_UsbPowerOn 0x6380000a
 #define AppProperty_BatteryRange 0x6407
 #define AppProperty_GameCount 0x63d4
 #define AppProperty_ITunesUCount 0x63d2
@@ -14791,10 +14980,23 @@ extern const uint8_t tt_driver_class[];
 #define HardwareChange_SystemVoltageLow 0x1
 #define HardwareChange_UsbPowerOff 0x40
 #define HardwareChange_UsbPowerOn 0x20
+#define HardwareEventIndex_AlarmDue 0x7
+#define HardwareEventIndex_ChargeBlocked 0xf
+#define HardwareEventIndex_ClockSetByHost 0x8
+#define HardwareEventIndex_DiskGranted 0xa
+#define HardwareEventIndex_DiskModeRequest 0x9
+#define HardwareEventIndex_ExternalPower 0x4
+#define HardwareEventIndex_Headphones 0x6
+#define HardwareEventIndex_Hold 0x0
+#define HardwareEventIndex_UsbPower 0x3
+#define HardwareSource_AlarmDue 0x7
+#define HardwareSource_ClockSetByHost 0x11
 #define HardwareSource_DiskGranted 0x9
 #define HardwareSource_DiskModeRequest 0x8
+#define HardwareSource_ExternalPowerChanged 0x1
 #define HardwareSource_HeadphonesChanged 0xd
 #define HardwareSource_HoldChanged 0x6
+#define HardwareSource_UsbPowerChanged 0x5
 #define HeadphoneJack_GpioPin 0x56
 #define HeapBlockFlag_Free 0x1
 #define HeapBlockFlag_PreviousFree 0x2
@@ -14921,6 +15123,20 @@ extern const uint8_t tt_driver_class[];
 #define Interface_ResourceService 0x6
 #define Interface_Template 0x3b80
 #define Interface_TextView 0x1580
+#define KernelResult_AlreadySignalled 0xe
+#define KernelResult_BadCount 0x8
+#define KernelResult_BadTimer 0x4
+#define KernelResult_Nested 0xa
+#define KernelResult_NoEqualTask 0xd
+#define KernelResult_OK 0x0
+#define KernelResult_QueueEmpty 0x7
+#define KernelResult_QueueFull 0x6
+#define KernelResult_ResourceOwned 0x9
+#define KernelResult_SemaphoreBusy 0x1
+#define KernelResult_TaskNotInactive 0xc
+#define KernelResult_TaskZero 0xb
+#define KernelResult_Timeout 0x5
+#define KernelResult_TimerNotRunning 0x3
 #define KernelSemaphore_HeadphoneJack 0x7
 #define KernelSemaphore_MikeyAttention 0x3f
 #define KernelSemaphore_MikeyPlugChange 0x40
@@ -14933,7 +15149,14 @@ extern const uint8_t tt_driver_class[];
 #define KernelTaskStatus_WaitQueue 0x80
 #define KernelTaskStatus_WaitResource 0x8
 #define KernelTaskStatus_WaitSemaphore 0x40
+#define KernelTimerKind_Delay 0x0
+#define KernelTimerKind_MailboxWait 0x5
+#define KernelTimerKind_QueueWait 0x3
+#define KernelTimerKind_ResourceWait 0x4
+#define KernelTimerKind_SemaphoreWait 0x1
+#define KernelTimerKind_SignalSemaphore 0x6
 #define Kernel_StackPaintWord 0x5da35da3
+#define Kernel_timer_count 0x10
 #define LCD_BASE 0x38300000
 #define LanguageBankImages_bytes 0xcc8f0
 #define LanguageResource_TimeFormat24 0xa9
@@ -15218,8 +15441,12 @@ extern const uint8_t tt_driver_class[];
 #define NotificationTopic_AccessoryStorage 0xc
 #define NotificationTopic_DigitalAudio 0xa
 #define NotificationTopic_Equalizer 0x8
+#define NotificationTopic_HardwareTest 0xb
 #define NotificationTopic_Microphone 0x1
+#define NotificationTopic_SimpleRemote 0x2
+#define NotificationTopic_Sports 0x9
 #define NotificationTopic_Tuner 0x7
+#define NotificationTopic_UsbHost 0x6
 #define Notification_ControllerEvent 0x2a
 #define Notification_LayoutChanged 0x2503
 #define Notification_LayoutShown 0x2502
@@ -15230,6 +15457,10 @@ extern const uint8_t tt_driver_class[];
 #define Notify_RecordBookmark 0x6d746274
 #define Notify_RecordChanged 0x6d747269
 #define Notify_TrackDataChanged 0x74646472
+#define NowPlayingEvent_ChapterChanged 0x7f28
+#define NowPlayingEvent_ItemChanged 0x7f26
+#define NowPlayingEvent_Stopped 0x7f25
+#define NowPlayingEvent_VolumeChanged 0x7f29
 #define OptionBarView_MaxSegments 0x3
 #define PMU_BacklightEnableRegister 0x29
 #define PMU_BacklightEnabled 0x1
@@ -15542,6 +15773,7 @@ extern const uint8_t tt_driver_class[];
 #define StringCacheFlags_ReadOnly 0x40
 #define StringInputStream_DestroyComplete 0x2
 #define StringInputStream_ResourceMode 0xc
+#define SystemEvent_TimeZoneChanged 0x60000004
 #define TVConnection_Component 0x2
 #define TVConnection_Composite 0x0
 #define TVConnection_SVideo 0x1
@@ -15734,6 +15966,7 @@ extern const uint8_t tt_driver_class[];
 #define ViewType_Progress 0x70676f67
 #define ViewType_Star 0x73746172
 #define ViewType_Text 0x74657874
+#define VolumeEvent_Changed 0x70001
 #define WAVParser_FileBufferBytes 0x400
 #define WAVParser_ReadGroupBytes 0x10000
 #define WarmBootMode_DiskMode 0x1

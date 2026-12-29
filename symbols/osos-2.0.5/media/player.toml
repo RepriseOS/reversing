@@ -619,3 +619,13 @@ MediaPlayerEvent_PlayStateChanged = 0x8000c
 MediaPlayerEvent_PlaybackOrderChanged = 0x8000f
 # Posted by MediaPlayer_SetRepeatMode after MediaList_SetRepeatMode.
 MediaPlayerEvent_RepeatModeChanged = 0x80010
+# First argument of the vtable +0x4 method of a listener in Volume +0x14, sent by Volume_Apply with
+# notify set. The second is 0. Event_kind of the event NowPlayingModel_HandleEvent gets for it.
+VolumeEvent_Changed = 0x70001
+# Event_kind of the events NowPlayingModel sends its observers. They have no data. Stopped comes when
+# MediaPlayer_play_state has changed and MediaPlayer_IsStopped answers nonzero. A pause and a resume
+# send no event of this list.
+NowPlayingEvent_Stopped = 0x7f25
+NowPlayingEvent_ItemChanged = 0x7f26
+NowPlayingEvent_ChapterChanged = 0x7f28
+NowPlayingEvent_VolumeChanged = 0x7f29

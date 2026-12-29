@@ -297,6 +297,12 @@ AudioDecoderSlot_Resume = { at = 0x22005d48, c = "int AudioDecoderSlot_Resume(vo
 # on the semaphore for up to timeout, takes the lock again and unlinks the waiter. Returns 0, or 3
 # on a timeout and for timeout 0.
 Condition_WaitTimeoutCore = { at = 0x08074870, c = "int Condition_WaitTimeoutCore(void *condition, uint32_t timeout)" }
+# condition is 12 bytes: a pointer to the Lock, then the first and last waiter. It needs no destroy
+# call.
+Condition_Init = { at = 0x080e2ba8, c = "void Condition_Init(void *condition, void *lock)" }
+# Releases the condition's lock, waits without a limit and takes the lock again. The caller holds
+# the lock once: a second level stays held during the wait. Not in an interrupt.
+Condition_Wait = { at = 0x080e2bbc, c = "void Condition_Wait(void *condition)" }
 # Condition_WaitTimeoutCore with any nonzero result mapped to -1. IRAM jump thunk at 0x220038a8.
 Condition_WaitTimeout = { at = 0x080cde64, c = "int Condition_WaitTimeout(void *condition, uint32_t timeout)" }
 # Unlinks the first waiter and posts its semaphore: through the kernel service thunk 0x0802cfa0,
