@@ -718,16 +718,16 @@ Backlight_GetState = { at = 0x0814ed04, c = "uint8_t Backlight_GetState(void)" }
 
 # Sets (set nonzero) or clears bits in CpuSpeedState_requests with IRQ and FIQ masked; CpuSpeed_Apply or
 # the next CpuSpeed_RunGovernor pass acts on them. Writers by bit: 0x01 Audio_FillOutputBuffer
-# while the mixer has output; 0x02 0x0827a34c and 0x0827a474; 0x04 the TrackLoader jobs; 0x08 and
-# 0x10 together 0x220050bc and 0x22005134; 0x10 the MediaDRM reader worker queue (0x10 acts only
-# with 0x08); 0x20 the
-# PowerController handlers; 0x40 0x0815e7a8. Bit 0x80 has no writer; bits from 0x100 go unread.
+# while the mixer has output; 0x02 DiskPort_SetPower and DiskPort_Init; 0x04 the TrackLoader jobs;
+# 0x08 and 0x10 together 0x220050bc and 0x22005134; 0x10 the MediaDRM reader worker queue (0x10 acts
+# only with 0x08); 0x20 the PowerController handlers; 0x40 0x0815e7a8. Bit 0x80 has no
+# writer; bits from 0x100 go unread.
 CpuSpeed_SetRequest = { at = 0x22004470, c = "void CpuSpeed_SetRequest(int set, uint32_t bits)" }
 CpuSpeed_SetRequest_thunk = { at = 0x0802d110, c = "void CpuSpeed_SetRequest_thunk(int set, uint32_t bits)" }
 # Picks CpuSpeed_level: 0 (fastest) when requests & 0x46, the boost, byte 0x089d3596,
 # FUN_080518c8 or FUN_081569bc is nonzero. Otherwise governor_level; with 0x01 the larger of
 # min(queue_level, governor_level) and a floor of 1 (0 with 0x80); then 0x08 gives 1, or 0 with
-# 0x10; else 0x20 gives 0.
+# 0x10; else 0x20 gives 0. A change of level holds KernelResource_CpuSpeed, so it needs a task.
 CpuSpeed_Apply = { at = 0x220029ac, c = "uint32_t CpuSpeed_Apply(void)" }
 CpuSpeed_Apply_thunk = { at = 0x0802d218, c = "uint32_t CpuSpeed_Apply_thunk(void)" }
 # Raises CpuSpeedState_boost to at least amount and applies; CpuSpeed_RunGovernor subtracts 50 per
@@ -1158,6 +1158,12 @@ PowerGate1_I2C0 = 0x10
 # CpuSpeedState_requests bit. PowerController_HandleBacklightOn sets it and
 # PowerController_HandleBacklightOff clears it.
 CpuSpeedRequest_Backlight = 0x20
+# CpuSpeedState_requests bit, level 0 while the disk has power. DiskPort_Init and DiskPort_SetPower
+# set it at power on, DiskPort_SetPower clears it at power off. The power log prints the share of
+# passes with it as DriveOnPc.
+CpuSpeedRequest_Disk = 0x02
+# The highest CpuSpeed_level. CpuSpeed_StepSlower and CpuSpeed_RunGovernor stop at it.
+CpuSpeedLevel_Slowest = 3
 # CpuSpeed_RunGovernor prints this divided by the CPU divider as the clock in MHz. SocClock_GetMHz
 # uses 216 for the same source.
 CpuSpeed_FullMHz = 192

@@ -480,6 +480,12 @@ KernelTaskStatus_WaitSemaphore = 0x40
 KernelTaskStatus_WaitQueue = 0x80
 KernelTaskStatus_Inactive = 0x100
 Kernel_timer_count = 16
+# Resource numbers for Kernel_LockResource. I2C0 is behind I2C0_Lock, PMU behind PMU_Lock.
+KernelResource_I2C0 = 0x5
+KernelResource_PMU = 0x11
+# Held by CpuSpeed_Apply and by the full-speed path at 0x220044e8 around CpuSpeed_StepFaster and
+# CpuSpeed_StepSlower, which run with IRQ and FIQ masked.
+KernelResource_CpuSpeed = 0x16
 # Word 1 of a kernel request, returned by the Kernel_* calls.
 KernelResult_OK = 0
 KernelResult_SemaphoreBusy = 1
