@@ -15,7 +15,7 @@ Each layer has a slot at `DisplayPipe_slot0 + layer × DisplayPipe_slot_step`:
 
 ## Stacking and blending
 
-Three blend registers, listed in `DisplayBlendRegisters`, hold a global alpha in the low byte (`DisplayPipe_SetWindowAlpha`) and a blend mode in bits 12 to 15 and 28 to 31 (`DisplayPipe_SetWindowBlendMode`, modes 0 to 4). Window 0 uses column 0, windows 1 to 3 share column 1, and video uses column 2. Window 4 has no blend register. `DisplayPipe_SetOrder` writes `DisplayPipe_order` and keeps the order index; that row of `DisplayLayerOrders` maps each column to a blend register. During main-menu preview changes the order is 1, giving video the first blend register, and layer 0 is transparent where the video picture belongs, so video lies behind layer 0. TODO: confirm which blend register is the back one in general.
+Three blend registers, listed in `DisplayBlendRegisters`, hold a global alpha in the low byte (`DisplayPipe_SetWindowAlpha`) and a blend mode in bits 12 to 15 and 28 to 31 (`DisplayPipe_SetWindowBlendMode`, modes 0 to 4). Window 0 uses column 0, windows 1 to 3 share column 1, and video uses column 2. Window 4 has no blend register, so `DisplayLayer_SetAlpha` has no effect on LCD layer 4. `DisplayPipe_SetOrder` writes `DisplayPipe_order` and keeps the order index; that row of `DisplayLayerOrders` maps each column to a blend register. During main-menu preview changes the order is 1, giving video the first blend register, and layer 0 is transparent where the video picture belongs, so video lies behind layer 0. TODO: confirm which blend register is the back one in general.
 
 During a transition with a shared background the window buffer was seen transparent where the shared background belongs, and at alpha 230 over the incoming status bar under `Transition_ScreenPush`. TODO: determine what the hardware shows behind a transparent pixel.
 
@@ -38,7 +38,7 @@ The OpenGL ES window surface draws into its own two buffers on display layer 1. 
 ## Own layers
 
 1. `GraniteLayerManager_GetLayer` returns the layer.
-2. `DisplayLayerConfig_Init` fills a `DisplayLayerConfig`. Set format, place, size and stride. Clear the bytes from `DisplayLayerConfig_has_aspect` on, which it leaves unset.
+2. `DisplayLayerConfig_Init` fills a `DisplayLayerConfig`. Set the format (`DisplayLayerFormat_ARGB8888` or `DisplayLayerFormat_RGB565`), place, size and stride. Clear the bytes from `DisplayLayerConfig_has_aspect` on, which it leaves unset.
 3. `DisplayLayer_Configure` copies it into the layer.
 4. Create the surface and test its pixel address with `DisplaySurface_GetPlane`: `DisplaySurfacePlane_ARGB8888` for a 32-bit layer, `DisplaySurfacePlane_RGB565` for a 16-bit one. It is NULL when memory ran out. Stop there: such a surface has no working lock, and showing or freeing it uses that lock.
    - With `DisplayLayerBuffers_One`, `DisplayLayer_AllocateSurfaces` creates the surface and has to answer 0. Test the surface at `DisplayLayer_draw_surface`.

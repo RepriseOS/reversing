@@ -697,7 +697,7 @@ The settings screen offers 0, 1, 3, 5, 14, 24 and Random. 15 is the wipe for a s
 The slideshow effects also work for other pictures. All steps run on the UI task.
 
 1. Hide the UI window with `Window_SetHidden(UI_GetCompositorLayer(compositor, 0), 1)`. `compositor` is the pointer at `RootView_compositor` of `UI_GetRootView`. Then call `DisplayLayer_Disable` on layer 0, because its last picture stays in front of layers 1 and 5.
-2. Make two surfaces with `DisplaySurface_Create(3, 240, 320, 320, 2, 0, 0, 0, 0)`. Write the pixels to `DisplaySurface_GetPlane(surface, DisplaySurfacePlane_ARGB8888)`.
+2. Make two surfaces with `DisplaySurface_Create(DisplayLayerFormat_ARGB8888, 240, 320, 320, 2, 0, 0, 0, 0)`. Write the pixels to `DisplaySurface_GetPlane(surface, DisplaySurfacePlane_ARGB8888)`.
 3. Build an `AnimationTimer`, two `AnimationConstant_Construct` nodes for the end values, and an `AnimationBlend_Construct` node over them.
 4. Build the transition, for example with `CrossFadeTransition_Construct`. Its memory comes from `Runtime_OperatorNew`.
 5. Keep its `Animation_id` and pass the transition to `AnimationScheduler_Add`.

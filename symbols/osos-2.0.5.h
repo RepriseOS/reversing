@@ -15273,6 +15273,10 @@ extern const uint8_t tt_driver_class[];
 #define DisplayLayerEnable_Layer3 0x8
 #define DisplayLayerEnable_Layer4 0x4
 #define DisplayLayerEnable_Video 0x80
+#define DisplayLayerFormat_ARGB8888 0x3
+#define DisplayLayerFormat_RGB565 0x2
+#define DisplayLayerFormat_YUV420 0x0
+#define DisplayLayerFormat_YUV420Pairs 0x1
 #define DisplaySurfacePlane_ARGB8888 0x5
 #define DisplaySurfacePlane_Cb 0x2
 #define DisplaySurfacePlane_ChromaPairs 0x1

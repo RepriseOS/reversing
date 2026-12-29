@@ -281,6 +281,7 @@ DisplayLayer_Enable = { at = 0x08115bd8, c = "void DisplayLayer_Enable(void *lay
 # DisplayLayer_SetSurface and 0x08114fe0 call it.
 DisplayLayer_SetPlanes = { at = 0x081151d4, c = "void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3)" }
 DisplayLayer_Disable = { at = 0x08115c24, c = "void DisplayLayer_Disable(void *layer)" }
+# Has no effect on layer 4 of the LCD, whose window has no blend register.
 DisplayLayer_SetAlpha = { at = 0x081150b4, c = "void DisplayLayer_SetAlpha(void *layer, uint8_t alpha)" }
 # DisplayLayer_blend_mode 1 and DisplayLayer_dirty. Window_ApplyDisplayLayer picks it for a
 # BMapFormat_RGB565 window and passes Window_alpha to DisplayLayer_SetAlpha.
@@ -345,7 +346,7 @@ DisplaySurface_SetReleased = { at = 0x080fb85c, c = "void DisplaySurface_SetRele
 # Blocks until DisplaySurface_released is nonzero. Window_SwapBuffers (LCD windows only)
 # and GameGraphics_PresentAndSwapSurface call it on the surface they are about to draw into.
 DisplaySurface_WaitReleased = { at = 0x080fb8c8, c = "void DisplaySurface_WaitReleased(void *surface)" }
-# A new 0x54-byte surface with one reference. format has the values of DisplayLayer_format; rows,
+# A new 0x54-byte surface with one reference. format is a DisplayLayerFormat value; rows,
 # width and stride are pixels. The pixel memory is aligned to 1 << alignment_shift bytes. Windows and
 # the slideshow pass 2, DisplayLayer_AllocateSurfaces 4. With all planes 0 the 16-bit and 32-bit
 # formats get pixel memory of their own. Formats 0 and 1 stay empty until DisplaySurface_SetPlanes.
@@ -555,6 +556,15 @@ DisplayFormat_ARGB8888 = 7
 DisplayFormat_YUV420 = 8
 # A luma plane and a plane of CbCr pairs. The MPEG-4 decoder writes it.
 DisplayFormat_YUV420Pairs = 9
+# DisplayLayer_format, DisplayLayerConfig_format and DisplaySurface_format: planes of luma, Cb and
+# Cr, planes of luma and CbCr pairs, 16-bit pixels and 32-bit pixels. DisplayFormat_* numbers the
+# formats of the display controller. A surface of format 4 has 2 bytes a pixel in plane 6; its
+# meaning is unverified.
+DisplayLayerFormat_YUV420 = 0
+DisplayLayerFormat_YUV420Pairs = 1
+DisplayLayerFormat_RGB565 = 2
+# DisplayLayer_Configure sets DisplayLayer_blend_mode to 2 for it.
+DisplayLayerFormat_ARGB8888 = 3
 DisplayVideoMode_YUV420 = 0x100
 # The TV-out blocks: the scaler of the video window, the window mixer and the video encoder.
 TV_SCALER_BASE = 0x39100000
@@ -729,7 +739,7 @@ lock = 0x40
 # Waited on by DisplaySurface_WaitReleased.
 condition = 0x48
 references = 0x4
-# uint8, values as DisplayLayer_format.
+# uint8, a DisplayLayerFormat value.
 format = 0x8
 height = 0xc
 width = 0x10
@@ -744,7 +754,7 @@ plane2 = 0x2c
 [offsets.DisplayLayer]
 # uint8, set for the layers of output 1 (TV out).
 tv_out = 0x9
-# uint8, the pixel layout: 0 three planes, 1 two planes, 2 16-bit pixels, 3 32-bit pixels.
+# uint8, a DisplayLayerFormat value.
 format = 0xa
 # int32 each, in pixels: the place on screen and the top left corner of the shown part of the source.
 x = 0xc
@@ -777,7 +787,7 @@ planes = 0x1c8
 
 # The record for DisplayLayer_Configure, 0x40 bytes. DisplayLayerConfig_Init sets the defaults.
 [offsets.DisplayLayerConfig]
-# uint8, values as DisplayLayer_format.
+# uint8, a DisplayLayerFormat value.
 format = 0x0
 # uint8, a DisplayLayerBuffers value.
 buffers = 0x1
