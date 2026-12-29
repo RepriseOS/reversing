@@ -190,7 +190,8 @@ NowPlaying_HandleNextTrack = { at = 0x0820dae8, c = "int NowPlaying_HandleNextTr
 NowPlaying_HandlePreviousTrack = { at = 0x0820db7c, c = "int NowPlaying_HandlePreviousTrack(void *controller)" }
 # Stops the EventTimer at controller +0xb8, sets its period to 4000 ms and starts it again.
 # NowPlaying_HandleNextTrack, NowPlaying_HandlePreviousTrack, NowPlaying_HandleWheelShuffleSlider
-# and about 20 other Now Playing handlers call it. What its expiry does is unverified.
+# and about 20 other Now Playing handlers call it. At its end the controller calls
+# MusicNowPlayingScreenController_control_timeout_method.
 NowPlaying_RestartTimer = { at = 0x0820d7f0, c = "void NowPlaying_RestartTimer(void *controller)" }
 # HandleWheelShuffleSlider. Runs NowPlaying_RestartTimer, then sets controller byte +0xd9 when the
 # Interface_OptionBar of ShuffleSlider_Option_View (SelectionModel_FindView) selects another index
@@ -209,7 +210,7 @@ NowPlaying_HandleSelectShuffleSlider = { at = 0x082154cc, c = "int NowPlaying_Ha
 # the mode item interface +0x48 answers, it stores it with
 # ResourceService_SetResource(PreferencesService_Get(), 'prID', Preference_Shuffle) and sets the
 # mode through item interface +0x44 and +0x54. Callers: NowPlaying_HandleSelectShuffleSlider and
-# the vtable +0x134 handler 0x08215028.
+# NowPlaying_HandleControlTimeout.
 NowPlaying_CommitShuffleSlider = { at = 0x0821484c, c = "int NowPlaying_CommitShuffleSlider(void *controller)" }
 # HandleSelectProgress: Select while the progress bar shows. Emits GotoScrubLayout, or
 # GotoScrubVideoLayout for a video on the LCD. Returns 1, as do the handlers below.
@@ -225,10 +226,20 @@ NowPlaying_HandleSelectProgress = { at = 0x08214a00, c = "int NowPlaying_HandleS
 NowPlaying_HandleSelectScrub = { at = 0x08213c58, c = "int NowPlaying_HandleSelectScrub(void *controller)" }
 # HandleSelectGenius: Select while the Genius slider shows. Emits GotoRatingLayout.
 NowPlaying_HandleSelectGenius = { at = 0x082140cc, c = "int NowPlaying_HandleSelectGenius(void *controller)" }
-# HandleSelectRating: Select while the stars show. After a rating change (controller byte +0xbc) it
-# returns to the default layout. For music it emits GotoShuffleLayout. An item with
-# MediaItem_HasRecordFlag8F01, MediaItem_HasKind200000 or MediaItem_HasKind8, NotesOnly and a
-# playing Genius Mix lead to the chapter art, the extra info or the default layout.
+# Stores Transition_ControlSlide in LayoutManager_saved_transition and runs
+# ScreenController_emit_event_method with event, a CppString such as GotoRatingLayout.
+NowPlaying_EmitLayoutEvent = { at = 0x0820da24, c = "void NowPlaying_EmitLayoutEvent(void *controller, const void *event)" }
+# HandleWheelRating. Runs NowPlaying_RestartTimer and NowPlayingModel_AdjustRating, and sets
+# MusicNowPlayingScreenController_rating_changed when a new rating was written. Returns 1.
+NowPlaying_HandleWheelRating = { at = 0x0820d394, c = "int NowPlaying_HandleWheelRating(void *controller, void *event)" }
+# 4000 ms without input on a control. Clears MusicNowPlayingScreenController_rating_changed and byte
+# +0xbd, shows the default layout and runs NowPlaying_CommitShuffleSlider. Returns 1.
+NowPlaying_HandleControlTimeout = { at = 0x08215028, c = "int NowPlaying_HandleControlTimeout(void *controller)" }
+# HandleSelectRating: Select while the stars show. With
+# MusicNowPlayingScreenController_rating_changed set it clears it and returns to the default layout.
+# For music it emits GotoShuffleLayout. An item with MediaItem_HasRecordFlag8F01,
+# MediaItem_HasKind200000 or MediaItem_HasKind8, NotesOnly and a playing Genius Mix lead to the
+# chapter art, the extra info or the default layout.
 NowPlaying_HandleSelectRating = { at = 0x08214104, c = "int NowPlaying_HandleSelectRating(void *controller)" }
 # HandleWheelGenius. With GeniusSliderView_knob_at_end set it checks the item again, emits
 # HandleStartGenius, GotoGeniusError_NoGenius or GotoGeniusError_NoGeniusInfoForTrack, and resets
@@ -616,12 +627,19 @@ cover_loaded = 0xba
 renderer = 0x128
 
 [offsets.MusicNowPlayingScreenController]
+# The EventTimer of NowPlaying_RestartTimer.
+control_timer = 0xb8
+# uint8, 1 after the wheel changed the rating on this layout. Select and the end of control_timer
+# clear it.
+rating_changed = 0xbc
 screen_definition = 0xec
 # uint8. item_is_video: the current item is a video. video_on_lcd: it is shown on the LCD; whether it
 # stays set under a screen pushed on top is unverified.
 video_on_lcd = 0xe4
 item_is_video = 0xe5
 layout = 0x11c
+# NowPlaying_HandleControlTimeout in the first two vtables below. The one in 0x0899b3ec returns 0.
+control_timeout_method = 0x134
 # MusicNowPlaying_ShowDefaultLayout in the vtables at 0x0899bd3c and 0x089a2cec (those of
 # NowPlaying_Action_slot and NowPlaying_SecondaryAction_slot); a bare return in 0x0899b3ec.
 show_default_layout_method = 0x138

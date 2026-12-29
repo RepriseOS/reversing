@@ -324,9 +324,9 @@ Object_GetInterface = { at = 0x0826c594, c = "void *Object_GetInterface(void *ob
 UI_TransitionToLayout = { at = 0x0817518c, c = "void UI_TransitionToLayout(void *manager, void *old_layout, void *new_layout, int entering, uint32_t transition)" }
 Layout_GetKind = { at = 0x081d6ad4, c = "uint8_t Layout_GetKind(void *layout)" }
 # Runs a new-layout instance's enter style (UI_InstanceEnterStyle with old_kind).
-UI_AnimateInstanceIn = { at = 0x081774c8, c = "void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
+UI_AnimateInstanceIn = { at = 0x081774c8, c = "void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int control_slide, uint32_t old_kind, uint32_t new_kind)" }
 # Runs an old instance's leave style (UI_InstanceLeaveStyle with new_kind).
-UI_AnimateInstanceOut = { at = 0x08177d84, c = "void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind)" }
+UI_AnimateInstanceOut = { at = 0x08177d84, c = "void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int control_slide, uint32_t old_kind, uint32_t new_kind)" }
 # Shows a hidden view at once (after_slides 0), or when a 270 ms timer started with the slides ends.
 UI_ShowInstanceView = { at = 0x08174abc, c = "void UI_ShowInstanceView(void *manager, void *view, int after_slides)" }
 # Hides a visible view, at once or after the slides as UI_ShowInstanceView.
@@ -346,8 +346,8 @@ UI_AnimateSharedInstance = { at = 0x08176b28, c = "int UI_AnimateSharedInstance(
 # a first child without interface 0x1180. UI_AnimateSharedInstance gets the list of a list container
 # with it.
 UI_GetFirstChildList = { at = 0x080cda2c, c = "void *UI_GetFirstChildList(void *container)" }
-UI_InstanceEnterStyle = { at = 0x08179d04, c = "int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5, int other_kind)" }
-UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5, int other_kind)" }
+UI_InstanceEnterStyle = { at = 0x08179d04, c = "int UI_InstanceEnterStyle(void *manager, void *instance, int control_slide, int other_kind)" }
+UI_InstanceLeaveStyle = { at = 0x0817a040, c = "int UI_InstanceLeaveStyle(void *manager, void *instance, int control_slide, int other_kind)" }
 # Shows view. The layer starts 320 px right (from_left 0) or left and eases out over 270 ms. With
 # own_layer 0 the view is a UI_MoveViewToLayer copy, released at the end. Otherwise the layer
 # returns to 0,0, except layer 1. Returns early when the layer already moved in this transition.
@@ -1766,6 +1766,7 @@ screen_states = 0x3c
 pending_animations = 0x58
 # Vector of the AnimationTimers UI_StartPendingAnimations restarts.
 pending_timers = 0x74
+# uint16, a Transition. 0 without one.
 saved_transition = 0x80
 # uint8 each, cleared by UI_TransitionToLayout. Set once the layer moved in this transition; the layer
 # slides skip a layer whose byte is set.
@@ -1775,9 +1776,9 @@ layer2_moved = 0x9a
 layer4_moved = 0x9b
 # uint8, set when the transition changed the layer order; UI_FinishTransition then restores it.
 layer_order_changed = 0xa3
-# uint8, set for the layout kind pairs 1 and 9, 5 and 9, 9 and 9, and 1 and 5. Instances then use
-# InstanceStyle_ListSlide. A view whose interface 0x1180 has 0xc8 at +0xe8 uses
-# InstanceStyle_InPlace; it is a status bar (unverified).
+# uint8, set with Transition_ListSlide for the layout kind pairs 1 and 9, 5 and 9, 9 and 9, and 1
+# and 5. Instances then use InstanceStyle_ListSlide. A view whose interface 0x1180 has 0xc8 at
+# +0xe8 uses InstanceStyle_InPlace; it is a status bar (unverified).
 list_slide = 0xa5
 # Set by UI_TransitionToLayout for each transition, cleared by UI_FinishTransition.
 transition_serial = 0x70
@@ -1813,6 +1814,9 @@ list_kinds = 0x108
 [offsets.TemplateResource]
 has_styles = 0x4
 styles = 0x6
+# int16 each, the styles for Transition_ControlSlide. -1 for none.
+control_enter = 0xa
+control_leave = 0xc
 
 [offsets.TemplateStyle]
 enter = 0x0
@@ -2142,6 +2146,13 @@ SourceDestination_RowIconSelectedBitmap = 0x12
 SourceDestination_RowStatusBitmap = 0x13
 SourceDestination_RowStatusSelectedBitmap = 0x14
 UITask_stack_bytes = 0x20000
+# UI_TransitionToLayout picks it for the layout kind pairs of LayoutManager_list_slide. A request
+# for it with other kinds acts as Transition_Standard.
+Transition_ListSlide = 0x4
+# Between the layouts of NowPlaying_Screen (NowPlaying_EmitLayoutEvent). Instances take the styles
+# TemplateView_control_enter_style and TemplateView_control_leave_style. The stock controls come in
+# from the right and leave to the left.
+Transition_ControlSlide = 0x5
 Transition_Instant = 0x6
 Transition_Hidden = 0x1
 # The flags every Navigator_PopTop caller that passes a constant passes,

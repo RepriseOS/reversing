@@ -979,10 +979,13 @@ bytes = 0x10
 # is set. Every TMLT resource in the firmware has it set.
 # UI_InstanceEnterStyle and UI_InstanceLeaveStyle return 0 for CoverFlow_Backside_Template.
 # Next, a pane's SSin enter or leave style other than -1 is returned.
-# With transition_5 set they return View +0x28 or +0x2c. These hold TMLT +0xa and +0xc.
+# With control_slide set (Transition_ControlSlide) they return control_enter_style or
+# control_leave_style, the copies of TemplateResource_control_enter and _control_leave.
 # Otherwise they read enter_styles or leave_styles at other_kind through vtable +0x108 or +0x10c.
-# A -1 entry falls back to entry 0. A -1 at entry 0 or in View +0x28/+0x2c gives style 0.
+# A -1 entry falls back to entry 0. A -1 at entry 0 or in the control styles gives style 0.
 [offsets.TemplateView]
+control_enter_style = 0x28
+control_leave_style = 0x2c
 # (view), 0x0814cc2c. UI_FinishTransition calls it, also when another transition interrupts the
 # slides. UI_DisplayPreparedLayout calls it at once.
 own_layer_method = 0x12c

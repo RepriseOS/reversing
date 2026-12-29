@@ -847,8 +847,9 @@ Each `SLst` block also gives the layout a kind (`ScreenLayoutEntry_kind`, kept a
 - A transition saved in `LayoutManager_saved_transition` replaces the requested one and is cleared.
 - `Transition_Hidden` displays nothing. The layout manager keeps the old layout, and the next transition starts from it.
 - `Transition_Instant`, or either layout of kind 10, displays the new layout at once.
-- Some kind pairs override the request: 4 with 1, 5 or 9, and 3 with 5 (either order), become `Transition_ForegroundPush`; 1, 5 or 9 with 9, and 1 with 5, become transition 4, where every instance except the status bars (unverified) uses style 28 (`InstanceStyle_ListSlide`); 1 with 8 becomes `Transition_Standard`. Other pairs keep the request.
+- Some kind pairs override the request: 4 with 1, 5 or 9, and 3 with 5 (either order), become `Transition_ForegroundPush`; 1, 5 or 9 with 9, and 1 with 5, become `Transition_ListSlide`, where every instance except the status bars (unverified) uses style 28 (`InstanceStyle_ListSlide`); 1 with 8 becomes `Transition_Standard`. Other pairs keep the request.
 - `Transition_ForegroundPush` and `Transition_ScreenPush` copy the whole old screen into layer 3. Leaving and entering instances are only hidden or shown; instance styles are not used. `Transition_ScreenPush` was seen sliding layer 3 and layer 1 (the leaving list) out in step with the new window, and `Transition_ForegroundPush` starting to move layer 3 four frames after the new window.
+- `Transition_ControlSlide` moves the controls of Now Playing sideways: the new one comes in from the right, the old one leaves to the left. `NowPlaying_EmitLayoutEvent` stores it in `LayoutManager_saved_transition` before each layout event. With `Transition_Standard` the same controls move from and to below.
 - `Transition_Standard` takes no whole-screen copy. Each unshared instance runs its enter or leave style, each shared one its shared style.
 
 So Settings (4) to Legal (9) always uses `Transition_ForegroundPush`, while Settings (4) to Brightness (8) keeps `Transition_Standard` and animates through the instance styles.
@@ -880,7 +881,7 @@ With both flags clear and music playing, it asks the top controller through `Scr
 2. The template's table for the other layout's kind (the old layout's when entering, the new one's when leaving). Entry 0 is the fallback when that kind's entry is -1.
 3. Style 0.
 
-`UI_InstanceEnterStyle` and `UI_InstanceLeaveStyle` implement this. Under transition 5 the template's single reverse entry replaces step 2.
+`UI_InstanceEnterStyle` and `UI_InstanceLeaveStyle` implement this. Under `Transition_ControlSlide`, `TemplateResource_control_enter` and `TemplateResource_control_leave` replace step 2. Eleven stock templates set them, all to 4 and 3: the Now Playing controls and `RES_Slideshow_Info_Template`. Other templates have -1 there and show or hide in place.
 
 A `TMLT` block holds a colour id at +0, a nonzero byte at `TemplateResource_has_styles` when the tables are present, and 11 records of `TemplateStyle_bytes` from `TemplateResource_styles`, one per kind. A record's int16s at `TemplateStyle_enter`, `TemplateStyle_leave` and `TemplateStyle_shared` are that kind's styles. `UI_CreateTemplateFromResource` copies them into `TemplateView_enter_styles`, `TemplateView_leave_styles` and `TemplateView_shared_styles` (int8 each), so a template built from a copied `TMLT` animates like its source.
 
