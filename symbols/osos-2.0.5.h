@@ -15308,6 +15308,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_origin_y 0x34
 #define Window_redraw_held 0x3e
 #define Window_alpha 0x3f
+#define Window_surfaces 0x48
 #define Window_surface 0x50
 #define Window_draw_bitmap 0x5c
 #define Window_draw_clip 0xb4

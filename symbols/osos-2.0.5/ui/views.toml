@@ -150,12 +150,12 @@ Window_InvalidateRect = { at = 0x082843ac, c = "void Window_InvalidateRect(void 
 # Runtime_Abort.
 Window_CreateBitmapSurface = { at = 0x08283e50, c = "void *Window_CreateBitmapSurface(void *window, void *bitmap)" }
 # Creates Window_back_bitmap with Window_bitmap's bounds and format, and its surface
-# (Window_CreateBitmapSurface) at +0x4c. Unchecked pixels: when Bitmap_AllocatePixels fails the
-# format is uninitialised heap data and Window_CreateBitmapSurface aborts unless that happens to be
-# a supported format.
+# (Window_CreateBitmapSurface) in Window_surfaces[1]. Unchecked pixels: when Bitmap_AllocatePixels
+# fails the format is uninitialised heap data and Window_CreateBitmapSurface aborts unless that
+# happens to be a supported format.
 Window_CreateBackBitmap = { at = 0x08283644, c = "void Window_CreateBackBitmap(void *window)" }
-# Creates Window_bitmap when absent and its surface at +0x48 and +0x50; aborts when pixels or the
-# surface are missing.
+# Creates Window_bitmap when absent and its surface in Window_surfaces[0] and Window_surface; aborts
+# when pixels or the surface are missing.
 Window_CreateBitmap = { at = 0x082830f8, c = "void Window_CreateBitmap(void *window)" }
 # Under Window_dirty_lock: answers 0 when Window_dirty_rect is empty and Window_force_present is 0.
 # Otherwise copies the rect to *out_rect, clears it and Window_force_present, and answers 1.
@@ -177,8 +177,8 @@ Window_Redraw = { at = 0x08284240, c = "void Window_Redraw(void *window, const i
 Window_Present = { at = 0x08284508, c = "void Window_Present(void *window, void *target)" }
 # Does nothing while Window_bitmap, Window_back_bitmap or Window_view is 0. Switches
 # Window_draw_bitmap between Window_bitmap and Window_back_bitmap, and
-# Window_surface between +0x48 and +0x4c. Then it copies the presented pixels into the new draw
-# bitmap, so the next redraw starts from the frame on screen.
+# Window_surface between the two Window_surfaces. Then it copies the presented pixels into the new
+# draw bitmap, so the next redraw starts from the frame on screen.
 Window_SwapBuffers = { at = 0x0828307c, c = "void Window_SwapBuffers(void *window)" }
 # Stores the point in Window_origin_x and Window_origin_y, then sets Window_force_present and byte
 # +0xed. With Window_transparent and a Window_parent_window it first invalidates the old rect there.
@@ -755,7 +755,11 @@ origin_y = 0x34
 redraw_held = 0x3e
 # uint8, the alpha Window_Present and Window_ApplyDisplayLayer use.
 alpha = 0x3f
-# The surface handed to the display layer. Window_SwapBuffers switches it between +0x48 and +0x4c.
+# Two surface pointers: [0] wraps the pixels of Window_bitmap, [1] those of Window_back_bitmap.
+# Window_Destroy releases each one that is nonzero.
+surfaces = 0x48
+# The surface handed to the display layer, one of the two Window_surfaces. Window_SwapBuffers
+# switches it.
 surface = 0x50
 # The bitmap views draw into. Window_SwapBuffers switches it between Window_bitmap and
 # Window_back_bitmap.
