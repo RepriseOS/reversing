@@ -54,9 +54,9 @@ EventLog_GetChannelName = { at = 0x0825b188, c = "const char *EventLog_GetChanne
 
 # Formats with Semihost_DebugVPrintf, so format must be writable. GameDebug_Printf branches here.
 Semihost_DebugPrintf = { at = 0x082b3ed0, c = "void Semihost_DebugPrintf(char *format, ...)" }
-# Handles %d %u %x %X %c %4c %s, a width and l. Writes with Semihost_WriteChar and
-# Semihost_WriteSpan. The latter changes a byte of format for a moment, so format must be writable.
-# arguments points at the first variable argument.
+# Handles %d %u %x %X %c %4c %s, a width and l. %x prints upper case digits. Writes with
+# Semihost_WriteChar and Semihost_WriteSpan. The latter changes a byte of format for a moment, so
+# format must be writable. arguments points at the first variable argument.
 Semihost_DebugVPrintf = { at = 0x0838d850, c = "void Semihost_DebugVPrintf(char *format, const uint32_t *arguments)" }
 # svc 0x123456 with SemihostOp_WriteChar.
 Semihost_WriteChar = { at = 0x0806bb64, c = "void Semihost_WriteChar(uint32_t character)" }

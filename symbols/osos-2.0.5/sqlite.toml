@@ -132,7 +132,7 @@ Sqlite_VfsUnregister = { at = 0x083882c8, c = "int Sqlite_VfsUnregister(struct s
 SqliteVfs_Open = { at = 0x0822d244, c = "int SqliteVfs_Open(struct sqlite3_vfs *vfs, const char *path, void *file, int flags, int *out_flags)" }
 # xAccess: 1 when the file exists, for flags 0, 1 and 2 alike. Other flags answer 0. A path that
 # ends in "-journal" always answers 0. SQLite 3.5.9 asks this before it rolls back a journal left by
-# an interrupted transaction (from SQLite's pager.c). The missing rollback is unverified at runtime.
+# an interrupted transaction (from SQLite's pager.c). No rollback happened in the emulator.
 SqliteVfs_Access = { at = 0x0822d5a8, c = "int SqliteVfs_Access(struct sqlite3_vfs *vfs, const char *path, int flags)" }
 # xFullPathname: copies path and ends it at bytes - 1. A path of exactly bytes characters loses its
 # last one. A longer path calls Runtime_Abort.

@@ -1,6 +1,6 @@
 # Diagnostics
 
-Names refer to `symbols/osos-2.0.5/diagnostics.toml`, `usb.toml` (`DebugOptions`) and `kernel.toml`. Nothing on this page has been seen at runtime yet.
+Names refer to `symbols/osos-2.0.5/diagnostics.toml`, `usb.toml` (`DebugOptions`) and `kernel.toml`. The emulator with stock 2.0.5 confirmed `_show_memory`, `_show_fps`, `_show_voltage`, `_enable_logging`, `Demo Mode`, the usage log and the debug text hook. The rest was read in the code.
 
 ## Marker files
 
@@ -8,9 +8,10 @@ Names refer to `symbols/osos-2.0.5/diagnostics.toml`, `usb.toml` (`DebugOptions`
 
 | File | Effect |
 |---|---|
-| `_show_memory` | free heap and block counts on screen |
-| `_show_fps` | frame rate on screen |
-| `_show_voltage` | battery voltage in the status bar |
+| `_show_memory` | free heap in KB and block counts in a strip at the bottom edge |
+| `_show_fps` | frame rate in the same strip |
+| `_show_voltage` | on battery, the bolt in place of the battery symbol. No voltage is shown |
+| `Demo Mode` | on a charger, the video titled "Demo" plays full screen after a pause. Without such a video the screen turns black |
 | `_heap_beep` | three tones when an allocation fails |
 | `_go_fast` | CPU stays at the top speed |
 | `_disable_sleep` | no sleep timer after the backlight goes off |
@@ -26,7 +27,7 @@ Names refer to `symbols/osos-2.0.5/diagnostics.toml`, `usb.toml` (`DebugOptions`
 
 ## Debug text
 
-Apple's debug printf ends in `svc 0x123456` with the operation in r0 and its argument in r1. `Semihost_Dispatch` drops it. Redirect `SvcVector_Dispatch_call` to capture the text. The hook runs with IRQs off on the caller's stack, so it must not block or call the kernel. It also gets `CPU_exception_handler` when the firmware crashes.
+Apple's debug printf ends in `svc 0x123456` with the operation in r0 and its argument in r1. `Semihost_Dispatch` drops it. Redirect `SvcVector_Dispatch_call` to capture the text. The hook runs with IRQs off on the caller's stack, so it must not block or call the kernel. It also gets `CPU_exception_handler` when the firmware crashes. The emulator answers these calls itself and never reaches the hook. Start it with `-machine semihosting=off` to test one.
 
 ## Kernel console
 
