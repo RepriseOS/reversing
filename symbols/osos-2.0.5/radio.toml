@@ -12,13 +12,55 @@ RadioModel_Get = { at = 0x081105dc, c = "void *RadioModel_Get(void)" }
 RadioModel_SelectRegion = { at = 0x08110f64, c = "void RadioModel_SelectRegion(void *model, uint32_t row)" }
 # Returns for code 0 or the current RadioModel_region. Otherwise it stores the code, calls tuner
 # vtable +0x30, then copies the 0x14-byte band record from tuner +0x2c(code) to model +0x74. It
-# rebuilds the station list at +0x30 from tuner +0x64, runs 0x081114a4 and notifies '****' 0x6286.
+# rebuilds RadioModel_presets from tuner +0x64, runs RadioModel_SetFrequency and notifies '****'
+# 0x6286.
 # RadioModel_SelectRegion, PreferencesService_SyncFromFile and the constructor call it.
 RadioModel_ApplyRegion = { at = 0x08110740, c = "void RadioModel_ApplyRegion(void *model, uint32_t code)" }
 # RadioTuner_IsAttached through the tuner's vtable. Settings_UpdateRadioItems shows the Radio rows
 # only while it is nonzero.
 RadioModel_IsTunerAttached = { at = 0x08110c78, c = "int RadioModel_IsTunerAttached(void *model)" }
-# Creates the tuner at RadioTuner_instance on first use.
+# Starts or resumes. It stops the music, sets RadioModel_play_state to RadioPlayState_Playing, turns
+# the tuner on and tunes to RadioModel_frequency. Without a tuner it only stops the music and sets
+# the state. While the radio plays it only stops the music.
+RadioModel_Start = { at = 0x0811108c, c = "void RadioModel_Start(void *model)" }
+# Turn the tuner off, empty RadioModel_radio_text and set the state to RadioPlayState_Paused or
+# RadioPlayState_Stopped.
+RadioModel_Pause = { at = 0x0811132c, c = "void RadioModel_Pause(void *model)" }
+RadioModel_Stop = { at = 0x08111228, c = "void RadioModel_Stop(void *model)" }
+RadioModel_IsPlaying = { at = 0x08111880, c = "int RadioModel_IsPlaying(void *model)" }
+RadioModel_IsPaused = { at = 0x081115a0, c = "int RadioModel_IsPaused(void *model)" }
+# Stores the frequency, empties RadioModel_radio_text, tunes and moves the dial. With force 0 and
+# the current frequency it only notifies and moves the dial.
+RadioModel_SetFrequency = { at = 0x081114a4, c = "void RadioModel_SetFrequency(void *model, uint32_t kilohertz, int force)" }
+# Moves by steps times RadioBand_step and stays inside the band. Returns 1 when the frequency
+# changed.
+RadioModel_StepFrequency = { at = 0x081108e0, c = "int RadioModel_StepFrequency(void *model, int steps)" }
+# Tune to the next higher or lower preset. They wrap at the ends. An empty list has no effect.
+RadioModel_NextPreset = { at = 0x08110c0c, c = "void RadioModel_NextPreset(void *model)" }
+RadioModel_PreviousPreset = { at = 0x08110df8, c = "void RadioModel_PreviousPreset(void *model)" }
+# Adds the current frequency to the presets or removes it. Notifies 'Cntl' 0x628b.
+RadioModel_TogglePreset = { at = 0x08110fbc, c = "void RadioModel_TogglePreset(void *model)" }
+RadioModel_SeekUp = { at = 0x08111494, c = "void RadioModel_SeekUp(void *model)" }
+RadioModel_SeekDown = { at = 0x081115b4, c = "void RadioModel_SeekDown(void *model)" }
+# Answers the properties 0x6280 to 0x628b of Service_Radio.
+RadioModel_GetProperty = { at = 0x08110924, c = "int RadioModel_GetProperty(void *model, uint32_t type, uint32_t property, void **out)" }
+# presets is model + RadioModel_presets. Both return a RadioPreset that the list owns.
+# GetAt lacks a bounds check, so index must be below Array_count. 0x7fffffff gives the last one.
+RadioPresets_GetAt = { at = 0x083cccbc, c = "void *RadioPresets_GetAt(void *presets, int index)" }
+# The preset with exactly this frequency, or NULL.
+RadioPresets_Find = { at = 0x083cccd4, c = "void *RadioPresets_Find(void *presets, uint32_t kilohertz)" }
+# The controller of Radio_Screen (TRadioCntlr). Runs an action of the screen's event tables by name.
+# Returns 0 for an unknown name.
+RadioScreenController_HandleAction = { at = 0x0810f810, c = "int RadioScreenController_HandleAction(void *controller, const char *action, void *event)" }
+# With first set it puts the keys 0x1d, 0x1e, 0x59 and 0x5a of KeyRepeat_modes to 2 and runs
+# RadioModel_Start. Deactivate with last set puts the keys back to 1. The radio plays on.
+RadioScreenController_Activate = { at = 0x0810fbec, c = "int RadioScreenController_Activate(void *controller, int first)" }
+RadioScreenController_Deactivate = { at = 0x0810fd24, c = "int RadioScreenController_Deactivate(void *controller, int last)" }
+# Clears RadioScreenController_scan, stops the scan timer and restarts the 4 s view timer.
+RadioScreenController_StopScan = { at = 0x0810fbac, c = "void RadioScreenController_StopScan(void *controller)" }
+# Creates the tuner service at RadioTuner_instance on first use: 0x68 bytes, vtable 0x089afd68. Its
+# RadioTunerService_device is the lingo 7 object that the other RadioTuner_* functions and the
+# RadioTuner offsets take.
 RadioTuner_Get = { at = 0x0824e8c0, c = "void *RadioTuner_Get(void)" }
 # 1 while RadioTuner_attached is nonzero. It comes from the capabilities answer (command 2).
 # RadioTuner_HandleAccessoryEvent clears it on event 8.
@@ -37,8 +79,8 @@ RadioTuner_GetFrequency = { at = 0x08250b28, c = "uint32_t RadioTuner_GetFrequen
 # Sends the frequency command (0xb). RadioTuner_frequency changes when the tuner answers. Returns 1.
 RadioTuner_SetFrequency = { at = 0x08250b9c, c = "int RadioTuner_SetFrequency(void *tuner, uint32_t kilohertz)" }
 # Sets RadioTuner_seeking and sends the seek command (0x12) in one direction. With capability bit
-# 0x80000 it sends threshold as the seek threshold (0x11) first. Which direction is up is
-# unverified. Returns the send status.
+# 0x80000 it sends threshold as the seek threshold (0x11) first. direction 1 is up, 0 is down.
+# Returns the send status.
 RadioTuner_Seek = { at = 0x08250e1c, c = "int RadioTuner_Seek(void *tuner, int direction, uint32_t threshold)" }
 # Vtable +0x54, called for a frequency answer (0xa) and a finished seek (0x13): clears
 # RadioTuner_seeking, stores the frequency and posts event 0x20007. Returns 1.
@@ -75,16 +117,44 @@ RadioRegions = { at = 0x089d496c, c = "const uint32_t RadioRegions[5][2]" }
 [offsets.RadioModel]
 # The tuned frequency in kHz.
 frequency = 0x20
-# uint8: 0 while the radio plays, 1 paused, 2 stopped. The constructor sets 2.
+# uint8 RadioPlayState_*. The constructor sets RadioPlayState_Stopped.
 play_state = 0x2c
 # uint8 RadioRegion_* code, 0 until the constructor applies RadioRegion_Americas.
 region = 0x2d
+# Array of RadioPreset pointers for the region, sorted by frequency. Array_count gives their number.
+presets = 0x30
+# The RadioBand of the region, inside the model.
+band = 0x74
+# The object of RadioTuner_Get.
 tuner = 0x88
 # NativeString, RDS record 4. A new frequency empties it.
 radio_text = 0x8c
 bytes = 0xa0
 select_region_method = 0xac
 
+# uint32 in kHz. maximum is itself a frequency of the band.
+[offsets.RadioBand]
+minimum = 0x4
+maximum = 0x8
+step = 0xc
+bytes = 0x14
+
+[offsets.RadioPreset]
+# uint32 in kHz.
+frequency = 0x4
+# NativeString, the station name the tuner reported. Empty until one arrives.
+name = 0x8
+bytes = 0x10
+
+[offsets.RadioScreenController]
+# uint8: 0 without a scan, 1 while it scans up, 2 down. A timer seeks again every 3 s.
+scan = 0xb4
+model = 0xbc
+
+[offsets.RadioTunerService]
+device = 0x40
+
+# The object at RadioTunerService_device.
 [offsets.RadioTuner]
 # The lingo 7 object that sends the commands.
 lingo = 0x44
@@ -107,9 +177,15 @@ bytes = 0x8
 
 [constants]
 Service_Radio = 0x6280
+# String: the name of the preset at the current frequency, else "Radio" in the iPod's language.
+Property_RadioTitle = 0x6282
+# RadioModel_play_state.
+RadioPlayState_Playing = 0
+RadioPlayState_Paused = 1
+RadioPlayState_Stopped = 2
 RadioRegion_Americas = 1
 RadioRegion_Europe = 2
-# Property 0x6286 picks its badge bitmap for this region.
+# Property 0x6286 gives Radio_Ticks_Japan_Image for this region, else Radio_Ticks_Image.
 RadioRegion_Japan = 3
 RadioRegion_Australia = 4
 RadioRegion_Asia = 0xb
