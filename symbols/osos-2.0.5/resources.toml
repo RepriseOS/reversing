@@ -140,6 +140,9 @@ LanguageResourceService_vtable = { at = 0x0898ba50, c = "void *const LanguageRes
 LanguageResourceService_GetResource_slot = { at = 0x0898bab4, kind = "slot" }
 ResourceBlockList_AppendBorrowedBlock_call = { at = 0x0817a88c, kind = "call", in = "ResourceBlockList_Load+0x60", to = "ResourceBlockList_AppendBorrowedBlock" }
 ResourceBank_InitOverrides_call = { at = 0x081c7ea8, kind = "call", in = "UI_InitResourceProviders+0x40", to = "ResourceBank_InitOverrides" }
+# Runs once per template, only from UI_InitializeViewTemplates. The first instruction is a push.
+# Arguments 5 and 6 are on the stack: a hook has to declare all six and pass all six on.
+UI_CreateTemplateFromResource_entry = { at = 0x081df580, kind = "entry" }
 ResourceBank_NextTemplate_call = { at = 0x081af75c, kind = "call", in = "UI_InitializeViewTemplates+0x1a8", to = "ResourceBank_NextResource" }
 
 [constants]

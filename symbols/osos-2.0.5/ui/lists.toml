@@ -529,8 +529,10 @@ bytes = 0x10
 
 [constants]
 # MediaListController_category: the category each list class passes to MediaListController_InitList.
-# MediaListSelection_SetList can turn Songs into 2.
+# MediaListSelection_SetList turns Songs into MusicVideos when the include kinds of the model are
+# GameMediaKind_MusicVideo alone.
 MediaListCategory_Songs = 1
+MediaListCategory_MusicVideos = 2
 MediaListCategory_Albums = 3
 MediaListCategory_Composers = 4
 MediaListCategory_Artists = 5

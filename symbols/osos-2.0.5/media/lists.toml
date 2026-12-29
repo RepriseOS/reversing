@@ -313,10 +313,22 @@ MediaListController_GetVisibleRow = { at = 0x082573c0, c = "int MediaListControl
 # Their first rows are the actions, so it can return a negative index.
 NestedPlaylists_MapVisibleRow = { at = 0x0822fa4c, c = "int NestedPlaylists_MapVisibleRow(void *controller, int row)" }
 MediaListSelection_SelectArtworkSource = { at = 0x08169c98, c = "uint32_t MediaListSelection_SelectArtworkSource(void *selection, uint32_t category)" }
-# Retains model_reference (a LibraryModelRef) at MediaListSelection_model. Category 1 becomes 2
-# when the model's vtable +0xac call reports 0x10; then stores category and options and selects
-# the artwork source for category.
+# Retains model_reference (a LibraryModelRef) at MediaListSelection_model. MediaListCategory_Songs
+# becomes MediaListCategory_MusicVideos when LibraryBrowser_get_kind_masks_method answers
+# GameMediaKind_MusicVideo as the include kinds. Then stores category and options and selects the
+# artwork source for category.
 MediaListSelection_SetList = { at = 0x08169db4, c = "void MediaListSelection_SetList(void *selection, void *model_reference, uint32_t category, uint32_t list_option, uint8_t extra)" }
+# Stores enabled at MediaListSelection_row_artwork_enabled. SearchController_Activate turns the row
+# covers off and SearchController_Deactivate turns them on again.
+MediaListSelection_SetRowArtworkEnabled = { at = 0x0816a03c, c = "void MediaListSelection_SetRowArtworkEnabled(void *selection, uint8_t enabled)" }
+# Vtable +0x90 of the selection. Boosts the CPU, sets the window of the ListArtworkSession, makes
+# the selection its listener and sets MediaListSelection_artwork_active. It picks no source; that
+# is MediaListSelection_SelectArtworkSource, which returns at once while the byte is clear.
+MediaListSelection_StartArtwork = { at = 0x08169e40, c = "void MediaListSelection_StartArtwork(void *selection)" }
+# Vtable +0x94. ArtworkSession_Stop on the ListArtworkSession, then removes the listener, empties
+# the container at +0x820 and clears MediaListSelection_artwork_active and
+# MediaListSelection_artwork_category.
+MediaListSelection_StopArtwork = { at = 0x08169fdc, c = "void MediaListSelection_StopArtwork(void *selection)" }
 # The shared selection behind the media lists, created on first use (0x850 bytes).
 MediaListSelection_GetInstance = { at = 0x08169178, c = "void *MediaListSelection_GetInstance(void)" }
 # MediaListSelection_current_row. The setter also hands the row to the ListArtworkSession when it
@@ -356,9 +368,11 @@ ArtworkWindow_Center = { at = 0x0820b29c, c = "int ArtworkWindow_Center(void *wi
 # MediaRecord_genius_id of the item's record, 0 without one.
 MediaItem_GetGeniusId = { at = 0x0829acd8, c = "uint64_t MediaItem_GetGeniusId(struct MediaItem *item)" }
 # Bit 0x40 of MediaRecord_flags_1c (MediaRecordFlags1C_HasArtwork, set when iTunesDB mhit +0xa4 is
-# 1) for a valid item, else 0; MediaItem method +0xe0. FUN_081f3228, FUN_081f3298, FUN_081fec20
-# and FUN_081fec94 look up the item's ArtworkDB entry (FUN_0829aeac) only when it is set.
+# 1) for a valid item, else 0; MediaItem method +0xe0. SongArtworkProvider_GetArtworkId and
+# 0x081f3228 call MediaItem_GetArtworkId only when it is set.
 MediaItem_HasArtwork = { at = 0x0829914c, c = "uint32_t MediaItem_HasArtwork(struct MediaItem *item)" }
+# The ArtworkDB id of the track, through ArtworkDatabase_FindForRecord; 0 without a cover.
+MediaItem_GetArtworkId = { at = 0x0829aeac, c = "uint32_t MediaItem_GetArtworkId(struct MediaItem *item)" }
 # MediaRecordFlags8F_HasLyrics of the item's record; 0 for an invalid item.
 MediaItem_HasLyrics = { at = 0x0829af50, c = "uint32_t MediaItem_HasLyrics(struct MediaItem *item)" }
 # MediaRecord_title of the item's record (TrackData_title_cache), up to 255 UTF-16 units; empty text
@@ -591,6 +605,11 @@ category = 0x24
 current_row = 0x2c
 # The extra byte MediaListSelection_SetList stores, from controller +0xc4.
 extra = 0x26
+# Byte, 1 from the constructor. MediaListSelection_GetIndexedProperty reads a cover from the
+# ListArtworkSession for Property_RowArtwork only while it is set; the category has to be
+# MusicVideos, Albums, Audiobooks, TVShows, Podcasts, iTunesU, Movies or Rentals too. Otherwise
+# the row gets a stock picture.
+row_artwork_enabled = 0x28
 status_icon = 0x258
 # NativeString. The select methods store the name of the chosen row here (Property_MediaListTitle).
 title = 0x1c
@@ -599,6 +618,9 @@ title = 0x1c
 playlist_order = 0x840
 playlist_order_built = 0x84c
 selected_status_icon = 0x310
+# Byte: 1 between MediaListSelection_StartArtwork and MediaListSelection_StopArtwork.
+artwork_active = 0x83c
+# The category of the source in use, 0 for none.
 artwork_category = 0x83f
 
 [offsets.MediaItem]
