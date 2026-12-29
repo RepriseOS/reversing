@@ -253,17 +253,31 @@ MarqueeTextView_SetText = { at = 0x081a8a14, c = "void MarqueeTextView_SetText(v
 # MarqueeTextView_text or the content width from MarqueeTextView_measured_for, it runs
 # MarqueeTextView_SetText, stores the width and renders the lines into their caches again. Returns 1
 # then, else 0. Without a View_property it takes an empty string for text. MarqueeTextView_Draw, the
-# scroll tick (0x081a881c) and the +0xa8 method (0x081a901c) call it. A font change alone leaves the
-# text the same.
+# MarqueeTextView_ScrollTick and the +0xa8 method (0x081a901c) call it. A font change alone leaves
+# the text the same.
 MarqueeTextView_UpdateText = { at = 0x081a8d4c, c = "int MarqueeTextView_UpdateText(void *view, const char *text)" }
 MarqueeTextView_Draw = { at = 0x081a8dc8 }
-# TextView_size_to_text_method of TextView_vtable, SelectedRowTextView_vtable and the vtable at
-# 0x0898d8b0. When View_HeightFollowsContent or View_WidthFollowsContent answers 1 it runs
-# TextView_LoadText. Height: wrapped text gets its wrapped height. Single-line text gets the saved
-# height at +0xec, or else the font's line height, only while the view's height is 0. Width: the
-# measured text.
+# Draws every line that is wider than the view, or every line of a text with several, into its
+# MarqueeLine_cache: a mask in the line's width, cleared first. MarqueeTextView_UpdateText is the
+# only caller.
+MarqueeTextView_RenderLines = { at = 0x081a8648, c = "void MarqueeTextView_RenderLines(void *view)" }
+# Draws one line into the bitmap of context, from x = MarqueeTextView_padding. bounds is unread. It
+# uses GraphicsContext_DrawUtf8InWidth, or GraphicsContext_DrawWrappedUtf8 for a view with
+# TextViewFlags_Wrapped. The TextViewFlags_Vertical* of view place it as in TextView_DrawTextLayout.
+MarqueeTextView_RenderLine = { at = 0x081a8bac, c = "void MarqueeTextView_RenderLine(void *view, void *context, const int32_t *bounds, const char *text, uint32_t align, int line_gap, int baseline_shift, const uint8_t *color)" }
+# The +0x124 method of SelectedRowTextView_vtable. Runs MarqueeTextView_update_text_method first and
+# does not scroll when that answers 1. Then it adds the step at view +0x234 to MarqueeLine_scroll.
+# With one line it restarts at 0 from MarqueeLine_cycle_width on. With several, a line that is wider
+# than the view scrolls to its MarqueeLine_cycle_width. The view then moves up 2 pixels per tick to
+# the next line. The text moves to the left: the view has no field for a direction.
+MarqueeTextView_ScrollTick = { at = 0x081a881c, c = "void MarqueeTextView_ScrollTick(void *view)" }
+# TextView_size_to_text_method of TextView_vtable, SelectedRowTextView_vtable and
+# FadingTextView_vtable. When View_HeightFollowsContent or View_WidthFollowsContent answers 1 it
+# runs TextView_LoadText. Height: wrapped text gets its wrapped height. Single-line text gets the
+# saved height at +0xec, or else the font's line height, only while the view's height is 0. Width:
+# the measured text.
 TextView_SizeToText = { at = 0x08287a64, c = "void TextView_SizeToText(void *view)" }
-# View_refresh_method of TextView_vtable and the vtable at 0x0898d8b0; SelectedRowTextView_vtable
+# View_refresh_method of TextView_vtable and FadingTextView_vtable; SelectedRowTextView_vtable
 # reaches it through the branch at 0x081a8d48. Runs TextView_size_to_text_method and invalidates the
 # view. TextView_text_changed is set here only when TextView_LoadText runs and finds another text
 # pointer. The marquee's text_width and measured_for stay. When TextView_caches_text_method answers
@@ -359,15 +373,18 @@ TemplateView_HandleWheel = { at = 0x08123e8c, c = "int TemplateView_HandleWheel(
 # SelectionModel_scroll_view_method(UI_GetSelectionModel(), View_id of View_parent, -delta).
 TemplateView_ScrollParent = { at = 0x08123db4, c = "int TemplateView_ScrollParent(void *view, int delta)" }
 TextView_DrawString = { at = 0x082883f8, c = "void TextView_DrawString(void *view, const char *text, void *argument)" }
+# The draw-string method (vtable +0x118) of FadingTextView_vtable. Draws one line with
+# GraphicsContext_DrawUtf8Truncated and TextTruncation_End, 4 pixels in from each side.
+FadingTextView_DrawString = { at = 0x08138754, c = "void FadingTextView_DrawString(void *view, const char *text, const int32_t *clip)" }
 # Draws the text on one line, or wrapped with TextViewFlags_Wrapped in View_flags. The three
 # TextViewFlags_Vertical* place it vertically; without them it starts at the top. With any of the
 # three, every draw first measures the whole wrapped text
 # (TextView_DrawTextLayout_MeasureWrapped_call).
 TextView_DrawTextLayout = { at = 0x082872f8 }
-# View_draw_method of TextView_vtable, SelectedRowTextView_vtable and the vtable whose slot is at
-# 0x0898d924. Calls TextView_LoadText, which reloads TextView_text when TextView_no_property is 0 and
-# TextFlags_KeepText is clear, then calls TextView_size_to_text_method when
-# TextView_text_changed is set. Returns without drawing when View_flags has 0x10000000 and
+# View_draw_method of TextView_vtable, SelectedRowTextView_vtable and
+# FadingTextView_vtable. Calls TextView_LoadText, which reloads TextView_text when
+# TextView_no_property is 0 and TextFlags_KeepText is clear, then calls TextView_size_to_text_method
+# when TextView_text_changed is set. Returns without drawing when View_flags has 0x10000000 and
 # TextView_text is NULL or empty. Otherwise calls View_Draw, then FUN_08287db4, then, when
 # TextView_text is set, vtable +0x118 (TextView_DrawString in TextView_vtable) with (view,
 # TextView_text, clip).
@@ -491,6 +508,12 @@ TemplateView_vtable = { at = 0x08997824, c = "void *const TemplateView_vtable[]"
 TextView_vtable = { at = 0x089af07c, c = "void *const TextView_vtable[]" }
 # TitleClock_vtable_bytes. The table of the state machine at TitleClock_states follows at +0x80.
 TitleClock_vtable = { at = 0x08993124, c = "void *const TitleClock_vtable[]" }
+# A text view of 0x254 bytes. A timer at +0x220 steps its text every 125 ms through Palette_Black,
+# Palette_DarkGray, Palette_Gray, Palette_LightGray and Palette_White, and then calls
+# View_SetShown(view, 0). The step is the uint16 at +0x250, from 0x4d80 to 0x4d84. Its factory
+# 0x081385f0 is registered under 0x4d80. No code that starts the timer the first time was found, and
+# no resource or code that asks for the class.
+FadingTextView_vtable = { at = 0x0898d8b0, c = "void *const FadingTextView_vtable[]" }
 SelectedRowTextView_vtable = { at = 0x08993504, c = "void *const SelectedRowTextView_vtable[]" }
 GeniusSliderView_vtable = { at = 0x08992d20, c = "void *const GeniusSliderView_vtable[]" }
 StarView_vtable = { at = 0x08991190, c = "void *const StarView_vtable[]" }
@@ -908,6 +931,8 @@ color = 0x70
 align = 0x78
 # uint32, a TextVerticalAlign value.
 vertical_align = 0x7c
+# uint32, a TextViewTruncation value.
+truncation = 0x80
 
 # An 'imag' view's SORC id; its entry names the BMap (Service_String, the bitmap id).
 [offsets.ImageViewDescriptor]
@@ -999,7 +1024,9 @@ color = 0xf4
 text = 0xf8
 # Array of line records of wrapped text without truncation. While text_changed is 0,
 # TextView_DrawTextLayout uses the positions of the last layout and starts at the first line that
-# reaches the clip.
+# reaches the clip. Each record is {const char *line, int pen_x, int pen_y, int offset}. line points
+# into the text given to the last layout, so that text has to stay at its address until text_changed
+# is set.
 wrapped_lines = 0x1e0
 # uint8. TextView_Draw runs size_to_text_method when it is set, and TextView_DrawString lays the
 # text out from the start and clears it.
@@ -1010,7 +1037,7 @@ cached_text = 0x10c
 # uint8, 1 while cached_text holds the text of the model. TextView_Refresh clears it. A change of the
 # model's text without a refresh, as a TitleClock makes it, stays unseen until then.
 cached_text_valid = 0x1f1
-# (view): 1 when the view draws from cached_text. TextView_vtable and the vtable at 0x0898d8b0 answer
+# (view): 1 when the view draws from cached_text. TextView_vtable and FadingTextView_vtable answer
 # 0, SelectedRowTextView_vtable answers 1.
 caches_text_method = 0x120
 
@@ -1140,6 +1167,13 @@ TextFlags_Engraved = 0x1000
 # TextView_text stays. The view holds only the pointer: the string has to live as long as the view shows
 # it. TextView_text_changed has to be set with a new text.
 TextFlags_KeepText = 0x10
+# TextViewDescriptor_truncation. None, Start and End set the TextTruncation mode in
+# TextView_text_flags. Hidden sets mode 2, and TextView_DrawTextLayout then draws no text at all. No
+# View resource uses Hidden, and one uses Start.
+TextViewTruncation_None = 7
+TextViewTruncation_Start = 8
+TextViewTruncation_Hidden = 9
+TextViewTruncation_End = 10
 # In TextViewDescriptor_flags: sets TextFlags_Engraved. Of the View resources only the two
 # StatusBarWhite_Text views have it.
 TextViewDescriptorFlags_Engraved = 0x10

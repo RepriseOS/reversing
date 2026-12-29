@@ -908,6 +908,7 @@ int FT_Set_Char_Size(void *face, long width, long height, unsigned hres, unsigne
 int FT_Stream_ExtractFrame(void *stream, unsigned long count, unsigned char **pbytes);
 int FT_Stream_Open(void *stream, const char *path);
 void FT_Stream_ReleaseFrame(void *stream, unsigned char **pbytes);
+void FadingTextView_DrawString(void *view, const char *text, const int32_t *clip);
 int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes);
 int FairPlay_ReleaseContextAdapter(void *context);
 int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context);
@@ -1047,6 +1048,7 @@ unsigned long FontStream_Read(void *stream, unsigned long offset, unsigned char 
 void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t style);
 int Font_GetCharAdvance(uint32_t character, const uint32_t *font, void *unused, uint32_t upper_case);
 void Font_GetTaskState(const uint32_t *font, void **out);
+uint32_t Font_LookupGlyph(void *metrics, uint32_t character, const uint32_t *font, void **state, uint32_t upper_case);
 void GLAlbumArtAnimation_RenderCover(void *animation);
 void GLAlbumArtAnimation_Start(void *animation, uint32_t start_ms);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -1596,12 +1598,17 @@ void GraphicsContext_ClearRect(void *context, const int32_t *rect);
 void *GraphicsContext_ConstructDefault(void *context);
 void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, const int32_t *fade_rect);
 void GraphicsContext_Destroy(void *context);
+void GraphicsContext_DrawCharacters(void *context, const char *text, int count);
 void GraphicsContext_DrawLine(void *context, int x0, int y0, int x1, int y1);
+void GraphicsContext_DrawUtf16(void *context, const uint16_t *text, int count);
 void GraphicsContext_DrawUtf8(void *context, const char *text);
 int GraphicsContext_DrawUtf8InWidth(void *context, const char *text, int width, uint32_t align);
 int GraphicsContext_DrawUtf8Truncated(void *context, const char *text, const char *ellipsis, int width, uint32_t align, uint32_t mode);
+void GraphicsContext_DrawWrappedCharacters(void *context, const char *text, int count, const int32_t *rect, uint32_t align, int line_gap, uint32_t unused, void *lines, void *layout);
+void GraphicsContext_DrawWrappedTruncated(void *context, const char *text, const char *ellipsis, const int32_t *rect, uint32_t align, int line_gap, uint32_t mode);
 void GraphicsContext_DrawWrappedUtf8(void *context, const char *text, const int32_t *rect, uint32_t align, int line_gap, void *lines, void *layout);
 void GraphicsContext_FillRect(void *context, const int32_t *rect);
+int GraphicsContext_FitWidth(void *context, const char *text, int count, int width, int *out_width);
 void GraphicsContext_FrameRect(void *context, const int32_t *rect);
 int GraphicsContext_GetFontAscent(void *context);
 int GraphicsContext_GetFontDescent(void *context);
@@ -1609,6 +1616,7 @@ int GraphicsContext_GetFontLineHeight(void *context);
 void *GraphicsContext_InitFromBitmapResource(void *context, void *bitmap, const void *resource);
 void *GraphicsContext_InitWithBitmap(void *context, void *bitmap);
 int GraphicsContext_MeasureUtf8(void *context, const char *text);
+int GraphicsContext_MeasureWrappedCharacters(void *context, const char *text, int count, int width, int line_gap, uint32_t unused, int *out_width);
 int GraphicsContext_MeasureWrappedUtf8(void *context, const char *text, int width, int line_gap);
 void GraphicsContext_SetBackgroundColor(void *context, const uint8_t *rgba);
 void GraphicsContext_SetColor(void *context, const uint8_t *rgba);
@@ -2150,6 +2158,9 @@ uint32_t MainMediaMenu_ConfigureLibraryBrowser(void *controller, uint32_t includ
 int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uint32_t argument);
 void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
 int MainMenu_Activate(void *controller, int entering);
+void MarqueeTextView_RenderLine(void *view, void *context, const int32_t *bounds, const char *text, uint32_t align, int line_gap, int baseline_shift, const uint8_t *color);
+void MarqueeTextView_RenderLines(void *view);
+void MarqueeTextView_ScrollTick(void *view);
 void MarqueeTextView_SetText(void *view, const char *text);
 int MarqueeTextView_UpdateText(void *view, const char *text);
 int Md5_Final(uint8_t *digest, void *context);
@@ -3629,8 +3640,11 @@ int String_CompareUtf8IgnoreCase(const char *left, const char *right);
 int String_CompareUtf8IgnoreCaseBounded(const char *left, const char *right, int characters);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
+int Surface_DrawCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, const uint8_t *color, const uint8_t *background_color, uint32_t mode, int x, int y, const int32_t *clip, uint32_t unused, void *layout);
+void Surface_DrawGlyph(uint32_t character, const uint32_t *font, void *state, uint32_t upper_case, void *surface, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, int *pen_x, int *pen_y, uint32_t unused);
 void Surface_DrawLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip, int smooth);
 void Surface_DrawSmoothLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip);
+int Surface_DrawUtf8(void *surface, const char *text, const uint32_t *font, uint32_t font_flags, const uint8_t *color, const uint8_t *background_color, uint32_t mode, int x, int y, const int32_t *clip);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
 void Surface_FillRows(const void *fill);
 void SysInfo_BuildExtendedXml(void *info);
@@ -3708,9 +3722,12 @@ void TextView_LoadText(void *view);
 void TextView_Refresh(void *view);
 void TextView_SizeToText(void *view);
 void TextView_UpdateCachedText(void *view);
+int Text_CountCharacters(const char *text);
 int Text_DrawLine(void *context, const char *text, int count, int width, uint32_t align, uint8_t unused, void *layout);
+int Text_FitTruncated(void *surface, const char *text, const uint32_t *font, uint32_t font_flags, int width, const char *ellipsis, uint32_t mode, int *head_start, int *head_end, int *tail_start, int *tail_end);
 int Text_FitWidth(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, int width, int *out_width, uint32_t unused);
 int Text_MeasureCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, uint32_t unused);
+uint32_t Text_ReadCharacter(const char **cursor);
 void ThreadRecord_Destroy(void *record);
 void *Thread_Create(void (*entry)(void *argument), uint32_t priority_class, uint32_t stack_bytes, void *argument, const char *name);
 void *Thread_GetCurrentPthread(void);
@@ -4478,6 +4495,7 @@ extern void *EventLog_Instance;
 extern uint8_t EventManager[];
 extern void *const ExtrasMenuController_vtable[];
 extern void *const ExtrasMenuScreenController_vtable[];
+extern void *const FadingTextView_vtable[];
 extern uint32_t FairPlay_StorageHandle;
 extern void *const FatVolume_vtable[];
 extern uint32_t Fat_drive_lock_resources[4];
@@ -4596,6 +4614,8 @@ extern uint32_t LcdPanel_state[4];
 extern uint32_t LcdPanel_type;
 extern uint32_t Lcd_powered_off;
 extern void *const LibraryBrowser_vtable[];
+extern const uint16_t LineBreak_Classes[544][2];
+extern const uint8_t LineBreak_PairActions[29][29];
 extern void *const ListChildView_vtable[];
 extern int32_t ListRow_TextHeights[18];
 extern void *const ListViewEx_vtable[];
@@ -4840,6 +4860,8 @@ extern void *USBRoleManager_instance;
 extern const uint8_t *USB_ConfigurationInterfaces[2];
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
+extern const uint16_t Unicode_DecompositionUnits[1888];
+extern const uint16_t Unicode_Decompositions[970][2];
 extern const uint32_t UsbCharger_LineThresholds[3];
 extern int8_t UsbPower_CurrentLevel;
 extern void *const VariableListView_vtable[];
@@ -5807,6 +5829,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FT_Stream_ExtractFrame 0x08044118
 #define ADDR_FT_Stream_Open 0x08044454
 #define ADDR_FT_Stream_ReleaseFrame 0x08044dd4
+#define ADDR_FadingTextView_DrawString 0x08138754
 #define ADDR_FairPlay_DecryptBuffer 0x080632a4
 #define ADDR_FairPlay_ReleaseContextAdapter 0x0804bbbc
 #define ADDR_FairPlay_VerifyGameFileAndCreateContext 0x082cdef4
@@ -5974,6 +5997,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Font_CreateForEntry 0x08261cf0
 #define ADDR_Font_GetCharAdvance 0x080760dc
 #define ADDR_Font_GetTaskState 0x080933ec
+#define ADDR_Font_LookupGlyph 0x080e28c8
 #define ADDR_FrameDoneTask_Run 0x220046ac
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
 #define ADDR_GLAlbumArtAnimation_SetImage 0x0815ceac
@@ -6558,12 +6582,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsContext_ConstructDefault 0x0825b008
 #define ADDR_GraphicsContext_CopyRect 0x08259568
 #define ADDR_GraphicsContext_Destroy 0x0825b038
+#define ADDR_GraphicsContext_DrawCharacters 0x0825abd4
 #define ADDR_GraphicsContext_DrawLine 0x0825aab8
+#define ADDR_GraphicsContext_DrawUtf16 0x0825ac60
 #define ADDR_GraphicsContext_DrawUtf8 0x08259648
 #define ADDR_GraphicsContext_DrawUtf8InWidth 0x08259d7c
 #define ADDR_GraphicsContext_DrawUtf8Truncated 0x0825a29c
+#define ADDR_GraphicsContext_DrawWrappedCharacters 0x08259710
+#define ADDR_GraphicsContext_DrawWrappedTruncated 0x0825a7fc
 #define ADDR_GraphicsContext_DrawWrappedUtf8 0x08259b30
 #define ADDR_GraphicsContext_FillRect 0x0825ae34
+#define ADDR_GraphicsContext_FitWidth 0x08259e6c
 #define ADDR_GraphicsContext_FrameRect 0x0825adbc
 #define ADDR_GraphicsContext_GetFontAscent 0x08298784
 #define ADDR_GraphicsContext_GetFontDescent 0x082987b8
@@ -6571,6 +6600,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsContext_InitFromBitmapResource 0x0825af2c
 #define ADDR_GraphicsContext_InitWithBitmap 0x0825aefc
 #define ADDR_GraphicsContext_MeasureUtf8 0x08259d10
+#define ADDR_GraphicsContext_MeasureWrappedCharacters 0x0825a544
 #define ADDR_GraphicsContext_MeasureWrappedUtf8 0x0825a9e0
 #define ADDR_GraphicsContext_SetBackgroundColor 0x08259b20
 #define ADDR_GraphicsContext_SetColor 0x08259b28
@@ -7194,6 +7224,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MainMenuSettings_HandleSelection 0x081d2200
 #define ADDR_MainMenu_Activate 0x08226fb0
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
+#define ADDR_MarqueeTextView_RenderLine 0x081a8bac
+#define ADDR_MarqueeTextView_RenderLines 0x081a8648
+#define ADDR_MarqueeTextView_ScrollTick 0x081a881c
 #define ADDR_MarqueeTextView_SetText 0x081a8a14
 #define ADDR_MarqueeTextView_UpdateText 0x081a8d4c
 #define ADDR_Md5_Final 0x08051448
@@ -8804,8 +8837,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_String_CompareUtf8IgnoreCaseBounded 0x0826caec
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
+#define ADDR_Surface_DrawCharacters 0x080e79f4
+#define ADDR_Surface_DrawGlyph 0x080697d0
 #define ADDR_Surface_DrawLine 0x080dca50
 #define ADDR_Surface_DrawSmoothLine 0x080df614
+#define ADDR_Surface_DrawUtf8 0x0806c334
 #define ADDR_Surface_FillRect 0x08069a5c
 #define ADDR_Surface_FillRows 0x080e6384
 #define ADDR_SvcVector 0x0802dd14
@@ -8895,9 +8931,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_Refresh 0x08288054
 #define ADDR_TextView_SizeToText 0x08287a64
 #define ADDR_TextView_UpdateCachedText 0x08287fdc
+#define ADDR_Text_CountCharacters 0x080e5228
 #define ADDR_Text_DrawLine 0x08259b88
+#define ADDR_Text_FitTruncated 0x080846f4
 #define ADDR_Text_FitWidth 0x0809cc74
 #define ADDR_Text_MeasureCharacters 0x080703b8
+#define ADDR_Text_ReadCharacter 0x0806f28c
 #define ADDR_ThreadRecord_Destroy 0x080a9e20
 #define ADDR_Thread_Create 0x0804b4f4
 #define ADDR_Thread_GetCurrentPthread 0x08099044
@@ -9723,6 +9762,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_EventManager 0x089d38c0
 #define ADDR_ExtrasMenuController_vtable 0x0898ad40
 #define ADDR_ExtrasMenuScreenController_vtable 0x0899cb30
+#define ADDR_FadingTextView_vtable 0x0898d8b0
 #define ADDR_FairPlay_StorageHandle 0x089d2bd4
 #define ADDR_FatVolume_vtable 0x089947e0
 #define ADDR_Fat_drive_lock_resources 0x08ae3cc4
@@ -9841,6 +9881,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_type 0x089d31b0
 #define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
+#define ADDR_LineBreak_Classes 0x083f21d0
+#define ADDR_LineBreak_PairActions 0x083f2a50
 #define ADDR_ListChildView_vtable 0x0898f038
 #define ADDR_ListRow_TextHeights 0x08a12568
 #define ADDR_ListViewEx_vtable 0x089893b0
@@ -10085,6 +10127,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_ConfigurationInterfaces 0x089d8b14
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
+#define ADDR_Unicode_DecompositionUnits 0x083eff94
+#define ADDR_Unicode_Decompositions 0x083ef06c
 #define ADDR_UsbCharger_LineThresholds 0x083ea75c
 #define ADDR_UsbPower_CurrentLevel 0x089d31a4
 #define ADDR_VariableListView_vtable 0x089944d4
@@ -10319,6 +10363,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GraniteLayerManager_Update_Commit_call 0x081ceae4
 #define SITE_GraniteLayerManager_Update_RequestFrame_call 0x081cebf4
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
+#define SITE_GraphicsContext_DrawUtf8Truncated_entry 0x0825a29c
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
 #define SITE_GraphicsContext_MeasureWrappedUtf8_entry 0x0825a9e0
 #define SITE_HardwareEvent_Dispatch_entry 0x081dc214
@@ -14559,6 +14604,7 @@ extern const uint8_t tt_driver_class[];
 #define TextViewDescriptor_color 0x70
 #define TextViewDescriptor_align 0x78
 #define TextViewDescriptor_vertical_align 0x7c
+#define TextViewDescriptor_truncation 0x80
 #define ThreadMessage_kind 0x4
 #define ThreadMessage_body 0x8
 #define ThreadMessage_bytes 0xc
@@ -16038,6 +16084,9 @@ extern const uint8_t tt_driver_class[];
 #define LibrarySort_Composer 0x5
 #define LibrarySort_Genre 0x4
 #define LibrarySort_Title 0x1
+#define LineBreakAction_Allowed 0x2
+#define LineBreakAction_Always 0x1
+#define LineBreakAction_None 0x0
 #define ListViewOptions_EmptyRows 0x10000
 #define ListViewOptions_SpreadRest 0x20000
 #define ListViewOptions_Stripes 0x40000
@@ -16703,6 +16752,10 @@ extern const uint8_t tt_driver_class[];
 #define TextViewFlags_VerticalCenter 0x1000000
 #define TextViewFlags_VerticalCenterAscent 0x2000000
 #define TextViewFlags_Wrapped 0x8000000
+#define TextViewTruncation_End 0xa
+#define TextViewTruncation_Hidden 0x9
+#define TextViewTruncation_None 0x7
+#define TextViewTruncation_Start 0x8
 #define ThreadMessageKind_Body 0x0
 #define ThreadMessageKind_Timer 0x1
 #define TimeZoneOffset_Count 0x20
