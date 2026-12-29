@@ -248,7 +248,9 @@ MediaList_GetVideoTrackCount = { at = 0x0803c188, c = "uint32_t MediaList_GetVid
 MediaList_ClearGroupIds = { at = 0x08061338, c = "void MediaList_ClearGroupIds(struct MediaList *list)" }
 # MediaList_media_kinds = OR of MediaRecord_media_kind over order mode 0x37, under a mutex.
 MediaList_RebuildMediaKinds = { at = 0x0806292c, c = "int MediaList_RebuildMediaKinds(struct MediaList *list)" }
-# Builds Songs and plays (MediaPlayer_PlayBrowserSelection) the first song named "Demo".
+# Turns display layers 0 to 3 off, then plays (MediaPlayer_PlayBrowserSelection) the first item
+# titled "Demo" of game media kind 0x32. In the emulator a video with this title played full screen.
+# Without a match it returns 0 and the layers stay off, so the screen is black.
 DemoMode_PlayDemoSong = { at = 0x080f3d48 }
 # For a valid list: TrackData_SetChanged(1), 'tdnp' to the TrackData handler (+0x4c), and 'tdap' on
 # TrackData_notifier, which the MediaList receivers ignore. ITunesDB_ImportPlaylistDataset runs it

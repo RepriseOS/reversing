@@ -152,7 +152,8 @@ DiskDevice_GetBlockBytes = { at = 0x081432b4, c = "uint32_t DiskDevice_GetBlockB
 # the end of the firmware partition. DiskPowerTask_Run causes it at every boot. When
 # Partition_QueryFirmwareExtent stores 0xffffffff, it calls Partition_WriteFirmwareLayout(63, 0x4000, ...),
 # which overwrites block 0. That happens on a disk without a firmware entry, with a firmware entry
-# of size 0 in an MBR, and also when block 0 cannot be read. Read in the code only, not observed.
+# of size 0 in an MBR, and also when block 0 cannot be read. The first two cases were seen in the
+# emulator. The third was read in the code only.
 DiskDeviceMedia_PowerUp = { at = 0x0826ff5c, c = "int DiskDeviceMedia_PowerUp(void *media)" }
 
 # Finds the data partition from block 0 of device. DiskPowerTask_Run passes unit 1, whose block 0 is the

@@ -50,4 +50,4 @@ The firmware partition has MBR type 0 or 0x3f, or the name Apple_MDFW in an Appl
 
 A FAT32 boot sector without that text does not mount.
 
-At every start the first power-up of disk unit 1 looks for the firmware partition in block 0. When the table has none, when an MBR gives its entry a size of 0, or when the block cannot be read, `Partition_WriteFirmwareLayout` overwrites the partition table and the first block of the data area. Keep a firmware entry with its real start and size in the table of a new disk. This was read in the code. TODO: confirm in the emulator.
+At every start the first power-up of disk unit 1 looks for the firmware partition in block 0. When the table has none, when an MBR gives its entry a size of 0, or when the block cannot be read, `Partition_WriteFirmwareLayout` overwrites the partition table and the first block of the data area. Keep a firmware entry with its real start and size in the table of a new disk. The emulator confirmed it for a table without a firmware entry and for an entry of size 0. The start wrote blocks 0, 63, 16447 and 16510, and the new table has no entry for the old data partition.
