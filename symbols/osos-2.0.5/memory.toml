@@ -64,6 +64,16 @@ MemoryWindow_Reserve = { at = 0x0809707c, c = "void MemoryWindow_Reserve(uint32_
 MemoryWindow_Map = { at = 0x0808f960, c = "void MemoryWindow_Map(void *window)" }
 # MemoryWindow_Map(MemoryWindow); Hibernate_Resume calls it after MMU_Setup.
 MemoryWindow_Restore = { at = 0x0807dc10, c = "void MemoryWindow_Restore(void)" }
+# The owner of the 1 MiB memory window, built on first use. One user holds the window at a time.
+MemoryWindowOwner_Get = { at = 0x081b1a44, c = "void *MemoryWindowOwner_Get(void)" }
+# 1 while someone holds the window. The answer can be old by the time it returns.
+MemoryWindowOwner_IsTaken = { at = 0x081b1a24, c = "int MemoryWindowOwner_IsTaken(void *owner)" }
+# Returns the physical address of the 1 MiB and a random token, or 0 when the window is taken. It
+# discards the data cache of the range. The bytes are not cleared. It waits only for the owner's
+# Lock. UI_SetSlideMemoryWindow frees the window that the UI holds.
+MemoryWindowOwner_Take = { at = 0x081b1a9c, c = "void *MemoryWindowOwner_Take(void *owner, uint32_t *out_token)" }
+# Gives the window back. A token that is not the current one is ignored.
+MemoryWindowOwner_GiveBack = { at = 0x081b1b28, c = "void MemoryWindowOwner_GiveBack(void *owner, uint32_t token)" }
 Heap_GetTotalBytes = { at = 0x0809cc58, c = "uint32_t Heap_GetTotalBytes(void)" }
 BlockCache_Get = { at = 0x08180830, c = "void *BlockCache_Get(void)" }
 BlockCache_GetBlockBytes = { at = 0x0817fd4c, c = "uint32_t BlockCache_GetBlockBytes(void)" }
@@ -217,3 +227,9 @@ enabled = 0x0
 virtual_base = 0x4
 physical_base = 0x8
 bytes = 0xc
+
+# Starts with a Lock.
+[offsets.MemoryWindowOwner]
+token = 0x8
+# uint8, 1 while the window is taken.
+taken = 0xc
