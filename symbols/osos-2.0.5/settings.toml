@@ -456,6 +456,9 @@ SettingsPreview_Template = 0x0dad0c2e
 SettingsPreview_Caption_Text = 0x0dad0618
 SettingsPreview_Background_View = 0x0dad0c2f
 SettingsPreview_Background_Image = 0x0dad0bf5
+# Settings > Volume Limit. Its stock name is SettingsMenus_VolumeLimit_Screen.
+Settings_VolumeLimit_Screen = 0x0dad0c96
+Settings_VolumeLimitControl_Layout = 0x0dad0c97
 Settings_Brightness_Screen = 0x0dad0c98
 Settings_Brightness_Screen_Default = 0x0dad0c99
 Settings_Brightness_Template = 0x0dad0c5a

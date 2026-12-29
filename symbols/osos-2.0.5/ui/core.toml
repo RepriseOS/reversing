@@ -932,9 +932,37 @@ WorldClockService_Get = { at = 0x0827b824, c = "void *WorldClockService_Get(void
 # 2. Its own Navigator_HasScreen test passes a function address in place of the screen id, so it
 # finds no open alarm screen; SelectionModel_ShowTriggeredAlarm tests the id first.
 WorldClockService_PushTriggeredAlarm = { at = 0x0827b5ac, c = "void WorldClockService_PushTriggeredAlarm(void *service)" }
+# Adds a clock for a TimeZone_zone_id at the end of the list, writes the file
+# (WorldClockService_SaveChanges) and notifies Property_Count. No limit on the number of clocks was
+# found in the service or its screens.
+WorldClockService_Add = { at = 0x0827b4cc, c = "void WorldClockService_Add(void *service, uint32_t zone_id)" }
+# Removes and frees the clock at index, writes the file and notifies Property_Count. An index
+# outside the list does nothing. It removes the last clock too, and
+# WorldClockService_selected_index keeps its value.
+WorldClockService_Remove = { at = 0x0827b538, c = "void WorldClockService_Remove(void *service, int index)" }
+# Stores WorldClockService_selected_index without a range check or a notification.
+WorldClockService_Select = { at = 0x0827b5a4, c = "void WorldClockService_Select(void *service, int index)" }
+WorldClockService_GetSelectedIndex = { at = 0x0827bb58, c = "int WorldClockService_GetSelectedIndex(const void *service)" }
+# Moves the clock at WorldClockService_selected_index to another zone, writes the file and notifies
+# Property_Count. It uses the index without a range check, so call WorldClockService_Select first.
+WorldClockService_SetSelectedZone = { at = 0x0827bee0, c = "void WorldClockService_SetSelectedZone(void *service, uint32_t zone_id)" }
+# Fills WorldClockService_preview_clock, which the city list shows while its selection moves. It
+# notifies 0x6186 and 0x6187. The list and the file stay as they are.
+WorldClockService_SetPreviewZone = { at = 0x0827b878, c = "void WorldClockService_SetPreviewZone(void *service, uint32_t zone_id)" }
+# Sets WorldClockService_dirty and runs WorldClockService_SyncFile with save 1, so the caller waits
+# for the disk.
+WorldClockService_SaveChanges = { at = 0x0827b624, c = "int WorldClockService_SaveChanges(void *service)" }
+# WorldClock pointer at index of WorldClockService_clocks, without a range check.
+WorldClockArray_Get = { at = 0x083cd540, c = "void *WorldClockArray_Get(void *array, int index)" }
+# Clears the 0x10 bytes and runs WorldClock_SetZone. The third argument its callers pass is unused.
+WorldClock_Init = { at = 0x08113c94, c = "void *WorldClock_Init(void *clock, uint32_t zone_id)" }
+# Fills the record for zone_id. Returns at once when it already holds that zone.
+WorldClock_SetZone = { at = 0x08113b68, c = "void WorldClock_SetZone(void *clock, uint32_t zone_id)" }
+# TimeZone_IsDSTActive of WorldClock_zone_id, as 0 or 1.
+WorldClock_IsDSTActive = { at = 0x08113b50, c = "int WorldClock_IsDSTActive(const void *clock)" }
 # System_SaveAll's clock and alarms step: WorldClockService_SyncFile(WorldClockService_Get(), 1),
-# then a tail call of AlarmsService_SyncFile(AlarmsService_Get(), 1). Changes reach the files only
-# here.
+# then a tail call of AlarmsService_SyncFile(AlarmsService_Get(), 1). Alarm changes reach the file
+# only here. World clock changes are written at once.
 AlarmsService_Save = { at = 0x08063b00, c = "int AlarmsService_Save(void)" }
 # 0x38 bytes: label 3, fire_time 0, state 8, repeat 0, playlist -1, tone "Beep", override_time 0,
 # user 1, argument at Alarm_init_argument. AlarmsService_CreateAlarm passes WorldClockService
@@ -1331,6 +1359,31 @@ interface_method = 0x14
 [offsets.Object]
 # (object, interface): the interface, or NULL.
 interface_method = 0x14
+
+[offsets.WorldClockService]
+# Array of WorldClock pointers in the order of the Clocks screen, for WorldClockArray_Get, and its
+# count. When the list is empty after the file is read, the service adds a clock for
+# Clock_City_California.
+clocks = 0x28
+clock_count = 0x2c
+# int32, the clock the options and the region screens work on; -1 at start.
+selected_index = 0x40
+# A WorldClock record, filled by WorldClockService_SetPreviewZone.
+preview_clock = 0x44
+# uint8, set by WorldClockService_SaveChanges and cleared by a complete write.
+dirty = 0x5c
+# uint8 for the region screens: 0 while they add a clock, 1 while they change the selected one.
+editing = 0x5d
+
+# One clock, 0x10 bytes. PreferencesService_time_zone points to a record of this kind too.
+[offsets.WorldClock]
+# A TimeZone_zone_id.
+zone_id = 0x0
+# int32, TimeZone_GetOffsetMinutes: standard time, without daylight saving.
+offset_minutes = 0x8
+# TimeZone_GetCityName, a Str resource id.
+city_name = 0xc
+bytes = 0x10
 
 [offsets.AlarmsService]
 # int (*)(void *service), AlarmsService_IsBlocked.
@@ -2388,6 +2441,16 @@ Stopwatch_Template = 0x0dad0d1d
 Stopwatch_Screen = 0x0dad0d46
 Stopwatch_Screen_Stopped = 0x0dad0d47
 Stopwatch_Menu_Screen = 0x0dad0d49
+# The rows of the Stopwatch menu's list: New Timer, Clear Sessions, the current session, and the row
+# that repeats for the sessions.
+Stopwatch_List_NewTimer_Item = 0x0dad0d4b
+Stopwatch_List_ClearLogs_Item = 0x0dad0d4c
+Stopwatch_List_CurrentLog_Item = 0x0dad0d4d
+Stopwatch_List_Sessions_Item = 0x0dad0d4e
+Stopwatch_Menu_Screen_Default = 0x0dad0d4f
+# The summary of one session, with its only layout.
+Stopwatch_SessionSummary_Screen = 0x0dad0d50
+Stopwatch_SessionSummary_Screen_Default = 0x0dad0d51
 # Alarms > Sleep Timer: its screen and the only layout in the screen's SLst.
 Alarms_Sleep_Timer_Screen = 0x0dad0322
 Alarms_Sleep_Timer_Screen_Default = 0x0dad0323

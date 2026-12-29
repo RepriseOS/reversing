@@ -676,6 +676,8 @@ TimeZone_GetOffsetMinutes = { at = 0x080f4ed0, c = "int TimeZone_GetOffsetMinute
 # 1 while the zone's DST rule covers the current RTC time. The rules come from
 # /iPod_Control/Device/dst, or a built-in table without it, loaded by Library_LoadDatabases.
 TimeZone_IsDSTActive = { at = 0x080f5080, c = "int TimeZone_IsDSTActive(uint32_t zone_id)" }
+# TimeZone_zone_id of the TimeZones record with this TimeZone_city, 0 for an unknown one.
+TimeZone_FindByCity = { at = 0x080f4c8c, c = "uint32_t TimeZone_FindByCity(uint32_t city)" }
 # TimeZone_city_name of the TimeZones record with zone_id, 0 for an unknown id.
 TimeZone_GetCityName = { at = 0x080f4be8, c = "uint32_t TimeZone_GetCityName(uint32_t zone_id)" }
 # Runs only while TimeZone_sorted_records is NULL. It copies TimeZones to the heap
@@ -693,7 +695,7 @@ TimeZone_GetSortedRecord = { at = 0x080f4cc8, c = "const void *TimeZone_GetSorte
 # Row of TimeZone_sorted whose TimeZone_zone_id is zone_id. 0 when TimeZone_sorted_records is NULL
 # or zone_id is 0, 0x7fffffff when no row matches.
 TimeZone_FindSortedRow = { at = 0x080f4d44, c = "uint32_t TimeZone_FindSortedRow(uint32_t zone_id)" }
-# Caches zone_id at PreferencesService_time_zone (0x08113b68). It stores it with
+# Caches zone_id at PreferencesService_time_zone (WorldClock_SetZone). It stores it with
 # Preferences_SetTimeZoneId, and the zone's TimeZone_IsDSTActive with
 # Preferences_SetDaylightSaving. It then calls RTC_SetZoneOffsets(TimeZone_GetOffsetMinutes, 60 or
 # 0). When either store changed, it runs Model_notify_method '****' 0x6094, 0x6095 and 0x6096 on
@@ -1081,9 +1083,7 @@ eq_menu_index = 0x30
 backlight_timer = 0x34
 # uint32, the 0..100 Preference_Brightness value.
 brightness = 0x38
-# Pointer to the zone cache: +0 TimeZone_zone_id, +4 DST byte, +8 TimeZone_GetOffsetMinutes, +0xc
-# TimeZone_GetCityName (filled by 0x08113b68). The cache's DST getter 0x08113b50 ignores +4 and
-# calls TimeZone_IsDSTActive on +0.
+# Pointer to a WorldClock record with the zone of the iPod, filled by WorldClock_SetZone.
 time_zone = 0x5c
 # uint32 holding a RadioRegion_* code; PreferencesService_SetRadioRecord stores it.
 radio_region = 0x7c
@@ -1184,9 +1184,11 @@ slideshow_repeat = 0xb41
 slideshow_seconds = 0xb42
 slideshow_transition = 0xb4d
 
-# city_name is a Str resource id. map_x and map_y place the city's pin, in pixels, on the zone
-# picker's world map; there is no latitude or longitude. offset_key matches a TimeZoneOffset_key.
+# city and city_name are Str resource ids: city is a Clock_City_* string, city_name a Clock_String_*
+# string. map_x and map_y place the city's pin, in pixels, on the zone picker's world map; there is
+# no latitude or longitude. offset_key matches a TimeZoneOffset_key.
 [offsets.TimeZone]
+city = 0x0
 city_name = 0x4
 region = 0x8
 zone_id = 0xa

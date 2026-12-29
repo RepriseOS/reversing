@@ -1,6 +1,6 @@
-# Contacts, calendars and notes
+# Contacts, calendars, clocks and notes
 
-`AppDataLoader_StartAll` loads all three into memory. The names are in `symbols/osos-2.0.5/ui/organizer.toml`. Everything here is read from the code.
+`AppDataLoader_StartAll` loads contacts, calendars and notes into memory. Their names are in `symbols/osos-2.0.5/ui/organizer.toml`. The names of the clocks are in `symbols/osos-2.0.5/ui/core.toml`. Everything here is read from the code.
 
 ## Reading rules
 
@@ -86,6 +86,27 @@ The alarms service keeps the alarm that rings. `AlarmsProperty_TriggeredText` an
 The alarm clock screen has the buttons Dismiss and Snooze. `AlarmTriggered_HandleLeaveAlarm` reads the selected button. Dismiss runs `AlarmsService_RearmTriggered` and Snooze runs `AlarmsService_SnoozeTriggered`. The buttons come from the `SORC` id at `OptionBarViewDescriptor_source`.
 
 Every three seconds `SelectionModel_ShowTriggeredAlarm` opens the alarm clock screen while an alarm rings and `RES_Alarms_Alarm_Clock_Triggered_Screen` is missing from the stack. A replacement for that screen has to keep this screen id or stop `SelectionModel_alarm_timer`. An alarm that is due while `AlarmsService_IsBlocked` is nonzero waits until it is 0.
+
+## World clocks
+
+`WorldClockService_Get` gives the service. `WorldClockService_clocks` is the list and `WorldClockService_clock_count` its length. `WorldClockArray_Get` gives one clock. The file is `iPod_Control/Device/clock`.
+
+| To | Call |
+|---|---|
+| add a clock | `WorldClockService_Add` with a `TimeZone_zone_id` |
+| change a clock | `WorldClockService_Select`, then `WorldClockService_SetSelectedZone` |
+| remove a clock | `WorldClockService_Remove` |
+
+- Add, change and remove write the file before they return. The caller waits for the disk.
+- They then notify `Property_Count`, so the Clocks screen updates.
+- `WorldClockService_SetSelectedZone` trusts the index. It is -1 until a screen or `WorldClockService_Select` sets it.
+- `WorldClockService_Remove` frees the clock. Read the list again afterwards.
+- `WorldClockService_Remove` also removes the last clock. Apple's screen calls it only with two or more clocks. An empty list gets a California clock at the next start.
+- No limit on the number of clocks was found in the service, the file reader or the screens.
+
+`WorldClock_offset_minutes` is standard time. Add 60 minutes while `WorldClock_IsDSTActive` returns 1.
+
+`TimeZones` has two names for each city. `TimeZone_FindByCity` takes the id in `TimeZone_city` and gives the zone id.
 
 ## Notes
 

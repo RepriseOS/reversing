@@ -634,6 +634,13 @@ SettingsList_Template_HalfWidth = 0x0dad01b7
 SettingsList_Template_PartialWidth = 0x0dad01b8
 Settings_DateTime_NumericDay = 0x0dad0607
 Settings_DateTime_Screen = 0x0dad0625
+# Settings > Date & Time: the date, time and time zone screens with their only layouts.
+Settings_DateTime_SetDate_Screen = 0x0dad062e
+Settings_DateTime_SetDate_Screen_Default = 0x0dad062f
+Settings_DateTime_SetTime_Screen = 0x0dad0630
+Settings_DateTime_SetTime_Screen_Default = 0x0dad0631
+Settings_DateTime_SetTimeZone_Screen = 0x0dad0632
+Settings_DateTime_SetTimeZone_Screen_Default = 0x0dad0633
 FirstBoot_Screen = 0x0dad082e
 Settings_DateTime_Preivew_NumericDay = 0x0dad061e
 Settings_Legal_Template = 0x0dad0041
