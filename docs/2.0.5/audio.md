@@ -156,6 +156,8 @@ To save or delete from the recording screen and return to the list:
 
 `VoiceMemosMenu_Resume` waits two seconds before it resumes. It holds the disk during that time. The recorder does not need the wait: `Voice_ResumeRecording` clears `Recorder_paused`, and the writer takes its own disk hold for each block. `VoiceMemos_ToggleRecording` therefore resumes at once, and two quick calls pause and resume. The purpose of the wait is unverified. When the pause menu closes within the two seconds without a resume, no code ends the disk hold. `TaskMessage_PostEndAfter(TaskMessageClient_ResumeRecording, 0)` ends it.
 
+A deleted recording can come back after the next library load. `VoiceMemos_DiscardRecording` deletes the file while the writer task can have it open. A FAT disk refuses this with `FileStatus_AccessDenied`, and the firmware ignores the result. In the emulator this happened with recordings above about 6 seconds at `VoiceMemosQuality_Low`. On an HFS+ disk no test for an open file was found, so the writer can write to blocks that are free. To delete safely, wait until `WavWriter_open` at `Recorder_writer` is 0. The next recording opens another file with the same writer.
+
 ### Start a recording from another screen
 
 `VoiceMemosMainMenu_StartRecording(controller)` works with any screen controller on top. Open `RES_VoiceMemos_Main_Menu_Screen` first. The pause menu, the disk full alert and the removal of the microphone pop to that screen, and [the iPod panics when it is not open](ui.md#navigation).

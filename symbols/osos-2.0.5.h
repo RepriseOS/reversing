@@ -912,6 +912,7 @@ void FadingTextView_DrawString(void *view, const char *text, const int32_t *clip
 int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes);
 int FairPlay_ReleaseContextAdapter(void *context);
 int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context);
+int FatVolume_DeleteFile(void *volume, struct NativeString *path);
 int FatVolume_GetError(void *volume);
 uint32_t FatVolume_GetFreeKilobytes(void *volume);
 uint32_t FatVolume_GetTotalKilobytes(void *volume);
@@ -928,6 +929,7 @@ void *Fat_BuildExtentMap(void *volume, void *node);
 int Fat_CloseDriveDescriptors(void *drive);
 void Fat_CloseSearch(void *search);
 void Fat_CopyBytes(void *destination, const void *source, uint32_t bytes);
+int Fat_DeleteFile(const char *path);
 int Fat_FindFirst(void *search, const char *pattern);
 int Fat_FindNext(void *search);
 void *Fat_FindOpenNode(void *volume, uint32_t sector, uint32_t index);
@@ -1678,6 +1680,7 @@ void *Heap_TakeFreeBlock(void *heap, uint32_t block_bytes, uint32_t tag);
 void Heap_Unlock(void *heap);
 int HfsBTreeFile_GetBlock(void *file_ref, uint32_t node, uint32_t options, void *block);
 int HfsBTreeFile_ReleaseBlock(void *file_ref, void *block, uint32_t options);
+int HfsVolume_DeleteFile(void *volume, struct NativeString *path);
 int HfsVolume_GetInfo(void *volume, struct NativeString *path, void *out_info);
 int HfsVolume_Mount(void *volume);
 int HfsVolume_Open(void *volume, struct NativeString *path, int read_only, int *out_descriptor, uint32_t *out_size);
@@ -1985,6 +1988,7 @@ void LcdPanel_Setup(void);
 int LcdPanel_WriteDma(const void *pixels, uint32_t width, uint32_t height);
 uint32_t Lcd_SetPowered(int on);
 int LegacyPath_Find(const void *folder, const uint16_t *name, uint32_t chars, void *out_path);
+int LegacyPath_InitUtf8(uint16_t volume, const char *path, void *out);
 uint32_t LibraryBrowser_BuildAlbums(void *model);
 uint32_t LibraryBrowser_BuildArtists(void *model);
 uint32_t LibraryBrowser_BuildITunesU(void *model);
@@ -2672,6 +2676,7 @@ int MicrophoneManager_DetachDock(void *manager);
 int MicrophoneManager_DetachHeadset(void *manager, uint32_t input);
 void *MicrophoneManager_Get(void);
 uint32_t MicrophoneManager_GetActiveInput(void *manager);
+int MicrophoneManager_GetRecordingPath(void *manager, char *out);
 int MicrophoneManager_HasMicrophone(void *manager);
 void MicrophoneManager_PrepareRecording(void *manager, const char *name, uint32_t channels, uint32_t rate, uint32_t sample_bytes, uint8_t continues);
 int MicrophoneManager_SetActiveInput(void *manager, uint32_t input);
@@ -5870,6 +5875,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FairPlay_VerifyGameFileAndCreateContext 0x082cdef4
 #define ADDR_FatVolume_CloseDirectory 0x081b2d70
 #define ADDR_FatVolume_Construct 0x081b3ca4
+#define ADDR_FatVolume_DeleteFile 0x081b2478
 #define ADDR_FatVolume_GetError 0x08294704
 #define ADDR_FatVolume_GetFreeKilobytes 0x081b2e74
 #define ADDR_FatVolume_GetTimes 0x081b2668
@@ -5889,6 +5895,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_CloseDriveDescriptors 0x082d8238
 #define ADDR_Fat_CloseSearch 0x082d8704
 #define ADDR_Fat_CopyBytes 0x082bb960
+#define ADDR_Fat_DeleteFile 0x082db1d4
 #define ADDR_Fat_FindFirst 0x082d8cb8
 #define ADDR_Fat_FindNext 0x082d8de4
 #define ADDR_Fat_FindOpenNode 0x082dace4
@@ -6709,6 +6716,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HfsFork_WriteSectors 0x0812c0ec
 #define ADDR_HfsVolume_Close 0x081b527c
 #define ADDR_HfsVolume_Construct 0x081b5698
+#define ADDR_HfsVolume_DeleteFile 0x081b3eb4
 #define ADDR_HfsVolume_GetInfo 0x081b4a9c
 #define ADDR_HfsVolume_GetTimes 0x081b4070
 #define ADDR_HfsVolume_Mount 0x081b532c
@@ -7063,6 +7071,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_WritePixels 0x08361d6c
 #define ADDR_Lcd_SetPowered 0x08060a4c
 #define ADDR_LegacyPath_Find 0x08051a74
+#define ADDR_LegacyPath_InitUtf8 0x0809f648
 #define ADDR_LibraryBrowser_BuildAlbums 0x08130e20
 #define ADDR_LibraryBrowser_BuildArtists 0x08130e44
 #define ADDR_LibraryBrowser_BuildITunesU 0x081318b4
@@ -7814,6 +7823,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MicrophoneManager_DetachHeadset 0x0824eb30
 #define ADDR_MicrophoneManager_Get 0x0824fec0
 #define ADDR_MicrophoneManager_GetActiveInput 0x0824efcc
+#define ADDR_MicrophoneManager_GetRecordingPath 0x0824edac
 #define ADDR_MicrophoneManager_HasMicrophone 0x0824f18c
 #define ADDR_MicrophoneManager_PrepareRecording 0x0824ebd0
 #define ADDR_MicrophoneManager_SetActiveInput 0x0824f064
@@ -10999,6 +11009,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
 #define SITE_View_RequestLayout_InvalidateRect_call 0x082644e0
 #define SITE_VoiceMemosController_HandleEvent_slot 0x0899d030
+#define SITE_VoiceMemos_DiscardRecording_DeleteFile_call 0x08198ac8
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
@@ -12184,6 +12195,7 @@ extern const uint8_t tt_driver_class[];
 #define FatVolume_open_method 0x14
 #define FatVolume_mount_method 0x48
 #define FatVolume_unmount_method 0x4c
+#define FatVolume_delete_method 0x5c
 #define FatVolume_read_directory_method 0x40
 #define FatVolume_close_directory_method 0x44
 #define FatVolume_listing 0x60
@@ -12694,6 +12706,7 @@ extern const uint8_t tt_driver_class[];
 #define HfsVolume_read_method 0x1c
 #define HfsVolume_write_method 0x20
 #define HfsVolume_unmount_method 0x4c
+#define HfsVolume_delete_method 0x5c
 #define HfsVolume_handles 0x3ec
 #define HfsVolume_catalog 0x218
 #define I2C0Controller_control 0x0
@@ -12917,6 +12930,7 @@ extern const uint8_t tt_driver_class[];
 #define LcdRegs_frame_status 0x8c
 #define LegacyPath_volume 0x0
 #define LegacyPath_text 0x2
+#define LegacyPath_bytes 0x102
 #define LibraryBrowser_delete_method 0x1c
 #define LibraryBrowser_reset_method 0x38
 #define LibraryBrowser_select_value_method 0x44
@@ -14208,6 +14222,7 @@ extern const uint8_t tt_driver_class[];
 #define Recorder_file_open 0x2
 #define Recorder_release_buffer 0x3
 #define Recorder_lock 0x8
+#define Recorder_writer 0x10
 #define Recorder_channels 0x40
 #define Recorder_rate 0x44
 #define Recorder_bits 0x48
@@ -15724,6 +15739,7 @@ extern const uint8_t tt_driver_class[];
 #define FileSeek_Current 0x1
 #define FileSeek_End 0x2
 #define FileSeek_Start 0x0
+#define FileStatus_AccessDenied 0x36
 #define FileStatus_BadHandle 0x4
 #define FileStatus_BadRequestType 0x21
 #define FileStatus_EndOfFile 0x5

@@ -24,7 +24,11 @@ MicrophoneManager_StartRecording = { at = 0x0824ea30, c = "int MicrophoneManager
 # Pauses a running recording, resumes a paused one.
 MicrophoneManager_TogglePause = { at = 0x0824f01c, c = "int MicrophoneManager_TogglePause(void *manager)" }
 # Voice_StopRecording(keep_input), then MicrophoneManager_state 2.
+# The writer task closes the file later.
 MicrophoneManager_StopRecording = { at = 0x0824f3dc, c = "int MicrophoneManager_StopRecording(void *manager, int keep_input)" }
+# Copies the path of the prepared recording to out, 0x100 bytes. Returns 0 with an empty string when
+# there is none.
+MicrophoneManager_GetRecordingPath = { at = 0x0824edac, c = "int MicrophoneManager_GetRecordingPath(void *manager, char *out)" }
 
 # Recorder_* on Recorder_Get.
 Voice_StartRecording = { at = 0x081a6540, c = "void Voice_StartRecording(const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues)" }
@@ -109,7 +113,8 @@ VoiceMemos_GetState = { at = 0x081998c0, c = "int VoiceMemos_GetState(void *memo
 # Saves an open recording to the library. One below 1000 ms is discarded. last is 0 when a
 # long recording goes on in the next file, else 1.
 VoiceMemos_FinishRecording = { at = 0x0819965c, c = "int VoiceMemos_FinishRecording(void *memos, int last)" }
-# Stops an open recording and deletes its file.
+# Stops an open recording and deletes its file. The delete runs at once, while the writer task can
+# have the file open. Its result is ignored.
 VoiceMemos_DiscardRecording = { at = 0x08198a40, c = "int VoiceMemos_DiscardRecording(void *memos)" }
 # Prepares the next file: name, path and format by VoiceMemos_quality. It saves the volume state,
 # which VoiceMemos_FinishRecording and VoiceMemos_DiscardRecording restore. first is 0 for the next
@@ -200,6 +205,9 @@ Mikey_SetActivity = { at = 0x082d00b0, c = "int Mikey_SetActivity(uint32_t type,
 [sites]
 # In the vtable of the VoiceMemos_Screen controller (0x0899d000).
 VoiceMemosController_HandleEvent_slot = { at = 0x0899d030, kind = "slot" }
+# A bleq: it runs when the recording has a path. r0 is a LegacyPath of LegacyPath_bytes on the
+# stack. The result is unused.
+VoiceMemos_DiscardRecording_DeleteFile_call = { at = 0x08198ac8, kind = "call", in = "VoiceMemos_DiscardRecording+0x88", to = "File_DeleteLegacyPath" }
 
 [data]
 HeadphoneJack_state = { at = 0x089d3520, c = "uint8_t HeadphoneJack_state[]" }
@@ -231,6 +239,8 @@ paused = 0x1
 file_open = 0x2
 release_buffer = 0x3
 lock = 0x8
+# A WavWriter. WavWriter_open is 1 until its file is closed.
+writer = 0x10
 channels = 0x40
 rate = 0x44
 bits = 0x48
