@@ -39,6 +39,14 @@ Without a formatted name in the vCard, the contact is listed under its nickname,
 
 The picture stays in the vCard file. `ContactsModel_LoadPicture` reads the disk and decodes the JPEG on every call. `Contact_picture_length` is 0 without a picture.
 
+To read the picture yourself:
+1. Construct a string with `NativeString_InitEmpty` and call `Contact_GetPictureLocation`. The path is UTF-8, such as `Contacts/name.vcf`. `FileHandle_OpenString` takes the string. For `File_OpenLegacyPath`, pass its text through `LegacyPath_InitUtf8` with `FileVolume_Disk`.
+2. Start at the offset. The first characters can be a line break and a space.
+3. Keep letters, digits, `+` and `/`, and skip everything else. Stop when you have as many as the length says. The skipped characters are extra, so the text takes more bytes in the file than the length says.
+4. Decode the kept text with `Base64_DecodeInPlace`.
+
+The loader finds a picture with these vCard parameters: `BASE64` or `ENCODING=BASE64`, and `JPEG` or `TYPE=JPEG`, in upper or lower case. It ignores a picture with `ENCODING=b`. It keeps `ContactsLoader_MaxValueCharacters` characters of the text, so a JPEG above about 21 KB is cut at its end.
+
 ## Calendars
 
 `CalendarService_store` holds the calendars. `CalendarStore_GetCalendar` gives one, and `CalendarEventArray_Get` and `CalendarToDoArray_Get` give its events and To Do's. An event and a To Do have the same record, `CalendarEvent`.

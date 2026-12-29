@@ -615,8 +615,11 @@ void *ContactArray_Get(void *array, int index);
 int ContactFieldRows_GetIndexedResource(void *rows, uint32_t type, uint32_t property, int index, void **out);
 int ContactFieldRows_GetResource(void *rows, uint32_t type, uint32_t property, void **out);
 void ContactFieldRows_Set(void *rows, void *fields, int flag);
+struct NativeString *ContactPicturePaths_Get(void *array, int index);
 void Contact_GetIndexedProperty(struct NativeString *out, void *contact, uint32_t property, int index);
+int Contact_GetPictureLocation(void *contact, struct NativeString *path, uint32_t *offset, uint32_t *length);
 void Contact_GetProperty(struct NativeString *out, void *contact, uint32_t property);
+void Contact_SetPictureLocation(void *contact, const struct NativeString *path, uint32_t offset, uint32_t length);
 void ContactsModel_ApplySortPreference(void *model);
 void ContactsModel_BuildFields(void *out_rows, void *model, void *contact, uint32_t kinds, int publish);
 void ContactsModel_Clear(void *model);
@@ -4514,6 +4517,7 @@ extern volatile uint32_t ClockRegister_SoftReset;
 extern void *const ComposersController_vtable[];
 extern void *const ComposersScreenController_vtable[];
 extern const uint32_t CompositorLayer_DisplayLayers[];
+extern uint8_t ContactPicturePaths[0x18];
 extern void *ContactsModel_Instance;
 extern uint8_t ContactsModel_Loading;
 extern void *const CoverFlowView_vtable[];
@@ -5568,8 +5572,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ContactFieldRows_GetIndexedResource 0x08222ce0
 #define ADDR_ContactFieldRows_GetResource 0x08222c90
 #define ADDR_ContactFieldRows_Set 0x08222e80
+#define ADDR_ContactPicturePaths_Get 0x083cd778
 #define ADDR_Contact_GetIndexedProperty 0x0828f7c8
+#define ADDR_Contact_GetPictureLocation 0x0828f33c
 #define ADDR_Contact_GetProperty 0x081193cc
+#define ADDR_Contact_SetPictureLocation 0x08119330
 #define ADDR_ContactsLoader_ReadFile 0x08083658
 #define ADDR_ContactsModel_ApplySortPreference 0x081a756c
 #define ADDR_ContactsModel_BuildFields 0x081a8070
@@ -9851,6 +9858,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ComposersController_vtable 0x089a9428
 #define ADDR_ComposersScreenController_vtable 0x089a509c
 #define ADDR_CompositorLayer_DisplayLayers 0x083ee818
+#define ADDR_ContactPicturePaths 0x08aed44c
 #define ADDR_ContactsModel_Instance 0x089d83c0
 #define ADDR_ContactsModel_Loading 0x089d83bc
 #define ADDR_CoverFlowView_vtable 0x0898d750
@@ -15624,6 +15632,7 @@ extern const uint8_t tt_driver_class[];
 #define ContactNameSource_Nickname 0x1
 #define ContactNameSource_Phone 0x4
 #define ContactsLoader_MaxContacts 0xfa0
+#define ContactsLoader_MaxValueCharacters 0x7040
 #define ContactsProperty_Address 0x6d1f
 #define ContactsProperty_AddressLabel 0x6d1e
 #define ContactsProperty_Company 0x6d14
