@@ -216,6 +216,7 @@ TVEpisodesScreenController_vtable = { at = 0x089a5b4c, c = "void *const TVEpisod
 AlbumsController_vtable = { at = 0x089a756c, c = "void *const AlbumsController_vtable[]" }
 ArtistsController_vtable = { at = 0x089a8130, c = "void *const ArtistsController_vtable[]" }
 SongsController_vtable = { at = 0x089a6eec, c = "void *const SongsController_vtable[]" }
+SongsScreenController_vtable = { at = 0x089a3000, c = "void *const SongsScreenController_vtable[]" }
 GenresController_vtable = { at = 0x089a7858, c = "void *const GenresController_vtable[]" }
 ComposersController_vtable = { at = 0x089a9428, c = "void *const ComposersController_vtable[]" }
 PlaylistsController_vtable = { at = 0x089a959c, c = "void *const PlaylistsController_vtable[]" }
@@ -233,6 +234,9 @@ NavigatorKey_LibraryToUse = { at = 0x089b1362, c = "const char NavigatorKey_Libr
 NavigatorKey_ShowTrackArtwork = { at = 0x089b137e, c = "const char NavigatorKey_ShowTrackArtwork[]" }
 NavigatorKey_ResetSelection = { at = 0x089b139e, c = "const char NavigatorKey_ResetSelection[]" }
 NavigatorKey_InVideoHierarchy = { at = 0x089b13bc, c = "const char NavigatorKey_InVideoHierarchy[]" }
+# LibraryModelRef that keeps the browser of NavigatorKey_LibraryToUse alive until the next list has
+# taken it. MediaListController_EmitNavigationEvent and SearchController_SelectRow assign it.
+MediaListNavigatorModel = { at = 0x089d84b8, c = "void *MediaListNavigatorModel" }
 # Pointers to the keys the media list controllers use, by MediaListNavigatorKeys_*.
 MediaListNavigatorKeys = { at = 0x089d84a4, c = "const char *const MediaListNavigatorKeys[5]" }
 PodcastsScreenController_vtable = { at = 0x089a4cbc, c = "void *const PodcastsScreenController_vtable[]" }

@@ -2107,6 +2107,7 @@ Property_ITunesUStatus = 0x783c
 Property_ITunesUStatusSelected = 0x783d
 Property_String = 0x53747220
 Property_Count = 0x564d6178
+Property_Boolean = 0x426f6f6c
 # 'INDx', the current row of a counted list, from 0. MenuList_QueryProperty asks the service of its
 # counted item for it and passes the answer on unchanged. The list takes it as a row of the whole
 # list: Stopwatch answers 0 and opens on the first row, above its sessions (seen in the emulator).
