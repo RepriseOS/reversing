@@ -21,9 +21,23 @@ Sha1_Digest = { at = 0x0805a0c4, c = "uint8_t *Sha1_Digest(const void *data, uin
 # multiple of 64 bytes. state must be at an uncached address (address | 0x80000000): the call writes
 # the last partial block there with the CPU and the block reads it from DRAM. data must be uncached
 # or cleaned. The digest buffer can be cached. ITunesDB_ImportLibrary hashes the library with it
-# through 0x0808cc64 when iTunesDB.p7b exists and loads. Content protection code calls it too and
-# shares the lock. Always returns 0. ARM and Thumb callers.
+# through ITunesDB_CheckSignature when iTunesDB.p7b exists and loads. Content protection code
+# calls it too and shares the lock. Always returns 0. ARM and Thumb callers.
 Sha1Hw_Process = { at = 0x0805a11c, c = "int Sha1Hw_Process(void *state, const void *data, uint32_t bytes)" }
+# A SHA-1 over any number of pieces, hashed by Sha1Hw_Process in blocks of 4096 bytes. The stream
+# copies data, so data can be cached and have any alignment. Task context, like Sha1Hw_Process.
+# Each stream keeps its own running state, so streams of several tasks can be open at once. One
+# stream belongs to one task at a time.
+# Create allocates the stream and returns 0. It has no check for a failed allocation and then writes
+# through NULL.
+Sha1HwStream_Create = { at = 0x08040ecc, c = "int Sha1HwStream_Create(void **out_stream)" }
+# Returns 0, or 0xffff5bd9 for a NULL stream or NULL data.
+Sha1HwStream_Update = { at = 0x0804bafc, c = "int Sha1HwStream_Update(void *stream, const void *data, uint32_t bytes)" }
+# Writes the 20 bytes of the digest, clears the buffers and frees the stream. Returns 0. A NULL
+# argument gives 0xffff5bd9 and leaves the stream allocated.
+Sha1HwStream_Finish = { at = 0x082bd344, c = "int Sha1HwStream_Finish(void *stream, uint8_t *digest)" }
+# The number of bits up to the highest set bit, 0 for 0.
+Word_BitLength = { at = 0x08035604, c = "uint32_t Word_BitLength(uint32_t value)" }
 # Decodes over text and returns the byte count. bytes 0 uses the text up to its NUL. Other
 # characters are skipped; '=' ends the data. ContactsModel_LoadPicture uses it.
 Base64_DecodeInPlace = { at = 0x0826ae68, c = "uint32_t Base64_DecodeInPlace(char *text, uint32_t bytes)" }
@@ -31,6 +45,10 @@ Base64_DecodeInPlace = { at = 0x0826ae68, c = "uint32_t Base64_DecodeInPlace(cha
 # too small for many sizes: from 384 input bytes on the function can write past its heap block. Pass
 # at most 383 bytes per call. The caller frees it with Runtime_OperatorDelete.
 Base64_Encode = { at = 0x0826af2c, c = "char *Base64_Encode(const void *data, uint32_t bytes)" }
+
+[data]
+# The bit length of each byte value, 0 for 0. Word_BitLength reads it.
+Byte_BitLengths = { at = 0x0890e10c, c = "const uint8_t Byte_BitLengths[256]" }
 
 # The state of Sha1Hw_Process.
 [offsets.Sha1HwState]

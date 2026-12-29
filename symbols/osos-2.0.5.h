@@ -1767,14 +1767,21 @@ uint32_t ID3v2_SyncsafeToUint32(const uint8_t *bytes);
 uint32_t IRQ_DisableSave(void);
 void *IRQ_Dispatch(uint32_t *frame);
 void IRQ_RestoreState(uint32_t cpsr);
+int ITunesDB_CheckHash(void *hash, const void *expected, uint32_t bytes);
+int ITunesDB_CheckSignature(void *reader, const void *hash, const void *signature);
+int ITunesDB_CreateHash(void **out_hash, const void *device_id);
+int ITunesDB_DeriveHashKey(const uint8_t *device_id, uint8_t *key);
+int ITunesDB_ExpandHashPair(const uint8_t *pair, uint8_t *out);
 uint32_t ITunesDB_GetFileTime(void);
 int ITunesDB_ImportCachedString(void *reader, uint32_t encoding, uint32_t mhod_type, void *cache, uint32_t *token, uint32_t glyph_field, int collect);
 int ITunesDB_ImportPlaylistDataset(void *reader);
 int ITunesDB_ImportPlaylistOrderIndex(void *reader, struct MediaList *list, uint32_t *buffer, uint32_t byte_count);
 int ITunesDB_ImportTrackDataset(void *reader);
 uint32_t ITunesDB_MapSortType(uint32_t sort_type);
+int ITunesDB_ReadDeviceId(void *reader);
 int ITunesDB_ReadImportBytes(void *reader, void *destination, uint32_t bytes);
 int ITunesDB_SkipImportBytes(void *reader, int bytes);
+int ITunesDB_UpdateHash(void *hash, const void *data, uint32_t bytes);
 int ITunesUEpisodes_BuildAndShowContextualMenu(void *controller);
 int ITunesUEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
 void *IconMenuRow_Initialize(void *row, int submenu);
@@ -3378,6 +3385,9 @@ void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
 int Settings_ShowBacklightTimer(void *controller);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
 int Settings_UpdateRadioItems(void);
+int Sha1HwStream_Create(void **out_stream);
+int Sha1HwStream_Finish(void *stream, uint8_t *digest);
+int Sha1HwStream_Update(void *stream, const void *data, uint32_t bytes);
 int Sha1Hw_Process(void *state, const void *data, uint32_t bytes);
 uint8_t *Sha1_Digest(const void *data, uint32_t bytes, uint8_t *digest);
 int Sha1_Final(uint8_t *digest, void *context);
@@ -4082,6 +4092,7 @@ void *WipeTransition_Construct(void *memory, void *old_surface, void *new_surfac
 void WordArray_Destroy(void *array);
 void *WordArray_Init(void *array);
 void *WordArray_InitCopy(void *array, const void *source);
+uint32_t Word_BitLength(uint32_t value);
 void *WorldClockService_Get(void);
 void WorldClockService_PushTriggeredAlarm(void *service);
 int WorldClockService_SyncFile(void *service, int save);
@@ -4343,6 +4354,7 @@ extern void *const Bitmap_vtable[];
 extern void *BlockCache;
 extern uint8_t BrowserRegistry[];
 extern const uint8_t ButtonKeyCodes[5];
+extern const uint8_t Byte_BitLengths[256];
 extern uint8_t CEATA_Drive[0x50];
 extern uint32_t CEATA_DriverState[11];
 extern void *const CEATA_DriverTable[13];
@@ -4477,6 +4489,8 @@ extern uint8_t IAPStorage_files[3][16][0x210];
 extern uint8_t IAP_AuthRecords[];
 extern uint8_t IRQ_Nesting;
 extern uint8_t IRQ_NestingPeak;
+extern const uint8_t ITunesDB_HashKeyPrefix[18];
+extern const uint8_t ITunesDB_HashKeyTables[512];
 extern void *const ITunesUController_vtable[];
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
@@ -6685,6 +6699,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IRQ_Dispatch 0x22008150
 #define ADDR_IRQ_Entry 0x22003080
 #define ADDR_IRQ_RestoreState 0x083924d8
+#define ADDR_ITunesDB_CheckHash 0x083897f0
+#define ADDR_ITunesDB_CheckSignature 0x0808cc64
+#define ADDR_ITunesDB_CreateHash 0x0838d48c
+#define ADDR_ITunesDB_DeriveHashKey 0x08038718
+#define ADDR_ITunesDB_ExpandHashPair 0x0838f710
 #define ADDR_ITunesDB_GetFileTime 0x080471ac
 #define ADDR_ITunesDB_ImportCachedString 0x080cdee0
 #define ADDR_ITunesDB_ImportLibrary 0x08058afc
@@ -6694,8 +6713,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ITunesDB_ImportString 0x080b34fc
 #define ADDR_ITunesDB_ImportTrackDataset 0x0808a488
 #define ADDR_ITunesDB_MapSortType 0x080cbb14
+#define ADDR_ITunesDB_ReadDeviceId 0x0809babc
 #define ADDR_ITunesDB_ReadImportBytes 0x08068fd4
 #define ADDR_ITunesDB_SkipImportBytes 0x08069000
+#define ADDR_ITunesDB_UpdateHash 0x08063570
 #define ADDR_ITunesDB_ZeroHeaderTail 0x0809b5c0
 #define ADDR_ITunesUEpisodes_BuildAndShowContextualMenu 0x08230d2c
 #define ADDR_ITunesUEpisodes_DispatchAction 0x08230ad8
@@ -8473,6 +8494,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Settings_ShowBacklightTimer 0x0821e504
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
 #define ADDR_Settings_UpdateRadioItems 0x082851cc
+#define ADDR_Sha1HwStream_Create 0x08040ecc
+#define ADDR_Sha1HwStream_Finish 0x082bd344
+#define ADDR_Sha1HwStream_Update 0x0804bafc
 #define ADDR_Sha1Hw_Process 0x0805a11c
 #define ADDR_Sha1_Digest 0x0805a0c4
 #define ADDR_Sha1_Final 0x0805a1b8
@@ -9257,6 +9281,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WordArray_Destroy 0x08268724
 #define ADDR_WordArray_Init 0x082686e4
 #define ADDR_WordArray_InitCopy 0x08268690
+#define ADDR_Word_BitLength 0x08035604
 #define ADDR_WorldClockService_Get 0x0827b824
 #define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
 #define ADDR_WorldClockService_SyncFile 0x0827c100
@@ -9517,6 +9542,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_ButtonKeyCodes 0x089d2ec5
+#define ADDR_Byte_BitLengths 0x0890e10c
 #define ADDR_CEATA_Drive 0x089d8a40
 #define ADDR_CEATA_DriverState 0x089d8a14
 #define ADDR_CEATA_DriverTable 0x089d3170
@@ -9651,6 +9677,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAP_AuthRecords 0x08a2dc3c
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_IRQ_NestingPeak 0x22008af5
+#define ADDR_ITunesDB_HashKeyPrefix 0x083f6d74
+#define ADDR_ITunesDB_HashKeyTables 0x083f6b74
 #define ADDR_ITunesUController_vtable 0x089a8574
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
@@ -12479,12 +12507,23 @@ extern const uint8_t tt_driver_class[];
 #define IRQFrame_lr 0x38
 #define IRQFrame_pc 0x3c
 #define IRQFrame_bytes 0x40
+#define ITunesDBHash_stream 0x0
+#define ITunesDBHash_outer_key 0x4
+#define ITunesDBHash_device_id 0x44
+#define ITunesDBHash_bytes 0x5c
+#define ITunesDBHeader_database_id 0x18
+#define ITunesDBHeader_hash_scheme 0x30
+#define ITunesDBHeader_unknown_32 0x32
+#define ITunesDBHeader_hash 0x58
+#define ITunesDBHeader_signature 0x72
 #define ITunesDBTrackList_magic 0x0
 #define ITunesDBTrackList_header_bytes 0x4
 #define ITunesDBTrackList_count 0x8
 #define ITunesDBTrackList_bytes 0x5c
 #define ITunesReader_file 0x40000
 #define ITunesReader_owner 0x40004
+#define ITunesReader_header 0x40018
+#define ITunesReader_device_id 0x400f0
 #define ITunesReader_swapped 0x400e3
 #define ITunesUEpisodesScreenController_screen_definition 0xd0
 #define ITunesUEpisodesScreenController_layout 0x100

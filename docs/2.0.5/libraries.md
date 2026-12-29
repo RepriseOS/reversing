@@ -37,7 +37,7 @@ To write, call `PlistWriter_Construct` with a buffer, `PlistWriter_Begin`, `Plis
 
 ## Digests and base64
 
-`Md5_*` and `Sha1_*` run in software. `Sha1Hw_Process` uses the SHA-1 block of the SoC. The functions at 0x0805a7fc, 0x0805a850 and 0x0805a680 compute SHA-0. `Base64_Encode` takes at most 383 bytes per call; a larger input can overwrite other heap blocks. It breaks lines after 64 characters. `Base64_DecodeInPlace` skips the line breaks.
+`Md5_*` and `Sha1_*` run in software. `Sha1Hw_Process` uses the SHA-1 block of the SoC. `Sha1HwStream_*` hashes data in pieces with it. The block has one lock, and each call saves and restores the running state, so several tasks can hash at the same time (read from the code). The functions at 0x0805a7fc, 0x0805a850 and 0x0805a680 compute SHA-0. `Base64_Encode` takes at most 383 bytes per call; a larger input can overwrite other heap blocks. It breaks lines after 64 characters. `Base64_DecodeInPlace` skips the line breaks.
 
 ## C library
 
