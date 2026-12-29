@@ -103,8 +103,8 @@ IAPPorts_ResetPort = { at = 0x081899a0, c = "void IAPPorts_ResetPort(void *ports
 # A changed id goes to ResistorAccessoryState_id. When the old id was neither 100 nor 1, or a UART
 # init is pending, it signals SerialContext_restart_event. It posts SerialTransport_PostEvent(0x80,
 # id) on a change, after a UART init and after a re-arm with id 1. Id 11 sets the word at
-# 0x089d2fd8 and calls 0x08093698 (purpose unverified). Kernel event 0x1a waits 40, re-arms
-# autobaud on UART port 0 and counts ResistorAccessoryState_rearm_count. Event 0x17 runs
+# 0x089d2fd8 and calls Power_UpdateChargeBlock, which stops charging. Kernel event 0x1a waits 40,
+# re-arms autobaud on UART port 0 and counts ResistorAccessoryState_rearm_count. Event 0x17 runs
 # UART_Init, UART_EnableInterrupts and UART_StartAutobaud on port 0.
 ResistorAccessoryTask_Run = { at = 0x080bed40 }
 # PMU_ReadAdc kind 1 after a settle time. Returns bits 4 to 11 of the raw value as a signed byte,

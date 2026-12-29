@@ -281,14 +281,22 @@ int ArtworkWindow_Center(void *window, int absolute, int value);
 void *AudibleParser_Construct(void *parser);
 int AudibleParser_GetInfo(void *parser, uint8_t *info);
 int AudibleParser_Open(void *parser);
+int AudioCodec_GetRateViaOps(uint32_t *out_rate);
 int AudioCodec_Init(uint32_t mode);
 int AudioCodec_InitViaOps(uint32_t mode);
 void AudioCodec_ReadRegister(uint8_t reg, uint16_t *out);
 uint32_t AudioCodec_RoundRate(uint32_t rate);
-int AudioCodec_SetMuteViaOps(int mute);
+int AudioCodec_SelectOps(uint32_t id);
+int AudioCodec_SetAnalogPlaybackViaOps(int on);
+int AudioCodec_SetHeadphoneLevelViaOps(uint32_t level);
+int AudioCodec_SetLineLevelViaOps(uint32_t level);
+int AudioCodec_SetPathViaOps(uint32_t path, int on);
 int AudioCodec_SetRate(uint32_t *rate);
 int AudioCodec_SetRateViaOps(uint32_t *rate);
+int AudioCodec_SetRecordLevelViaOps(uint32_t level);
 int AudioCodec_SetRoute(uint32_t route);
+int AudioCodec_SetRouteViaOps(uint32_t route);
+int AudioCodec_SetSoundCheckViaOps(int decibels);
 void AudioCodec_UpdateBits(uint8_t reg, uint32_t mask, uint32_t value);
 void AudioCodec_WriteRegister(uint8_t reg, uint8_t value);
 int AudioDecoderSlot_Pause(void *slot);
@@ -310,6 +318,7 @@ void AudioMixer_SetOutputRoute(void *mixer, uint32_t route);
 void AudioMixer_SetOutputRoute_thunk(void *mixer, uint32_t route);
 void AudioMixer_SetSoundCheckGain(void *mixer, int16_t gain_db);
 int AudioMixer_SetVoiceFormat(void *voice, uint32_t sample_rate, uint32_t bits_per_sample, uint32_t channels);
+void AudioOutStateTask_Run(void);
 void *AudioOutputDevice_Construct(void *device);
 void *AudioOutputDevice_Get(void);
 int AudioOutputDevice_SetCaptureCallback(void *device, void *callback);
@@ -394,7 +403,9 @@ uint16_t Battery_AdcToMillivolts(uint32_t raw);
 uint32_t Battery_GetChargeFraction(void);
 int Battery_GetMillivolts(void);
 int Battery_IsPmuReg1aBit0Set(void);
+int Battery_RawToStep(uint32_t raw, uint32_t *out_step);
 int Battery_ReadAdc(uint32_t *out_raw);
+int Battery_ReadStep(uint32_t *out_step);
 void *BitSet_AddUtf8(void *set, const char *text);
 void BitSet_Clear(void *set);
 int BitSet_Contains(const void *set, uint32_t word, uint32_t bit);
@@ -506,6 +517,9 @@ void *CatalogRecord_Destroy(void *record);
 void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
 int Catalog_ReadFolderEntry(void *catalog, uint32_t folder_id, uint16_t index, void *out_record, uint32_t *out_id, uint16_t *out_kind);
+int Charger_GetKind(void);
+uint32_t Charger_GetState(void);
+int Charger_SetEnabled(int enable);
 void *ChargingScreen_Create(void);
 void Clicker_PlayClick(void);
 void Clicker_PlayClick_thunk(void);
@@ -1517,8 +1531,8 @@ void *HardwareTest_Get(void);
 void HardwareTest_PlayTone(void *self, uint32_t tone_value, uint32_t duration);
 void HardwareTest_PostKey(void *self, uint32_t key, int down);
 void HardwareTest_Reset(void *self);
+int HardwareTest_SetAnalogPlayback(void *self, int on);
 void HardwareTest_SetBacklight(void *self, int on);
-int HardwareTest_SetMute(void *self, int mute);
 int HardwareTest_SetUSBRole(void *self, int value);
 void HardwareTest_Sleep(void *self);
 uint32_t HeadphoneJack_IsPlugged(void);
@@ -1557,8 +1571,10 @@ void Hibernate_Resume(void);
 int HoldSwitch_GetLogicalState(void);
 int HoldSwitch_ReadHardwareBit(uint32_t *out_raw_bit);
 int32_t HoldSwitch_ReadSetting(int32_t preference, void *out_value, uint32_t *size, const void *argument);
+void I2C0_HandleInterrupt(void);
 int I2C0_Lock(void);
 int I2C0_Read(uint32_t address, uint32_t count, uint8_t *bytes);
+int I2C0_RecoverBus(void);
 int I2C0_Unlock(void);
 int I2C0_Write(uint32_t address, uint32_t count, const uint8_t *bytes);
 void I2SDevice_QueueTransfer(void *device, uint32_t bytes, void *buffer);
@@ -2454,6 +2470,9 @@ void Mikey_Init(void);
 void Mikey_PostButtonChange(uint32_t button, uint32_t state, uint32_t previous);
 int Mikey_ReadRegister(uint8_t reg, uint8_t *out);
 int Mikey_RequestSetup(int settle);
+int Mikey_SetActivity(uint32_t type, uint32_t activity);
+int Mikey_SetInterruptMask(uint32_t mask);
+int Mikey_SetMode(uint32_t mode);
 void Mikey_UpdateButtons(int initial);
 int Mikey_WriteRegister(uint8_t reg, uint8_t value);
 void Model_Notify(void *model, uint32_t type, uint32_t property);
@@ -2601,17 +2620,30 @@ void *PCMParser_Construct(void *parser);
 void PCMParser_Delete(void *parser);
 int PCMParser_GetInfo(void *parser, void *out_info);
 uint32_t PMU_DecodeInterrupts(const uint8_t *bytes);
+int PMU_IsAdapterPresent(void);
+int PMU_IsBatteryLow(void);
+int PMU_IsSystemVoltageLow(void);
+int PMU_IsUsbHostPresent(void);
+int PMU_IsUsbPowerPresent(void);
 int PMU_Lock(void);
+int PMU_MeasureAdcInput(uint32_t input, uint32_t flags, uint32_t *out_raw);
 int PMU_ReadAdc(uint32_t kind, uint32_t *out_raw);
+int PMU_ReadAdcMillivolts(uint32_t kind, uint32_t *out);
 int PMU_ReadInterrupts(uint8_t *bytes);
 int PMU_ReadMemory(uint32_t offset, uint32_t count, void *buffer);
 int PMU_ReadRegisters(uint8_t reg, uint32_t count, uint8_t *bytes);
 int PMU_ReadRtc(uint32_t bank, uint8_t *bcd);
+int PMU_RequestShutdown(uint32_t bit);
+void PMU_SelectUsbSupply(int usb_active);
+int PMU_SetAccessoryBias(int on);
 void PMU_SetBacklightEnabled(int enabled);
 void PMU_SetBacklightLevel(uint32_t level);
 int PMU_SetBacklightPercent(uint32_t percent);
+void PMU_SetCodecSupply(uint32_t millivolts);
 void PMU_SetDiskSupply(int on);
 void PMU_SetHcldo(uint32_t millivolts);
+void PMU_SetUsbSupply(uint32_t millivolts);
+void PMU_ShutdownAndWait(void);
 int PMU_Unlock(void);
 int PMU_WriteInterruptMasks(const uint8_t *bytes);
 int PMU_WriteLdo(uint32_t index, uint8_t out, uint32_t enable);
@@ -2703,10 +2735,14 @@ int PowerStatusView_GetStateChild(void *view);
 void PowerStatusView_Refresh(void *view);
 void PowerStatusView_ShowChildren(void *view, int first, int second);
 void PowerStatusView_UpdateAll(void *view);
+void Power_CheckAfterUnplug(void);
 uint32_t Power_EnterLightSleep(int mode);
 uint32_t Power_GetChargeState(void);
+uint32_t Power_GetSource(void);
 uint8_t Power_IsExternalPowerConnected(void);
+void Power_RestartForLowBattery(void);
 uint32_t Power_RestoreSleepWake(void);
+void Power_UpdateChargeBlock(void);
 void *PreferencesService_Get(void);
 uint32_t PreferencesService_Get60BC(void *service);
 int PreferencesService_GetAudiobookSpeed(void *service);
@@ -3504,6 +3540,11 @@ void USB_StartControlTransfer(void *usb, uint32_t endpoint, void *buffer, uint32
 int USB_SubmitInTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_SubmitTransfer(void *usb, uint32_t endpoint, void *data, uint32_t bytes, uint32_t *out_sent, int no_wait);
 int USB_WaitTransfer(void *usb, uint32_t slot, uint32_t *out_residual);
+uint8_t UsbPower_DetectCharger(void);
+int UsbPower_GetCurrentLevel(void);
+void UsbPower_ReduceForSleep(void);
+void UsbPower_RestoreAfterSleep(void);
+void UsbPower_SetCurrentLevel(int level);
 void VideoCodec_Reset(void);
 void VideoCodec_StartUnit(uint32_t unit, uint32_t command);
 int VideoPlaylistsController_Activate(void *controller, int entering);
@@ -3852,6 +3893,7 @@ extern void *const ArtistsScreenController_vtable[];
 extern uint8_t ArtworkReflection_FadeToWhite;
 extern uint8_t ArtworkRenderer_TextureCoordinates[];
 extern void *const AudibleParser_vtable[];
+extern void *AudioCodec_ActiveOps;
 extern uint8_t AudioMixer[];
 extern uint8_t AudioOutputQueue[];
 extern const uint32_t AudioVoice_MixMethods[];
@@ -3875,6 +3917,7 @@ extern void *const BankResourceService_vtable[];
 extern uint8_t BatteryGauge_LowOverride;
 extern uint8_t BatteryGauge_State[];
 extern void *const BatteryGauge_vtable[];
+extern uint16_t Battery_StepThresholds[15];
 extern uint16_t *BitmapShowcaseView_StepPixels[2];
 extern void *const BitmapView_vtable[];
 extern void *const Bitmap_vtable[];
@@ -3984,6 +4027,7 @@ extern void *const GenresScreenController_vtable[];
 extern uint8_t HeadphoneJack_state[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
+extern uint32_t I2C0_LastTransferTime;
 extern uint8_t IAPDigitalAudioState[];
 extern void *const IAPIncomingThread_vtable[3];
 extern uint8_t IAPManagerState[];
@@ -4129,6 +4173,7 @@ extern void *const PCMDecoder_vtable[];
 extern void *const PCMParser_vtable[];
 extern uint8_t PMU_BacklightLevel;
 extern uint8_t PMU_BacklightMaxLevel;
+extern const uint8_t PMU_WakeConfiguration[5];
 extern uint8_t Palette_Black[4];
 extern uint8_t Palette_DarkGray[4];
 extern uint8_t Palette_Gray[4];
@@ -4146,6 +4191,7 @@ extern const uint32_t PowerController_StateHandlers[];
 extern const uint32_t PowerController_Transitions[];
 extern uint8_t PowerStatusView_Instances[];
 extern void *const PowerStatusView_vtable[];
+extern uint32_t Power_ChargeBlocked;
 extern void *const PreferencesService_vtable[];
 extern void *const ProgressBarStyle8_vtable[];
 extern void *const ProgressBar_vtable[];
@@ -4249,6 +4295,8 @@ extern void *const USBRoleClient_vtable[];
 extern void *USBRoleManager_instance;
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
+extern const uint32_t UsbCharger_LineThresholds[3];
+extern int8_t UsbPower_CurrentLevel;
 extern void *const VariableListView_vtable[];
 extern void *const VideoPlaylistsController_vtable[];
 extern void *const VideoPlaylistsScreenController_vtable[];
@@ -4529,14 +4577,22 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudibleParser_GetInfo 0x0812d680
 #define ADDR_AudibleParser_Open 0x0812d89c
 #define ADDR_Audible_CodecTagParams 0x0804c0f4
+#define ADDR_AudioCodec_GetRateViaOps 0x080b0618
 #define ADDR_AudioCodec_Init 0x0809f274
 #define ADDR_AudioCodec_InitViaOps 0x080a6bfc
 #define ADDR_AudioCodec_ReadRegister 0x0809f234
 #define ADDR_AudioCodec_RoundRate 0x080d9370
-#define ADDR_AudioCodec_SetMuteViaOps 0x080b9c7c
+#define ADDR_AudioCodec_SelectOps 0x0806dbd0
+#define ADDR_AudioCodec_SetAnalogPlaybackViaOps 0x080b9c7c
+#define ADDR_AudioCodec_SetHeadphoneLevelViaOps 0x080ccd04
+#define ADDR_AudioCodec_SetLineLevelViaOps 0x080c325c
+#define ADDR_AudioCodec_SetPathViaOps 0x080cccd4
 #define ADDR_AudioCodec_SetRate 0x080a78e4
 #define ADDR_AudioCodec_SetRateViaOps 0x080b0640
+#define ADDR_AudioCodec_SetRecordLevelViaOps 0x080beb10
 #define ADDR_AudioCodec_SetRoute 0x08088b00
+#define ADDR_AudioCodec_SetRouteViaOps 0x08091c38
+#define ADDR_AudioCodec_SetSoundCheckViaOps 0x080b0668
 #define ADDR_AudioCodec_UpdateBits 0x080ca33c
 #define ADDR_AudioCodec_WriteRegister 0x080a7a68
 #define ADDR_AudioDecoderSlot_Pause 0x22005e34
@@ -4559,6 +4615,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AudioMixer_SetOutputRoute_thunk 0x0802d240
 #define ADDR_AudioMixer_SetSoundCheckGain 0x22007c78
 #define ADDR_AudioMixer_SetVoiceFormat 0x08118720
+#define ADDR_AudioOutStateTask_Run 0x08389a04
 #define ADDR_AudioOutputDevice_Construct 0x081eaaa4
 #define ADDR_AudioOutputDevice_Get 0x0818d000
 #define ADDR_AudioOutputDevice_SetCaptureCallback 0x081ea6d8
@@ -4655,7 +4712,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Battery_GetChargeFraction 0x08046624
 #define ADDR_Battery_GetMillivolts 0x0825132c
 #define ADDR_Battery_IsPmuReg1aBit0Set 0x08047480
+#define ADDR_Battery_RawToStep 0x082b2f9c
 #define ADDR_Battery_ReadAdc 0x082b33c0
+#define ADDR_Battery_ReadStep 0x082b339c
 #define ADDR_BitSet_AddUtf8 0x0826b294
 #define ADDR_BitSet_Clear 0x0826b1b0
 #define ADDR_BitSet_Contains 0x0829b908
@@ -4772,6 +4831,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CatalogRecord_Init 0x081b55cc
 #define ADDR_Catalog_Lookup 0x0804671c
 #define ADDR_Catalog_ReadFolderEntry 0x08046b64
+#define ADDR_Charger_GetKind 0x082b303c
+#define ADDR_Charger_GetState 0x082b3094
+#define ADDR_Charger_SetEnabled 0x082b3414
 #define ADDR_ChargingScreen_Create 0x081c05f8
 #define ADDR_Clicker_PlayClick 0x0806364c
 #define ADDR_Clicker_PlayClick_thunk 0x081b0d48
@@ -5884,8 +5946,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HardwareTest_PlayTone 0x08251320
 #define ADDR_HardwareTest_PostKey 0x082513cc
 #define ADDR_HardwareTest_Reset 0x082513b8
+#define ADDR_HardwareTest_SetAnalogPlayback 0x08251318
 #define ADDR_HardwareTest_SetBacklight 0x08251308
-#define ADDR_HardwareTest_SetMute 0x08251318
 #define ADDR_HardwareTest_SetUSBRole 0x08251384
 #define ADDR_HardwareTest_Sleep 0x082513bc
 #define ADDR_HeadphoneJack_IsPlugged 0x080948d4
@@ -5940,8 +6002,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HoldSwitch_NotifyRawChange 0x080c75f8
 #define ADDR_HoldSwitch_ReadHardwareBit 0x082dc010
 #define ADDR_HoldSwitch_ReadSetting 0x08088f60
+#define ADDR_I2C0_HandleInterrupt 0x0836237c
 #define ADDR_I2C0_Lock 0x0805f66c
 #define ADDR_I2C0_Read 0x08362384
+#define ADDR_I2C0_RecoverBus 0x08362560
 #define ADDR_I2C0_Unlock 0x0805970c
 #define ADDR_I2C0_Write 0x083625b8
 #define ADDR_I2SDevice_Configure 0x080ed220
@@ -6939,6 +7003,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Mikey_PostButtonChange 0x0809dfe4
 #define ADDR_Mikey_ReadRegister 0x08364da0
 #define ADDR_Mikey_RequestSetup 0x082d0068
+#define ADDR_Mikey_SetActivity 0x082d00b0
+#define ADDR_Mikey_SetInterruptMask 0x08364c58
+#define ADDR_Mikey_SetMode 0x08364ccc
 #define ADDR_Mikey_UpdateButtons 0x08079d48
 #define ADDR_Mikey_WriteRegister 0x08364dfc
 #define ADDR_Model_Notify 0x08268cf8
@@ -7096,17 +7163,30 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_ConfigureInterrupts 0x082dc10c
 #define ADDR_PMU_DecodeInterrupts 0x0836414c
 #define ADDR_PMU_HandleInterrupt 0x08051c38
+#define ADDR_PMU_IsAdapterPresent 0x082dbe0c
+#define ADDR_PMU_IsBatteryLow 0x082dc160
+#define ADDR_PMU_IsSystemVoltageLow 0x082dbe64
+#define ADDR_PMU_IsUsbHostPresent 0x082dc1a0
+#define ADDR_PMU_IsUsbPowerPresent 0x082dc598
 #define ADDR_PMU_Lock 0x0805f67c
+#define ADDR_PMU_MeasureAdcInput 0x08363c94
 #define ADDR_PMU_ReadAdc 0x082dc208
+#define ADDR_PMU_ReadAdcMillivolts 0x082dc278
 #define ADDR_PMU_ReadInterrupts 0x08364098
 #define ADDR_PMU_ReadMemory 0x082dc2e8
 #define ADDR_PMU_ReadRegisters 0x08363dec
 #define ADDR_PMU_ReadRtc 0x082dc324
+#define ADDR_PMU_RequestShutdown 0x082dc4a4
+#define ADDR_PMU_SelectUsbSupply 0x082b2f84
+#define ADDR_PMU_SetAccessoryBias 0x082dc358
 #define ADDR_PMU_SetBacklightEnabled 0x08363c70
 #define ADDR_PMU_SetBacklightLevel 0x08363e78
 #define ADDR_PMU_SetBacklightPercent 0x082dc3c4
+#define ADDR_PMU_SetCodecSupply 0x082dbee8
 #define ADDR_PMU_SetDiskSupply 0x082dc1dc
 #define ADDR_PMU_SetHcldo 0x082dbe9c
+#define ADDR_PMU_SetUsbSupply 0x082dbf34
+#define ADDR_PMU_ShutdownAndWait 0x0805c308
 #define ADDR_PMU_Unlock 0x08059768
 #define ADDR_PMU_WriteInterruptMasks 0x08364118
 #define ADDR_PMU_WriteLdo 0x08363ae8
@@ -7213,10 +7293,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerStatusView_ShowChildren 0x08193b74
 #define ADDR_PowerStatusView_UpdateAll 0x08193b14
 #define ADDR_Power_ArmSleepWake 0x080d8590
+#define ADDR_Power_CheckAfterUnplug 0x080d886c
 #define ADDR_Power_EnterLightSleep 0x0805d0c0
 #define ADDR_Power_GetChargeState 0x080498b8
+#define ADDR_Power_GetSource 0x082b2fe0
 #define ADDR_Power_IsExternalPowerConnected 0x080498f8
+#define ADDR_Power_RestartForLowBattery 0x083603b4
 #define ADDR_Power_RestoreSleepWake 0x080d8f40
+#define ADDR_Power_UpdateChargeBlock 0x08093698
 #define ADDR_PreferencesService_Get 0x08167a54
 #define ADDR_PreferencesService_Get60BC 0x08168574
 #define ADDR_PreferencesService_GetAudiobookSpeed 0x0816736c
@@ -8105,6 +8189,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_SubmitInTransfer 0x0828b390
 #define ADDR_USB_SubmitTransfer 0x08289dec
 #define ADDR_USB_WaitTransfer 0x0828ab6c
+#define ADDR_UsbPower_DetectCharger 0x080c8eac
+#define ADDR_UsbPower_GetCurrentLevel 0x080c1b1c
+#define ADDR_UsbPower_ReduceForSleep 0x080817e0
+#define ADDR_UsbPower_RestoreAfterSleep 0x0807b440
+#define ADDR_UsbPower_SetCurrentLevel 0x080c1b44
 #define ADDR_VideoCodec_Reset 0x08074764
 #define ADDR_VideoCodec_StartUnit 0x08083358
 #define ADDR_VideoPlaylistsController_Activate 0x0822d700
@@ -8464,6 +8553,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkReflection_FadeToWhite 0x089d8730
 #define ADDR_ArtworkRenderer_TextureCoordinates 0x08a81ddc
 #define ADDR_AudibleParser_vtable 0x0898c8c0
+#define ADDR_AudioCodec_ActiveOps 0x089d2fa8
 #define ADDR_AudioMixer 0x22010318
 #define ADDR_AudioOutputQueue 0x22010398
 #define ADDR_AudioVoice_MixMethods 0x083e41a4
@@ -8487,6 +8577,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BatteryGauge_LowOverride 0x089d35b7
 #define ADDR_BatteryGauge_State 0x089d8470
 #define ADDR_BatteryGauge_vtable 0x08996c7c
+#define ADDR_Battery_StepThresholds 0x089d34da
 #define ADDR_BitmapShowcaseView_StepPixels 0x08a12520
 #define ADDR_BitmapView_vtable 0x08988900
 #define ADDR_Bitmap_vtable 0x08989298
@@ -8596,6 +8687,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HeadphoneJack_state 0x089d3520
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
+#define ADDR_I2C0_LastTransferTime 0x2200adac
 #define ADDR_IAPDigitalAudioState 0x089d5084
 #define ADDR_IAPIncomingThread_vtable 0x08995cdc
 #define ADDR_IAPManagerState 0x089d2f94
@@ -8741,6 +8833,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PCMParser_vtable 0x089ae3d4
 #define ADDR_PMU_BacklightLevel 0x089d3515
 #define ADDR_PMU_BacklightMaxLevel 0x089d3514
+#define ADDR_PMU_WakeConfiguration 0x083ea728
 #define ADDR_Palette_Black 0x089d4f28
 #define ADDR_Palette_DarkGray 0x089d4f24
 #define ADDR_Palette_Gray 0x089d4f20
@@ -8758,6 +8851,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_Transitions 0x083ed4ec
 #define ADDR_PowerStatusView_Instances 0x08aeda7c
 #define ADDR_PowerStatusView_vtable 0x08992924
+#define ADDR_Power_ChargeBlocked 0x089d2fcc
 #define ADDR_PreferencesService_vtable 0x08990b58
 #define ADDR_ProgressBarStyle8_vtable 0x0899ab84
 #define ADDR_ProgressBar_vtable 0x0899a3dc
@@ -8861,6 +8955,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBRoleManager_instance 0x089d2f08
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
+#define ADDR_UsbCharger_LineThresholds 0x083ea75c
+#define ADDR_UsbPower_CurrentLevel 0x089d31a4
 #define ADDR_VariableListView_vtable 0x089944d4
 #define ADDR_VideoPlaylistsController_vtable 0x089aa640
 #define ADDR_VideoPlaylistsScreenController_vtable 0x089a6094
@@ -9964,6 +10060,18 @@ extern const uint8_t tt_driver_class[];
 #define AudibleParser_header 0x24
 #define AudibleParser_duration_ms 0x28
 #define AudibleParser_read_buffer 0x2c
+#define AudioCodecOps_id 0x0
+#define AudioCodecOps_init 0x4
+#define AudioCodecOps_set_rate 0x8
+#define AudioCodecOps_set_route 0xc
+#define AudioCodecOps_set_path 0x10
+#define AudioCodecOps_set_headphone_level 0x14
+#define AudioCodecOps_set_line_level 0x18
+#define AudioCodecOps_set_record_level 0x1c
+#define AudioCodecOps_set_sound_check 0x20
+#define AudioCodecOps_set_analog_playback 0x24
+#define AudioCodecOps_get_rate 0x28
+#define AudioCodecOps_reapply_levels 0x2c
 #define AudioDecodeFormat_codec 0x0
 #define AudioDecodeFormat_video_codec 0x1
 #define AudioDecodeFormat_rate 0x4
@@ -13498,8 +13606,21 @@ extern const uint8_t tt_driver_class[];
 #define AudibleCodecTag_8kHz 0xc010
 #define AudibleCodecTag_MP3 0xc00d
 #define AudibleParser_ReadBufferBytes 0x1900
+#define AudioCodecPath_Headphones 0x2
+#define AudioCodecPath_InputPower 0x1
+#define AudioCodecPath_LineOut 0x4
+#define AudioCodecRegister_HeadphoneLevel 0x1a
+#define AudioCodecRegister_LineLevel 0x1c
+#define AudioCodecRegister_OutputPower 0x3
+#define AudioCodecRegister_PowerControl 0x2
+#define AudioCodecRegister_ProcessorPower 0xf
 #define AudioCodecRoute_AnalogInput 0x100
+#define AudioCodecRoute_Headphones 0x2
 #define AudioCodecRoute_HeadsetMicrophone 0x400
+#define AudioCodecRoute_InputBoost 0x40
+#define AudioCodecRoute_InputDirect 0x80
+#define AudioCodecRoute_InputPower 0x1
+#define AudioCodecRoute_LineOut 0x4
 #define AudioCodecRoute_Record 0x200
 #define AudioCodec_I2CAddress 0x4a
 #define AudioDecoder_WaitTimeout 0xbb8
@@ -13567,6 +13688,16 @@ extern const uint8_t tt_driver_class[];
 #define CalendarStatus_Completed 0x2
 #define CalendarStatus_InProcess 0x3
 #define CalendarStatus_None 0x0
+#define ChargerPin_Disable 0x61
+#define ChargerPin_DoubleCurrent 0x60
+#define ChargerPin_HighCurrent 0x5e
+#define ChargerPin_Idle 0x5c
+#define ChargerPin_ReportsSuspended 0x62
+#define ChargerPin_Suspend 0x5f
+#define ChargerState_Charging 0x6
+#define ChargerState_Disabled 0x3
+#define ChargerState_Full 0x4
+#define ChargerState_Suspended 0x1
 #define ClickerRoute_Headphones 0x2
 #define ClickerRoute_Speaker 0x1
 #define Clicker_Both 0x608d
@@ -13942,6 +14073,16 @@ extern const uint8_t tt_driver_class[];
 #define GraphicsDrawMode_FadedText 0x23
 #define GraphicsDrawMode_Text 0x21
 #define H264_BASE 0x39800000
+#define HardwareChange_Accessory 0x18
+#define HardwareChange_AdapterOff 0x100
+#define HardwareChange_AdapterOn 0x80
+#define HardwareChange_BatteryLow 0x2
+#define HardwareChange_ClockAlarm 0x4
+#define HardwareChange_Hold 0x200
+#define HardwareChange_PowerButton 0x800
+#define HardwareChange_SystemVoltageLow 0x1
+#define HardwareChange_UsbPowerOff 0x40
+#define HardwareChange_UsbPowerOn 0x20
 #define HardwareSource_DiskGranted 0x9
 #define HardwareSource_DiskModeRequest 0x8
 #define HardwareSource_HeadphonesChanged 0xd
@@ -13982,9 +14123,9 @@ extern const uint8_t tt_driver_class[];
 #define IAPHardwareTestCommand_PlayTone 0xa
 #define IAPHardwareTestCommand_PostKey 0x6
 #define IAPHardwareTestCommand_Reset 0x7
+#define IAPHardwareTestCommand_SetAnalogPlayback 0x2
 #define IAPHardwareTestCommand_SetBacklight 0xc
 #define IAPHardwareTestCommand_SetDiskReader 0x5
-#define IAPHardwareTestCommand_SetMute 0x2
 #define IAPHardwareTestCommand_SetUSBRole 0x1
 #define IAPHardwareTestCommand_Sleep 0xb
 #define IAPHardwareTestCommand_Text 0x9
@@ -14323,6 +14464,11 @@ extern const uint8_t tt_driver_class[];
 #define MenuRowStyle_TwoLineSubmenu 0x7
 #define MicrophoneInput_Dock 0x1
 #define MicrophoneInput_Headset 0x0
+#define MikeyRegister_Buttons 0x5
+#define MikeyRegister_Control 0x0
+#define MikeyRegister_Identification 0x4
+#define MikeyRegister_InterruptMask 0x3
+#define MikeyRegister_InterruptStatus 0x6
 #define Mikey_I2CAddress 0x39
 #define MusicMenuSettings_row_count 0xd
 #define Mutex_bytes 0x1c
@@ -14360,13 +14506,18 @@ extern const uint8_t tt_driver_class[];
 #define OptionBarView_MaxSegments 0x3
 #define PMU_BacklightEnableRegister 0x29
 #define PMU_BacklightEnabled 0x1
+#define PMU_CodecSupplyIndex 0x3
 #define PMU_GpioStatusRegister 0x87
 #define PMU_GpioStatus_HoldUnlocked 0x2
 #define PMU_HcldoIndex 0x6
 #define PMU_I2CWriteAddress 0xe6
+#define PMU_UsbSupplyIndex 0x0
 #define PartitionKind_Firmware 0x2
 #define PartitionKind_FirmwareAlternate 0x1
 #define PlayCounts_Magic 0x7064686d
+#define PmuAdcKind_Accessory 0x1
+#define PmuAdcKind_Battery 0x2
+#define PmuAdcKind_UsbLine 0x4
 #define PodcastArtwork_Selector 0x2713
 #define PowerEvent_BacklightTimeout 0x0
 #define PowerEvent_BacklightTimerChanged 0x15
@@ -14385,6 +14536,10 @@ extern const uint8_t tt_driver_class[];
 #define PowerGate1_UART 0x200
 #define PowerProperty_LockBlack 0x8c01
 #define PowerProperty_LockWhite 0x8c02
+#define PowerSource_Adapter 0x2
+#define PowerSource_Battery 0x1
+#define PowerSource_BatteryLow 0x0
+#define PowerSource_Usb 0x3
 #define PowerState_BacklightOff 0x1
 #define PowerState_BacklightOn 0x0
 #define PowerState_Charging 0xe
@@ -14767,6 +14922,13 @@ extern const uint8_t tt_driver_class[];
 #define UIKey_VideoStop 0xc
 #define UITask_stack_bytes 0x20000
 #define USB_Interrupt 0x13
+#define UsbPowerLevel_1000mA 0x7
+#define UsbPowerLevel_100mA 0x4
+#define UsbPowerLevel_200mA 0x5
+#define UsbPowerLevel_500mA 0x6
+#define UsbPowerLevel_Sleep 0x2
+#define UsbPowerLevel_Suspend 0x1
+#define UsbPowerLevel_Unplugged 0x3
 #define VIDEO_CODEC_BASE 0x39600000
 #define ViewBinding_ItemTable 0x3f1
 #define ViewEdgeMode_Center 0x80000042

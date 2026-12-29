@@ -102,8 +102,8 @@ MikeyTask_Run = { at = 0x08389f50, c = "void MikeyTask_Run(void)" }
 Mikey_RequestSetup = { at = 0x082d0068, c = "int Mikey_RequestSetup(int settle)" }
 # Sets up the chip and enables its interrupt.
 Mikey_Init = { at = 0x080e9d9c, c = "void Mikey_Init(void)" }
-# The headset type: 0 for none, else 2 to 11. Types 3, 4, 5, 8 and 10 have a microphone. 0x082d00b0
-# and MicrophoneManager_AttachHeadset treat these five alike.
+# The headset type: 0 for none, 1 when register 4 bit 0 is set, else 2 to 11. Types 3, 4, 5, 8 and
+# 10 have a microphone. 0x082d00b0 and MicrophoneManager_AttachHeadset treat these five alike.
 Mikey_IdentifyHeadset = { at = 0x08079718, c = "uint32_t Mikey_IdentifyHeadset(void)" }
 # Reads the button state and posts each change. With initial set it only stores the state.
 Mikey_UpdateButtons = { at = 0x08079d48, c = "void Mikey_UpdateButtons(int initial)" }
@@ -112,6 +112,20 @@ Mikey_PostButtonChange = { at = 0x0809dfe4, c = "void Mikey_PostButtonChange(uin
 # One register of the chip on I2C0 under I2C0_Lock. Return the I2C status, 0 for success.
 Mikey_ReadRegister = { at = 0x08364da0, c = "int Mikey_ReadRegister(uint8_t reg, uint8_t *out)" }
 Mikey_WriteRegister = { at = 0x08364dfc, c = "int Mikey_WriteRegister(uint8_t reg, uint8_t value)" }
+# Enables the chip's interrupt sources in mask by writing its complement to register 3. Returns the
+# I2C status. Mikey_Init passes 0x18.
+Mikey_SetInterruptMask = { at = 0x08364c58, c = "int Mikey_SetInterruptMask(uint32_t mask)" }
+# Sets mode 0, 1 or 2 with two writes to register 0, 10 ticks apart, then waits 1 ms. Any other mode
+# writes 0 to register 0 once. Returns the I2C status. What the modes change in the chip is
+# unverified.
+Mikey_SetMode = { at = 0x08364ccc, c = "int Mikey_SetMode(uint32_t mode)" }
+# Picks the mode for a headset type (Mikey_IdentifyHeadset) and an activity. Activity 0 selects mode
+# 1, activity 1 (recording) mode 1 for the types with a microphone, activities 2 and 3 mode 2.
+# Activity 1 does nothing for the other types. Type 0 does nothing. Type 1 ignores the activity and
+# writes registers 0 to 2 without Mikey_SetMode. AudioOutputDevice_Start and AudioOutputDevice_Stop
+# call it around headset recording, MikeyTask_Run with activity 0, and
+# PowerController_HandleIdleSleep and PowerController_HandleRequestedSleep with activity 2.
+Mikey_SetActivity = { at = 0x082d00b0, c = "int Mikey_SetActivity(uint32_t type, uint32_t activity)" }
 
 [data]
 HeadphoneJack_state = { at = 0x089d3520, c = "uint8_t HeadphoneJack_state[]" }
@@ -168,6 +182,16 @@ total_bytes = 0x33c
 MicrophoneInput_Headset = 0
 MicrophoneInput_Dock = 1
 Mikey_I2CAddress = 0x39
+# Registers, named for what the firmware does with them. A set bit in the interrupt mask blocks
+# the source.
+MikeyRegister_Control = 0
+MikeyRegister_InterruptMask = 3
+# Bit 2 is set with a microphone. Bits 5 to 7 hold the identification code.
+MikeyRegister_Identification = 4
+# Two bits per button for buttons 1 to 4.
+MikeyRegister_Buttons = 5
+# Bits 0 and 1 are the centre button, bit 3 ends the identification.
+MikeyRegister_InterruptStatus = 6
 # Numbers in Kernel_semaphores.
 KernelSemaphore_HeadphoneJack = 7
 KernelSemaphore_MikeyAttention = 0x3f

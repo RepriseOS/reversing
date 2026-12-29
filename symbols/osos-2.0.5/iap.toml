@@ -131,6 +131,9 @@ IAPDisabledLingo_Construct = { at = 0x08189820, c = "void IAPDisabledLingo_Const
 
 # Every lingo object has its command handler at vtable +8 and its event handler at +0xc. The event
 # argument is an IAPLingoEvent_* bit.
+# Command 0x26 has one payload byte. Bit 0 set forbids charging through Charger_SetEnabled, clear
+# allows it. The port that sent it owns the setting (word +0x2d0). Commands from other ports are
+# answered with status 9 until it detaches. Detaching allows charging again.
 IAPGeneral_HandleCommand = { at = 0x08183714, c = "int IAPGeneral_HandleCommand(void *lingo, void *packet)" }
 # Also handles event 0x80, the resistor id ResistorAccessoryTask_Run posts.
 IAPGeneral_HandleEvent = { at = 0x08184080, c = "int IAPGeneral_HandleEvent(void *lingo, uint32_t event, uint32_t value)" }
@@ -174,8 +177,8 @@ IAPHardwareTest_HandleEvent = { at = 0x0812f8cc, c = "int IAPHardwareTest_Handle
 HardwareTest_Get = { at = 0x08251074, c = "void *HardwareTest_Get(void)" }
 # Leaves the USB role in use and enters role 0 for 1, or role 1 for 0.
 HardwareTest_SetUSBRole = { at = 0x08251384, c = "int HardwareTest_SetUSBRole(void *self, int value)" }
-# AudioCodec_SetMuteViaOps(mute).
-HardwareTest_SetMute = { at = 0x08251318, c = "int HardwareTest_SetMute(void *self, int mute)" }
+# AudioCodec_SetAnalogPlaybackViaOps(on).
+HardwareTest_SetAnalogPlayback = { at = 0x08251318, c = "int HardwareTest_SetAnalogPlayback(void *self, int on)" }
 # Input_PostKey(key, down, 0) for keys below 0x7f.
 HardwareTest_PostKey = { at = 0x082513cc, c = "void HardwareTest_PostKey(void *self, uint32_t key, int down)" }
 # ResetSocAndWait.
@@ -364,7 +367,7 @@ IAPEqualizerCommand_PresetName = 7
 
 IAPHardwareTestCommand_Ack = 0
 IAPHardwareTestCommand_SetUSBRole = 1
-IAPHardwareTestCommand_SetMute = 2
+IAPHardwareTestCommand_SetAnalogPlayback = 2
 IAPHardwareTestCommand_SetDiskReader = 5
 IAPHardwareTestCommand_PostKey = 6
 IAPHardwareTestCommand_Reset = 7

@@ -60,6 +60,17 @@ Neither acts on the PCM. The volume lives in the `Volume_Get` controller. `Volum
 
 `MediaTrack_ApplyPlaybackSettings` applies Sound Check right after the EQ preset when enabled: `MediaRecord_sound_check` becomes an amplitude ratio, clamped to ±12 dB, converted to whole dB and sent through `AudioMixer_SetSoundCheckGain` to the device's `AudioOutputDevice_set_sound_check_method` (`AudioOutputDevice_SetSoundCheckGain` for headphones), which passes it to the codec driver. Both therefore act in hardware, after `AudioOutputQueue_Get_call` and `Audio_FillOutputBuffer`. The only software scaling after the queue is `AudioMixer_MixOutputBuffer`, which multiplies by the mixer's own Q15 levels (the ones `GameAudio_SetMixerLevel` ramps for games; unity skips the multiply) before adding the game and tone channels. TODO: trace those levels during stock music playback.
 
+## Codec chip
+
+The firmware has drivers for two codecs and reaches the active one through `AudioCodec_ActiveOps`. `AudioCodec_SetRouteViaOps` selects inputs and outputs with `AudioCodecRoute_*` bits. These are the levels of codec id 0x4253:
+
+| Output | Level 0 | Level 255 |
+|---|---|---|
+| Headphones | -60 dB | 2 dB |
+| Line out | -60 dB | 0 dB |
+
+Sound Check adds whole dB to both. According to Rockbox the codec has tone controls, a limiter and a beep generator. OSOS never writes their registers. `AudioCodec_SetRoute` powers the signal processor down for every route without `AudioCodecRoute_AnalogInput`.
+
 ## MP4 seek
 
 `MediaPlayer_Seek` reaches the stream through `MediaStream_seek_method` (`MediaStream_Seek_slot`). `MediaStream_Seek` moves a target at or past `MediaStream_duration_ms` back to `MediaStream_duration_ms` minus `MediaStream_SeekEndMarginMs` when the duration is longer than that margin, resets the track slots and calls the parser at `MediaStream_parser` through `MediaParser_seek_to_time_method`. For MP4 that is `MP4Parser_SeekToTime` (`MP4Parser_SeekToTime_slot`), which rejects targets past `MP4Parser_duration_ms`, seeks the primary track with `MP4Parser_SeekPrimaryTrack`, then the audio track at `MP4Parser_audio_track` with `MP4Parser_SeekAudioTrack`.

@@ -53,8 +53,8 @@ RadioTuner_GetRdsText = { at = 0x08250b30, c = "void RadioTuner_GetRdsText(void 
 RadioTuner_HandleAccessoryEvent = { at = 0x08250dc4, c = "void RadioTuner_HandleAccessoryEvent(void *tuner, const uint8_t *event)" }
 # Notification topic 7. observer is tuner + 0x40 and data the 0x48-byte packet record of
 # IAPTuner_HandlePacket (aborts for another size). It stores the capabilities, passes frequencies
-# and RDS records on, and unmutes (Volume +0x14 vtable +0x6c) when the tuner acknowledges the power
-# command while RadioTuner_powered is set.
+# and RDS records on, and turns analog playback on (Volume +0x14 vtable +0x6c) when the tuner
+# acknowledges the power command while RadioTuner_powered is set.
 RadioTuner_OnPacket = { at = 0x082a0dac, c = "void RadioTuner_OnPacket(void *observer, uint32_t topic, uint32_t arg, const uint8_t *data, uint32_t bytes)" }
 # Parses an answer of lingo 7 and frees the packet. Each command has a fixed length; an answer with
 # another length returns 0x3e. An answer without an open request (IAPLingo_TakeOpenRequest) is

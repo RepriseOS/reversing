@@ -1,12 +1,14 @@
 # Sleep, state saving and disk power.
 
 [functions]
-# Answers 1 when PMU register 0x1a bit 0 is set (FUN_082b3194). FUN_082b3194 reads it only while
-# GPIO pin 0x59 reads; otherwise this compares an unwritten stack word. BatteryGauge_GetLevel
-# holds its level for up to six calls while this answers 1. Meaning of the bit unverified.
+# Bit 0 of PMU register 0x1a, the voltage setting of the disk supply. PMU_SetDiskSupply writes 0x6f
+# there, so this answers 1 from the first disk power-up on. The switch of that supply is register
+# 0x1b. BatteryGauge_GetLevel holds its level for up to six calls while this answers 1 and re-arms
+# the hold only after a 0. FUN_082b3194 does the read, and only when GPIO pin 0x59 can be read. It
+# returns 0 in every case, so after a failed GPIO read this compares an unwritten stack word.
 Battery_IsPmuReg1aBit0Set = { at = 0x08047480, c = "int Battery_IsPmuReg1aBit0Set(void)" }
-# 0 without external power (FUN_080aa088) or while FUN_082b3094 answers 1 or 2; 3 when it
-# answers 4, 1 when it answers 6, else 0. Meaning of the values unverified.
+# 1 while charging (ChargerState_Charging), 3 when the charger is idle on external power
+# (ChargerState_Full), 0 otherwise.
 Power_GetChargeState = { at = 0x080498b8, c = "uint32_t Power_GetChargeState(void)" }
 PMU_SetBacklightEnabled = { at = 0x08363c70, c = "void PMU_SetBacklightEnabled(int enabled)" }
 PMU_ReadMemory = { at = 0x082dc2e8, c = "int PMU_ReadMemory(uint32_t offset, uint32_t count, void *buffer)" }
@@ -25,16 +27,81 @@ PMU_WriteLdo = { at = 0x08363ae8, c = "int PMU_WriteLdo(uint32_t index, uint8_t 
 # Under PMU_Lock and I2C0_Lock: 0 writes PMU_HcldoIndex with out 0x18 and enable 0; any other value
 # writes out (millivolts - 801) / 100 with enable 1. Accessory_SetPowerMode calls it.
 PMU_SetHcldo = { at = 0x082dbe9c, c = "void PMU_SetHcldo(uint32_t millivolts)" }
-# Reads a PMU ADC value into out_raw: kind 1 for ResistorAccessory_ReadId, kind 2 for the
-# battery (Battery_ReadAdc). Other kinds are unverified.
+# Reads a PMU ADC value into out_raw under PMU_Lock and I2C0_Lock. kind is a PmuAdcKind_* or 3.
+# Other kinds return 1.
 PMU_ReadAdc = { at = 0x082dc208, c = "int PMU_ReadAdc(uint32_t kind, uint32_t *out_raw)" }
+# Measures one PMU ADC input and writes the value to out_raw. The caller holds PMU_Lock and
+# I2C0_Lock. flags bit 1 selects 8 bits, else 10. flags bit 0 turns the accessory bias on and
+# measures against it (this meaning is from Rockbox and Linux). With bit 0 clear it turns the bias
+# off, which undoes PMU_SetAccessoryBias(1). Waits 25 us, or 20 us for 8 bits, and 10 us more with
+# the bias. It then polls register 0x57 bit 7 for up to about 30 ms. The result of input 7 is
+# lowered by 1 from 0x40 on and by 2 from 0xa0 on. Returns 0, an I2C error, or 0x1f on a timeout.
+PMU_MeasureAdcInput = { at = 0x08363c94, c = "int PMU_MeasureAdcInput(uint32_t input, uint32_t flags, uint32_t *out_raw)" }
+# PMU_ReadAdc with the result in millivolts. PmuAdcKind_Battery converts through
+# Battery_AdcToMillivolts, PmuAdcKind_UsbLine as raw x 6000 / 1023. Any other kind returns 1. A
+# failed PMU_ReadAdc is not reported: it returns 0 and converts the old content of *out.
+PMU_ReadAdcMillivolts = { at = 0x082dc278, c = "int PMU_ReadAdcMillivolts(uint32_t kind, uint32_t *out)" }
+# Writes the accessory bias switch in register 0x52 under PMU_Lock and I2C0_Lock. The bias feeds the
+# resistor ResistorAccessory_ReadId measures. Returns the I2C status.
+PMU_SetAccessoryBias = { at = 0x082dc358, c = "int PMU_SetAccessoryBias(int on)" }
+# Sets the regulator at registers 0x2d and 0x2e (PMU_WriteLdo index 0). 0 turns it off. Takes
+# PMU_Lock and I2C0_Lock.
+PMU_SetUsbSupply = { at = 0x082dbf34, c = "void PMU_SetUsbSupply(uint32_t millivolts)" }
+# PMU_SetUsbSupply with 3300 mV for nonzero and 3000 mV for 0. The USB code passes 1 at 0x0828b294
+# and 0 at 0x0828b364. That the rail feeds the USB transceiver is inferred.
+PMU_SelectUsbSupply = { at = 0x082b2f84, c = "void PMU_SelectUsbSupply(int usb_active)" }
+# Sets the regulator at registers 0x33 and 0x34 (PMU_WriteLdo index 3). 0 turns it off. Takes
+# PMU_Lock and I2C0_Lock. AudioCodec_SetRoute is its only caller. It passes 2400 for routes with
+# 0x1, 0x80 or 0x100, else 1800.
+PMU_SetCodecSupply = { at = 0x082dbee8, c = "void PMU_SetCodecSupply(uint32_t millivolts)" }
+# 1 while register 0x4b bit 2 is set, else 0. Rockbox and Linux describe the bit as the adapter
+# input, which is FireWire power on this iPod according to Rockbox. Takes PMU_Lock and I2C0_Lock.
+PMU_IsAdapterPresent = { at = 0x082dbe0c, c = "int PMU_IsAdapterPresent(void)" }
+# 1 while USB supplies 5 V, else 0. Reads register 0x12 bit 2, or register 0x4b bit 0 when the upper
+# half of GetCachedHardwareVersion is 0x11. Takes PMU_Lock and I2C0_Lock.
+PMU_IsUsbPowerPresent = { at = 0x082dc598, c = "int PMU_IsUsbPowerPresent(void)" }
+# 1 when USB power is present and UsbPower_DetectCharger answers 0. That the other end is then a USB
+# host is inferred.
+PMU_IsUsbHostPresent = { at = 0x082dc1a0, c = "int PMU_IsUsbHostPresent(void)" }
+# Register 0x18 bit 0: 1 while the battery is below the PMU's threshold (meaning also in Rockbox and
+# Linux). OSOS never writes the threshold. Takes PMU_Lock and I2C0_Lock.
+PMU_IsBatteryLow = { at = 0x082dc160, c = "int PMU_IsBatteryLow(void)" }
+# Register 0x19 bit 0: 1 while the system voltage is below the PMU's threshold (meaning from Rockbox
+# and Linux). OSOS never writes the threshold. Takes PMU_Lock and I2C0_Lock.
+PMU_IsSystemVoltageLow = { at = 0x082dbe64, c = "int PMU_IsSystemVoltageLow(void)" }
+# Writes 1 << bit to register 0x0c under PMU_Lock and I2C0_Lock and returns the I2C status. Every
+# caller passes 0, which sends the PMU to standby and turns the iPod off (bit meaning from Rockbox
+# and Linux). It saves nothing and stops no disk transfer.
+PMU_RequestShutdown = { at = 0x082dc4a4, c = "int PMU_RequestShutdown(uint32_t bit)" }
+# Takes PMU_Lock and I2C0_Lock, writes 1 to register 0x0c and loops forever. Hibernate_Enter with a
+# nonzero argument and the "AlarmTask" task reach it through 0x082b34bc. It saves nothing.
+PMU_ShutdownAndWait = { at = 0x0805c308, c = "void PMU_ShutdownAndWait(void)" }
+# Runs after an adapter or USB power was removed. Returns when either is still present. A low system
+# voltage requests standby through PMU_RequestShutdown. A low battery stores the time and signals
+# the event LowBatteryTask_Run waits for.
+Power_CheckAfterUnplug = { at = 0x080d886c, c = "void Power_CheckAfterUnplug(void)" }
+# Runs the power handler 0x083604a0 with state 7, which also clears PMU register 0x43 bit 0. Writes
+# the 8-byte tag "battislo" to 0x2203ff08 and calls ResetSocAndWait. It does not return.
+# LowBatteryTask_Run calls it before System_Create has run. The second caller is 0x0805d02c, reached
+# from a screen's timer handler (0x0820c98c). What the boot loader does with the tag is unverified.
+Power_RestartForLowBattery = { at = 0x083603b4, c = "void Power_RestartForLowBattery(void)" }
 # Writes count bytes to PMU registers from reg through I2C0_Write at address 0x73
 # (PMU_I2CWriteAddress >> 1).
 PMU_WriteRegisters = { at = 0x08363f58, c = "int PMU_WriteRegisters(uint8_t reg, uint32_t count, const uint8_t *bytes)" }
 PMU_ReadRegisters = { at = 0x08363dec, c = "int PMU_ReadRegisters(uint8_t reg, uint32_t count, uint8_t *bytes)" }
-# Returns 0 on success, 0x60 on failure.
+# address is the 7-bit address. Both functions wait until 100 us have passed since
+# I2C0_LastTransferTime. With interrupts enabled they yield and sleep, for up to 100 ticks per byte.
+# With interrupts masked they poll, for up to 100 ms per byte. The waits for the controller register
+# +0x10 have no limit. The caller holds I2C0_Lock. To read a register, write its number, then read,
+# inside one lock. Returns 0 on success, 0x60 on failure.
 I2C0_Write = { at = 0x083625b8, c = "int I2C0_Write(uint32_t address, uint32_t count, const uint8_t *bytes)" }
 I2C0_Read = { at = 0x08362384, c = "int I2C0_Read(uint32_t address, uint32_t count, uint8_t *bytes)" }
+# The handler of interrupt 21. Runs the transfer state machine 0x083621e8, which signals kernel
+# semaphore 0x3d after every interrupt. Interrupt context.
+I2C0_HandleInterrupt = { at = 0x0836237c, c = "void I2C0_HandleInterrupt(void)" }
+# Waits up to 100000 us for I2C_StatusBusy to clear. When it stays set, 0x083624a0 sets the
+# controller up again. Battery_ReadAdc calls it under I2C0_Lock after a failed read. Returns 0.
+I2C0_RecoverBus = { at = 0x08362560, c = "int I2C0_RecoverBus(void)" }
 # Kernel_LockResource_thunk(0x11) and Kernel_UnlockResource_thunk(0x11): the PMU lock. PMU_ReadRtc,
 # PMU_WriteRtc, PMU_ReadMemory, PMU_WriteMemory, PMU_SetBacklightPercent, PMU_ConfigureInterrupts,
 # HoldSwitch_ReadHardwareBit, Power_EnterLightSleep and Hibernate_Enter take it before I2C0_Lock and
@@ -43,7 +110,7 @@ PMU_Lock = { at = 0x0805f67c, c = "int PMU_Lock(void)" }
 PMU_Unlock = { at = 0x08059768, c = "int PMU_Unlock(void)" }
 # Kernel_LockResource_thunk(5) and Kernel_UnlockResource_thunk(5). Every I2C0_Write and I2C0_Read
 # caller holds it for the transfer: the PMU (0x73), AudioCodec_WriteRegister (0x4a) and the devices
-# at 0x39 and 0x1a.
+# at 0x39 (Mikey_I2CAddress) and 0x1a (the codec of id 0x8970).
 I2C0_Lock = { at = 0x0805f66c, c = "int I2C0_Lock(void)" }
 I2C0_Unlock = { at = 0x0805970c, c = "int I2C0_Unlock(void)" }
 # Under the PMU lock. Bank 0 is the clock at registers 0x59..0x5f, bank 1 the alarm at 0x60..0x66,
@@ -58,7 +125,7 @@ PMU_WriteInterruptMasks = { at = 0x08364118, c = "int PMU_WriteInterruptMasks(co
 # Maps PMU_ReadInterrupts bytes to HardwareEvent_HandleChanges bits; byte 0 bit 0x40 gives 0x4.
 PMU_DecodeInterrupts = { at = 0x0836414c, c = "uint32_t PMU_DecodeInterrupts(const uint8_t *bytes)" }
 # Masks b0 00 fe fc ff fd through PMU_WriteInterruptMasks, then df aa 48 05 27 to registers
-# 0x0d..0x11 (meaning unverified). PcfPowerMgrTask_Run calls it once.
+# 0x0d..0x11 (PMU_WakeConfiguration). PcfPowerMgrTask_Run calls it once.
 PMU_ConfigureInterrupts = { at = 0x082dc10c }
 # Locked PMU_ReadInterrupts, PMU_DecodeInterrupts, 0x08362068(0x7b, 1), then
 # HardwareEvent_HandleChanges.
@@ -78,10 +145,55 @@ Power_RestoreSleepWake = { at = 0x080d8f40, c = "uint32_t Power_RestoreSleepWake
 # answers 1.
 Power_EnterLightSleep = { at = 0x0805d0c0, c = "uint32_t Power_EnterLightSleep(int mode)" }
 # Answers FUN_080aa088 as a byte, which GameSystem_IsExternalPowerConnected passes on as != 0: 0
-# while the word at 0x089d2fcc is set; else 1 when FUN_082dbe0c answers bit 2 of PMU register 0x4b
-# (read through PMU_ReadRegisters), or when FUN_082dc598 is nonzero and FUN_080c1b1c answers more than
-# 4 (signed). Several PowerController state handlers, FUN_081245d4 and FUN_0804d9a8 call it too.
+# while Power_ChargeBlocked is set; else 1 when PMU_IsAdapterPresent answers 1, or when
+# PMU_IsUsbPowerPresent answers 1 and UsbPower_GetCurrentLevel answers more than 4 (signed). Several
+# PowerController state handlers, FUN_081245d4 and FUN_0804d9a8 call it too.
 Power_IsExternalPowerConnected = { at = 0x080498f8, c = "uint8_t Power_IsExternalPowerConnected(void)" }
+# A PowerSource_* value. PMU_IsAdapterPresent is asked first, then PMU_IsUsbPowerPresent, then the
+# battery threshold. Uses the PMU bus, so it runs in a task.
+Power_GetSource = { at = 0x082b2fe0, c = "uint32_t Power_GetSource(void)" }
+# 1 for the charger inside the PMU, 2 for an external charger on the ChargerPin_* GPIOs. 1 needs an
+# upper half of 0x13 in GetCachedHardwareVersion and a lower half of 0x10 to 0xff. Cached at
+# 0x089d34d8.
+Charger_GetKind = { at = 0x082b303c, c = "int Charger_GetKind(void)" }
+# Allows or forbids charging. Kind 1 changes register 0x43 bit 0, kind 2 drives ChargerPin_Disable.
+# Returns 0 on success. UsbPower_SetCurrentLevel, Power_UpdateChargeBlock, System_Create and general
+# lingo command 0x26 in IAPGeneral_HandleCommand call it too, so a later power change overrides the
+# setting.
+Charger_SetEnabled = { at = 0x082b3414, c = "int Charger_SetEnabled(int enable)" }
+# A ChargerState_* value. 0 when a GPIO read fails (kind 2). Power_GetChargeState converts it.
+Charger_GetState = { at = 0x082b3094, c = "uint32_t Charger_GetState(void)" }
+# Forbids charging while the word at 0x089d2fd8 is set and external power is present, and allows it
+# otherwise. Stores the result in Power_ChargeBlocked and passes it to the callback at 0x089d2c24
+# with event 15. ResistorAccessoryTask_Run sets the word at 0x089d2fd8 for accessory id 11 and calls
+# this. 0x08059984 calls it for every event 4. UsbPower_SetCurrentLevel posts HardwareEvent 4, and
+# HardwareEvent 1 (adapter on or off) maps to event 4 too.
+Power_UpdateChargeBlock = { at = 0x08093698, c = "void Power_UpdateChargeBlock(void)" }
+# Sets the current the iPod draws from USB to a UsbPowerLevel_* and stores it in
+# UsbPower_CurrentLevel. Calls Charger_SetEnabled with 1 for levels above 3, else 0. When the level
+# moves between 4 or less and 5 or more, and on the first call, it then posts HardwareEvent 4. The
+# handler runs in the same call and reaches Power_UpdateChargeBlock, which allows charging again
+# unless Power_ChargeBlocked becomes 1. A level of 3 or less therefore leaves charging allowed when
+# the level before it was 5 or more, and forbidden when it was 4 or less. Use Charger_SetEnabled to
+# stop charging. With the external charger UsbPowerLevel_Suspend also drives ChargerPin_Suspend. It
+# does not check what the USB host granted.
+UsbPower_SetCurrentLevel = { at = 0x080c1b44, c = "void UsbPower_SetCurrentLevel(int level)" }
+# UsbPower_CurrentLevel, read back from the charger while that is -1.
+UsbPower_GetCurrentLevel = { at = 0x080c1b1c, c = "int UsbPower_GetCurrentLevel(void)" }
+# Tells a wall charger from a USB host by the voltages on the two USB data lines. 0 without USB
+# power or while the USB line state at 0x38400440 bits 10 and 11 is not 3. Else 1 + 3 x step of the
+# first line + step of the second, where a step counts UsbCharger_LineThresholds. 1 also when a line
+# is above the last threshold or 0x082b32a4 has no pins for this hardware.
+# HardwareEvent_HandleChanges sets UsbPowerLevel_500mA for 1 and UsbPowerLevel_1000mA for other
+# nonzero answers. 0x0813e70c maps 1 to UsbPowerLevel_500mA, 2 and 4 to UsbPowerLevel_1000mA and all
+# others to UsbPowerLevel_100mA. 0 also covers an unexpected line state, so it does not prove a USB
+# host. It drives GPIO 0x5b and 0x5a and waits for the ADC, so it runs in a task.
+UsbPower_DetectCharger = { at = 0x080c8eac, c = "uint8_t UsbPower_DetectCharger(void)" }
+# Without USB power it does nothing. Else saves the current level in the byte at 0x089d6014 and sets
+# UsbPowerLevel_Sleep. From level 4 or less that leaves charging forbidden.
+UsbPower_ReduceForSleep = { at = 0x080817e0, c = "void UsbPower_ReduceForSleep(void)" }
+# Sets the level UsbPower_ReduceForSleep saved and marks the saved byte empty (-1).
+UsbPower_RestoreAfterSleep = { at = 0x0807b440, c = "void UsbPower_RestoreAfterSleep(void)" }
 # State PowerState_EnteringSleep. Pauses the player. On external power it then posts event 0x13.
 # Otherwise it switches the display off and posts PowerEvent_Sleep, or starts
 # PowerController_idle_timer with 1000 ms when FUN_0819ae30 returns 0. That is the case while a
@@ -161,6 +273,12 @@ Battery_GetMillivolts = { at = 0x0825132c, c = "int Battery_GetMillivolts(void)"
 # success). out_raw is written only by a successful read. Battery_AdcToMillivolts converts the
 # value.
 Battery_ReadAdc = { at = 0x082b33c0, c = "int Battery_ReadAdc(uint32_t *out_raw)" }
+# Counts the leading Battery_StepThresholds entries at or below raw (0 to 15) into out_step. Returns
+# 0.
+Battery_RawToStep = { at = 0x082b2f9c, c = "int Battery_RawToStep(uint32_t raw, uint32_t *out_step)" }
+# Battery_ReadAdc followed by Battery_RawToStep. Returns the read status and leaves out_step alone
+# when it is not 0.
+Battery_ReadStep = { at = 0x082b339c, c = "int Battery_ReadStep(uint32_t *out_step)" }
 BatteryGauge_GetLevel = { at = 0x081dc03c, c = "uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop)" }
 # Three calls into App_battery_gauge: BatteryGauge_level_method (BatteryGauge_GetLevel),
 # BatteryGauge_external_power_method (Power_IsExternalPowerConnected) and
@@ -393,8 +511,8 @@ HardwareEvent_Dispatch = { at = 0x081dc214, c = "int HardwareEvent_Dispatch(uint
 # Handles a mask of hardware change bits. Bit 0x200 reads the hold switch with
 # HoldSwitch_ReadHardwareBit, passes it to HoldSwitch_NotifyRawChange and calls FUN_08361fe4 for
 # 0x72/0x74. Bits 0x80/0x100 and 0x20/0x40 test the matching state and post HardwareEvent 1 or 5;
-# bits 0x1, 0x2, 0x4 and 0x18 call per-bit handlers. Which hardware each other bit stands for is
-# unverified.
+# bits 0x1, 0x2, 0x4 and 0x18 call per-bit handlers. The bits are HardwareChange_*; 0x400 is
+# unverified. HardwareChange_SystemVoltageLow without external power turns the iPod off at once.
 HardwareEvent_HandleChanges = { at = 0x080559dc, c = "void HardwareEvent_HandleChanges(uint32_t changes)" }
 App_HandleDiskModeRequest = { at = 0x0810b6e8, c = "void App_HandleDiskModeRequest(void *app)" }
 App_PollDiskModeEntry = { at = 0x081089ec, c = "void App_PollDiskModeEntry(void *app)" }
@@ -757,6 +875,24 @@ PowerController_StateHandlers = { at = 0x083ed3bc, c = "const uint32_t PowerCont
 PMU_BacklightMaxLevel = { at = 0x089d3514, c = "uint8_t PMU_BacklightMaxLevel" }
 # The level last written to PMU register 0x28; PMU_SetBacklightLevel skips the write when it matches.
 PMU_BacklightLevel = { at = 0x089d3515, c = "uint8_t PMU_BacklightLevel" }
+# Raw 10-bit battery values of the 15 charge steps: 675, 721, 732, 750, 761, 769, 776, 784, 792,
+# 801, 825, 847, 865, 877, 901. In millivolts: 3569, 3659, 3681, 3716, 3737, 3753, 3767, 3782, 3798,
+# 3815, 3862, 3905, 3941, 3964, 4011. The same table serves charging and discharging.
+Battery_StepThresholds = { at = 0x089d34da, c = "uint16_t Battery_StepThresholds[15]" }
+# The level UsbPower_SetCurrentLevel set last. -1 before the first call.
+UsbPower_CurrentLevel = { at = 0x089d31a4, c = "int8_t UsbPower_CurrentLevel" }
+# 2019, 2693 and 5250 mV.
+UsbCharger_LineThresholds = { at = 0x083ea75c, c = "const uint32_t UsbCharger_LineThresholds[3]" }
+# 1 while Power_UpdateChargeBlock forbids charging. Power_IsExternalPowerConnected then answers 0
+# and Battery_GetChargeFraction 256.
+Power_ChargeBlocked = { at = 0x089d2fcc, c = "uint32_t Power_ChargeBlocked" }
+# The bytes df aa 48 05 27 PMU_ConfigureInterrupts writes to registers 0x0d to 0x11. The first
+# selects the wake sources. Rockbox gives its bits as button, external inputs, accessory, clock
+# alarm, USB and adapter. The effect of the other four is unverified.
+PMU_WakeConfiguration = { at = 0x083ea728, c = "const uint8_t PMU_WakeConfiguration[5]" }
+# The Clock_GetMicroseconds time of the last transfer. I2C0_Write and I2C0_Read start 100 us later
+# at the earliest.
+I2C0_LastTransferTime = { at = 0x2200adac, c = "uint32_t I2C0_LastTransferTime" }
 
 # current_item is the App's copy of the player's current MediaItem and current_index the player
 # index it was taken at; App_SyncCurrentItem keeps both.
@@ -972,6 +1108,62 @@ PowerGate0_DisplayPipe = 0x2080
 PowerGate1_UART = 0x200
 # The PMU_WriteLdo index of the HCLDO (registers 0x39 and 0x3a), the dock accessory supply.
 PMU_HcldoIndex = 6
+# PMU_WriteLdo indexes of PMU_SetUsbSupply and PMU_SetCodecSupply. OSOS never writes 1, 2, 4 and 5.
+# Rockbox assigns 1 to the SoC's I/O, 2 to the LCD and 5 to the click wheel.
+PMU_UsbSupplyIndex = 0
+PMU_CodecSupplyIndex = 3
+# kind of PMU_ReadAdc. The accessory kind is 8 bits wide, the others 10. Kind 3 measures the same
+# input as PmuAdcKind_UsbLine.
+PmuAdcKind_Accessory = 1
+PmuAdcKind_Battery = 2
+PmuAdcKind_UsbLine = 4
+# Power_GetSource.
+PowerSource_BatteryLow = 0
+PowerSource_Battery = 1
+PowerSource_Adapter = 2
+PowerSource_Usb = 3
+# Charger_GetState, for the external charger (kind 2). Full: charging is allowed and the charger is
+# idle. Suspended also covers a high ChargerPin_ReportsSuspended. That ChargerPin_Idle is the
+# charger's charge signal is from Rockbox. With the charger in the PMU (kind 1), 3 means that the
+# USB input is suspended, 4 and 6 come from the low four bits of register 0x4c, and the enable bit
+# is not tested.
+ChargerState_Suspended = 1
+ChargerState_Disabled = 3
+ChargerState_Full = 4
+ChargerState_Charging = 6
+# GPIO numbers of the external charger. The outputs are active high. A low Idle pin means that it
+# charges. Rockbox gives the part as LTC4066. OSOS only reads ReportsSuspended; high gives
+# ChargerState_Suspended. Rockbox drives that pin to disable charging, so its function is
+# unverified.
+ChargerPin_Idle = 0x5c
+ChargerPin_HighCurrent = 0x5e
+ChargerPin_Suspend = 0x5f
+ChargerPin_DoubleCurrent = 0x60
+ChargerPin_Disable = 0x61
+ChargerPin_ReportsSuspended = 0x62
+# UsbPower_SetCurrentLevel. The currents come from the thresholds in 0x08289ca8, which turns the
+# milliamps of a USB request into a level. The external charger gets the same pins for 100 and 200
+# mA, which is 100 mA by the table in Rockbox.
+UsbPowerLevel_Suspend = 1
+UsbPowerLevel_Sleep = 2
+UsbPowerLevel_Unplugged = 3
+UsbPowerLevel_100mA = 4
+UsbPowerLevel_200mA = 5
+UsbPowerLevel_500mA = 6
+UsbPowerLevel_1000mA = 7
+# Bits of PMU_DecodeInterrupts and HardwareEvent_HandleChanges. The reactions are from the code. The
+# meanings low voltage, clock alarm, adapter and button of the PMU's bits are from Rockbox and
+# Linux.
+HardwareChange_SystemVoltageLow = 0x1
+HardwareChange_BatteryLow = 0x2
+HardwareChange_ClockAlarm = 0x4
+HardwareChange_Accessory = 0x18
+HardwareChange_UsbPowerOn = 0x20
+HardwareChange_UsbPowerOff = 0x40
+HardwareChange_AdapterOn = 0x80
+HardwareChange_AdapterOff = 0x100
+HardwareChange_Hold = 0x200
+HardwareChange_PowerButton = 0x800
 # Clock 0 in ClockRegister_Control1. With Enable set the divider is 2 x (field + 1), without it 1.
 # CpuSpeed_SetLevel sets dividers 1, 2, 6 and 12 for CpuSpeed_level 0 to 3 (CpuSpeed_dividers).
 ClockControl1_CpuDividerShift = 24

@@ -37,9 +37,36 @@ AudioCodec_InitViaOps = { at = 0x080a6bfc, c = "int AudioCodec_InitViaOps(uint32
 # Tail-calls the codec operations table's +8 (AudioCodec_SetRate) with rate and returns its result.
 # Returns 0x11 when no table is installed.
 AudioCodec_SetRateViaOps = { at = 0x080b0640, c = "int AudioCodec_SetRateViaOps(uint32_t *rate)" }
-# Calls the codec operations table's +0x24 with mute. For codec id 0x8970 (0x080aa41c) 1 sets bit 7
-# of registers 0x22 and 0x25 and 0 clears it. That this mutes the output is inferred.
-AudioCodec_SetMuteViaOps = { at = 0x080b9c7c, c = "int AudioCodec_SetMuteViaOps(int mute)" }
+# Points AudioCodec_ActiveOps at the table of codec id 0x4253 or 0x8970. 0xffff takes the id from
+# the system information (0x082b3178). Returns 0, or 0x13 for an unknown id. Id 0 returns 0x13 and
+# still installs the table of id 0x8970. Without a table every ViaOps function returns 0x11.
+AudioCodec_SelectOps = { at = 0x0806dbd0, c = "int AudioCodec_SelectOps(uint32_t id)" }
+# AudioCodecOps_set_route: AudioCodec_SetRoute on id 0x4253.
+AudioCodec_SetRouteViaOps = { at = 0x08091c38, c = "int AudioCodec_SetRouteViaOps(uint32_t route)" }
+# AudioCodecOps_set_path: turns one AudioCodecPath_* on or off and leaves the others alone. A later
+# AudioCodec_SetRoute without AudioCodecRoute_Record overrides it.
+AudioCodec_SetPathViaOps = { at = 0x080cccd4, c = "int AudioCodec_SetPathViaOps(uint32_t path, int on)" }
+# AudioCodecOps_set_headphone_level, 0 to 255. On id 0x4253 the gain is
+# -67 + (70 x level >> 8) + sound check dB, held within -60 to 12: -60 dB for 0 and 2 dB for 255. It
+# goes to registers 0x1a and 0x1b in 1 dB steps. A repeated level writes nothing.
+AudioCodec_SetHeadphoneLevelViaOps = { at = 0x080ccd04, c = "int AudioCodec_SetHeadphoneLevelViaOps(uint32_t level)" }
+# AudioCodecOps_set_line_level, 0 to 255. On id 0x4253 the gain is -60 + (61 x level >> 8) + sound
+# check dB, held within -60 to 12: 0 dB for 255. It goes to registers 0x1c and 0x1d.
+AudioCodec_SetLineLevelViaOps = { at = 0x080c325c, c = "int AudioCodec_SetLineLevelViaOps(uint32_t level)" }
+# AudioCodecOps_set_record_level. Id 0x4253 has none and returns 0x13. Id 0x8970 sets its input
+# gain.
+AudioCodec_SetRecordLevelViaOps = { at = 0x080beb10, c = "int AudioCodec_SetRecordLevelViaOps(uint32_t level)" }
+# AudioCodecOps_set_sound_check: the whole dB both output levels add.
+AudioCodec_SetSoundCheckViaOps = { at = 0x080b0668, c = "int AudioCodec_SetSoundCheckViaOps(int decibels)" }
+# AudioCodecOps_get_rate: writes the rate AudioCodec_SetRate stored to out_rate.
+AudioCodec_GetRateViaOps = { at = 0x080b0618, c = "int AudioCodec_GetRateViaOps(uint32_t *out_rate)" }
+# Calls AudioCodecOps_set_analog_playback. 1 plays the codec's analog input on the outputs, 0
+# returns to digital playback. On id 0x4253 (0x080b0e9c) it runs AudioCodec_SetRoute with 0x10f for
+# 1 and 6 for 0. Route 0x10f does not mute the digital stream. On id 0x8970 (0x080aa41c) it switches
+# bit 7 of registers 0x22 and 0x25, writes input level 0x1c (on) or 0x17 (off) to registers 0 and 1
+# and switches path 8. The secondary Volume vtable 0x0898f958 calls it through +0x6c (on) and +0x70
+# (off). Returns 0x11 without a table.
+AudioCodec_SetAnalogPlaybackViaOps = { at = 0x080b9c7c, c = "int AudioCodec_SetAnalogPlaybackViaOps(int on)" }
 # The headphone output device's vtable +0x34: AudioCodec_SetRateViaOps(rate). It takes no bit depth.
 # Returns 0, or -1 when AudioCodec_SetRateViaOps returns nonzero.
 AudioOutputDevice_SetFormat = { at = 0x081ea644, c = "int AudioOutputDevice_SetFormat(void *device, uint32_t *rate)" }
@@ -171,6 +198,11 @@ MeCCAIOTask_Run = { at = 0x081ea8a4 }
 # AudioCodecRoute bits. 0 turns them off. It writes codec registers 2, 3, 8, 0xb, 0xf, 0x10 and
 # 0x11, drives GPIO 0x77 with AudioCodecRoute_HeadsetMicrophone and waits 750 ms for it. Returns 0.
 AudioCodec_SetRoute = { at = 0x08088b00, c = "int AudioCodec_SetRoute(uint32_t route)" }
+# The "AudioOutStateTask" task. Turns AudioCodecPath_Headphones on. AudioCodecPath_LineOut is on
+# while an adapter, USB power or a resistor accessory is present or the headphone jack pin reads 0,
+# else off. It ends at once unless 0x082b32bc answers nonzero (upper half of
+# GetCachedHardwareVersion 0xc, 0x10, 0x13 or 0x14).
+AudioOutStateTask_Run = { at = 0x08389a04, c = "void AudioOutStateTask_Run(void)" }
 
 [sites]
 # The address AudioMixer_SetOutputRate_thunk jumps to.
@@ -190,6 +222,9 @@ DMA_DestinationBurstBits = { at = 0x22008b64, c = "const uint32_t DMA_Destinatio
 # FIFO address by peripheral id 0..28; id 12 is I2S block 0's transmit FIFO (0x3ca00010), id 13
 # its receive FIFO (0x3ca00038). Id 28 is 0, the memory side.
 DMA_PeripheralAddresses = { at = 0x22008b98, c = "const uint32_t DMA_PeripheralAddresses[29]" }
+# The operations table in use, an AudioCodecOps. Null before AudioCodec_SelectOps. The table of id
+# 0x8970 is at 0x089d5f84, the one of id 0x4253 at 0x089d5fb4. Both are in writable memory.
+AudioCodec_ActiveOps = { at = 0x089d2fa8, c = "void *AudioCodec_ActiveOps" }
 
 [offsets.DmaChannel]
 source = 0x0
@@ -225,6 +260,22 @@ direction = 0x1e
 transmit_high = 0x1f
 transmit_low = 0x20
 
+[offsets.AudioCodecOps]
+# uint16.
+id = 0x0
+init = 0x4
+set_rate = 0x8
+set_route = 0xc
+set_path = 0x10
+set_headphone_level = 0x14
+set_line_level = 0x18
+set_record_level = 0x1c
+set_sound_check = 0x20
+set_analog_playback = 0x24
+get_rate = 0x28
+# Writes the stored output levels to the codec again.
+reapply_levels = 0x2c
+
 [constants]
 # The headphone device plays Audio_OutputBuffer0 and Audio_OutputBuffer1 in turn, each with this many
 # stereo frames. MeCCAIOTask_Run and AudioOutputDevice_Start hold both numbers in their code.
@@ -245,3 +296,28 @@ AudioCodec_I2CAddress = 0x4a
 AudioCodecRoute_Record = 0x200
 AudioCodecRoute_HeadsetMicrophone = 0x400
 AudioCodecRoute_AnalogInput = 0x100
+# More AudioCodec_SetRoute bits; the chip functions are from Rockbox. InputPower powers the input
+# converters. InputBoost sets register 0xb bit 7. InputDirect sends the input amplifier to the
+# outputs without conversion. With AudioCodecRoute_Record the outputs stay as they are. Bits 8 and
+# 0x10 do nothing on codec id 0x4253.
+AudioCodecRoute_InputPower = 0x1
+AudioCodecRoute_Headphones = 0x2
+AudioCodecRoute_LineOut = 0x4
+AudioCodecRoute_InputBoost = 0x40
+AudioCodecRoute_InputDirect = 0x80
+# AudioCodec_SetPathViaOps.
+AudioCodecPath_InputPower = 1
+AudioCodecPath_Headphones = 2
+AudioCodecPath_LineOut = 4
+# Registers of codec id 0x4253, a CS42L55 according to Rockbox. PowerControl bit 0 powers the chip
+# down, bits 1 to 3 the input side (meanings from Rockbox).
+AudioCodecRegister_PowerControl = 0x02
+# High half headphones, low half line out: 0xa per half is on, 0xf is off (meanings from
+# Rockbox).
+AudioCodecRegister_OutputPower = 0x03
+# Bit 7 powers the signal processor down (meaning from Rockbox). AudioCodec_SetRoute sets it for
+# every route without AudioCodecRoute_AnalogInput.
+AudioCodecRegister_ProcessorPower = 0x0f
+# Left channels; right is the next register. Bit 7 mutes, bits 0 to 6 are signed dB.
+AudioCodecRegister_HeadphoneLevel = 0x1a
+AudioCodecRegister_LineLevel = 0x1c

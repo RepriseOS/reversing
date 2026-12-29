@@ -129,6 +129,27 @@ TODO: identify ownership and power-loss retention of PMU bytes 6–7.
 
 The wrappers take PMU/I2C locks, and Apple's lower-level polling path uses shared transfer state and unbounded waits. An interrupted operation can hold a lock or the bus, so panic handlers cannot use them.
 
+## PMU, battery and charger
+
+The PMU answers at I2C address 0x73. `PMU_ReadRegisters` and `PMU_WriteRegisters` reach any register; hold `PMU_Lock`, then `I2C0_Lock`. The supply functions below take both locks themselves.
+
+| Supply | Function | Values used |
+|---|---|---|
+| USB | `PMU_SelectUsbSupply` | 3300 mV active, 3000 mV idle |
+| Audio codec | `PMU_SetCodecSupply` | 1800 mV, 2400 mV for recording and analog input |
+| Dock accessory | `PMU_SetHcldo` | 3300 mV |
+| Disk | `PMU_SetDiskSupply` | on or off |
+
+`Power_GetSource` names the power source. `PMU_ReadAdcMillivolts` reads the battery and the USB data lines. `Battery_StepThresholds` holds 15 battery steps from 3569 to 4011 mV.
+
+`Charger_SetEnabled` stops and allows charging. A later power change can allow it again. Use it to stop charging: the effect of a low current level depends on the level before it. `Charger_GetState` reads the charger. `UsbPower_SetCurrentLevel` limits the USB current to 100, 500 or 1000 mA. OSOS does not set the charge current of the external charger.
+
+The disk needs 3400 mV on battery. Below that `Disk_SetPower` waits. When the battery stays low, `LowBatteryTask_Run` starts a 10000-tick timer and then turns the iPod off through `PMU_RequestShutdown`. Connecting power stops the timer. An accessory can stop charging with general lingo command 0x26, until it detaches or a later power change allows charging again (read from the code). A low system voltage without external power turns the iPod off at once.
+
+## I2C bus
+
+The known I2C devices share one bus: 0x73 PMU, 0x4a audio codec, 0x39 headset chip. A task reads a register in four steps: `I2C0_Lock`, `I2C0_Write` with the register number, `I2C0_Read`, `I2C0_Unlock`. Transfers start at least 100 µs apart. `I2C0_RecoverBus` resets a stuck controller.
+
 ## Panic backlight
 
 `PMU_BacklightEnableRegister` controls LEDENA. Writing `PMU_BacklightEnabled` turns the backlight on without changing brightness, current limits, voltage protection or power rails. The panic path polls `I2C0Controller` with bounds, enables only the `PowerGate1_I2C0` gate and refuses a bus transaction already in progress.
