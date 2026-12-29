@@ -199,8 +199,9 @@ NowPlaying_HandleWheelShuffleSlider = { at = 0x08215404, c = "int NowPlaying_Han
 # HandleSelectShuffleSlider. Runs NowPlaying_CommitShuffleSlider; on nonzero it calls
 # MusicNowPlayingScreenController_show_default_layout_method. On 0 it stops the +0xb8 timer and
 # emits GotoChapterArtLayout when the current item has chapters (MediaItem_GetChapterCount) and
-# MediaItem_GetArtworkId and 0x08299d2c answer nonzero. Otherwise it takes the GotoExtraInfoLayout
-# path (0x08214610) when 0x081ef374 answers nonzero, else show_default_layout_method. Returns 1.
+# MediaItem_GetArtworkId and MediaItem_HasChapterArtwork answer nonzero. Otherwise it takes the
+# GotoExtraInfoLayout path (0x08214610) when 0x081ef374 answers nonzero, else
+# show_default_layout_method. Returns 1.
 NowPlaying_HandleSelectShuffleSlider = { at = 0x082154cc, c = "int NowPlaying_HandleSelectShuffleSlider(void *controller)" }
 # Sets controller +0xdc to -1 and returns 0 while byte +0xd9 is clear. Otherwise clears it and
 # returns 1. With ShuffleSlider_Option_View present it maps the bar's index 0, 1, 2 to

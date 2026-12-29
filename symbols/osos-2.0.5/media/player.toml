@@ -76,14 +76,14 @@ MediaPlayer_GetCurrentArtwork = { at = 0x0816fe20, c = "void MediaPlayer_GetCurr
 MediaPlayer_GetCurrentItem = { at = 0x0816f790, c = "int MediaPlayer_GetCurrentItem(void *player, struct MediaItem *item)" }
 MediaPlayer_GetItemAtIndex = { at = 0x0816ec38, c = "int MediaPlayer_GetItemAtIndex(void *player, uint32_t index, struct MediaItem *item)" }
 # Compares the item at index (MediaPlayer_item_at_index_method) with the items of
-# MediaPlayer_current_track and MediaPlayer_prepared_track. The same item as the current track
-# with restart 0 keeps that MediaTrack and drops the prepared one (MediaPlayer_ClearPreparedTrack).
-# The same item as the prepared track finishes the current one and makes the prepared MediaTrack
-# current with its state unchanged. Any other item gets a new MediaTrack in state 0 (FUN_08173bd4).
-# Then it stores MediaPlayer_current_index. An unchanged index posts
-# MediaPlayerEvent_PositionChanged and notifies 0x80011; a different one also moves or rebuilds the
-# artwork and posts MediaPlayerEvent_ItemChanged, MediaPlayerEvent_ChapterChanged and
-# MediaPlayerEvent_ArtworkChanged. It clears +0x990..+0x9a4.
+# MediaPlayer_current_track and MediaPlayer_prepared_track. The same item as the current track with
+# restart 0 keeps that MediaTrack and drops the prepared one (MediaPlayer_ClearPreparedTrack). The
+# same item as the prepared track finishes the current one and makes the prepared MediaTrack current
+# with its state unchanged. Any other item gets a new MediaTrack in state 0 (FUN_08173bd4). Then it
+# stores MediaPlayer_current_index. An unchanged index posts MediaPlayerEvent_PositionChanged and
+# notifies 0x80011; a different one also moves or rebuilds the artwork and posts
+# MediaPlayerEvent_ItemChanged, MediaPlayerEvent_ChapterChanged and MediaPlayerEvent_ArtworkChanged.
+# It clears +0x990..+0x9a4, MediaPlayer_last_position and the two chapter fields among them.
 MediaPlayer_SetCurrentIndex = { at = 0x0816f058, c = "void MediaPlayer_SetCurrentIndex(void *player, int index, int restart)" }
 MediaPlayer_PlayIndex = { at = 0x08171e7c, c = "int MediaPlayer_PlayIndex(void *player, int index, uint8_t flag, uint32_t start_ms, uint32_t param_5)" }
 MediaPlayer_RemoveEntryAtIndex = { at = 0x081700bc, c = "void MediaPlayer_RemoveEntryAtIndex(void *player, uint32_t index)" }
@@ -195,9 +195,9 @@ MediaPlayer_GetReadAheadBytes = { at = 0x0822c92c, c = "uint32_t MediaPlayer_Get
 # MediaPlayer_AdvanceTrack; 4 does the same but also passes the following entries whose FUN_0804a814
 # text matches the current one; 5 plays the next list of a LibraryBrowser after the one that holds
 # MediaPlayer_source_view. Chapter moves need MediaPlayer_IsStopped to answer 0, pass over a next
-# chapter less than 5000 ms ahead when the item's +0x118 answers nonzero, go through
-# MediaPlayer_seek_method and post
-# MediaPlayerEvent_ChapterChanged (MediaPlayer_PostEvent).
+# chapter less than 5000 ms ahead when MediaItem_is_video_method answers nonzero, go through
+# MediaPlayer_seek_method, post MediaPlayerEvent_ChapterChanged (MediaPlayer_PostEvent) and notify
+# MediaPlayer_listeners of it (MediaPlayer_SkipToNextChapter). They work while paused.
 MediaPlayer_SkipForward = { at = 0x08171dd8, c = "int MediaPlayer_SkipForward(void *player, uint32_t mode)" }
 # MediaPlayer_vtable +0x10c, the item interface's +0xc4 (NowPlaying_HandlePreviousTrack). Returns 1
 # when it moved; byte +0x942 as in MediaPlayer_SkipForward. mode & 0x7f: 1 steps back a chapter and
@@ -266,11 +266,11 @@ MediaPlayer_AdvanceTrack = { at = 0x081729e4, c = "int MediaPlayer_AdvanceTrack(
 # through FUN_081062ac, which deletes the event when it cannot post it; returns 1 when posted. Its
 # callers mostly also pass the same code to ListenerList_NotifySlot4 of MediaPlayer_listeners;
 # MediaPlayer_SetCurrentIndex does not for MediaPlayerEvent_ChapterChanged and
-# MediaPlayerEvent_ArtworkChanged. SystemUI_HandleEvent and
-# NowPlayingModel_HandleEvent handle the codes (MediaPlayerEvent_*); which path reaches which
-# handler is unverified.
-# MeCCA_SetEndCallback on the MeCCA state; the MediaPlayer constructor (0x08173338) registers
-# MediaPlayer_HandleStreamEnd with it, so MeCCA_HandleEndOfStream always takes its callback path.
+# MediaPlayerEvent_ArtworkChanged. SystemUI_HandleEvent and NowPlayingModel_HandleEvent handle the
+# codes (MediaPlayerEvent_*). The App gets what is posted here, NowPlayingModel gets what
+# MediaPlayer_listeners get; both run on the UI task. MeCCA_SetEndCallback on the MeCCA state; the
+# MediaPlayer constructor (0x08173338) registers MediaPlayer_HandleStreamEnd with it, so
+# MeCCA_HandleEndOfStream always takes its callback path.
 MediaPlayer_SetStreamEndCallback = { at = 0x081a678c, c = "void MediaPlayer_SetStreamEndCallback(void *callback, uint32_t argument)" }
 # The stream end callback: posts playback event code (0, 1 or 2) with
 # MediaPlayer_PostPlaybackEvent and ignores other codes. MeCCA_HandleEndOfStream maps end code 4 to
@@ -456,6 +456,15 @@ shuffle_locked = 0x941
 ignore_next_skip = 0x942
 # The recipient of MediaPlayer_PostEvent: the App.
 event_recipient = 0x9ac
+# The position of the last MediaPlayerEvent_PositionChanged.
+last_position = 0x990
+# Milliseconds. next_chapter_start is 0xffffffff in the last chapter. Both are 0 after
+# MediaPlayer_SetCurrentIndex, until the first MediaPlayer_UpdateChapter. MediaPlayer_Seek leaves
+# them.
+next_chapter_start = 0x994
+chapter_start = 0x998
+# The Timer of MediaPlayer_UpdateChapter and MediaPlayer_HandlePositionTimer, 100 ms.
+position_timer = 0x9b0
 # Start a scan and end it; see MediaPlayer_scan_direction.
 scan_forward_method = 0xf4
 scan_backward_method = 0xf8
@@ -589,19 +598,21 @@ MediaPlayerRepeat_Off = 0
 MediaPlayerRepeat_One = 1
 MediaPlayerRepeat_All = 2
 MediaPlayerRepeat_Preference = 3
-# Posted when the position has moved 1000 ms or more since the last post (0x081717a0), and at the
-# end of MediaPlayer_SetCurrentIndex.
+# Posted when the position has moved 1000 ms or more since the last post
+# (MediaPlayer_HandlePositionTimer), and at the end of MediaPlayer_SetCurrentIndex.
 MediaPlayerEvent_PositionChanged = 0x80008
 # The current entry has a new index in the order. Posted by MediaPlayer_SetPlaybackOrder,
 # MediaPlayer_RebuildPlaybackListFromBrowser and 0x08172f34.
 MediaPlayerEvent_OrderIndexChanged = 0x8000a
-# The current chapter changed. Posted by 0x081712dc when playback crosses a chapter boundary, by
-# MediaPlayer_SkipForward and MediaPlayer_SkipBackward when they move to another chapter, and with
-# MediaPlayerEvent_ItemChanged.
+# The current chapter changed. Posted by MediaPlayer_UpdateChapter when playback crosses a chapter
+# boundary, by MediaPlayer_SkipForward and MediaPlayer_SkipBackward when they move to another
+# chapter, and with MediaPlayerEvent_ItemChanged. Only the two skips also notify
+# MediaPlayer_listeners. After a move to an earlier chapter it can come about ten times a second
+# (see MediaPlayer_UpdateChapter).
 MediaPlayerEvent_ChapterChanged = 0x8000b
 # The current cover changed. Posted when the artwork session has loaded it (0x08171c20) and with
-# MediaPlayerEvent_ItemChanged. 0x081717a0 sends it only to MediaPlayer_listeners, when a chapter
-# with another image starts.
+# MediaPlayerEvent_ItemChanged. MediaPlayer_HandlePositionTimer sends it only to
+# MediaPlayer_listeners, when a chapter with another image starts.
 MediaPlayerEvent_ArtworkChanged = 0x8000d
 # Posted by MediaPlayer_SetCurrentIndex when the index changes, together with
 # MediaPlayerEvent_ChapterChanged and MediaPlayerEvent_ArtworkChanged.
@@ -627,5 +638,6 @@ VolumeEvent_Changed = 0x70001
 # resume send no event of this list.
 NowPlayingEvent_Stopped = 0x7f25
 NowPlayingEvent_ItemChanged = 0x7f26
+# Comes for a chapter skip. Playback that crosses a chapter boundary sends no event of this list.
 NowPlayingEvent_ChapterChanged = 0x7f28
 NowPlayingEvent_VolumeChanged = 0x7f29

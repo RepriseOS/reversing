@@ -11,6 +11,8 @@
 #include <stdint.h>
 
 struct AudioEffectsContext;
+struct ChapterData;
+struct ChapterIndex;
 struct DateTime;
 struct DirectoryIterator;
 struct EGLNativeWindow;
@@ -278,6 +280,7 @@ void ArtworkRenderer_SetLinearFiltering(void *renderer, int enabled);
 int ArtworkSession_Attach(void *session, void *listener);
 int ArtworkSession_BindQuery(void *session);
 int ArtworkSession_Center(void *session, int absolute, int value);
+int ArtworkSession_CenterAtTime(void *session, int position_ms);
 void *ArtworkSession_Construct(void *session, const char *name);
 void ArtworkSession_Delete(void *session);
 void *ArtworkSession_Destroy(void *session);
@@ -297,6 +300,14 @@ int ArtworkValue_IsValid(const void *value);
 int ArtworkValue_ListThumbTimes(void *value, uint32_t format, void *out_vector);
 int ArtworkWindow_Center(void *window, int absolute, int value);
 void AsyncPiezo_OnToneEnd(void);
+int AtomContainer_CountChildren(void *container, uint32_t parent, uint32_t type);
+int AtomContainer_Create(void **out);
+void *AtomContainer_CreateFromMemory(uint32_t bytes, const void *data);
+uint32_t AtomContainer_FindChildById(void *container, uint32_t parent, uint32_t type, uint32_t id, int16_t *out_index);
+uint32_t AtomContainer_FindChildByIndex(void *container, uint32_t parent, uint32_t type, int16_t index, uint32_t *out_id);
+const void *AtomContainer_GetChildData(void *container, uint32_t parent, uint32_t type, int16_t index, uint32_t *out_bytes);
+int AtomContainer_Insert(void *container, uint32_t parent, uint32_t type, uint32_t id, int16_t index, uint32_t bytes, const void *data, uint32_t *out_offset);
+void AtomContainer_Release(void *container);
 void *AudibleParser_Construct(void *parser);
 int AudibleParser_GetInfo(void *parser, uint8_t *info);
 int AudibleParser_Open(void *parser);
@@ -551,6 +562,18 @@ void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
 int Catalog_ReadFolderEntry(void *catalog, uint32_t folder_id, uint16_t index, void *out_record, uint32_t *out_id, uint16_t *out_kind);
 void *CenterWipeTransition_Construct(void *memory, void *old_surface, void *new_surface, void *half_width);
+int ChapterData_AddChapter(struct ChapterData *data, uint32_t start_ms);
+int ChapterData_CopyName(struct ChapterData *data, int position_ms, uint32_t flags, uint32_t max_bytes, void *out);
+int ChapterData_CopyValueAt(struct ChapterData *data, int position_ms, uint32_t type, uint32_t flags, uint32_t max_bytes, void *out);
+int ChapterData_Create(struct ChapterData **out);
+int ChapterData_CreateFromBlob(uint32_t bytes, const void *blob, struct ChapterData **out);
+void ChapterData_Destroy(struct ChapterData *data);
+uint32_t ChapterData_FindChapterAt(struct ChapterData *data, int position_ms, uint32_t flags);
+uint32_t ChapterData_GetFlags(const struct ChapterData *data);
+int ChapterData_ReadHeader(struct ChapterData *data);
+void ChapterData_Release(struct ChapterData *data);
+int ChapterIndex_Build(void *container, uint32_t parent, uint32_t type, struct ChapterIndex **out);
+void *ChapterIndex_FindAt(const struct ChapterIndex *index, int position_ms, uint32_t flags, uint32_t *out_index);
 int Charger_GetKind(void);
 uint32_t Charger_GetState(void);
 int Charger_SetEnabled(int enable);
@@ -1729,6 +1752,10 @@ int IAPExtendedInterface_GetRemoteUIMode(uint8_t *out_active);
 int IAPExtendedInterface_GetTrackArtworkData(void *lingo, void *packet);
 int IAPExtendedInterface_GetTrackArtworkTimes(void *lingo, void *packet);
 int IAPExtendedInterface_HandleCommand(void *lingo, void *packet);
+int IAPExtendedInterface_SendChapterInfo(void *lingo, void *packet);
+int IAPExtendedInterface_SendChapterName(void *lingo, void *packet);
+int IAPExtendedInterface_SendChapterPlayStatus(void *lingo, void *packet);
+int IAPExtendedInterface_SetChapter(void *lingo, void *packet);
 int IAPExtendedInterface_SetDisplayImage(void *lingo, void *packet);
 int IAPGeneral_HandleCommand(void *lingo, void *packet);
 int IAPGeneral_HandleEvent(void *lingo, uint32_t event, uint32_t value);
@@ -2411,6 +2438,7 @@ void MediaItem_GetTitle(struct MediaItem *item, struct NativeString *out);
 uint16_t MediaItem_GetTrackNumber(struct MediaItem *item);
 uint16_t MediaItem_GetYear(struct MediaItem *item);
 uint32_t MediaItem_HasArtwork(struct MediaItem *item);
+uint32_t MediaItem_HasChapterArtwork(struct MediaItem *item);
 uint32_t MediaItem_HasKind200000(struct MediaItem *item);
 uint32_t MediaItem_HasKind8(struct MediaItem *item);
 uint32_t MediaItem_HasKind8062(struct MediaItem *item);
@@ -2567,6 +2595,7 @@ uint32_t MediaPlayer_GetRepeatPreference(void *player);
 uint32_t MediaPlayer_GetShufflePreference(void *player);
 int MediaPlayer_HandlePlaybackEvent(void *player, void *event);
 void MediaPlayer_HandlePlayedOut(uint32_t argument);
+void MediaPlayer_HandlePositionTimer(void *player);
 void MediaPlayer_HandleStreamEnd(uint32_t value, uint32_t code);
 void MediaPlayer_InitializePlaybackList(void *player, uint32_t shuffle, uint32_t repeat);
 int MediaPlayer_IsPaused(void *player);
@@ -2601,8 +2630,11 @@ void MediaPlayer_SetSpeed(void *player, uint32_t speed);
 void MediaPlayer_SetStreamEndCallback(void *callback, uint32_t argument);
 int MediaPlayer_SkipBackward(void *player, uint32_t mode);
 int MediaPlayer_SkipForward(void *player, uint32_t mode);
+int MediaPlayer_SkipToNextChapter(void *player);
+int MediaPlayer_SkipToPreviousChapter(void *player);
 void MediaPlayer_Stop(void *player);
 void MediaPlayer_TogglePlayback(void *player);
+int MediaPlayer_UpdateChapter(void *player);
 int MediaRecordPath_Set(const void *legacy_path, char *out_path, int in_music);
 void *MediaStreamRef_Construct(void *ref, void *engine, uint32_t id);
 void *MediaStreamRef_Destroy(void *ref);
@@ -5179,6 +5211,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkSession_Attach 0x0821674c
 #define ADDR_ArtworkSession_BindQuery 0x082168b0
 #define ADDR_ArtworkSession_Center 0x082221f0
+#define ADDR_ArtworkSession_CenterAtTime 0x08216840
 #define ADDR_ArtworkSession_Construct 0x08216a90
 #define ADDR_ArtworkSession_Delete 0x08222280
 #define ADDR_ArtworkSession_Destroy 0x08222298
@@ -5200,6 +5233,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkWindow_Center 0x0820b29c
 #define ADDR_AsyncPiezoTask_Run 0x0838a328
 #define ADDR_AsyncPiezo_OnToneEnd 0x080deaec
+#define ADDR_AtomContainer_CountChildren 0x0804f4fc
+#define ADDR_AtomContainer_Create 0x0804f25c
+#define ADDR_AtomContainer_CreateFromMemory 0x0804f644
+#define ADDR_AtomContainer_FindChildById 0x08050018
+#define ADDR_AtomContainer_FindChildByIndex 0x08050074
+#define ADDR_AtomContainer_GetChildData 0x0804ffbc
+#define ADDR_AtomContainer_Insert 0x08050220
+#define ADDR_AtomContainer_Release 0x0804f29c
 #define ADDR_AudibleParser_Construct 0x0812da18
 #define ADDR_AudibleParser_GetInfo 0x0812d680
 #define ADDR_AudibleParser_Open 0x0812d89c
@@ -5473,6 +5514,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Catalog_Lookup 0x0804671c
 #define ADDR_Catalog_ReadFolderEntry 0x08046b64
 #define ADDR_CenterWipeTransition_Construct 0x0814e194
+#define ADDR_ChapterData_AddChapter 0x08039a1c
+#define ADDR_ChapterData_CopyName 0x08039854
+#define ADDR_ChapterData_CopyValueAt 0x08039650
+#define ADDR_ChapterData_Create 0x08039750
+#define ADDR_ChapterData_CreateFromBlob 0x080397c4
+#define ADDR_ChapterData_Destroy 0x0809f5dc
+#define ADDR_ChapterData_FindChapterAt 0x080cd184
+#define ADDR_ChapterData_GetFlags 0x08039954
+#define ADDR_ChapterData_ReadHeader 0x080bb01c
+#define ADDR_ChapterData_Release 0x08039a28
+#define ADDR_ChapterIndex_Build 0x080d8764
+#define ADDR_ChapterIndex_FindAt 0x080db8dc
 #define ADDR_Charger_GetKind 0x082b303c
 #define ADDR_Charger_GetState 0x082b3094
 #define ADDR_Charger_SetEnabled 0x082b3414
@@ -6774,6 +6827,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPExtendedInterface_GetTrackArtworkData 0x081a3170
 #define ADDR_IAPExtendedInterface_GetTrackArtworkTimes 0x081a3320
 #define ADDR_IAPExtendedInterface_HandleCommand 0x0819ea00
+#define ADDR_IAPExtendedInterface_SendChapterInfo 0x081a485c
+#define ADDR_IAPExtendedInterface_SendChapterName 0x081a4950
+#define ADDR_IAPExtendedInterface_SendChapterPlayStatus 0x081a4ac0
+#define ADDR_IAPExtendedInterface_SetChapter 0x081a4374
 #define ADDR_IAPExtendedInterface_SetDisplayImage 0x081a1f50
 #define ADDR_IAPGeneral_HandleCommand 0x08183714
 #define ADDR_IAPGeneral_HandleEvent 0x08184080
@@ -7537,6 +7594,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaItem_GetTrackNumber 0x082995ec
 #define ADDR_MediaItem_GetYear 0x0829a2a8
 #define ADDR_MediaItem_HasArtwork 0x0829914c
+#define ADDR_MediaItem_HasChapterArtwork 0x08299d2c
 #define ADDR_MediaItem_HasKind200000 0x0829afb4
 #define ADDR_MediaItem_HasKind8 0x0829a9d4
 #define ADDR_MediaItem_HasKind8062 0x0829aad8
@@ -7696,6 +7754,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_GetShufflePreference 0x081708c8
 #define ADDR_MediaPlayer_HandlePlaybackEvent 0x08172894
 #define ADDR_MediaPlayer_HandlePlayedOut 0x080d4550
+#define ADDR_MediaPlayer_HandlePositionTimer 0x081717a0
 #define ADDR_MediaPlayer_HandleStreamEnd 0x080d0148
 #define ADDR_MediaPlayer_InitializePlaybackList 0x08170b6c
 #define ADDR_MediaPlayer_IsPaused 0x08172460
@@ -7734,8 +7793,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_SetStreamEndCallback 0x081a678c
 #define ADDR_MediaPlayer_SkipBackward 0x081720a4
 #define ADDR_MediaPlayer_SkipForward 0x08171dd8
+#define ADDR_MediaPlayer_SkipToNextChapter 0x0816eccc
+#define ADDR_MediaPlayer_SkipToPreviousChapter 0x0816eeec
 #define ADDR_MediaPlayer_Stop 0x081721a0
 #define ADDR_MediaPlayer_TogglePlayback 0x08170304
+#define ADDR_MediaPlayer_UpdateChapter 0x081712dc
 #define ADDR_MediaRecordPath_Set 0x0804fe08
 #define ADDR_MediaStreamRef_Construct 0x081be228
 #define ADDR_MediaStreamRef_Destroy 0x081be270
@@ -11677,6 +11739,21 @@ extern const uint8_t tt_driver_class[];
 #define CatalogRecord_parent 0x20c
 #define CatalogRecord_name 0x210
 #define CatalogRecord_bytes 0x238
+#define ChapterData_magic 0x0
+#define ChapterData_references 0x4
+#define ChapterData_version 0x8
+#define ChapterData_flags 0xc
+#define ChapterData_changed 0x10
+#define ChapterData_chapter_count 0x14
+#define ChapterData_container 0x18
+#define ChapterData_name_index 0x20
+#define ChapterData_bytes 0x44
+#define ChapterIndex_capacity 0x0
+#define ChapterIndex_count 0x4
+#define ChapterIndex_entries 0x8
+#define ChapterIndexEntry_atom_index 0x0
+#define ChapterIndexEntry_start_ms 0x4
+#define ChapterIndexEntry_bytes 0x8
 #define ClockRecord_year 0x0
 #define ClockRecord_month 0x2
 #define ClockRecord_day 0x3
@@ -13524,6 +13601,8 @@ extern const uint8_t tt_driver_class[];
 #define MediaItem_chapter_start_method 0x13c
 #define MediaItem_chapter_title_method 0x140
 #define MediaItem_chapter_index_method 0x144
+#define MediaItem_has_chapter_artwork_method 0xe4
+#define MediaItem_is_video_method 0x118
 #define MediaItem_eq_settings_id_method 0xd4
 #define MediaItem_file_type_method 0x6c
 #define MediaItem_comment_method 0x74
@@ -13646,6 +13725,10 @@ extern const uint8_t tt_driver_class[];
 #define MediaPlayer_shuffle_locked 0x941
 #define MediaPlayer_ignore_next_skip 0x942
 #define MediaPlayer_event_recipient 0x9ac
+#define MediaPlayer_last_position 0x990
+#define MediaPlayer_next_chapter_start 0x994
+#define MediaPlayer_chapter_start 0x998
+#define MediaPlayer_position_timer 0x9b0
 #define MediaPlayer_scan_forward_method 0xf4
 #define MediaPlayer_scan_backward_method 0xf8
 #define MediaPlayer_end_scan_method 0xfc
@@ -14498,6 +14581,7 @@ extern const uint8_t tt_driver_class[];
 #define SongRecordExtension_description 0x8
 #define SongRecordExtension_series_name 0xc
 #define SongRecordExtension_episode_number 0x10
+#define SongRecordExtension_chapter_data 0x14
 #define SongRecordExtension_release_date 0x18
 #define SongRecordExtension_season_number 0x20
 #define SongRecordExtension_bytes 0x2c
@@ -15495,6 +15579,14 @@ extern const uint8_t tt_driver_class[];
 #define CalendarStatus_Completed 0x2
 #define CalendarStatus_InProcess 0x3
 #define CalendarStatus_None 0x0
+#define ChapterAtom_Chapter 0x63686170
+#define ChapterAtom_Header 0x68656472
+#define ChapterAtom_Name 0x6e616d65
+#define ChapterDataFlags_Names 0x1
+#define ChapterDataFlags_Pictures 0x2
+#define ChapterData_Magic 0x63687064
+#define ChapterTitle_MaxLength 0x7e
+#define ChapterTitle_MaxSafeLength 0xff
 #define ChargerPin_Disable 0x61
 #define ChargerPin_DoubleCurrent 0x60
 #define ChargerPin_HighCurrent 0x5e
@@ -16375,6 +16467,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecordFlags15_Compilation 0x2
 #define MediaRecordFlags1C_Deleted 0x4000
 #define MediaRecordFlags1C_HasArtwork 0x40
+#define MediaRecordFlags1C_HasChapterArtwork 0x800
 #define MediaRecordFlags1C_MhitByte103 0x400
 #define MediaRecordFlags8F_HasLyrics 0x10
 #define MediaRecordFlags8F_PlaceholderAlbum 0x80
@@ -16632,6 +16725,10 @@ extern const uint8_t tt_driver_class[];
 #define Property_NestedPlaylistRow 0x7804
 #define Property_NestedVideoPlaylistDetail 0x7852
 #define Property_NestedVideoPlaylistRow 0x7851
+#define Property_NowPlayingAlbum 0x7f03
+#define Property_NowPlayingChapterTitle 0x7f04
+#define Property_NowPlayingPosition 0x7f0f
+#define Property_NowPlayingTitleAndChapter 0x7f09
 #define Property_PlayStateBlack 0x7f0d
 #define Property_PlayStateTVOut 0x7f0e
 #define Property_PlayStateWhite 0x7f0c

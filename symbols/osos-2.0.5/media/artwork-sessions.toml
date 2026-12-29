@@ -129,11 +129,12 @@ listener = 0x20
 # index. ArtworkSession_Construct and ArtworkSession_Attach set both to -1.
 format = 0x89c
 second_format = 0x8a0
-# Bit 0: ArtworkSession_GetImage takes the index from the session cursor, and 0x08216840 centres
-# the session from ArtworkSession_provider. 0x08216960 sets it when MediaPlayer_RebuildArtwork
-# binds a provider made from the current MediaItem, which it does when the item answers nonzero to
-# MediaItem_chapter_count_method and to its vtable +0xe4 (meaning unverified). The playback-view
-# bind, ArtworkSession_BindQuery and ArtworkSession_Construct clear it.
+# Bit 0: ArtworkSession_GetImage takes the index from the session cursor, and
+# ArtworkSession_CenterAtTime centres the session from ArtworkSession_provider. 0x08216960 sets it
+# when MediaPlayer_RebuildArtwork binds a provider made from the current MediaItem, which it does
+# when the item answers nonzero to MediaItem_chapter_count_method and
+# MediaItem_has_chapter_artwork_method. The playback-view bind, ArtworkSession_BindQuery and
+# ArtworkSession_Construct clear it.
 track_mode = 0x8a4
 provider = 0x8a8
 bytes = 0x8ac

@@ -243,9 +243,9 @@ GameMetadata_TrackGetSkipCount = { at = 0x082c0248, c = "uint32_t GameMetadata_T
 GameMetadata_TrackGetEQSettingsId = { at = 0x082bfa1c, c = "uint16_t GameMetadata_TrackGetEQSettingsId(int32_t track)" } # Metadata 129
 GameMetadata_TrackGetVolumeAdjustment = { at = 0x082c034c, c = "float GameMetadata_TrackGetVolumeAdjustment(int32_t track)" } # Metadata 130
 # TrackHasArtworkFlag reads MediaRecordFlags1C_HasArtwork of MediaRecord_flags_1c, which
-# ITunesDB_ImportTrackDataset sets when mhit +0xa4 is 1 or the chapter data (MHOD 17) reports bit
-# 0x2. FUN_081f3228 and FUN_081fec20 look up the track's ArtworkDB entry (FUN_0829aeac) only when it
-# is set.
+# ITunesDB_ImportTrackDataset sets when mhit +0xa4 is 1 or the chapter data (MHOD 17) has
+# ChapterDataFlags_Pictures. FUN_081f3228 and FUN_081fec20 look up the track's ArtworkDB entry
+# (FUN_0829aeac) only when it is set.
 GameMetadata_TrackHasArtworkFlag = { at = 0x082bfb4c, c = "int GameMetadata_TrackHasArtworkFlag(int32_t track)" } # Metadata 131
 GameMetadata_TrackRemembersPosition = { at = 0x082bfb70, c = "int GameMetadata_TrackRemembersPosition(int32_t track)" } # Metadata 132
 # TrackHasLyricsFlag reads MediaRecordFlags8F_HasLyrics of MediaRecord_flags_8f, which

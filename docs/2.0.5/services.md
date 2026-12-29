@@ -21,7 +21,7 @@ Handlers on the UI task must return quickly. A handler on another task only sign
 
 | Change | Subscribe with | Value | Runs on |
 |---|---|---|---|
-| Track, chapter, stop, volume | `Observer_AddSubscription` on `NowPlayingModel_Get()` | `NowPlayingEvent_*` | the observer's task |
+| Track, chapter skip, stop, volume | `Observer_AddSubscription` on `NowPlayingModel_Get()` | `NowPlayingEvent_*` | the observer's task |
 | Player events | `ListenerList_Add` on `MediaPlayer_listeners` | `MediaPlayerEvent_*` | the calling task, list locked |
 | Volume | `ListenerList_Add` on the list at `Volume_Get()` +0x14 | `VolumeEvent_Changed` | the calling task, list locked |
 | Headphones, external power, time zone | `UI_SetRootEventHandler`, kind `Event_Notification` | `AppMessage_*`, `SystemEvent_TimeZoneChanged` | UI task |
@@ -37,7 +37,7 @@ Handlers on the UI task must return quickly. A handler on another task only sign
 
 An observer is an `EventRecipient`. `EventRecipient_Construct` with 0 binds it to the calling task. That task needs a message queue and the handlers of `UI_RegisterMessageHandlers`. The sender waits for observers on other tasks. `Observer_RemoveFromAllSubjects` comes before the memory is freed.
 
-Seen on stock 2.0.5: a periodic `Kernel_StartTimer`, a root handler that got the external power, headphone and half-minute codes, and an observer on `NowPlayingModel` that got `NowPlayingEvent_ItemChanged` and `NowPlayingEvent_VolumeChanged`. A pause sent it no event. Use `MediaPlayerEvent_PlayStateChanged` for a pause. The other rows are read from the code.
+Seen on stock 2.0.5: a periodic `Kernel_StartTimer`, a root handler that got the external power, headphone and half-minute codes, and an observer on `NowPlayingModel` that got `NowPlayingEvent_ItemChanged` and `NowPlayingEvent_VolumeChanged`. A pause sent it no event. Use `MediaPlayerEvent_PlayStateChanged` for a pause. Playback that crosses a chapter boundary sends it none either, see [chapters.md](chapters.md). The other rows are read from the code.
 
 ## Alarms that wake the iPod
 
