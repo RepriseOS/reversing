@@ -447,6 +447,11 @@ MenuItemPreference_Bit = { at = 0x080c73c4, c = "uint32_t MenuItemPreference_Bit
 # 1 for preferences 0x8237 and 0x823f (PreferencesFile_main_menu_items_group1), 0 for every other
 # id.
 MenuItemPreference_Group = { at = 0x080d7228, c = "uint32_t MenuItemPreference_Group(uint32_t preference)" }
+# Fills out, a LegacyPath of LegacyPath_bytes. Copies at most 255 bytes of path and ends them with a
+# NUL. Returns 0.
+LegacyPath_InitUtf8 = { at = 0x0809f648, c = "int LegacyPath_InitUtf8(uint16_t volume, const char *path, void *out)" }
+# Deletes a file or an empty folder. Returns 0, a FileError_* value, or a FileStatus_* value that
+# File_MapStatus passes on, for example FileStatus_AccessDenied.
 File_DeleteLegacyPath = { at = 0x0804f99c, c = "int File_DeleteLegacyPath(void *path)" }
 Runtime_Abort = { at = 0x0802606c, c = "void Runtime_Abort(void)" }
 # Writes "CPU_exception_handler" with SemihostOp_WriteString and branches to ResetSocAndWait. The
@@ -1232,10 +1237,12 @@ bytes = 0x44
 [offsets.NativePath]
 bytes = 0x8
 # What File_OpenLegacyPath and File_DeleteLegacyPath take: a uint16 whose low byte is the volume,
-# then the UTF-8 path, which the opener copies, so the caller chooses the buffer length.
+# then the UTF-8 path up to its NUL. The opener copies it, so the caller chooses the buffer length.
 [offsets.LegacyPath]
 volume = 0x0
 text = 0x2
+# The size LegacyPath_InitUtf8 and LegacyPath_Find write.
+bytes = 0x102
 
 # What File_GetStat fills. A folder has no size.
 [offsets.FileStat]
@@ -1416,6 +1423,8 @@ FileStatus_NotPermitted = 0x15
 FileStatus_NoSlot = 0x19
 # A FAT open while all Fat_DescriptorCount descriptors are in use.
 FileStatus_TooManyOpenFiles = 0x34
+# On a FAT disk: a delete of a file that is open or read-only (Fat_DeleteFile).
+FileStatus_AccessDenied = 0x36
 FileStatus_BadRequestType = 0x21
 ClockRegister_Microseconds = 0x3c7000b4
 Service_Preferences = 0x6000

@@ -249,6 +249,13 @@ Fat_ReadLongName = { at = 0x082daee8, c = "int Fat_ReadLongName(uint32_t drive, 
 # at entry +1, six at +0xe and two at +0x1c, through the string builder 0x08030db4. Walks the run
 # from its last entry back, one entry per count.
 Fat_LongNameContinue = { at = 0x082ce484 }
+# FatVolume_delete_method. Deletes the file at path and returns 0 or a FileStatus_* value, 0xe for a
+# path that is too long.
+FatVolume_DeleteFile = { at = 0x081b2478, c = "int FatVolume_DeleteFile(void *volume, struct NativeString *path)" }
+# Deletes the file at path, a drive path. Returns 1, or 0 with a FAT error for the task. Error 13
+# (FileStatus_AccessDenied) stands for a file that is open anywhere (FatNode_references above 1), a
+# read-only file, a folder and a missing parent folder. Error 2 is a missing file.
+Fat_DeleteFile = { at = 0x082db1d4, c = "int Fat_DeleteFile(const char *path)" }
 # Deletes path on volume and returns the native status. Blocks on the disk.
 File_DeleteUtf8 = { at = 0x08079eec, c = "int File_DeleteUtf8(const char *path, uint32_t volume)" }
 
@@ -296,6 +303,7 @@ drive_letter = 0x10
 open_method = 0x14
 mount_method = 0x48
 unmount_method = 0x4c
+delete_method = 0x5c
 read_directory_method = 0x40
 close_directory_method = 0x44
 # The directory listing that returned an entry last, or 0.
