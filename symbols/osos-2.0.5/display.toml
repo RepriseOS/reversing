@@ -281,7 +281,8 @@ DisplayLayer_Enable = { at = 0x08115bd8, c = "void DisplayLayer_Enable(void *lay
 # DisplayLayer_SetSurface and 0x08114fe0 call it.
 DisplayLayer_SetPlanes = { at = 0x081151d4, c = "void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3)" }
 DisplayLayer_Disable = { at = 0x08115c24, c = "void DisplayLayer_Disable(void *layer)" }
-# Has no effect on layer 4 of the LCD, whose window has no blend register.
+# Has no effect on layer 4 of the LCD, whose window has no blend register. That layer ignores the
+# alpha of its pixels too and leaves black pixels out (seen on an iPod).
 DisplayLayer_SetAlpha = { at = 0x081150b4, c = "void DisplayLayer_SetAlpha(void *layer, uint8_t alpha)" }
 # DisplayLayer_blend_mode 1 and DisplayLayer_dirty. Window_ApplyDisplayLayer picks it for a
 # BMapFormat_RGB565 window and passes Window_alpha to DisplayLayer_SetAlpha.

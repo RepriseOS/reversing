@@ -1,6 +1,6 @@
 # Display pipe
 
-There is no single framebuffer. The display controller at `DISPLAY_PIPE_BASE` composites RGB layers and a scaled YUV video window. These register facts come from the emulator's display model; hardware blending has not been compared.
+There is no single framebuffer. The display controller at `DISPLAY_PIPE_BASE` composites RGB layers and a scaled YUV video window. These register facts come from the emulator's display model. Blending on an iPod was compared for layer 4 only ([Layer 4](#layer-4)).
 
 Each layer has a slot at `DisplayPipe_slot0 + layer × DisplayPipe_slot_step`:
 
@@ -11,13 +11,27 @@ Each layer has a slot at `DisplayPipe_slot0 + layer × DisplayPipe_slot_step`:
 - `DisplaySlot_line_words`: 32-bit words a line of the window covers, 320 for a full ARGB line.
 - `DisplaySlot_position`: x << 16 | y, signed.
 
-`DisplayPipe_control` enables the windows: `DisplayLayerEnable_Layer0` to `DisplayLayerEnable_Layer4` for the five RGB slots and `DisplayLayerEnable_Video` for the video window. `DisplayPipe_SetWindowEnable` sets one by window index 0 to 5, 5 being video. ARGB layers blend source-over. The Settings screen uses only layer 0: 320 × 240 ARGB, stride 1280.
+`DisplayPipe_control` enables the windows: `DisplayLayerEnable_Layer0` to `DisplayLayerEnable_Layer4` for the five RGB slots and `DisplayLayerEnable_Video` for the video window. `DisplayPipe_SetWindowEnable` sets one by window index 0 to 5, 5 being video. ARGB layers blend source-over in the emulator. The Settings screen uses only layer 0: 320 × 240 ARGB, stride 1280.
 
 ## Stacking and blending
 
 Three blend registers, listed in `DisplayBlendRegisters`, hold a global alpha in the low byte (`DisplayPipe_SetWindowAlpha`) and a blend mode in bits 12 to 15 and 28 to 31 (`DisplayPipe_SetWindowBlendMode`, modes 0 to 4). Window 0 uses column 0, windows 1 to 3 share column 1, and video uses column 2. Window 4 has no blend register, so `DisplayLayer_SetAlpha` has no effect on LCD layer 4. `DisplayPipe_SetOrder` writes `DisplayPipe_order` and keeps the order index; that row of `DisplayLayerOrders` maps each column to a blend register. During main-menu preview changes the order is 1, giving video the first blend register, and layer 0 is transparent where the video picture belongs, so video lies behind layer 0. TODO: confirm which blend register is the back one in general.
 
 During a transition with a shared background the window buffer was seen transparent where the shared background belongs, and at alpha 230 over the incoming status bar under `Transition_ScreenPush`. TODO: determine what the hardware shows behind a transparent pixel.
+
+### Layer 4
+
+On an iPod, layer 4 ignores the alpha of `DisplayLayerFormat_ARGB8888` pixels and leaves black pixels out:
+
+| Pixel (ARGB) | On screen |
+|---|---|
+| `FF000000`, `B0000000`, `40000000`, `00000000` | the layers below |
+| `FF202020`, `B0202020` | solid dark grey |
+| `FFFFFFFF`, `B0FFFFFF` | solid white |
+
+All rows are seen. The emulator blends these pixels by their alpha, so check a layer 4 picture on an iPod. For black that shows, use a dark grey such as `202020`. TODO: find the darkest colour that shows. TODO: test the other layers and `DisplayLayerFormat_RGB565`.
+
+`DisplayPipe_Init` writes 0 to `DISPLAY_PIPE_BASE` + 0xdc, + 0xe4 and + 0xec, one register behind each blend register. No other write was found. They may hold the colour that is left out (unverified). TODO: write another colour there and look at layer 4.
 
 ## Window buffers
 
@@ -55,7 +69,7 @@ On a layer that stock screens use, call `DisplayLayer_PushState` first and `Disp
 
 The stock main loop shows an 8-line bar on layer 4 this way (`UI_DrawStatsBar`).
 
-The firmware has no function that reads the composed picture back. A screenshot takes `DisplayLayer_committed_surface` of each enabled layer and blends the surfaces with their place and alpha in the order of `DisplayPipe_order`. When `DisplayLayer_committed_surface` is NULL, `DisplayLayer_planes` holds the addresses.
+The firmware has no function that reads the composed picture back. A screenshot takes `DisplayLayer_committed_surface` of each enabled layer and blends the surfaces with their place and alpha in the order of `DisplayPipe_order`. [Layer 4](#layer-4) has its own rule. When `DisplayLayer_committed_surface` is NULL, `DisplayLayer_planes` holds the addresses.
 
 ## Video window
 
