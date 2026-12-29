@@ -60,6 +60,26 @@ Neither acts on the PCM. The volume lives in the `Volume_Get` controller. `Volum
 
 `MediaTrack_ApplyPlaybackSettings` applies Sound Check right after the EQ preset when enabled: `MediaRecord_sound_check` becomes an amplitude ratio, clamped to ±12 dB, converted to whole dB and sent through `AudioMixer_SetSoundCheckGain` to the device's `AudioOutputDevice_set_sound_check_method` (`AudioOutputDevice_SetSoundCheckGain` for headphones), which passes it to the codec driver. Both therefore act in hardware, after `AudioOutputQueue_Get_call` and `Audio_FillOutputBuffer`. The only software scaling after the queue is `AudioMixer_MixOutputBuffer`, which multiplies by the mixer's own Q15 levels (the ones `GameAudio_SetMixerLevel` ramps for games; unity skips the multiply) before adding the game and tone channels. TODO: trace those levels during stock music playback.
 
+## Playing an own sound
+
+`AudioService_PlaySound(AudioService_Get(), sound, on_end, context)` mixes a PCM sound into the output. It works outside a game.
+
+1. Reserve `GameSound_bytes` and call `GameSound_Construct`.
+2. Set `GameSound_data`, `GameSound_byte_count`, `GameSound_sample_rate`, `GameSound_channels` and `GameSound_bits_per_sample`.
+3. Call `AudioService_PlaySound`.
+
+Keep the record and the samples until the sound has ended. `on_end` runs on the output task and has to return at once. Pass one for every sound: a voice can keep the callback of an earlier sound. `on_end` does not come when another sound takes the voice (there are `AudioMixer_VoiceCount`). `GameSound_attached` is 0 then. After `AudioService_StopSound`, wait before you free the samples. Stop a sound only once.
+
+`ClickSounds` holds the samples of the click. A change counts only before the first click.
+
+`WavWriter_Open`, `WavWriter_Write` and `WavWriter_Close` write a WAV file. Call `WavWriter_Open` once per file: a second call fails and clears the sizes in the header.
+
+## Alarm tones
+
+Each file in `iPod_Control/Tones` is a tone of the alarm clock. The first line is its name. Every other line is a frequency in hertz, a space and a length in milliseconds. A frequency of 0 is a rest. The list takes 19 files besides Beep, and a tone takes `Tone_MaxNotes` notes.
+
+Own sounds with and without music, a WAV file and a tone file worked on stock 2.0.5 in the emulator. TODO: hear a tone file on an iPod.
+
 ## Codec chip
 
 The firmware has drivers for two codecs and reaches the active one through `AudioCodec_ActiveOps`. `AudioCodec_SetRouteViaOps` selects inputs and outputs with `AudioCodecRoute_*` bits. These are the levels of codec id 0x4253:

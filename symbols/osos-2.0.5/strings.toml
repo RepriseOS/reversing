@@ -33,7 +33,105 @@ NativeString_Equals = { at = 0x082a1758, c = "int NativeString_Equals(const stru
 NativeString_NotEquals = { at = 0x082a17a0, c = "int NativeString_NotEquals(const struct NativeString *left, const struct NativeString *right)" }
 # String_CompareUtf8 of string's text and utf8.
 NativeString_CompareUtf8 = { at = 0x0829bd78, c = "int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8)" }
-# Compares two NUL-terminated UTF-8 strings one code point at a time (decoder 0x0826cc0c, 2- and
+# UTF-8 helpers. A text is NUL-terminated and a character is a UTF-16 unit. None of them takes a
+# lock. A lead byte of 0xf0 or above, or a stray continuation byte, takes three bytes and reads as
+# 0. An emoji (4 bytes) reads as 0 twice and takes the two bytes after it as well. At the end of a
+# text the cursor passes the NUL. Utf8_CountCharacters, Utf8_ToUtf16Bounded and the comparisons stop
+# at such a character. A loop that tests for the NUL, as in the NativeString functions, runs past
+# the end of a text that ends in a 4-byte character.
+
+# Reads the character at *cursor and moves the cursor behind it. The NUL reads as 0 and is passed
+# too. ARM and Thumb callers.
+Utf8_ReadNext = { at = 0x0826cc0c, c = "uint32_t Utf8_ReadNext(const char **cursor)" }
+# Moves the cursor back by one character and returns it. It does not know the start of the text.
+Utf8_ReadPrevious = { at = 0x0826cc80, c = "uint32_t Utf8_ReadPrevious(const char **cursor)" }
+# Writes one to three bytes for a character up to 0xffff and moves the cursor. Adds no NUL.
+Utf8_Write = { at = 0x0826c8c4, c = "void Utf8_Write(char **cursor, uint32_t character)" }
+# 1, 2 or 3. 0 gives 1.
+Utf8_GetCharacterBytes = { at = 0x0826cd78, c = "uint32_t Utf8_GetCharacterBytes(uint32_t character)" }
+# Characters in the text. Null gives 0.
+Utf8_CountCharacters = { at = 0x0826dad8, c = "uint32_t Utf8_CountCharacters(const char *text)" }
+# Copies whole characters and ends the copy with a NUL. A character that does not fit is left out.
+# Returns the bytes written with the NUL. out_bytes 0 writes nothing and returns 0. A lead byte of
+# 0xf0 or above or a stray continuation byte ends the copy without a NUL: three bytes of it are
+# written, one is counted, and the write can pass out_bytes by one byte.
+Utf8_CopyBounded = { at = 0x0826c6f8, c = "uint32_t Utf8_CopyBounded(char *out, const char *text, uint32_t out_bytes)" }
+# UTF-16 to UTF-8. Stops after the NUL or after units units, and writes no NUL in the second case.
+# Returns the units without the NUL. The size of out is not checked: up to three bytes per unit. A
+# surrogate becomes three bytes of its own.
+Utf8_FromUtf16 = { at = 0x0826d154, c = "int Utf8_FromUtf16(char *out, const uint16_t *text, int units)" }
+# UTF-8 to UTF-16. Writes at most max_units units, and no NUL when they are used up. Returns the
+# units without the NUL.
+Utf8_ToUtf16Bounded = { at = 0x0826d1f4, c = "int Utf8_ToUtf16Bounded(uint16_t *out, const char *text, int max_units)" }
+# 1 when each 2- and 3-byte lead byte has its continuation bytes, else 0. A stray continuation byte
+# and a lead byte of 0xf0 or above pass, and take three bytes. A text that ends in a 4-byte
+# character is read past its NUL. Note_Load adds "Bad data. (32)" to the notes error list for a 0.
+Utf8_IsValid = { at = 0x0826d614, c = "int Utf8_IsValid(const char *text)" }
+# The same for at most bytes bytes. A character cut by the limit gives 0, and so does a 4-byte
+# character at the very end.
+Utf8_IsValidBytes = { at = 0x0826c9e4, c = "int Utf8_IsValidBytes(const char *text, int bytes)" }
+# Upper case for characters below 0x100 from a 256-byte table. Other characters come back
+# unchanged, Greek and Cyrillic included. String_CompareUtf8IgnoreCase uses it. ARM and Thumb
+# callers.
+Unicode_ToUpperLatin1 = { at = 0x0826d9b4, c = "uint32_t Unicode_ToUpperLatin1(uint32_t character)" }
+# String_CompareUtf8IgnoreCase for the first characters characters.
+String_CompareUtf8IgnoreCaseBounded = { at = 0x0826caec, c = "int String_CompareUtf8IgnoreCaseBounded(const char *left, const char *right, int characters)" }
+
+# NativeString editing. Positions count characters from 0. The string frees and replaces its own
+# buffer, so a NativeString_GetUtf8 pointer is invalid afterwards. The heap can block. A failed
+# allocation is not reported. The call then has no effect, except NativeString_Remove, which has
+# already moved the text.
+
+# Inserts text before the character index. The index 0x7fffffff appends. A negative index, a null
+# text and an empty text do nothing.
+NativeString_InsertUtf8 = { at = 0x0826d410, c = "void NativeString_InsertUtf8(struct NativeString *string, int index, const char *text)" }
+NativeString_AppendUtf8 = { at = 0x0826d2d4, c = "void NativeString_AppendUtf8(struct NativeString *string, const char *text)" }
+# Removes up to count characters from index.
+NativeString_Remove = { at = 0x0826d2f8, c = "void NativeString_Remove(struct NativeString *string, int index, int count)" }
+# Keeps the first characters characters. 0 or less clears the string.
+NativeString_Truncate = { at = 0x0826da3c, c = "void NativeString_Truncate(struct NativeString *string, int characters)" }
+# Unicode_ToUpperLatin1 for each character.
+NativeString_ToUpper = { at = 0x0826cb60, c = "void NativeString_ToUpper(struct NativeString *string)" }
+# Replaces every from by to. The result is the number of replacements, or 0 when both characters
+# have different UTF-8 lengths; the text is changed in both cases.
+NativeString_ReplaceCharacter = { at = 0x0826d8cc, c = "int NativeString_ReplaceCharacter(struct NativeString *string, uint32_t from, uint32_t to)" }
+# Removes every copy of the character and returns their number.
+NativeString_RemoveCharacter = { at = 0x0826d67c, c = "int NativeString_RemoveCharacter(struct NativeString *string, uint32_t character)" }
+# Removes white space and U+3000 at the end and returns the number of characters removed.
+NativeString_TrimEnd = { at = 0x0826dc5c, c = "int NativeString_TrimEnd(struct NativeString *string)" }
+# printf into the string. It formats into a stack buffer of 0x200 bytes, so the result has at most
+# 511 bytes and the cut can split a character. The result is the return value of the formatter.
+NativeString_Format = { at = 0x0826d3cc, c = "int NativeString_Format(struct NativeString *string, const char *format, ...)" }
+# Assigns the first characters characters of text.
+NativeString_AssignCharacters = { at = 0x0826ced0, c = "void NativeString_AssignCharacters(struct NativeString *string, const char *text, int characters)" }
+# These three construct out, and the caller destroys it. Substring gives an empty string for a
+# negative index and for one at or behind the end.
+NativeString_InitSubstring = { at = 0x0829bb28, c = "void NativeString_InitSubstring(struct NativeString *out, const struct NativeString *source, int index, int count)" }
+NativeString_InitFirst = { at = 0x0829bcb0, c = "void NativeString_InitFirst(struct NativeString *out, const struct NativeString *source, int count)" }
+NativeString_InitLast = { at = 0x0829bcf8, c = "void NativeString_InitLast(struct NativeString *out, const struct NativeString *source, int count)" }
+# Constructs out as left followed by right. The caller destroys out.
+NativeString_InitConcat = { at = 0x082a17f0, c = "void NativeString_InitConcat(struct NativeString *out, const struct NativeString *left, const struct NativeString *right)" }
+# The character at index, or 0 for a string without a buffer.
+NativeString_GetCharacter = { at = 0x0829bcd8, c = "uint32_t NativeString_GetCharacter(const struct NativeString *string, int index)" }
+# The index of text at or after start, or -1. It compares as many bytes as text has characters. A
+# text with characters outside ASCII can therefore match where only its first bytes are equal.
+NativeString_Find = { at = 0x0829bb80, c = "int NativeString_Find(const struct NativeString *string, const char *text, int start)" }
+# The same without regard to case (String_CompareUtf8IgnoreCaseBounded). It compares all characters.
+NativeString_FindIgnoreCase = { at = 0x0829b998, c = "int NativeString_FindIgnoreCase(const struct NativeString *string, const char *text, int start)" }
+# The index of a character at or after start, or -1.
+NativeString_FindCharacter = { at = 0x0829bc30, c = "int NativeString_FindCharacter(const struct NativeString *string, uint32_t character, int start)" }
+# 1 for a null buffer or an empty text. ARM and Thumb callers.
+NativeString_IsEmpty = { at = 0x0829bd80, c = "int NativeString_IsEmpty(const struct NativeString *string)" }
+
+# "m:ss", or "h:mm:ss" from one hour on, with a "-" in front when negative is nonzero. With style 1
+# a time below one minute uses the format of resource string 0x0dad06e9 in the UI language instead.
+Duration_Format = { at = 0x0810b9bc, c = "void Duration_Format(uint32_t seconds, int negative, struct NativeString *out, int style)" }
+# The same into a buffer, without a size limit.
+Duration_FormatUtf8 = { at = 0x0810bae4, c = "void Duration_FormatUtf8(uint32_t seconds, int negative, char *out, int style)" }
+# Assigns text to out with each %XX replaced. Each %XX becomes one UTF-16 unit, so the UTF-8 pair
+# %C3%A9 becomes two characters.
+NativeString_DecodePercent = { at = 0x0816e088, c = "void NativeString_DecodePercent(struct NativeString *text, struct NativeString *out)" }
+# Compares two NUL-terminated UTF-8 strings one code point at a time (decoder Utf8_ReadNext, 2- and
 # 3-byte sequences) and returns the difference of the first unequal code points, 0 when equal. Any
 # other lead byte with bit 7 set decodes as 0 and ends the comparison. A null pointer counts as an
 # empty string. Case-sensitive.

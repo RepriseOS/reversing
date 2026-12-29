@@ -278,6 +278,47 @@ MediaPlayer_PostVolumeExposureLimitEvent = { at = 0x080cfe74 }
 Clicker_PlayClick = { at = 0x0806364c, c = "void Clicker_PlayClick(void)" }
 # A one-word b to Clicker_PlayClick.
 Clicker_PlayClick_thunk = { at = 0x081b0d48, c = "void Clicker_PlayClick_thunk(void)" }
+# The audio service object. Its address is constant.
+AudioService_Get = { at = 0x081a6b14, c = "void *AudioService_Get(void)" }
+# Plays a GameSound record in the mixer, on top of the music. GameSound_Play and Clicker_PlayClick
+# end here. It takes a voice, attaches the sound, starts it and sets GameSound_state to Playing for
+# the whole chain. GameSound_duck_ms other than 0 starts the duck. It does not block and takes no
+# lock, and it does not report a failure. The record and its samples have to stay valid until the
+# sound has ended. on_end is 0 or (sound, context, 1). AudioVoice_Render calls it at the end of the
+# last play, on MeCCAIOTask, and it has to return at once. It is not called for a voice that another
+# sound takes or that AudioService_ReleaseSound releases. AudioVoice_end_callback then stays set,
+# and the next sound in the voice calls it with the old arguments when it has no on_end of its own.
+# GameSound_attached turns 0 at the end and when the voice is taken.
+AudioService_PlaySound = { at = 0x081a6bc8, c = "void AudioService_PlaySound(void *service, void *sound, void (*on_end)(void *sound, void *context, int ended), void *context)" }
+# Sets GameSound_state to Stopped for the chain, takes the sound off its voice and clears
+# AudioVoice_end_callback, so on_end does not run. When a later record of a chain is playing, on_end
+# still runs. GameSound_voice stays set: a second stop can silence another sound in that voice. The
+# output task can still be mixing the samples. The voice prompt player waits
+# Scheduler_YieldOrDelay(0x80) before it frees them.
+AudioService_StopSound = { at = 0x081a6c64, c = "void AudioService_StopSound(void *service, void *sound)" }
+# Releases each voice that plays the sound, and ends its duck. GameSound_state stays as it is.
+AudioService_ReleaseSound = { at = 0x081a6ba0, c = "void AudioService_ReleaseSound(void *service, void *sound)" }
+# Releases all AudioMixer_VoiceCount voices.
+AudioService_ReleaseAllSounds = { at = 0x081a6bb8, c = "void AudioService_ReleaseAllSounds(void *service)" }
+# Fills a record of GameSound_bytes with the defaults: no samples, 44100 Hz, mono, 16 bits, speed
+# 1000, full volume and gain, one play. ARM and Thumb callers.
+GameSound_Construct = { at = 0x081eb004, c = "void *GameSound_Construct(void *sound)" }
+# Stores a GameSoundState in the sound and its chain. Stopped also takes the sound off its voice and
+# clears AudioVoice_end_callback.
+GameSound_SetChainState = { at = 0x081eafcc, c = "void GameSound_SetChainState(void *sound, uint32_t state)" }
+# Copies samples, size and format of entry index of ClickSounds to the sound. bank is not read. The
+# index is not checked.
+ClickSounds_Apply = { at = 0x081f3720, c = "void ClickSounds_Apply(void *bank, uint32_t index, void *sound)" }
+
+# Linear sample rate conversion of the converter effect, for S16. Audio_ResampleStereoS16 reads
+# frames stereo frames, writes to the resampler's own buffer at AudioResampler_output and stores the
+# frames written. It keeps position and last frame for the next block. There is no low-pass filter.
+Audio_ResampleStereoS16 = { at = 0x081dcd8c, c = "void Audio_ResampleStereoS16(void *resampler, const int16_t *input, uint32_t frames, uint32_t *output_frames)" }
+# Reads mono frames and writes each one as a stereo frame. Both resamplers need at least 1 frame and
+# do not check the output size.
+Audio_ResampleMonoS16 = { at = 0x081dcf4c, c = "void Audio_ResampleMonoS16(void *resampler, const int16_t *input, uint32_t frames, uint32_t *output_frames)" }
+# Stores both rates and the step source_rate / output_rate as 16.16, and starts at position 0.
+Audio_SetResamplerRateRatio = { at = 0x081dd078, c = "void Audio_SetResamplerRateRatio(void *resampler, uint32_t source_rate, uint32_t output_rate)" }
 
 [data]
 ThreeBandEQ_vtable = { at = 0x089ae0c4, c = "void *const ThreeBandEQ_vtable[]" }
@@ -305,6 +346,10 @@ EQ_PresetNameIds = { at = 0x083e40b4, c = "const uint32_t EQ_PresetNameIds[]" }
 # Mono8Resampled. AudioVoice_SelectFormatMixMethod, AudioVoice_SetSpeed and the voice constructor
 # (0x081187c8) read it.
 AudioVoice_MixMethods = { at = 0x083e41a4, c = "const uint32_t AudioVoice_MixMethods[]" }
+# Writable entries of 0x14 bytes: samples, bytes, sample rate, bits, channels. Entry 0 is the click
+# of Clicker_PlayClick (166 frames), entry 1 a longer sound (740 frames), both 11025 Hz, 16 bits,
+# mono. Each player copies its entry to a GameSound at its first use and does not read it again.
+ClickSounds = { at = 0x089d3898, c = "uint32_t ClickSounds[2][5]" }
 
 [sites]
 # The function words of the resampling entries of AudioVoice_MixMethods. A voice keeps the copy it
@@ -489,6 +534,24 @@ sound = 0x90
 # ARM C++ member pointers of 8 bytes, copied from AudioVoice_MixMethods.
 mix_method = 0x94
 format_mix_method = 0x9c
+# uint16. 0 for a free voice, else its age rank. The largest one is the oldest.
+rank = 0x68
+volume = 0x6c
+pan = 0x78
+# The arguments and address of on_end of AudioService_PlaySound.
+end_sound = 0xa4
+end_context = 0xa8
+end_callback = 0xac
+
+[offsets.AudioResampler]
+source_rate = 0xc
+output_rate = 0x10
+# uint32, 16.16.
+position = 0x24
+step = 0x28
+last_left = 0x2c
+last_right = 0x2e
+output = 0x30
 
 # AudioService_SetProperty adds effects to the audio service pointer.
 [offsets.AudioService]
