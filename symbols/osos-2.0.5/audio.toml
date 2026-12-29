@@ -293,7 +293,7 @@ AudioService_PlaySound = { at = 0x081a6bc8, c = "void AudioService_PlaySound(voi
 # Sets GameSound_state to Stopped for the chain, takes the sound off its voice and clears
 # AudioVoice_end_callback, so on_end does not run. When a later record of a chain is playing, on_end
 # still runs. GameSound_voice stays set: a second stop can silence another sound in that voice. The
-# output task can still be mixing the samples. The voice prompt player waits
+# output task can still be mixing the samples. VoicePromptPlayer_Stop waits
 # Scheduler_YieldOrDelay(0x80) before it frees them.
 AudioService_StopSound = { at = 0x081a6c64, c = "void AudioService_StopSound(void *service, void *sound)" }
 # Releases each voice that plays the sound, and ends its duck. GameSound_state stays as it is.

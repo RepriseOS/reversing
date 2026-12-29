@@ -252,7 +252,7 @@ MarqueeTextView_SetText = { at = 0x081a8a14, c = "void MarqueeTextView_SetText(v
 # The +0x130 method of SelectedRowTextView_vtable: (view, text). When text differs from
 # MarqueeTextView_text or the content width from MarqueeTextView_measured_for, it runs
 # MarqueeTextView_SetText, stores the width and renders the lines into their caches again. Returns 1
-# then, else 0. Without a View_property it takes an empty string for text. MarqueeTextView_Draw, the
+# then, else 0. Without a View_property it takes an empty string for text. MarqueeTextView_Draw,
 # MarqueeTextView_ScrollTick and the +0xa8 method (0x081a901c) call it. A font change alone leaves
 # the text the same.
 MarqueeTextView_UpdateText = { at = 0x081a8d4c, c = "int MarqueeTextView_UpdateText(void *view, const char *text)" }

@@ -4069,6 +4069,12 @@ void View_SetShown(void *view, int shown);
 void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
 int View_WidthFollowsContent(void *view);
+void *VoiceDictionary_Create(void *loader);
+int VoiceDictionary_GetPhrase(void *dictionary, uint32_t id, void *out);
+int VoiceDictionary_LoadClip(void *dictionary, void *clip);
+void VoiceDictionary_LoadNextClip(void *dictionary, int stop);
+int VoiceDictionary_ReadClip(void *dictionary, uint32_t path_id, void *path, int volume, int waiting);
+void VoiceDictionary_Release(void *dictionary);
 int VoiceMemosController_HandleAction(void *controller, const char *action, uint32_t event);
 int VoiceMemosController_HandleEvent(void *controller, void *event);
 int VoiceMemosController_StartOnShown(void *controller);
@@ -4089,6 +4095,19 @@ void VoiceMemos_RefreshElapsed(void *memos);
 void VoiceMemos_ResetElapsed(void *memos);
 void VoiceMemos_ToggleQuality(void *memos);
 void VoiceMemos_ToggleRecording(void *memos);
+int VoicePromptPlayer_AddClip(void *sound, void *iterator, uint32_t pause_ms);
+void *VoicePromptPlayer_Destroy(void *player);
+int VoicePromptPlayer_Play(void *player, void *phrases);
+int VoicePromptPlayer_ReportEnd(void *sound);
+int VoicePromptPlayer_Stop(void *sound);
+void *VoicePrompts_Get(void);
+void *VoicePrompts_GetFolder(int volume, void *folder);
+void VoicePrompts_GetTypeName(uint32_t type, void *name);
+int VoicePrompts_HandleEvent(void *prompts, void *event);
+int VoicePrompts_LoadVoice(void *prompts, void *request, void *recipient, int post_result, void **out_player);
+void VoicePrompts_PlayRequest(void *prompts);
+int VoicePrompts_Post(void *recipient, uint32_t code, void *data);
+int VoicePrompts_Start(void);
 void Voice_PauseRecording(void);
 void Voice_ResumeRecording(void);
 void Voice_StartRecording(const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues);
@@ -4178,6 +4197,8 @@ void *WorldClockService_Get(void);
 void WorldClockService_PushTriggeredAlarm(void *service);
 int WorldClockService_SyncFile(void *service, int save);
 int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume);
+void *XmlFileStream_Construct(void *stream);
+int XmlFileStream_Open(void *stream, void *path, int volume);
 void *XmlNode_Construct(void *node);
 void XmlNode_Destroy(void *node);
 uint32_t XmlNode_GetChildCount(void *node);
@@ -4878,6 +4899,9 @@ extern void *const VariableListView_vtable[];
 extern void *const VideoPlaylistsController_vtable[];
 extern void *const VideoPlaylistsScreenController_vtable[];
 extern void *const View_vtable[];
+extern void *VoicePrompts_instance;
+extern const char *VoiceTypeNames[2];
+extern uint32_t VoiceTypes[2][3];
 extern void *const VolumeLimitLockScreenController_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
@@ -4888,6 +4912,7 @@ extern uint32_t WheelSpeed_state[4];
 extern uint8_t WheelState[];
 extern uint8_t WindowManager[];
 extern char WindowManager_debug_text[];
+extern void *const XmlFileStream_vtable[];
 extern const uint8_t ft_grays_raster[];
 extern const uint8_t ft_smooth_renderer_class[];
 extern const uint8_t tt_driver_class[];
@@ -9337,6 +9362,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_UpdatePendingBounds 0x08263f98
 #define ADDR_View_WidthFollowsContent 0x08298f2c
+#define ADDR_VoiceDictionary_Create 0x081418bc
+#define ADDR_VoiceDictionary_GetPhrase 0x08141c04
+#define ADDR_VoiceDictionary_LoadClip 0x0814198c
+#define ADDR_VoiceDictionary_LoadNextClip 0x081414a8
+#define ADDR_VoiceDictionary_ReadClip 0x08141a54
+#define ADDR_VoiceDictionary_Release 0x08141724
 #define ADDR_VoiceMemosController_HandleAction 0x0811b518
 #define ADDR_VoiceMemosController_HandleEvent 0x08398628
 #define ADDR_VoiceMemosController_StartOnShown 0x0811b7dc
@@ -9357,6 +9388,19 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_VoiceMemos_ResetElapsed 0x08199fb0
 #define ADDR_VoiceMemos_ToggleQuality 0x0819a088
 #define ADDR_VoiceMemos_ToggleRecording 0x08199a30
+#define ADDR_VoicePromptPlayer_AddClip 0x081fd26c
+#define ADDR_VoicePromptPlayer_Destroy 0x081fd728
+#define ADDR_VoicePromptPlayer_Play 0x081fd484
+#define ADDR_VoicePromptPlayer_ReportEnd 0x081fd23c
+#define ADDR_VoicePromptPlayer_Stop 0x081fd078
+#define ADDR_VoicePrompts_Get 0x081f1c28
+#define ADDR_VoicePrompts_GetFolder 0x081f1504
+#define ADDR_VoicePrompts_GetTypeName 0x081f1720
+#define ADDR_VoicePrompts_HandleEvent 0x081f1c38
+#define ADDR_VoicePrompts_LoadVoice 0x081f1c7c
+#define ADDR_VoicePrompts_PlayRequest 0x081f1738
+#define ADDR_VoicePrompts_Post 0x081f1520
+#define ADDR_VoicePrompts_Start 0x081f1b20
 #define ADDR_Voice_PauseRecording 0x081a6518
 #define ADDR_Voice_ResumeRecording 0x081a65d4
 #define ADDR_Voice_StartRecording 0x081a6540
@@ -9456,6 +9500,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
 #define ADDR_WorldClockService_SyncFile 0x0827c100
 #define ADDR_XmlDocument_LoadFile 0x08252b5c
+#define ADDR_XmlFileStream_Construct 0x08181860
+#define ADDR_XmlFileStream_Open 0x081816d8
 #define ADDR_XmlNode_Construct 0x082530dc
 #define ADDR_XmlNode_Destroy 0x0825311c
 #define ADDR_XmlNode_GetChildCount 0x082985d4
@@ -10155,6 +10201,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_VideoPlaylistsController_vtable 0x089aa640
 #define ADDR_VideoPlaylistsScreenController_vtable 0x089a6094
 #define ADDR_View_vtable 0x089ad8ec
+#define ADDR_VoicePrompts_instance 0x089d8320
+#define ADDR_VoiceTypeNames 0x089d8324
+#define ADDR_VoiceTypes 0x08a11d64
 #define ADDR_VolumeLimitLockScreenController_vtable 0x089a1d40
 #define ADDR_VolumeLockRecord 0x08a7f76c
 #define ADDR_WAVParser_vtable 0x089af230
@@ -10165,6 +10214,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WheelState 0x089d2b8c
 #define ADDR_WindowManager 0x089d3944
 #define ADDR_WindowManager_debug_text 0x08a80374
+#define ADDR_XmlFileStream_vtable 0x08991688
 #define ADDR_ft_grays_raster 0x089154b0
 #define ADDR_ft_smooth_renderer_class 0x089154c8
 #define ADDR_tt_driver_class 0x089250d0
@@ -15034,6 +15084,39 @@ extern const uint8_t tt_driver_class[];
 #define VoiceMemos_prepared 0x8e
 #define VoiceMemos_quality 0xa1
 #define VoiceMemosMenu_resume_timer 0xb0
+#define VoicePhrase_kind_method 0x8
+#define VoicePhrase_next 0x4
+#define VoicePhrase_id 0x8
+#define VoicePhrase_arguments 0xc
+#define VoicePhrase_pause_ms 0x10
+#define VoicePhrase_bytes 0x14
+#define VoicePromptEvent_code 0x8
+#define VoicePromptEvent_status 0xc
+#define VoicePromptEvent_player 0x10
+#define VoicePromptEvent_context 0x14
+#define VoicePromptEvent_bytes 0x18
+#define VoicePromptPlayer_sound 0x4
+#define VoicePromptPlayer_recipient 0x20
+#define VoicePromptPlayer_first_sound 0x24
+#define VoicePromptPlayer_last_sound 0x28
+#define VoicePromptPlayer_volume 0x30
+#define VoicePromptPlayer_bytes 0x38
+#define VoicePromptRequest_delete_method 0x4
+#define VoicePromptRequest_stream 0x4
+#define VoicePromptRequest_recipient 0x8
+#define VoicePromptRequest_context 0xc
+#define VoicePromptRequest_voice_type 0x10
+#define VoicePromptRequest_flags 0x14
+#define VoicePromptRequest_parser 0x18
+#define VoicePromptRequest_loader 0x1c
+#define VoicePromptRequest_phrases 0x20
+#define VoicePromptRequest_player 0x24
+#define VoicePromptRequest_bytes 0x28
+#define VoicePrompts_work_loop 0x34
+#define VoicePrompts_lock 0x38
+#define VoicePrompts_play_request 0x48
+#define VoicePrompts_prepare_request 0x5c
+#define VoicePrompts_bytes 0x6c
 #define Volume_listeners 0x14
 #define Volume_muted 0x51
 #define Volume_apply_method 0x54
@@ -15137,6 +15220,10 @@ extern const uint8_t tt_driver_class[];
 #define Window_on_lcd 0xf8
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
+#define XmlFileStream_open_method 0x0
+#define XmlFileStream_delete_method 0x8
+#define XmlFileStream_volume 0xc
+#define XmlFileStream_bytes 0x10
 #define XmlNode_name 0x0
 #define XmlNode_attributes 0x4
 #define XmlNode_text 0x10
@@ -16948,8 +17035,24 @@ extern const uint8_t tt_driver_class[];
 #define ViewType_Sprite 0x73707274
 #define ViewType_Star 0x73746172
 #define ViewType_Text 0x74657874
+#define VoiceClip_MaxBytes 0x7ffff
 #define VoiceMemosQuality_High 0x1
 #define VoiceMemosQuality_Low 0x0
+#define VoicePhraseKind_Argument 0x2
+#define VoicePhraseKind_Phrase 0x0
+#define VoicePromptCode_Ended 0x202
+#define VoicePromptCode_Finished 0x203
+#define VoicePromptCode_LoadClip 0x206
+#define VoicePromptCode_Play 0x205
+#define VoicePromptCode_Prepare 0x204
+#define VoicePromptCode_Prepared 0x201
+#define VoicePromptCode_Release 0x207
+#define VoicePromptError_BadPhrase 0x9
+#define VoicePromptError_Busy 0x15
+#define VoicePromptError_ClipMissing 0x20013002
+#define VoicePromptEvent_Kind 0x18
+#define VoiceType_Attaboy 0x1
+#define VoiceType_Sports 0x0
 #define VolumeEvent_Changed 0x70001
 #define WAVParser_FileBufferBytes 0x400
 #define WAVParser_ReadGroupBytes 0x10000
