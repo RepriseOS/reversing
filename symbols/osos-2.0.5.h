@@ -3786,6 +3786,7 @@ void TimeManager_Disarm(void *timer);
 void TimeManager_FinishExpiry(void *timer);
 void TimeManager_Unlink(void *timer);
 void TimeZone_BuildSortedList(void);
+uint32_t TimeZone_FindByCity(uint32_t city);
 uint32_t TimeZone_FindSortedRow(uint32_t zone_id);
 void TimeZone_FreeSortedList(void);
 uint32_t TimeZone_GetCityName(uint32_t zone_id);
@@ -4236,9 +4237,20 @@ void WordArray_Destroy(void *array);
 void *WordArray_Init(void *array);
 void *WordArray_InitCopy(void *array, const void *source);
 uint32_t Word_BitLength(uint32_t value);
+void *WorldClockArray_Get(void *array, int index);
+void WorldClockService_Add(void *service, uint32_t zone_id);
 void *WorldClockService_Get(void);
+int WorldClockService_GetSelectedIndex(const void *service);
 void WorldClockService_PushTriggeredAlarm(void *service);
+void WorldClockService_Remove(void *service, int index);
+int WorldClockService_SaveChanges(void *service);
+void WorldClockService_Select(void *service, int index);
+void WorldClockService_SetPreviewZone(void *service, uint32_t zone_id);
+void WorldClockService_SetSelectedZone(void *service, uint32_t zone_id);
 int WorldClockService_SyncFile(void *service, int save);
+void *WorldClock_Init(void *clock, uint32_t zone_id);
+int WorldClock_IsDSTActive(const void *clock);
+void WorldClock_SetZone(void *clock, uint32_t zone_id);
 int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume);
 void *XmlFileStream_Construct(void *stream);
 int XmlFileStream_Open(void *stream, void *path, int volume);
@@ -9074,6 +9086,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TimeManager_Run 0x08084884
 #define ADDR_TimeManager_Unlink 0x080937fc
 #define ADDR_TimeZone_BuildSortedList 0x080f4f10
+#define ADDR_TimeZone_FindByCity 0x080f4c8c
 #define ADDR_TimeZone_FindSortedRow 0x080f4d44
 #define ADDR_TimeZone_FreeSortedList 0x080f5048
 #define ADDR_TimeZone_GetCityName 0x080f4be8
@@ -9581,9 +9594,20 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WordArray_Init 0x082686e4
 #define ADDR_WordArray_InitCopy 0x08268690
 #define ADDR_Word_BitLength 0x08035604
+#define ADDR_WorldClockArray_Get 0x083cd540
+#define ADDR_WorldClockService_Add 0x0827b4cc
 #define ADDR_WorldClockService_Get 0x0827b824
+#define ADDR_WorldClockService_GetSelectedIndex 0x0827bb58
 #define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
+#define ADDR_WorldClockService_Remove 0x0827b538
+#define ADDR_WorldClockService_SaveChanges 0x0827b624
+#define ADDR_WorldClockService_Select 0x0827b5a4
+#define ADDR_WorldClockService_SetPreviewZone 0x0827b878
+#define ADDR_WorldClockService_SetSelectedZone 0x0827bee0
 #define ADDR_WorldClockService_SyncFile 0x0827c100
+#define ADDR_WorldClock_Init 0x08113c94
+#define ADDR_WorldClock_IsDSTActive 0x08113b50
+#define ADDR_WorldClock_SetZone 0x08113b68
 #define ADDR_XmlDocument_LoadFile 0x08252b5c
 #define ADDR_XmlFileStream_Construct 0x08181860
 #define ADDR_XmlFileStream_Open 0x081816d8
@@ -14820,6 +14844,7 @@ extern const uint8_t tt_driver_class[];
 #define ThreeBandEQ_stages 0xc
 #define ThreeBandEQ_preset 0xb4
 #define ThreeBandEQ_bytes 0xb8
+#define TimeZone_city 0x0
 #define TimeZone_city_name 0x4
 #define TimeZone_region 0x8
 #define TimeZone_zone_id 0xa
@@ -15341,6 +15366,16 @@ extern const uint8_t tt_driver_class[];
 #define Window_on_lcd 0xf8
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
+#define WorldClock_zone_id 0x0
+#define WorldClock_offset_minutes 0x8
+#define WorldClock_city_name 0xc
+#define WorldClock_bytes 0x10
+#define WorldClockService_clocks 0x28
+#define WorldClockService_clock_count 0x2c
+#define WorldClockService_selected_index 0x40
+#define WorldClockService_preview_clock 0x44
+#define WorldClockService_dirty 0x5c
+#define WorldClockService_editing 0x5d
 #define XmlFileStream_open_method 0x0
 #define XmlFileStream_delete_method 0x8
 #define XmlFileStream_volume 0xc
@@ -18306,6 +18341,12 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_DateTime_NumericDay 0x0dad0607
 #define RES_Settings_DateTime_Preivew_NumericDay 0x0dad061e
 #define RES_Settings_DateTime_Screen 0x0dad0625
+#define RES_Settings_DateTime_SetDate_Screen 0x0dad062e
+#define RES_Settings_DateTime_SetDate_Screen_Default 0x0dad062f
+#define RES_Settings_DateTime_SetTimeZone_Screen 0x0dad0632
+#define RES_Settings_DateTime_SetTimeZone_Screen_Default 0x0dad0633
+#define RES_Settings_DateTime_SetTime_Screen 0x0dad0630
+#define RES_Settings_DateTime_SetTime_Screen_Default 0x0dad0631
 #define RES_Settings_DateTime_TimeZonePin_Image 0x0dad05f4
 #define RES_Settings_EQ_Acoustic_Image 0x0dad0c14
 #define RES_Settings_EQ_BassBooster_Image 0x0dad0c15
@@ -18373,7 +18414,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_SoundCheckOn_Image 0x0dad0c02
 #define RES_Settings_Speaker_String 0x0dad0bd3
 #define RES_Settings_VolumeLimitArrow_Image 0x0dad0c0a
+#define RES_Settings_VolumeLimitControl_Layout 0x0dad0c97
 #define RES_Settings_VolumeLimit_Image 0x0dad0bfd
+#define RES_Settings_VolumeLimit_Screen 0x0dad0c96
 #define RES_ShuffleSlider_Icon_View 0x0dad0902
 #define RES_ShuffleSlider_Option_View 0x0dad0901
 #define RES_Slideshow_Screen 0x0dad0a5c
@@ -18451,7 +18494,12 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBar_Title_Text_Color 0x0dad084c
 #define RES_Stopwatch_Caps_Image 0x0dad0cdb
 #define RES_Stopwatch_Clock_Image 0x0dad0cdc
+#define RES_Stopwatch_List_ClearLogs_Item 0x0dad0d4c
+#define RES_Stopwatch_List_CurrentLog_Item 0x0dad0d4d
+#define RES_Stopwatch_List_NewTimer_Item 0x0dad0d4b
+#define RES_Stopwatch_List_Sessions_Item 0x0dad0d4e
 #define RES_Stopwatch_Menu_Screen 0x0dad0d49
+#define RES_Stopwatch_Menu_Screen_Default 0x0dad0d4f
 #define RES_Stopwatch_Mins_Image_0 0x0dad0cdd
 #define RES_Stopwatch_Mins_Image_1 0x0dad0cde
 #define RES_Stopwatch_Mins_Image_10 0x0dad0ce7
@@ -18515,6 +18563,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_Stopwatch_Secs_Image_7 0x0dad0d02
 #define RES_Stopwatch_Secs_Image_8 0x0dad0d03
 #define RES_Stopwatch_Secs_Image_9 0x0dad0d04
+#define RES_Stopwatch_SessionSummary_Screen 0x0dad0d50
+#define RES_Stopwatch_SessionSummary_Screen_Default 0x0dad0d51
 #define RES_Stopwatch_SmallPause_Image 0x0dad0cd9
 #define RES_Stopwatch_SmallPlay_Image 0x0dad0cda
 #define RES_Stopwatch_Template 0x0dad0d1d
