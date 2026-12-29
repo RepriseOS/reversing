@@ -7,15 +7,61 @@
 # DAC) sets error 0xd. A search of the image found no JPEG encoder (no encoding tables, forward DCT
 # or JFIF writer).
 JpegDecoder_Run = { at = 0x0807e878 }
-JpegDecoder_Decode = { at = 0x0807c094 }
+# Decodes a baseline JPEG to planar YUV 4:2:0 of exactly width x height. 0 on success, 1 on failure.
+# from_memory 1 reads bytes bytes at data; any other value opens path with FileHandle_Open. The
+# picture is stretched to the size with nearest neighbour, up or down, each axis on its own. The
+# luma stride is width rounded up to 8. The chroma stride is width / 2 rounded up to 4. The CPU
+# writes the planes, so they may be cached. The planes have to be 4-byte aligned. y needs stride x
+# height bytes, cb and cr a quarter each. When source size x 256 / size is 256 on both axes it
+# copies whole 8 x 8 blocks without clipping. A 4:2:0 source that is not a multiple of 16 then
+# writes past the last row, and its extra columns overwrite the left edge. Allocate 32 more rows for
+# y and 16 more for cb and cr, or choose another size. It turns PowerGate0_Mpeg4Decoder on. No code
+# that turns the gate off again was found. Blocks the calling task. It busy-waits for interrupt 0x2d
+# without a timeout, so a lost interrupt hangs the task. It has no lock and keeps its state in
+# JpegDecoder_state: one caller at a time. It takes the handler of interrupt 0x2d and destroys it at
+# the end. An open MPEG-4 decoder loses its interrupt. JpegDecoder_Run clears bit 0 of
+# MemoryControllerRegister_VideoSelect, which H264Decoder_Open sets. Component ids have to be 1, 2
+# and 3, with chroma 4:2:0, 4:2:2 or 4:4:4. A picture with one component leaves cb and cr unwritten.
+# At exactly 1/8 of the size of a 4:2:0 picture it uses the DC values without the quant table. The
+# brightness is then right only for a DC quant step of 2 (code reading, untested). A read error
+# other than 5 while it reads the file hangs the task in an endless loop.
+JpegDecoder_Decode = { at = 0x0807c094, c = "int JpegDecoder_Decode(int from_memory, const char *path, const void *data, uint32_t bytes, uint8_t *y, uint8_t *cb, uint8_t *cr, uint32_t width, uint32_t height)" }
+# Decodes a JPEG once with JpegDecoder_Decode at the size of the largest request, then fills every
+# request of a JpegRequests_Construct list with Yuv420_Scale and Yuv420_ToRgb565 (pixel code 0x565)
+# or Yuv420_ToBgra8888 (0x1888). Other pixel codes leave the pixels untouched. 0 on success, -6
+# without a list or pixels or when the decode fails. It rounds the width and height of each request
+# down to multiples of 8 in the request. It ignores decoder. The limits of JpegDecoder_Decode apply.
+# A request at the size of the JPEG can overrun its planes. The rows are written without padding, so
+# row_bytes has to equal the rounded width times the bytes per pixel. An empty list returns 0.
+JpegThumbs_DecodeToFormats = { at = 0x0815810c, c = "int JpegThumbs_DecodeToFormats(void *decoder, int from_memory, const char *path, const void *data, uint32_t bytes, void *requests)" }
+# JpegThumbs_DecodeToFormats with from_memory 1.
+JpegThumbs_DecodeMemory = { at = 0x081583ac, c = "int JpegThumbs_DecodeMemory(void *decoder, const void *data, uint32_t bytes, void *requests)" }
+# Constructs an empty list of JPEG requests and returns it. JpegRequests_Destroy frees the pixel
+# blocks left in the list.
+JpegRequests_Construct = { at = 0x08206658, c = "void *JpegRequests_Construct(void *requests)" }
+JpegRequests_Destroy = { at = 0x08206680, c = "void JpegRequests_Destroy(void *requests)" }
+# Adds a request and allocates its pixels: a block of height x row bytes + 0x1c with heap tag 0x1b.
+# The GameImageFormat goes by value, its first two words in r2 and r3. The meaning of flag is
+# unverified.
+JpegRequests_Add = { at = 0x08206534 }
+# Takes the request with this format index out of the list and returns its pixel block, a BMap
+# header with the pixels at +0x1c. -1 takes the first request. 0 when there is none. The caller
+# frees the block, which has heap tag 0x1b.
+JpegRequests_TakePixels = { at = 0x082064c0, c = "void *JpegRequests_TakePixels(void *requests, int format_index)" }
+# Reads the next marker of the open stream and parses or skips its segment. Returns the marker, or
+# -1 when the next byte is not a marker.
+JpegDecoder_ReadSegment = { at = 0x0806f974 }
+# Writes decoded 8 x 8 blocks scaled into the planes of the request.
+JpegDecoder_WriteBlocks = { at = 0x080a4fc8 }
+# Ends a decode: destroys the interrupt and frees the buffers.
+JpegDecoder_Cleanup = { at = 0x080ac7e8 }
+# Handler of interrupt 0x2d during a JPEG decode. Acknowledges bit 13 and sets byte 0 of
+# JpegDecoder_state.
+JpegDecoder_OnInterrupt = { at = 0x080721d8 }
 JpegDecoder_ParseFrame = { at = 0x080df3b0 }
 JpegDecoder_ParseHuffmanTables = { at = 0x080df094 }
 JpegDecoder_ParseQuantTables = { at = 0x080df24c }
 JpegDecoder_ParseScan = { at = 0x080df4b4 }
-# Decodes a JPEG to YUV 4:2:0 with JpegDecoder_Decode, then writes each requested format (0x565,
-# 0x1888).
-JpegThumbs_DecodeToFormats = { at = 0x0815810c }
-JpegThumbs_DecodeMemory = { at = 0x081583ac }
 Bitmap_LoadResource = { at = 0x08103984, c = "void Bitmap_LoadResource(void *bitmap, const void *resource, uint32_t argument, uint32_t flags)" }
 GraphicsContext_ConstructDefault = { at = 0x0825b008, c = "void *GraphicsContext_ConstructDefault(void *context)" }
 GraphicsContext_FillRect = { at = 0x0825ae34, c = "void GraphicsContext_FillRect(void *context, const int32_t *rect)" }
@@ -547,6 +593,18 @@ RGB565_ToYuv420 = { at = 0x080d95f0, c = "void RGB565_ToYuv420(int width, int he
 BGRA8888_ToYuv420 = { at = 0x080dae84, c = "void BGRA8888_ToYuv420(int width, int height, const void *pixels, uint8_t *y, uint8_t *u, uint8_t *v)" }
 # As RGB565_ToYuv420. pixels has the layout of the source of Indexed16_ToRgb565.
 Indexed16_ToYuv420 = { at = 0x080db9b0, c = "void Indexed16_ToYuv420(int width, int height, const void *pixels, uint8_t *y, uint8_t *u, uint8_t *v)" }
+# Converts planar YUV 4:2:0 to RGB565 with ordered dithering, BT.601 with limited range. width and
+# height have to be even. The luma stride is width rounded up to 4, the chroma stride is width / 2
+# rounded up to 4. The rows of pixels have no padding. pixels has to be 4-byte aligned. Software
+# only, without global state.
+Yuv420_ToRgb565 = { at = 0x080d97a0, c = "void Yuv420_ToRgb565(int width, int height, const uint8_t *y, const uint8_t *cb, const uint8_t *cr, void *pixels)" }
+# As Yuv420_ToRgb565 without dithering. The bytes are blue, green, red and 0xff.
+Yuv420_ToBgra8888 = { at = 0x080dafe8, c = "void Yuv420_ToBgra8888(int width, int height, const uint8_t *y, const uint8_t *cb, const uint8_t *cr, void *pixels)" }
+# Scales planar YUV 4:2:0 with nearest neighbour. scale is a Yuv420Scale record. The source strides
+# are the source width and half of it, without rounding. The destination strides are rounded up to 8
+# for luma and 4 for chroma. Software only, without global state.
+# When it enlarges more than twice, it can read one chroma row or column past the source.
+Yuv420_Scale = { at = 0x08084c00, c = "void Yuv420_Scale(const void *scale)" }
 # (reflection, cover), both PixelBuffer. Copies the cover from its bottom row upwards. Row 0 is the one
 # at the cover's edge. The weight of a row is (0.6 * (1 - row / height)) ^ 1.4 in 16.16, height being
 # that of the reflection, half the cover. With ArtworkReflection_FadeToWhite set a pixel is
@@ -1257,6 +1315,10 @@ Palette_LightGray = { at = 0x089d4f1c, c = "uint8_t Palette_LightGray[4]" }
 Palette_Gray = { at = 0x089d4f20, c = "uint8_t Palette_Gray[4]" }
 Palette_DarkGray = { at = 0x089d4f24, c = "uint8_t Palette_DarkGray[4]" }
 Palette_Black = { at = 0x089d4f28, c = "uint8_t Palette_Black[4]" }
+# State of the one JPEG decode. Byte 0 is set by the interrupt handler.
+JpegDecoder_state = { at = 0x08a12df4, c = "uint8_t JpegDecoder_state[]" }
+# The JpegOutput record of the current decode.
+JpegDecoder_output = { at = 0x08b24df0, c = "uint32_t JpegDecoder_output[]" }
 
 # A Bitmap embeds a surface at pixels: the pixel pointer, the row stride in bytes, the bits and
 # bytes per pixel and the BMap format word; bounds is the BMap rect copied by Bitmap_LoadResource.
@@ -1345,6 +1407,45 @@ pixels = 0x0
 width = 0x4
 height = 0x6
 bytes = 0x8
+
+# The argument of Yuv420_Scale.
+[offsets.Yuv420Scale]
+source_y = 0x0
+source_cb = 0x4
+source_cr = 0x8
+source_width = 0xc
+source_height = 0x10
+y = 0x14
+cb = 0x18
+cr = 0x1c
+width = 0x20
+height = 0x24
+bytes = 0x28
+
+# One entry of a JpegRequests_Construct list, allocated by JpegRequests_Add.
+[offsets.JpegRequest]
+format_index = 0x0
+# A GameImageFormat of 0x20 bytes.
+height = 0x4
+width = 0x8
+row_bytes = 0xc
+# uint16.
+pixel_format = 0x20
+# uint8, purpose unverified.
+flag = 0x24
+pixel_bytes = 0x28
+# The heap block with the BMap header.
+block = 0x2c
+pixels = 0x30
+bytes = 0x34
+
+# Only the fields with a known purpose.
+[offsets.JpegOutput]
+y = 0x20
+cb = 0x24
+cr = 0x28
+width = 0x2c
+height = 0x30
 
 # The surface a Bitmap embeds at Bitmap_pixels, as Surface_FillRect receives it.
 [offsets.Surface]

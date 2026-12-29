@@ -19,8 +19,10 @@ H264Decoder_DecodeFrame = { at = 0x081b6ee8, c = "int H264Decoder_DecodeFrame(vo
 # the block after a timeout or a failed frame. Always answers 0. second_surface is used only while word
 # +0x30 of the decoder is set.
 H264Decoder_RunHardware = { at = 0x081b65c4, c = "int H264Decoder_RunHardware(void *decoder, void *surface, void *second_surface)" }
-# Vtable +0x44. Writes the picture size, the format DisplayFormat_YUV420 and the crop to its pointer
-# arguments. The fifth value it writes is the number of reference frames.
+# Vtable +0x44. Writes to its pointer arguments, in this order: width, height, two words that are 0,
+# the number of reference frames plus 1, the format DisplayFormat_YUV420 as a byte, a flag byte and
+# two words for the pixel aspect, a flag byte and four words for the crop. VideoSession_Open needs
+# one picture more than the fifth value.
 H264Decoder_GetPictureInfo = { at = 0x081b63f8 }
 # Vtable +0x48. Clears bit 0 of H264Regs_reset, then runs H264Decoder_ClearRegisters.
 H264Decoder_Reset = { at = 0x081b6a64, c = "void H264Decoder_Reset(void *decoder)" }
@@ -40,9 +42,11 @@ Mpeg4Decoder_Open = { at = 0x081a5da0, c = "int Mpeg4Decoder_Open(void *decoder,
 Mpeg4Decoder_Close = { at = 0x081a631c, c = "void Mpeg4Decoder_Close(void *decoder)" }
 # Vtable +0x40. Decodes one frame of at most 0x40000 bytes into surface. A frame that is not coded
 # copies the picture before it and leaves the block idle. Waits for Mpeg4Decoder_OnInterrupt with timeout
-# 66, then runs VideoCodec_Reset if it timed out. 0 on success, -1 otherwise.
+# 66, then runs VideoCodec_Reset if it timed out. 0 also after a
+# timeout. -1 for missing or oversized data, a header error or no surface.
 Mpeg4Decoder_DecodeFrame = { at = 0x081a6058, c = "int Mpeg4Decoder_DecodeFrame(void *decoder, const uint8_t *data, uint32_t size, void *surface)" }
-# Vtable +0x44. Like H264Decoder_GetPictureInfo, with the format DisplayFormat_YUV420Pairs.
+# Vtable +0x44. As H264Decoder_GetPictureInfo, with width and height rounded up to 16, the unrounded
+# size in the third and fourth value, 2 as the fifth and the format DisplayFormat_YUV420Pairs.
 Mpeg4Decoder_GetPictureInfo = { at = 0x081a5cbc }
 # Writes the parameters of the frame from its two parsed headers and starts the bit reader. The caller
 # starts the frame with VideoCodec_StartUnit(2, 12).
@@ -65,6 +69,59 @@ VideoCodec_StartUnit = { at = 0x08083358, c = "void VideoCodec_StartUnit(uint32_
 # Starts the block on the next 0x200 bytes at buffer +0xc and switches between the two pictures of the
 # decoder for the next call. JpegDecoder_Run calls it in its loop.
 JpegDecoder_StartPass = { at = 0x08090d50, c = "void JpegDecoder_StartPass(void *decoder, void *buffer)" }
+# The object that runs video for the player. It owns the decoder, the picture pool and the video
+# heap. IRAM jumps: 0x22003710 to VideoSession_Start, 0x22003720 to VideoSession_Stop, 0x220037f0 to
+# VideoSession_Open, 0x220037f8 to VideoSession_GetPictureInfo and 0x22003808 to
+# VideoSession_Construct. Starts the tasks EndOfStream and MeCCAVideoDecode. The second runs
+# 0x08088768.
+VideoSession_Construct = { at = 0x081b17d4, c = "void *VideoSession_Construct(void *video)" }
+# Runs VideoSession_Close, then opens the decoder that info +1 names: 8 for MPEG-4, 9 for H.264.
+# info is a MediaTrackInfo; +0x34 and +0x38 are the codec header and its length. Creates the video
+# heap, a bitstream buffer of 0x40000 bytes and the picture pool. 0 on success, -1 otherwise. The
+# heap has 0x180000 bytes up to 320 x 240, 0x500000 up to 640 x 480 and 0x680000 above. While a game
+# is active it has 0x100000 bytes up to 320 x 240. When too few pictures fit, or the heap cannot be
+# created, the decoder stays open. In the first case the pool and heap stay too, and every later
+# call returns -1.
+VideoSession_Open = { at = 0x081b13e0, c = "int VideoSession_Open(void *video, const void *info)" }
+# Closes the decoder and frees the pool, the bitstream buffer and the heap.
+VideoSession_Close = { at = 0x081b1730, c = "void VideoSession_Close(void *video)" }
+VideoSession_Start = { at = 0x081b1338, c = "int VideoSession_Start(void *video)" }
+# Stops the decode task and drains AVSManager. Blocks.
+VideoSession_Stop = { at = 0x081b1690, c = "int VideoSession_Stop(void *video)" }
+# Passes its arguments to vtable +0x44 of the open decoder. Without one it writes zeros and an
+# aspect of 1:1 and leaves the format unwritten.
+VideoSession_GetPictureInfo = { at = 0x081b1278 }
+
+# Creates a heap for video buffers of bytes bytes from blocks of the block cache. Blocks while the
+# blocks are collected. 0 on failure. Free it with VideoHeap_Destruct and Runtime_OperatorDelete.
+VideoHeap_Create = { at = 0x08265fe4, c = "void *VideoHeap_Create(uint32_t bytes, const char *name)" }
+# Gives the blocks back and returns heap.
+VideoHeap_Destruct = { at = 0x08266170, c = "void *VideoHeap_Destruct(void *heap)" }
+# alignment: 0 is 4 bytes, 1 is 16, 2 is 32 and 3 is 1024. uncached 1 returns the address with bit
+# 31 set. 0 on failure.
+VideoHeap_Allocate = { at = 0x0826610c, c = "void *VideoHeap_Allocate(void *heap, uint32_t bytes, uint32_t alignment, uint32_t uncached)" }
+# Takes the address with or without bit 31.
+VideoHeap_Free = { at = 0x082a1740, c = "void VideoHeap_Free(void *allocation, void *heap)" }
+
+# Constructs count pictures, at most 9, and lowers count to the number that fit. Layout 0 has the
+# planes Y, Cb and Cr for H.264. Layout 1 has Y and CbCr pairs for MPEG-4. The arguments are pool, a
+# pointer to count, layout and height, then on the stack width, stride, a word without a known use
+# (4 or 5) and the heap.
+VideoPicturePool_Construct = { at = 0x081cbbb8 }
+# Takes a free picture with one reference. Waits without a timeout until one is free.
+VideoPicturePool_Take = { at = 0x081cbb44, c = "void *VideoPicturePool_Take(void *pool)" }
+# VideoPicture_Release calls it when the last reference is gone. A picture that is not in the pool
+# leaves the pool lock held.
+VideoPicturePool_Return = { at = 0x081cbae4, c = "void VideoPicturePool_Return(void *pool, void *picture)" }
+# Waits for the pictures in use, then deletes all. Returns pool.
+VideoPicturePool_Destruct = { at = 0x081cbcec, c = "void *VideoPicturePool_Destruct(void *pool)" }
+# Constructs a picture, a DisplaySurface with its own planes and a reference count.
+VideoPicture_Construct = { at = 0x08113d90 }
+# Vtable +0.
+VideoPicture_AddReference = { at = 0x08113cf4, c = "void VideoPicture_AddReference(void *picture)" }
+# Vtable +4. Returns the picture to its pool at the last reference. Loops forever on a picture
+# without a reference, and when the last reference goes while a display layer holds the picture.
+VideoPicture_Release = { at = 0x08113d1c, c = "void VideoPicture_Release(void *picture)" }
 
 [constants]
 H264_BASE = 0x39800000
@@ -123,3 +180,53 @@ size = 0x6006c
 enable = 0x4
 # Writing a bit acknowledges its interrupt.
 acknowledge = 0xc
+
+[offsets.VideoSession]
+decoder = 0x0
+picture_pool = 0x4
+avs_manager = 0x8
+# uint8, 1 after VideoSession_Open.
+is_open = 0xc
+# uint8.
+is_stopped = 0xf
+# uint8, 1 makes VideoSession_Start run VideoSession_Open again from info.
+reopen = 0x10
+# Copy of the MediaTrackInfo, 0x168 bytes.
+info = 0x18
+
+[offsets.VideoPicturePool]
+count = 0x0
+# uint8, see VideoPicturePool_Construct.
+layout = 0x8
+# Up to 10 pointers.
+pictures = 0xc
+# uint8 per picture.
+in_use = 0x34
+lock = 0x40
+condition = 0x48
+bytes = 0x54
+
+# Starts with a DisplaySurface. The planes are uncached. They are 32-byte aligned for H.264 and
+# 1024-byte aligned for MPEG-4. The decoders read the plane addresses from here. A surface from
+# DisplaySurface_Create ends before these fields.
+[offsets.VideoPicture]
+pool = 0x54
+layout = 0x58
+# Bit 0 the first picture, bit 1 the end. The meaning of bit 3 is unverified.
+flags = 0x5c
+height = 0x60
+width = 0x64
+stride = 0x68
+references = 0x6c
+plane_bytes = 0x70
+y = 0x74
+# Layout 1 only.
+cbcr = 0x78
+# Layout 0 only.
+cb = 0x7c
+cr = 0x80
+time = 0x84
+frame_time = 0x88
+heap = 0x8c
+lock = 0x90
+bytes = 0xa4
