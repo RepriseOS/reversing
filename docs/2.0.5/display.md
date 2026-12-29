@@ -37,7 +37,7 @@ The OpenGL ES window surface draws into its own two buffers on display layer 1. 
 
 ## Own layers
 
-1. `GraniteLayerManager_GetLayer` returns the layer.
+1. `GraniteLayerManager_GetLayer` returns the layer. Its manager comes from `GraniteLayerManager_Get` with `DisplayOutput_LCD` or `DisplayOutput_TVOut`.
 2. `DisplayLayerConfig_Init` fills a `DisplayLayerConfig`. Set the format (`DisplayLayerFormat_ARGB8888` or `DisplayLayerFormat_RGB565`), place, size and stride. Clear the bytes from `DisplayLayerConfig_has_aspect` on, which it leaves unset.
 3. `DisplayLayer_Configure` copies it into the layer.
 4. Create the surface and test its pixel address with `DisplaySurface_GetPlane`: `DisplaySurfacePlane_ARGB8888` for a 32-bit layer, `DisplaySurfacePlane_RGB565` for a 16-bit one. It is NULL when memory ran out. Stop there: such a surface has no working lock, and showing or freeing it uses that lock.
@@ -45,7 +45,11 @@ The OpenGL ES window surface draws into its own two buffers on display layer 1. 
    - With `DisplayLayerBuffers_Caller`, create the surfaces with `DisplaySurface_Create`, two for double buffering. Test each one.
 5. With `DisplayLayerBuffers_One`, `DisplayLayer_GetDrawSurface` then returns the surface with a reference. Call it once and keep the surface.
 6. `DisplayLayer_SetSurface` enables the layer and shows the surface at the next `GraniteLayerManager_Update`.
-7. `DisplayLayer_Disable` hides it at the next `GraniteLayerManager_Update`. Drop the reference from `DisplayLayer_GetDrawSurface` or `DisplaySurface_Create` through surface vtable +4, then call `DisplayLayer_ReleaseSurfaces`.
+7. `DisplayLayer_Disable` hides it at the next `GraniteLayerManager_Update`. Then give the surfaces back:
+   - With `DisplayLayerBuffers_One`, call `DisplayLayer_ReleaseSurfaces` only. It drops two references: the one from the allocation and the one from `DisplayLayer_GetDrawSurface`. A release of your own is one too many and crashes the iPod (seen in the emulator).
+   - With `DisplayLayerBuffers_Caller`, drop the reference from `DisplaySurface_Create` through surface vtable +4, then call `DisplayLayer_ReleaseSurfaces`.
+
+The layer keeps the last surface it showed in `DisplayLayer_committed_surface` until its next change reaches the display.
 
 On a layer that stock screens use, call `DisplayLayer_PushState` first and `DisplayLayer_PopState` last. Each function takes `DisplayLayer_lock` itself.
 

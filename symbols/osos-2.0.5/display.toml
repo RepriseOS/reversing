@@ -71,7 +71,7 @@ DisplayPipe_OnSyncInterrupt = { at = 0x080cc2b4, c = "void DisplayPipe_OnSyncInt
 # (DisplayPipe_HandleSyncInterrupt_StartFrame_call). It clears the flag when that answers 0, so a
 # busy pipe starts the frame on a later interrupt.
 DisplayPipe_HandleSyncInterrupt = { at = 0x08144488, c = "void DisplayPipe_HandleSyncInterrupt(void *display)" }
-# Output 0 is the LCD, 1 TV out. Constructs the manager on first call
+# output is a DisplayOutput value; any other answers NULL. Constructs the manager on first call
 # (GraniteLayerManager_Construct).
 GraniteLayerManager_Get = { at = 0x081ce7a0, c = "void *GraniteLayerManager_Get(uint32_t output)" }
 GraniteLayerManager_Construct = { at = 0x081cf1d4, c = "void *GraniteLayerManager_Construct(void *manager, uint32_t output)" }
@@ -311,16 +311,22 @@ DisplayLayer_Configure = { at = 0x08115c94, c = "int DisplayLayer_Configure(void
 # them with DisplayLayerConfig_fill_color. Answers 0, or 1 for a layer without a configuration. 2
 # means that the first surface could not be created; DisplayLayer_lock then stays held. A failed
 # pixel allocation still answers 0. Test DisplaySurface_GetPlane on DisplayLayer_draw_surface before
-# DisplayLayer_GetDrawSurface. Formats 0 and 1 get surfaces without planes. With
+# DisplayLayer_GetDrawSurface. Formats 0 and 1 get surfaces without planes. Each surface starts with
+# one reference. With DisplayLayerBuffers_One the draw and the pending field hold the same surface
+# on that one reference. With
 # DisplayLayerBuffers_Three it also starts the task "GraniteLayerClear", which fills the third
 # surface (+0x54) each time it is signalled.
 DisplayLayer_AllocateSurfaces = { at = 0x08115454, c = "int DisplayLayer_AllocateSurfaces(void *layer, int clear)" }
-# Drops the layer's own surfaces and the pending one, under DisplayLayer_lock. The committed and the
-# held surface stay until later updates. The layer needs DisplayLayer_Configure again. Always answers
-# 0.
+# Drops one reference for each of the layer's surface fields, under DisplayLayer_lock. With
+# DisplayLayerBuffers_One that is two references of the same surface: the one from its creation and
+# one that DisplayLayer_GetDrawSurface has to have taken. Without it the count is one short, and the
+# iPod can crash. DisplayLayer_committed_surface keeps a reference of its own until the next
+# DisplayLayer_Commit of a changed layer. The held surface stays too. The layer needs
+# DisplayLayer_Configure again. Always answers 0.
 DisplayLayer_ReleaseSurfaces = { at = 0x081153b0, c = "int DisplayLayer_ReleaseSurfaces(void *layer)" }
-# The layer's own surface to draw into, NULL with DisplayLayerBuffers_Caller. It takes a reference,
-# which the caller drops through surface vtable +4. It holds DisplayLayer_lock while it waits in
+# The layer's own surface to draw into, NULL with DisplayLayerBuffers_Caller. It takes a reference.
+# With DisplayLayerBuffers_One leave that reference to DisplayLayer_ReleaseSurfaces. With Two and
+# Three the caller drops it through surface vtable +4. It holds DisplayLayer_lock while it waits in
 # DisplaySurface_WaitReleased. With DisplayLayerBuffers_One call it once, before the layer is shown,
 # and keep the surface: a later call can block for ever. Call it only after
 # DisplayLayer_AllocateSurfaces, and only when DisplaySurface_GetPlane on DisplayLayer_draw_surface
@@ -545,6 +551,10 @@ LcdPanelMode_Normal = 0x3d
 LcdPanelMode_Idle = 0xb
 # Words per gamma table; the stock identity ramp is index × 4.
 DisplayGamma_Entries = 0x100
+# The output of GraniteLayerManager_Get and GraniteLayerManager_Construct: DisplayPipe_Get drives
+# the first, TVOut_Get the second.
+DisplayOutput_LCD = 0
+DisplayOutput_TVOut = 1
 DisplayLayerEnable_Layer0 = 0x40
 DisplayLayerEnable_Layer1 = 0x20
 DisplayLayerEnable_Layer2 = 0x10
