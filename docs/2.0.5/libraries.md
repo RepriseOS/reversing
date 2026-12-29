@@ -1,6 +1,6 @@
 # Libraries
 
-Read from the code; nothing on this page is confirmed at runtime.
+Read from the code. The emulator confirmed the missing journal rollback.
 
 ## SQLite 3.5.9
 
@@ -16,7 +16,7 @@ Read from the code; nothing on this page is confirmed at runtime.
 - **Memory:** an open file takes about 1 MB, a database with its journal about 2 MB. `Sqlite_SoftHeapLimit` is shared by all connections: 512 KB, and 1.5 MB while a Genius playlist builder is active.
 - **Paths:** UTF-8, relative to the data volume, at most 247 bytes. A path of 248 to 257 bytes returns 14. A longer path stops the firmware.
 - **Size:** a database stays below 2 GB. File locks do nothing.
-- **Journal:** `SqliteVfs_Access` reports every `-journal` file as absent. A transaction cut off by a crash is not rolled back.
+- **Journal:** `SqliteVfs_Access` reports every `-journal` file as absent. A transaction cut off by a crash is not rolled back. The next open shows its unfinished changes, `PRAGMA integrity_check` can answer `ok`, and the journal file stays on the disk.
 - **Disk mode:** `System_PrepareDiskMode` closes only Extras.itdb. `FileVolume_Flush` then waits for all other files without a timeout, so close your own database first. Calls on a database that is still open return I/O errors.
 - **One connection per file:** a second open of a file fails with 14 when either one can write.
 

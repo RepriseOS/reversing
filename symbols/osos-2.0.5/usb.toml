@@ -801,7 +801,8 @@ control_write_method = 0x2c
 # uint8, 1 while the screen lock is on: the file iPod_Control\Device\_locked exists.
 locked = 0x0
 enable_options = 0x1
-# uint8, 1 while the file iPod_Control\Device\_show_voltage exists.
+# uint8, 1 while the file iPod_Control\Device\_show_voltage exists. On battery the status bar then
+# shows PowerStatusChild_Voltage, the bolt picture, in place of the level.
 show_voltage = 0x7
 usb_swap_configs = 0x1c
 # While it is set CpuSpeed_RunGovernor shows clock and battery figures with
