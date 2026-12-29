@@ -96,6 +96,32 @@ OnTheGo_AddBrowserSelection = { at = 0x081095f8, c = "int OnTheGo_AddBrowserSele
 # The first song record whose MediaRecord_genius_id equals genius_id, null for 0 or none.
 TrackData_FindRecordByGeniusId = { at = 0x08045db8, c = "void *TrackData_FindRecordByGeniusId(void *track_data, uint32_t unused, uint64_t genius_id)" }
 ITunesDB_ImportLibrary = { at = 0x08058afc }
+# Checks the signature of the whole file and leaves the file position as it was.
+# ITunesDB_ImportLibrary calls it with the hash and the signature of the header. Without a usable
+# iTunesDB.p7b it compares hash with ITunesDB_CreateHash over the file. The bytes of
+# ITunesDBHeader_database_id, unknown_32 and hash count as 0 there. With the p7b it checks the 0x2e
+# bytes of signature over the plain SHA-1. Returns 0 or an error.
+ITunesDB_CheckSignature = { at = 0x0808cc64, c = "int ITunesDB_CheckSignature(void *reader, const void *hash, const void *signature)" }
+# Fills ITunesReader_device_id from the callback of the reader. Ids above 20 bytes give -0x32.
+ITunesDB_ReadDeviceId = { at = 0x0809babc, c = "int ITunesDB_ReadDeviceId(void *reader)" }
+# The 20-byte key of the iTunesDB hash for a FireWire id. The least common multiple of each byte
+# pair goes through ITunesDB_ExpandHashPair. The key is the SHA-1 of ITunesDB_HashKeyPrefix and the
+# 16 bytes. Uses a Sha1HwStream. Returns 0 or the error of the stream.
+ITunesDB_DeriveHashKey = { at = 0x08038718, c = "int ITunesDB_DeriveHashKey(const uint8_t *device_id, uint8_t *key)" }
+# Turns 2 bytes into 4: each byte's entry of both halves of ITunesDB_HashKeyTables. Returns 0.
+ITunesDB_ExpandHashPair = { at = 0x0838f710, c = "int ITunesDB_ExpandHashPair(const uint8_t *pair, uint8_t *out)" }
+# An HMAC-SHA1 keyed with ITunesDB_DeriveHashKey, an ITunesDBHash. device_id is the id's length as
+# uint32 and then the id; the key uses its first 8 bytes. ITunesDB_CheckSignature reaches the
+# three functions through 0x08056d50, 0x082cffd0 and 0x080312f4.
+# Create returns 0, or 0xffff5bd4 when the allocation of the ITunesDBHash fails.
+ITunesDB_CreateHash = { at = 0x0838d48c, c = "int ITunesDB_CreateHash(void **out_hash, const void *device_id)" }
+# Returns 0, or 0xffff5bd9 for NULL. The result of Sha1HwStream_Update is dropped.
+ITunesDB_UpdateHash = { at = 0x08063570, c = "int ITunesDB_UpdateHash(void *hash, const void *data, uint32_t bytes)" }
+# Finishes the hash, compares it with expected and frees it. Returns 0 for a match and 0xffff5bda
+# for a difference. For NULL or bytes other than 20 it returns 0xffff5bd9 and leaves hash allocated.
+# No function that returns the finished hash was found. The hash is the SHA-1 of
+# ITunesDBHash_outer_key and the digest of ITunesDBHash_stream.
+ITunesDB_CheckHash = { at = 0x083897f0, c = "int ITunesDB_CheckHash(void *hash, const void *expected, uint32_t bytes)" }
 # 0 unless track_data has TrackData_Magic at +4.
 TrackData_IsValid = { at = 0x0805fc08, c = "int TrackData_IsValid(const void *track_data)" }
 # Writes iPod_Control/iTunes/OTGPlaylistInfo (or path): the On-The-Go list's entries in order mode
@@ -252,6 +278,11 @@ PlayCounts_Read = { at = 0x080a9e48, c = "int PlayCounts_Read(void *browser)" }
 SongRecord_FindEntryInList = { at = 0x08045d64, c = "struct MediaEntry *SongRecord_FindEntryInList(void *record, struct MediaList *list)" }
 SongRecord_IsInList = { at = 0x0804ed9c, c = "int SongRecord_IsInList(void *record, struct MediaList *list)" }
 
+[data]
+# The AES S-box and then the inverse S-box, 256 bytes each. ITunesDB_ExpandHashPair reads them.
+ITunesDB_HashKeyTables = { at = 0x083f6b74, c = "const uint8_t ITunesDB_HashKeyTables[512]" }
+ITunesDB_HashKeyPrefix = { at = 0x083f6d74, c = "const uint8_t ITunesDB_HashKeyPrefix[18]" }
+
 [sites]
 ITunesDB_TrackHeader_call = { at = 0x0808a58c, kind = "call", in = "ITunesDB_ImportTrackDataset+0x104", to = "ITunesDB_ZeroHeaderTail" }
 Library_DestroyArtwork_call = { at = 0x08039e70, kind = "call", in = "Library_UnloadArtworkDatabase+0xc", to = "ArtworkDatabase_Destroy" }
@@ -320,10 +351,35 @@ TrackData_ArtworkId_word = { at = 0x0808a868, kind = "word", in = "ITunesDB_Impo
 [offsets.ITunesReader]
 file = 0x40000
 owner = 0x40004
+# The first 0xbc bytes of the file, an ITunesDBHeader.
+header = 0x40018
+# uint32 length and then the bytes, at most 20.
+device_id = 0x400f0
 # uint8: 1 when ITunesDB_ImportLibrary read the mhbd magic byte-swapped, 0 for 'mhbd'.
 # ITunesDB_ImportString, ITunesDB_ImportLocation, ITunesDB_ImportTrackDataset and
 # ITunesDB_ImportPlaylistDataset then byte-swap the headers and UTF-16 strings they read.
 swapped = 0x400e3
+
+# The file header of the iTunesDB ("mhbd").
+[offsets.ITunesDBHeader]
+database_id = 0x18
+# uint16. ITunesDB_ImportLibrary accepts 1 alone.
+hash_scheme = 0x30
+# 20 bytes, meaning unverified.
+unknown_32 = 0x32
+# 20 bytes, checked by ITunesDB_CheckHash.
+hash = 0x58
+# 0x2e bytes, checked when iTunesDB.p7b is in use.
+signature = 0x72
+
+[offsets.ITunesDBHash]
+# A Sha1HwStream that has hashed the 64 bytes of the inner key.
+stream = 0x0
+# 64 bytes: the key with 0x5c on every byte, padded with 0x5c.
+outer_key = 0x4
+# uint32 length and then the id.
+device_id = 0x44
+bytes = 0x5c
 
 # The track list header of the iTunesDB ("mhlt"). ITunesDB_ImportTrackDataset reads 0x5c bytes of it
 # to its stack, swaps these three words when ITunesReader_swapped is set and compares magic, all
