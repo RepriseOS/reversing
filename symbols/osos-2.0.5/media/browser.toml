@@ -751,6 +751,9 @@ on_the_go_list_method = 0x23c
 # (model): the number of lists, list 0 included. (list_view, model, index): one of them.
 list_count_method = 0x1b4
 list_method = 0x288
+# (model): the number of Genius Mixes. (list_view, model, index): one of them as a MediaListView.
+genius_mix_count_method = 0x280
+genius_mix_method = 0x284
 build_albums_method = 0x110
 album_value_method = 0x13c
 album_name_method = 0x16c

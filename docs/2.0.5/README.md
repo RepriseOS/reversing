@@ -14,7 +14,7 @@ iPod Classic (7th generation) running Apple OSOS 2.0.5. Names refer to `symbols/
 | [power.md](power.md) | Sleep, state saving, disk power |
 | [ui.md](ui.md) | Screens, menu rows, resource blocks, events, timers |
 | [text.md](text.md) | Text drawing, fonts and characters, line breaks, right-to-left |
-| [organizer.md](organizer.md) | Contacts, calendars, To Do's, world clocks, notes |
+| [organizer.md](organizer.md) | Contacts, calendars, To Do's, world clocks, stopwatch, notes |
 | [input.md](input.md) | Click wheel buttons, touch and input injection |
 | [usb.md](usb.md) | USB control endpoint, disk mode |
 | [display.md](display.md) | Display pipe layers |

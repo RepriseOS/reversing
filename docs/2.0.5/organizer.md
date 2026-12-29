@@ -1,6 +1,6 @@
-# Contacts, calendars, clocks and notes
+# Contacts, calendars, clocks, stopwatch and notes
 
-`AppDataLoader_StartAll` loads contacts, calendars and notes into memory. Their names are in `symbols/osos-2.0.5/ui/organizer.toml`. The names of the clocks are in `symbols/osos-2.0.5/ui/core.toml`. Everything here is read from the code.
+`AppDataLoader_StartAll` loads contacts, calendars and notes into memory. Their names are in `symbols/osos-2.0.5/ui/organizer.toml`. The names of the clocks and the stopwatch are in `symbols/osos-2.0.5/ui/core.toml`. Everything here is read from the code unless marked "seen".
 
 ## Reading rules
 
@@ -107,6 +107,27 @@ Every three seconds `SelectionModel_ShowTriggeredAlarm` opens the alarm clock sc
 `WorldClock_offset_minutes` is standard time. Add 60 minutes while `WorldClock_IsDSTActive` returns 1.
 
 `TimeZones` has two names for each city. `TimeZone_FindByCity` takes the id in `TimeZone_city` and gives the zone id.
+
+## Stopwatch
+
+`StopwatchService_Get` gives the service. One session at a time is the current one. `StopwatchService_HasCurrent` tells whether there is one, and `StopwatchService_running` whether its time runs.
+
+| To | Call |
+|---|---|
+| start a new session | `StopwatchService_EndCurrent` with 1, then `StopwatchService_StartNew` |
+| pause and go on | `StopwatchService_Stop`, `StopwatchService_Resume` |
+| end a lap | `StopwatchService_Lap`, only while there is a current session |
+| end the session and keep it | `StopwatchService_EndCurrent` with 1 |
+| delete a session | `StopwatchService_SelectSession`, then `StopwatchService_DeleteSelected` |
+| delete all | `StopwatchService_ClearAll` |
+
+- Times are in milliseconds. `StopwatchSession_total` grows every 120 ms. Call `StopwatchSession_Update` for the exact time while it runs.
+- A session stops at 24 hours. A lap has the same limit.
+- A session keeps its last 199 laps.
+- The code has a limit of five sessions that has no effect. It tests the index of the new session, and that is always 0.
+- Sleep pauses the stopwatch. It stays paused after the wake (seen). The iPod goes to sleep from the main menu after the usual two minutes, and the stopwatch screen keeps it awake (seen in the emulator).
+- Disk mode pauses it too.
+- The sessions reach the file `iPod_Control/Device/timer` in `System_SaveAll`. The file reader adds each session at the front, so the order turns around with each load.
 
 ## Notes
 

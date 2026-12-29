@@ -199,8 +199,8 @@ UsbPower_RestoreAfterSleep = { at = 0x0807b440, c = "void UsbPower_RestoreAfterS
 # Otherwise it switches the display off and posts PowerEvent_Sleep, or starts
 # PowerController_idle_timer with 1000 ms when FUN_0819ae30 returns 0. That is the case while a
 # DiskHoldTask_Run client holds the disk, while USBController_IsSessionValid answers nonzero and byte
-# +0xcc of the USB object (FUN_0828b7a4) is 0, or when vtable +0x10 of the FUN_0825200c object answers
-# 0 (meaning unverified).
+# +0xcc of the USB object (FUN_0828b7a4) is 0, or when a client in the list of the FUN_0825200c
+# object answers 0 (vtable +0x10, 0x08252280). StopwatchService_PrepareSleep is one of them.
 PowerController_HandleEnteringSleep = { at = 0x0819b880, c = "void PowerController_HandleEnteringSleep(void *controller)" }
 PowerController_HandleIdleSleep = { at = 0x0819b28c }
 PowerController_HandleRequestedSleep = { at = 0x0819bb18 }
@@ -656,16 +656,16 @@ App_StepVolumeLimitUp = { at = 0x08107d20, c = "void App_StepVolumeLimitUp(void 
 App_StepVolumeLimitDown = { at = 0x08108710, c = "void App_StepVolumeLimitDown(void *app, uint32_t delta, int click)" }
 # Stores limit in App_volume_limit_edit and calls App_SetVolumeLimit. It applies
 # Volume_get_limit_method through App_ApplyVolume and sends Model_Notify '****' 0x63fb and 0x63fc.
-# Then it calls vtable +0xa0 of view 0x0dad0c58 (found once through 0x081c0c30 and kept at App
-# +0x750). The argument is 0 when Volume_ceiling_method equals limit. Otherwise it is 1, and the
-# call is skipped while view word +0x48 & 0x1800 is 0x800.
+# Then it calls vtable +0xa0 of VolumeLimit_PromptTextView (App_volume_limit_prompt_view, found on
+# first use through 0x081c0c30). The argument is 0 when Volume_ceiling_method equals limit.
+# Otherwise it is 1, and the call is skipped while view word +0x48 & 0x1800 is 0x800.
 App_PreviewVolumeLimit = { at = 0x08108858, c = "void App_PreviewVolumeLimit(void *app, uint32_t limit)" }
 # SettingsVolumeLimit_Activate's step. Stores controller in App_volume_limit_screen. It saves
 # Volume_get_limit_method in App_volume_limit_saved, Volume_current in
 # App_volume_limit_saved_volume and App_volume_limit_edit, and Volume_ceiling_method in
 # App_volume_limit_ceiling. Then it notifies 0x63fb and 0x63fc and runs App_PreviewVolumeLimit
 # with the current volume. It tail-calls 0x0810b850 with App_volume_limit_saved, which sets the
-# edge constraints of view 0x0dad0c57 from that limit (meaning of the view unverified).
+# edge constraints of VolumeLimit_ArrowView from that limit.
 App_BeginVolumeLimitEdit = { at = 0x0810bdd4, c = "void App_BeginVolumeLimitEdit(void *app, void *controller)" }
 # When Volume_get_limit_method differs from App_volume_limit_saved it calls App_SetVolumeLimit
 # with App_volume_limit_edit and runs 0x0810b850 with App_volume_limit_edit (see
@@ -677,7 +677,8 @@ App_CommitVolumeLimitEdit = { at = 0x0810bca8, c = "int App_CommitVolumeLimitEdi
 # App_volume_limit_saved_volume through App_ApplyVolume and calls App_SetVolumeLimit with
 # App_volume_limit_saved.
 App_CancelVolumeLimitEdit = { at = 0x0810bf80, c = "void App_CancelVolumeLimitEdit(void *app)" }
-# Timer_Start of the App timer at +0x77c; App_FinishVolumeLimitEdit handles it.
+# Timer_Start of App_volume_limit_timer; App_FinishVolumeLimitEdit handles it.
+# SettingsVolumeLimit_HandleCenter, _HandleMenu and _HandlePlay are its only callers.
 App_StartVolumeLimitTimer = { at = 0x0810bd2c, c = "void App_StartVolumeLimitTimer(void *app)" }
 # Called from SystemUI_HandleEvent+0x130. With App_volume_limit_cancelled set it reapplies
 # App_volume_limit_saved_volume through App_ApplyVolume. Then SettingsVolumeLimit_Finish on
@@ -965,6 +966,12 @@ volume_limit_saved = 0x738
 # uint32, Volume_ceiling_method when the Volume Limit screen opened.
 volume_limit_ceiling = 0x744
 volume_limit_screen = 0x748
+# VolumeLimit_ArrowView, VolumeLimit_PromptTextView and VolumeLimit_Control, found on first use. No
+# code that clears them was found after the App constructor.
+volume_limit_arrow_view = 0x74c
+volume_limit_prompt_view = 0x750
+volume_limit_control = 0x754
+volume_limit_timer = 0x77c
 # uint8, set by App_CancelVolumeLimitEdit, cleared by App_CommitVolumeLimitEdit.
 volume_limit_cancelled = 0x884
 

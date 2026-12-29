@@ -18,7 +18,8 @@ SearchService_HelperThreadEntry = { at = 0x0812836c }
 # the browser's build methods (SearchResults_Create) and runs the full pass
 # SearchService_RunFullQuery. Then SearchService_SetResults; SearchService_busy is set meanwhile.
 SearchService_HelperThread = { at = 0x081284dc, c = "void SearchService_HelperThread(void *service)" }
-SearchService_PublishResults = { at = 0x08128980 }
+# Returns 1 when it published new results, else 0.
+SearchService_PublishResults = { at = 0x08128980, c = "int SearchService_PublishResults(void *service)" }
 SearchService_CountResults = { at = 0x081276cc, c = "int SearchService_CountResults(void *service)" }
 # Constructs the Search service in memory (Service_Search, SearchService_vtable,
 # SearchService_Instance) with a LibraryBrowser of ownership LibraryBrowserOwnership_Child, then
