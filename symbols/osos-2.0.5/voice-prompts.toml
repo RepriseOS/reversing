@@ -1,0 +1,208 @@
+# Spoken feedback: phrases joined from WAV files, played over the music. It belongs to Nike+. The
+# iPod classic starts its tasks and never sends it a request: the only references to
+# VoicePrompts_instance are the start code and VoicePrompts_Get, and all callers of VoicePrompts_Get
+# belong to the voice prompt code itself. docs/2.0.5/voice-prompts.md has the steps.
+
+[functions]
+# Spawns "iMAAudioPromptMangThread" (stack 0x2328 bytes) and waits until it has stored
+# VoicePrompts_instance. That task then starts "TSimpleWorkLoopThread" and "TThreadedMessenger
+# thread" and runs VoicePrompts_HandleEvent for its messages. Returns 1 without work when the
+# instance exists. 0x08079f70 calls it during the start of the media library.
+VoicePrompts_Start = { at = 0x081f1b20, c = "int VoicePrompts_Start(void)" }
+# VoicePrompts_instance. NULL before VoicePrompts_Start.
+VoicePrompts_Get = { at = 0x081f1c28, c = "void *VoicePrompts_Get(void)" }
+# EventRecipient_event_method of the instance. Takes an Event_Notification with a VoicePromptCode_*
+# and returns 0 for any other event. It holds VoicePrompts_lock, except while a voice file is parsed
+# and for VoicePromptCode_LoadClip.
+VoicePrompts_HandleEvent = { at = 0x081f1c38, c = "int VoicePrompts_HandleEvent(void *prompts, void *event)" }
+# Posts code to an EventRecipient as an Event_Notification without waiting. A nonzero data is the
+# 4-byte payload. Returns 1, or 0 when the event could not be sent. Only a task with a message queue
+# may call it (with_queue of Process_Spawn). When the post fails, the event is deleted twice.
+VoicePrompts_Post = { at = 0x081f1520, c = "int VoicePrompts_Post(void *recipient, uint32_t code, void *data)" }
+# VoicePromptCode_Play. Loads the voice of VoicePrompts_play_request and plays the request's
+# phrases. An error from the load posts VoicePromptCode_Finished with that error and deletes the
+# request. The result of VoicePromptPlayer_Play is dropped: after an error the request stays and
+# no event follows.
+VoicePrompts_PlayRequest = { at = 0x081f1738, c = "void VoicePrompts_PlayRequest(void *prompts)" }
+# Parses the voice file of a request and builds a VoicePromptPlayer that reports to recipient. The
+# caller holds VoicePrompts_lock, and the function gives it up while it parses. With post_result it
+# posts VoicePromptCode_Prepared to recipient, with the error after a failed load. Returns 0 or an
+# error: 9 for a file of another voice type or a PhraseID past the count of the type. out_player can
+# be NULL.
+VoicePrompts_LoadVoice = { at = 0x081f1c7c, c = "int VoicePrompts_LoadVoice(void *prompts, void *request, void *recipient, int post_result, void **out_player)" }
+# Stores the folder of the clips in a NativeString: "iPod_Control:Device:voices:" for
+# FileVolume_Disk, "Resources:Voices:" for any other volume. Returns folder.
+VoicePrompts_GetFolder = { at = 0x081f1504, c = "void *VoicePrompts_GetFolder(int volume, void *folder)" }
+# Assigns VoiceTypeNames[type] to a NativeString. type is not checked.
+VoicePrompts_GetTypeName = { at = 0x081f1720, c = "void VoicePrompts_GetTypeName(uint32_t type, void *name)" }
+
+# Plays a list of VoicePhrase nodes. Returns VoicePromptError_Busy while the player still plays,
+# VoicePromptError_BadPhrase for an id past the voice type's count or a missing argument, and
+# VoicePromptError_ClipMissing for a clip without a path or a readable WAV file. It also returns
+# VoicePromptError_ClipMissing for a clip that the prompt task reads at that moment
+# (VoiceDictionary_LoadClip). The nodes are read only during the call. A clip that is not in memory
+# yet is read from the disk on the calling task. It posts VoicePromptCode_Ended to
+# VoicePromptPlayer_recipient at the end. A list without any clip reaches AudioService_PlaySound
+# with a null sound, and the iPod restarts. That is a NULL list, an id below the count that the
+# voice file does not contain, or an argument with an empty value and no other clip.
+VoicePromptPlayer_Play = { at = 0x081fd484, c = "int VoicePromptPlayer_Play(void *player, void *phrases)" }
+# sound is player + VoicePromptPlayer_sound. Stops the sounds, waits Scheduler_YieldOrDelay(0x80)
+# and frees them. No event follows. Returns 0, or 0x16 when nothing plays or there is no
+# recipient.
+VoicePromptPlayer_Stop = { at = 0x081fd078, c = "int VoicePromptPlayer_Stop(void *sound)" }
+# Stops the player and releases the voice with its memory blocks. It waits until "TThreadedMessenger
+# thread" has returned the blocks, or the prompt task when clips still load. Do not call it on
+# "TThreadedMessenger thread". Returns player, which the caller passes to Runtime_OperatorDelete.
+VoicePromptPlayer_Destroy = { at = 0x081fd728, c = "void *VoicePromptPlayer_Destroy(void *player)" }
+# Appends one GameSound for the clip at iterator to the chain. The first one gets
+# GameSound_duck_level 0x1000 and GameSound_duck_ms 500. pause_ms goes to GameSound_tail_ms.
+VoicePromptPlayer_AddClip = { at = 0x081fd26c, c = "int VoicePromptPlayer_AddClip(void *sound, void *iterator, uint32_t pause_ms)" }
+# Method +8 of the sound part, on "TSimpleWorkLoopThread". When the last clip has ended it posts
+# VoicePromptCode_Ended, frees the GameSound chain and returns 1.
+VoicePromptPlayer_ReportEnd = { at = 0x081fd23c, c = "int VoicePromptPlayer_ReportEnd(void *sound)" }
+
+# The phrases and clips of one voice file. They live in blocks of 512 KiB that the disk cache lends
+# (BlockCacheClient_SetDesiredBytes). While one exists, BlockCache_Trim does not return, and disk
+# mode waits for that. loader is the parser's target; its type is at +0x10. Returns NULL when the
+# type is unknown or no block comes in time.
+VoiceDictionary_Create = { at = 0x081418bc, c = "void *VoiceDictionary_Create(void *loader)" }
+# Writes {phrase record, dictionary} to out. Returns VoicePromptError_BadPhrase for an id past the
+# count of the voice type.
+VoiceDictionary_GetPhrase = { at = 0x08141c04, c = "int VoiceDictionary_GetPhrase(void *dictionary, uint32_t id, void *out)" }
+# Reads the WAV file of clip on the calling task. Returns 1 when it has read it. When the prompt
+# task is reading this clip, it waits for the end and still returns 0. The clip is then in memory.
+VoiceDictionary_LoadClip = { at = 0x0814198c, c = "int VoiceDictionary_LoadClip(void *dictionary, void *clip)" }
+# Reads the whole WAV file at VoicePrompts_GetFolder + path. Returns 0, 0x52 when the file does not
+# open, 0x17 when it cannot be read and 0xc without a free block. The size is not checked against
+# the block (VoiceClip_MaxBytes).
+VoiceDictionary_ReadClip = { at = 0x08141a54, c = "int VoiceDictionary_ReadClip(void *dictionary, uint32_t path_id, void *path, int volume, int waiting)" }
+# VoicePromptCode_LoadClip. Reads one clip and posts the code again until no path is left. stop
+# nonzero drops the remaining paths and posts VoicePromptCode_Release.
+VoiceDictionary_LoadNextClip = { at = 0x081414a8, c = "void VoiceDictionary_LoadNextClip(void *dictionary, int stop)" }
+# Posts VoicePromptCode_Release when no clip is waiting to load, else does nothing.
+VoiceDictionary_Release = { at = 0x08141724, c = "void VoiceDictionary_Release(void *dictionary)" }
+
+# A character stream over a file, the input of the XML parser. Takes XmlFileStream_bytes of memory
+# and returns it. Opening goes through XmlFileStream_open_method.
+XmlFileStream_Construct = { at = 0x08181860, c = "void *XmlFileStream_Construct(void *stream)" }
+# Opens path (a NativeString) on a FileVolume_* and stores the volume in XmlFileStream_volume.
+# Returns 1, or 0 when the file does not open. A stream that is not open crashes the parser.
+XmlFileStream_Open = { at = 0x081816d8, c = "int XmlFileStream_Open(void *stream, void *path, int volume)" }
+
+[data]
+VoicePrompts_instance = { at = 0x089d8320, c = "void *VoicePrompts_instance" }
+# By VoiceType_*: "sports" and "attaboy". The VoiceType element of a file has to match.
+VoiceTypeNames = { at = 0x089d8324, c = "const char *VoiceTypeNames[2]" }
+# By VoiceType_*, three words each: type, number of phrase ids, and a word whose purpose is
+# unverified.
+VoiceTypes = { at = 0x08a11d64, c = "uint32_t VoiceTypes[2][3]" }
+XmlFileStream_vtable = { at = 0x08991688, c = "void *const XmlFileStream_vtable[]" }
+
+# The two request slots are set and cleared under lock.
+[offsets.VoicePrompts]
+work_loop = 0x34
+lock = 0x38
+# The VoicePromptRequest that plays, or NULL.
+play_request = 0x48
+# The VoicePromptRequest that loads a voice, or NULL.
+prepare_request = 0x5c
+bytes = 0x6c
+
+# No constructor for it is left in the firmware: the caller fills it in, with the vtable. The prompt
+# task calls delete_method when it is done with the request.
+[offsets.VoicePromptRequest]
+delete_method = 0x4
+# An open XmlFileStream. The request's delete_method deletes it.
+stream = 0x4
+# The EventRecipient of VoicePromptCode_Prepared and VoicePromptCode_Finished. It must not be NULL.
+# Its events run on the task that constructed it.
+recipient = 0x8
+# Comes back in VoicePromptEvent_context.
+context = 0xc
+voice_type = 0x10
+# 0 at the start. The low byte is the state: 2 loading, 4 playing. Bit 0x100 marks a cancelled
+# request, which posts no VoicePromptCode_Prepared and no VoicePromptCode_Finished. Setting it while
+# the sound plays leaves the slot taken, because VoicePromptCode_Ended is then ignored. Bit 0x200
+# marks the end of the sound.
+flags = 0x14
+# Filled by the firmware.
+parser = 0x18
+# Filled by the firmware. It is not NULL in delete_method when the load failed after <Phrases> or
+# was cancelled. The request owns it then and deletes it through its method +4, which also returns
+# the memory blocks. After an XML error behind </PathList> that delete does not return for
+# VoicePromptCode_Play, because the prompt task waits for itself.
+loader = 0x1c
+# The first VoicePhrase. Only VoicePromptCode_Play reads it, after the voice has loaded.
+phrases = 0x20
+player = 0x24
+bytes = 0x28
+
+# One node of a phrase list, built by the caller with its vtable. In an argument list, a
+# VoicePhraseKind_Argument node carries the index in id, and the phrases after it up to the next
+# argument are its value.
+[offsets.VoicePhrase]
+# Returns a VoicePhraseKind_*. The firmware calls no other method.
+kind_method = 0x8
+next = 0x4
+id = 0x8
+# The argument list of the phrase, or NULL.
+arguments = 0xc
+# Silence after each clip of the phrase, for the clips of its arguments their own value.
+pause_ms = 0x10
+bytes = 0x14
+
+[offsets.VoicePromptPlayer]
+# The argument of VoicePromptPlayer_Stop.
+sound = 0x4
+# The EventRecipient of VoicePromptCode_Ended. Its events run on the task that constructed it.
+recipient = 0x20
+# The GameSound chain.
+first_sound = 0x24
+last_sound = 0x28
+# uint32, GameSound_volume of every clip, GameSound_VolumeMax at the start.
+volume = 0x30
+bytes = 0x38
+
+# VoicePromptCode_Prepared and VoicePromptCode_Finished come as this event with Event_kind
+# VoicePromptEvent_Kind. VoicePromptCode_Ended comes as an Event_Notification.
+[offsets.VoicePromptEvent]
+code = 0x8
+# 0 or the error.
+status = 0xc
+# With VoicePromptCode_Prepared the recipient owns the player.
+player = 0x10
+context = 0x14
+bytes = 0x18
+
+[offsets.XmlFileStream]
+open_method = 0x0
+# (stream): closes the file and frees the memory with Runtime_OperatorDelete.
+delete_method = 0x8
+# int8. It also decides the folder of the clips (VoicePrompts_GetFolder).
+volume = 0xc
+bytes = 0x10
+
+[constants]
+# Posted to VoicePrompts_Get after the request is in its slot.
+VoicePromptCode_Prepare = 0x204
+VoicePromptCode_Play = 0x205
+# Posted to the recipient.
+VoicePromptCode_Prepared = 0x201
+VoicePromptCode_Finished = 0x203
+# Posted to VoicePromptPlayer_recipient. For VoicePromptCode_Play that is VoicePrompts_Get, which
+# then releases the voice and finishes the request.
+VoicePromptCode_Ended = 0x202
+# Internal, with the VoiceDictionary as payload.
+VoicePromptCode_LoadClip = 0x206
+VoicePromptCode_Release = 0x207
+VoicePromptEvent_Kind = 0x18
+VoicePromptError_BadPhrase = 9
+VoicePromptError_Busy = 0x15
+VoicePromptError_ClipMissing = 0x20013002
+VoiceType_Sports = 0
+VoiceType_Attaboy = 1
+VoicePhraseKind_Phrase = 0
+VoicePhraseKind_Argument = 2
+# The largest WAV file that is safe. The block has 0x80000 bytes. A file of exactly 0x80000 is
+# overwritten by the next clip, and a larger one is written past the end.
+VoiceClip_MaxBytes = 0x7ffff

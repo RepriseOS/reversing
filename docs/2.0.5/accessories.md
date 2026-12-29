@@ -146,8 +146,9 @@ The firmware carries Nike+ for other models. The parts:
 - `MainMenu_NikePlus_Item`, whose action is `HandleNikePlusSelected`.
 - `TrainerScreen_Create`, the controller for workouts and the PowerSong.
 - More than 200 resources named `NikePlus_*` for workouts, history, calibration and the remote.
+- The spoken feedback. Own code can use it ([voice-prompts.md](voice-prompts.md)).
 
-The classic cannot use them. `IAPModelLingoes` leaves lingo 9 out, so a receiver finds no handler. No code makes the menu item visible.
+The classic cannot use the others. `IAPModelLingoes` leaves lingo 9 out, so a receiver finds no handler. No code makes the menu item visible.
 
 ## Headphone jack at boot
 

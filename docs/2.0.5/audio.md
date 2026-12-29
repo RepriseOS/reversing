@@ -70,6 +70,8 @@ Neither acts on the PCM. The volume lives in the `Volume_Get` controller. `Volum
 
 Keep the record and the samples until the sound has ended. `on_end` runs on the output task and has to return at once. Pass one for every sound: a voice can keep the callback of an earlier sound. `on_end` does not come when another sound takes the voice (there are `AudioMixer_VoiceCount`). `GameSound_attached` is 0 then. After `AudioService_StopSound`, wait before you free the samples. Stop a sound only once.
 
+Set `GameSound_next` to play sounds one after the other. `GameSound_tail_ms` adds silence after a sound. `GameSound_duck_level` and `GameSound_duck_ms` in the first sound lower the music for the whole chain. `on_end` comes once, with the first sound. Apple's prompts use level 0x1000 and 500 ms. For Apple's English voices and phrases from files see [voice-prompts.md](voice-prompts.md).
+
 `ClickSounds` holds the samples of the click. A change counts only before the first click.
 
 `WavWriter_Open`, `WavWriter_Write` and `WavWriter_Close` write a WAV file. Call `WavWriter_Open` once per file: a second call fails and clears the sizes in the header.
