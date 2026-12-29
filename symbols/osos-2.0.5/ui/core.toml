@@ -960,6 +960,56 @@ WorldClock_Init = { at = 0x08113c94, c = "void *WorldClock_Init(void *clock, uin
 WorldClock_SetZone = { at = 0x08113b68, c = "void WorldClock_SetZone(void *clock, uint32_t zone_id)" }
 # TimeZone_IsDSTActive of WorldClock_zone_id, as 0 or 1.
 WorldClock_IsDSTActive = { at = 0x08113b50, c = "int WorldClock_IsDSTActive(const void *clock)" }
+# The stopwatch service, Service_Stopwatch.
+StopwatchService_Get = { at = 0x08153834, c = "void *StopwatchService_Get(void)" }
+# Makes a new session at the front of the list, makes it the current one and starts it. It leaves an
+# older current session without its last lap, so end that one first with
+# StopwatchService_EndCurrent.
+StopwatchService_StartNew = { at = 0x081537bc, c = "void StopwatchService_StartNew(void *service)" }
+# Runs the current session on after a pause. Without a current session it returns at once. At
+# StopwatchSession_total of 24 hours it only notifies.
+StopwatchService_Resume = { at = 0x08153864, c = "void StopwatchService_Resume(void *service)" }
+# Pauses. Returns at once unless StopwatchService_running is set. The time since the last
+# StopwatchSession_Update, up to 120 ms, is lost.
+StopwatchService_Stop = { at = 0x081534e0, c = "void StopwatchService_Stop(void *service)" }
+# Ends a lap: StopwatchSession_Update, then it appends StopwatchSession_lap to the laps and sets it
+# to 0. With 200 laps it drops the oldest one. It needs a current session and reads through a NULL
+# pointer without one.
+StopwatchService_Lap = { at = 0x081531dc, c = "void StopwatchService_Lap(void *service)" }
+# Ends the current session, which stays in the list. keep nonzero first adds the last lap and works
+# out the shortest, longest and average lap. Returns 1 with a current session and keep nonzero.
+StopwatchService_EndCurrent = { at = 0x08153cbc, c = "int StopwatchService_EndCurrent(void *service, int keep)" }
+# 1 while a session runs or is paused.
+StopwatchService_HasCurrent = { at = 0x08152e5c, c = "int StopwatchService_HasCurrent(const void *service)" }
+# Stores StopwatchService_selected_index and notifies. An index outside the list does nothing.
+StopwatchService_SelectSession = { at = 0x081538cc, c = "void StopwatchService_SelectSession(void *service, int index)" }
+# StopwatchSession pointer for StopwatchService_selected_index, NULL for an empty list or index -1.
+StopwatchService_GetSelectedSession = { at = 0x08152f10, c = "void *StopwatchService_GetSelectedSession(void *service)" }
+# Removes and frees the selected session. For index 0 it first ends a current session with keep 0.
+StopwatchService_DeleteSelected = { at = 0x08153340, c = "void StopwatchService_DeleteSelected(void *service)" }
+# Removes and frees all sessions, the current one too.
+StopwatchService_ClearAll = { at = 0x08152b70, c = "void StopwatchService_ClearAll(void *service)" }
+# Handles the tick of StopwatchService_timer: StopwatchSession_Update, notifications, and
+# Timer_Start again while the stopwatch runs below 24 hours.
+StopwatchService_HandleTimer = { at = 0x08152228, c = "int StopwatchService_HandleTimer(void *service, void *event)" }
+# Vtable +0xd4 of the service. PowerController_HandleEnteringSleep reaches it before each sleep.
+# Runs StopwatchService_Stop, stores 0 through the first pointer when it is set, and goes back to
+# Stopwatch_Menu_Screen when that is in the stack. Returns 1, which allows the sleep.
+StopwatchService_PrepareSleep = { at = 0x08152194, c = "int StopwatchService_PrepareSleep(void *service, uint32_t *result)" }
+# Vtable +0xb0, for DiskMode_ClientsAllowEntry: StopwatchService_Stop, then 1.
+StopwatchService_AllowDiskMode = { at = 0x08152d50, c = "int StopwatchService_AllowDiskMode(void *service)" }
+# The file iPod_Control/Device/timer. save nonzero returns 1 at once while StopwatchService_dirty is
+# clear.
+StopwatchService_SyncFile = { at = 0x08153ec0, c = "int StopwatchService_SyncFile(void *service, int save)" }
+# System_SaveAll's stopwatch step: StopwatchService_SyncFile(StopwatchService_Get(), 1).
+StopwatchService_Save = { at = 0x08063aec, c = "int StopwatchService_Save(void)" }
+# StopwatchSession pointer at index of StopwatchService_sessions, without a range check.
+StopwatchSessions_Get = { at = 0x081c69c0, c = "void *StopwatchSessions_Get(void *sessions, int index)" }
+# Adds the milliseconds since StopwatchSession_last_us to total and lap, and limits both to 24
+# hours. It does nothing while StopwatchService_running is clear.
+StopwatchSession_Update = { at = 0x081c6ee4, c = "void StopwatchSession_Update(void *session)" }
+# Milliseconds of a finished lap, 0 for an index past the end.
+StopwatchSession_GetLap = { at = 0x081c6d78, c = "uint32_t StopwatchSession_GetLap(void *session, int index)" }
 # System_SaveAll's clock and alarms step: WorldClockService_SyncFile(WorldClockService_Get(), 1),
 # then a tail call of AlarmsService_SyncFile(AlarmsService_Get(), 1). Alarm changes reach the file
 # only here. World clock changes are written at once.
@@ -1384,6 +1434,42 @@ offset_minutes = 0x8
 # TimeZone_GetCityName, a Str resource id.
 city_name = 0xc
 bytes = 0x10
+
+[offsets.StopwatchService]
+# The session list, for StopwatchSessions_Get, and its count. The newest session is first, so the
+# current one has index 0.
+sessions = 0x2c
+session_count = 0x34
+# Pointer to the current StopwatchSession, NULL without one.
+current_session = 0x48
+# uint8, 1 while the time runs.
+running = 0x4c
+# A Timer of 120 ms.
+timer = 0x50
+# uint8: 1 without a session, 2 running, 3 paused.
+state = 0x7c
+# int32, the session the summary shows; -1 for none.
+selected_index = 0x80
+# uint8, set by changes and cleared after a write.
+dirty = 0x98
+
+# Times are uint32 milliseconds.
+[offsets.StopwatchSession]
+# Clock_GetMicroseconds of the last StopwatchSession_Update.
+last_us = 0x4
+total = 0x8
+# The running lap.
+lap = 0xc
+# The three are valid after StopwatchService_EndCurrent with keep nonzero and after a load.
+longest_lap = 0x14
+shortest_lap = 0x18
+average_lap = 0x1c
+# DateTime of the start.
+start_time = 0x24
+# Array of pointers to the laps, for StopwatchSession_GetLap, and its count.
+laps = 0x30
+lap_count = 0x34
+bytes = 0x48
 
 [offsets.AlarmsService]
 # int (*)(void *service), AlarmsService_IsBlocked.
@@ -2039,6 +2125,7 @@ Service_WorldClock = 0x6180
 WorldClockProperty_Time = 0x6181
 WorldClockProperty_Date = 0x6185
 Service_Alarms = 0x6200
+Service_Stopwatch = 0x5680
 # These three have an AppDataService_load_method that also builds glyphs.
 Service_Calendar = 0x3680
 Service_Notes = 0x4180

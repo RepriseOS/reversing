@@ -1559,6 +1559,16 @@ void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth);
 uint64_t GeniusLib_NextTrack(void *generator);
 void *GeniusMix_GetInstance(void);
 int GeniusMix_IsPlaying(void *mix);
+int GeniusMix_IsSelectedPlaying(void *mix);
+void GeniusMix_Load(void *mix, void *library_reference);
+int GeniusMix_SelectNext(void *mix);
+int GeniusMix_SelectPrevious(void *mix);
+int GeniusMix_Start(void *mix);
+void GeniusMix_Unload(void *mix);
+int GeniusMixes_DispatchAction(void *controller, const char *action, uint32_t argument);
+int GeniusMixes_HandlePlaylistReady(void *controller, uint32_t argument);
+int GeniusMixes_HandleSelectMix(void *controller, uint32_t argument);
+int GeniusPlaylistBuilder_HasMinimum(void *builder);
 void GeniusPlaylistBuilder_Release(void *builder);
 void *GeniusQueries_Create(void *queries);
 void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes, uint32_t *out_version);
@@ -3218,6 +3228,13 @@ void RemoteUI_SetActive(void *remote_ui_service, int active, int remote_ui, int 
 void RemoteUI_SetImage(void *remote_ui_service, void *image);
 void RemoteUI_SwitchToDefault(void *controller);
 void RemoteUI_SwitchToDisplayImage(void *controller);
+uint32_t RentalInfoModel_GetDaysLeft(void *model);
+void *RentalInfoModel_GetInstance(void);
+int RentalInfoModel_GetSecondsLeft(void *model);
+int RentalInfoModel_SetItem(void *model, const void *item);
+int RentalsController_HiliteRow(void *controller, int row);
+int RentalsController_SelectRow(void *controller, int row, int changed);
+void *RentalsScreenController_Create(void *context, uint32_t screen_id, uint32_t layout_id, uint32_t argument);
 void ResetSocAndWait(void);
 int ResistorAccessory_IsPresent(void);
 int ResistorAccessory_IsValidId(int id);
@@ -3352,6 +3369,7 @@ void *SearchService_Create(void *memory);
 void SearchService_HelperThread(void *service);
 int SearchService_IsBusy(void *service);
 void SearchService_Prepare(void *service);
+int SearchService_PublishResults(void *service);
 int SearchService_RequestQuery(void *service);
 void SearchService_RequestStop(void *service);
 void SearchService_ResetBrowser(void *service);
@@ -3639,6 +3657,25 @@ int Sqlite_VfsUnregister(struct sqlite3_vfs *vfs);
 void StarView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void StarView_InitOptionsFromDescriptor(const void *descriptor, void *options);
 int StatusBarLock_GetBitmapProperty(void *model, uint32_t type, uint32_t property, void **out);
+int StopwatchService_AllowDiskMode(void *service);
+void StopwatchService_ClearAll(void *service);
+void StopwatchService_DeleteSelected(void *service);
+int StopwatchService_EndCurrent(void *service, int keep);
+void *StopwatchService_Get(void);
+void *StopwatchService_GetSelectedSession(void *service);
+int StopwatchService_HandleTimer(void *service, void *event);
+int StopwatchService_HasCurrent(const void *service);
+void StopwatchService_Lap(void *service);
+int StopwatchService_PrepareSleep(void *service, uint32_t *result);
+void StopwatchService_Resume(void *service);
+int StopwatchService_Save(void);
+void StopwatchService_SelectSession(void *service, int index);
+void StopwatchService_StartNew(void *service);
+void StopwatchService_Stop(void *service);
+int StopwatchService_SyncFile(void *service, int save);
+uint32_t StopwatchSession_GetLap(void *session, int index);
+void StopwatchSession_Update(void *session);
+void *StopwatchSessions_Get(void *sessions, int index);
 void StorageArbiter_Activate(void *arbiter, void *owner);
 void *StorageArbiter_Get(void);
 void StorageArbiter_Release(void *arbiter, void *client);
@@ -4842,6 +4879,7 @@ extern void *RadioTuner_instance;
 extern void *const RadioTuner_vtable[];
 extern uint8_t Recorder_object[];
 extern uint8_t RecordingBuffer_object[];
+extern void *const RentalsScreenController_vtable[];
 extern uint8_t ResistorAccessoryState[];
 extern uint8_t ResourceNameMap[];
 extern const uint32_t ResourceNameTable[];
@@ -6614,9 +6652,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GeniusLib_NextTrack 0x082c1730
 #define ADDR_GeniusMix_GetInstance 0x081aaeec
 #define ADDR_GeniusMix_IsPlaying 0x081ab910
+#define ADDR_GeniusMix_IsSelectedPlaying 0x081abf1c
+#define ADDR_GeniusMix_Load 0x081aaf1c
+#define ADDR_GeniusMix_SelectNext 0x081abff4
+#define ADDR_GeniusMix_SelectPrevious 0x081ac068
 #define ADDR_GeniusMix_Start 0x081abc00
+#define ADDR_GeniusMix_Unload 0x081abbd0
+#define ADDR_GeniusMixes_DispatchAction 0x0822bab0
+#define ADDR_GeniusMixes_HandlePlaylistReady 0x0822bfdc
+#define ADDR_GeniusMixes_HandleSelectMix 0x0822bd08
 #define ADDR_GeniusPlaylistBuilder_AddNext 0x08164760
 #define ADDR_GeniusPlaylistBuilder_Fill 0x08164574
+#define ADDR_GeniusPlaylistBuilder_HasMinimum 0x081647e8
 #define ADDR_GeniusPlaylistBuilder_Release 0x0816445c
 #define ADDR_GeniusPlaylistBuilder_Start 0x0816435c
 #define ADDR_GeniusPlaylist_RestoreFromFile 0x080a02f4
@@ -8454,6 +8501,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RemoteUI_SetImage 0x08124134
 #define ADDR_RemoteUI_SwitchToDefault 0x080f42dc
 #define ADDR_RemoteUI_SwitchToDisplayImage 0x080f4380
+#define ADDR_RentalInfoModel_GetDaysLeft 0x08125650
+#define ADDR_RentalInfoModel_GetInstance 0x081256c8
+#define ADDR_RentalInfoModel_GetSecondsLeft 0x08125670
+#define ADDR_RentalInfoModel_SetItem 0x08124ff4
+#define ADDR_RentalsController_HiliteRow 0x082204cc
+#define ADDR_RentalsController_SelectRow 0x0822053c
+#define ADDR_RentalsScreenController_Create 0x08220468
 #define ADDR_ResetSocAndWait 0x0835e934
 #define ADDR_ResistorAccessoryTask_Run 0x080bed40
 #define ADDR_ResistorAccessory_IsPresent 0x080bb544
@@ -8923,6 +8977,25 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StarView_InitOptionsFromDescriptor 0x082677ec
 #define ADDR_Startup_CopyImageToRuntimeRegions 0x22004700
 #define ADDR_StatusBarLock_GetBitmapProperty 0x0819b7f0
+#define ADDR_StopwatchService_AllowDiskMode 0x08152d50
+#define ADDR_StopwatchService_ClearAll 0x08152b70
+#define ADDR_StopwatchService_DeleteSelected 0x08153340
+#define ADDR_StopwatchService_EndCurrent 0x08153cbc
+#define ADDR_StopwatchService_Get 0x08153834
+#define ADDR_StopwatchService_GetSelectedSession 0x08152f10
+#define ADDR_StopwatchService_HandleTimer 0x08152228
+#define ADDR_StopwatchService_HasCurrent 0x08152e5c
+#define ADDR_StopwatchService_Lap 0x081531dc
+#define ADDR_StopwatchService_PrepareSleep 0x08152194
+#define ADDR_StopwatchService_Resume 0x08153864
+#define ADDR_StopwatchService_Save 0x08063aec
+#define ADDR_StopwatchService_SelectSession 0x081538cc
+#define ADDR_StopwatchService_StartNew 0x081537bc
+#define ADDR_StopwatchService_Stop 0x081534e0
+#define ADDR_StopwatchService_SyncFile 0x08153ec0
+#define ADDR_StopwatchSession_GetLap 0x081c6d78
+#define ADDR_StopwatchSession_Update 0x081c6ee4
+#define ADDR_StopwatchSessions_Get 0x081c69c0
 #define ADDR_StorageArbiter_Activate 0x0815dde4
 #define ADDR_StorageArbiter_Get 0x0807bf3c
 #define ADDR_StorageArbiter_Release 0x0815dc58
@@ -10198,6 +10271,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioTuner_vtable 0x089afb84
 #define ADDR_Recorder_object 0x08ad9e18
 #define ADDR_RecordingBuffer_object 0x08ada288
+#define ADDR_RentalsScreenController_vtable 0x089a425c
 #define ADDR_ResistorAccessoryState 0x089d3570
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceNameTable 0x083fa38c
@@ -11331,6 +11405,10 @@ extern const uint8_t tt_driver_class[];
 #define App_volume_limit_saved 0x738
 #define App_volume_limit_ceiling 0x744
 #define App_volume_limit_screen 0x748
+#define App_volume_limit_arrow_view 0x74c
+#define App_volume_limit_prompt_view 0x750
+#define App_volume_limit_control 0x754
+#define App_volume_limit_timer 0x77c
 #define App_volume_limit_cancelled 0x884
 #define AppDataService_load_method 0xa0
 #define Array_element_bytes_method 0x18
@@ -12702,6 +12780,14 @@ extern const uint8_t tt_driver_class[];
 #define Genius_playlist_size 0x36
 #define Genius_playlist_min 0x38
 #define GeniusController_context_row 0xd4
+#define GeniusMix_builder 0x2c
+#define GeniusMix_playlist_min 0x38
+#define GeniusMix_mix_count 0x3c
+#define GeniusMix_selected_index 0x40
+#define GeniusMix_selected_view 0x44
+#define GeniusMix_playing_view 0x58
+#define GeniusMix_building_view 0x6c
+#define GeniusMix_library_reference 0x1fc
 #define GeniusScreenController_screen_definition 0xd8
 #define GeniusScreenController_layout 0x108
 #define GeniusSliderView_well_left_cache 0xa8
@@ -13117,6 +13203,8 @@ extern const uint8_t tt_driver_class[];
 #define LibraryBrowser_on_the_go_list_method 0x23c
 #define LibraryBrowser_list_count_method 0x1b4
 #define LibraryBrowser_list_method 0x288
+#define LibraryBrowser_genius_mix_count_method 0x280
+#define LibraryBrowser_genius_mix_method 0x284
 #define LibraryBrowser_build_albums_method 0x110
 #define LibraryBrowser_album_value_method 0x13c
 #define LibraryBrowser_album_name_method 0x16c
@@ -14369,6 +14457,8 @@ extern const uint8_t tt_driver_class[];
 #define RemoteUIService_active 0x30
 #define RemoteUIService_image 0x34
 #define RemoteUIService_has_image 0x39
+#define RentalsScreenController_screen_definition 0xd4
+#define RentalsScreenController_layout 0x104
 #define ResistorAccessoryState_power_flag 0x0
 #define ResistorAccessoryState_id 0x1
 #define ResistorAccessoryState_last_read 0x2
@@ -14659,6 +14749,24 @@ extern const uint8_t tt_driver_class[];
 #define StarView_filled_cache 0xb4
 #define StarView_empty_cache 0xb8
 #define StarView_spacing 0xbc
+#define StopwatchService_sessions 0x2c
+#define StopwatchService_session_count 0x34
+#define StopwatchService_current_session 0x48
+#define StopwatchService_running 0x4c
+#define StopwatchService_timer 0x50
+#define StopwatchService_state 0x7c
+#define StopwatchService_selected_index 0x80
+#define StopwatchService_dirty 0x98
+#define StopwatchSession_last_us 0x4
+#define StopwatchSession_total 0x8
+#define StopwatchSession_lap 0xc
+#define StopwatchSession_longest_lap 0x14
+#define StopwatchSession_shortest_lap 0x18
+#define StopwatchSession_average_lap 0x1c
+#define StopwatchSession_start_time 0x24
+#define StopwatchSession_laps 0x30
+#define StopwatchSession_lap_count 0x34
+#define StopwatchSession_bytes 0x48
 #define StorageArbiter_active 0x10
 #define StorageArbiter_clients 0x14
 #define StorageArbiter_owner 0x20
@@ -16927,6 +17035,7 @@ extern const uint8_t tt_driver_class[];
 #define Service_Search 0x7680
 #define Service_Settings 0x8900
 #define Service_Speakers 0x8f00
+#define Service_Stopwatch 0x5680
 #define Service_String 0x80
 #define Service_VoiceMemos 0x8780
 #define Service_WorldClock 0x6180
@@ -18237,7 +18346,15 @@ extern const uint8_t tt_driver_class[];
 #define RES_RemoteUI_Screen 0x0dad0adb
 #define RES_RemoteUI_Screen_DisplayImage 0x0dad0add
 #define RES_RemoteUI_Screen_Main 0x0dad0adc
+#define RES_RentalError_Notification_Screen 0x0dad09d3
+#define RES_RentalError_Notification_Screen_Default 0x0dad09d4
 #define RES_RentalInfo_Screen 0x0dad09be
+#define RES_RentalInfo_Screen_Default 0x0dad09bf
+#define RES_RentalInfo_Screen_ExpiresToday 0x0dad09c3
+#define RES_RentalInfo_Screen_ExpiringSoon 0x0dad09c1
+#define RES_RentalInfo_Screen_NoAlbumArt_Default 0x0dad09c0
+#define RES_RentalInfo_Screen_NoAlbumArt_ExpiresToday 0x0dad09c4
+#define RES_RentalInfo_Screen_NoAlbumArt_ExpiringSoon 0x0dad09c2
 #define RES_RentalInfo_White_Background_View 0x0dad09ae
 #define RES_Search_InputArea_Left_View 0x0dad0dda
 #define RES_Search_InputArea_Right_View 0x0dad0ddb
@@ -18670,6 +18787,9 @@ extern const uint8_t tt_driver_class[];
 #define RES_VolumeLimitLock_Screen_Incorrect_Layout 0x0dad06b7
 #define RES_VolumeLimitLock_Screen_Locked 0x0dad06b3
 #define RES_VolumeLimitLock_Screen_Unlocked 0x0dad06b6
+#define RES_VolumeLimit_ArrowView 0x0dad0c57
+#define RES_VolumeLimit_Control 0x0dad0c56
 #define RES_VolumeLimit_EU_Dialog_Caption_String 0x0dad0ba7
 #define RES_VolumeLimit_EU_Dialog_Main_String 0x0dad0ba6
+#define RES_VolumeLimit_PromptTextView 0x0dad0c58
 #define RES_WorldClock_Graybar_Image 0x0dad0489

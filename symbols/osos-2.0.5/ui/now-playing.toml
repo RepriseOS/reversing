@@ -884,3 +884,11 @@ DemoMode_Screen = 0x0dad063b
 DemoMode_Screen_Default = 0x0dad063c
 # TCRentalInfo, the details of a rented film. All six layouts have a GLAlbumArtView.
 RentalInfo_Screen = 0x0dad09be
+RentalInfo_Screen_Default = 0x0dad09bf
+RentalInfo_Screen_NoAlbumArt_Default = 0x0dad09c0
+RentalInfo_Screen_ExpiringSoon = 0x0dad09c1
+RentalInfo_Screen_NoAlbumArt_ExpiringSoon = 0x0dad09c2
+RentalInfo_Screen_ExpiresToday = 0x0dad09c3
+RentalInfo_Screen_NoAlbumArt_ExpiresToday = 0x0dad09c4
+RentalError_Notification_Screen = 0x0dad09d3
+RentalError_Notification_Screen_Default = 0x0dad09d4

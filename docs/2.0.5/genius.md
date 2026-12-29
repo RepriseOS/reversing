@@ -61,6 +61,18 @@ genius_similarities.data:
 
 A Genius Mix seeds `GeniusLib_CreateMixPlaylist` with the genius ids of its tracks, at most 100 picked at random; the first pick is the seed and needs a metadata row. A mix builds `TrackData_genius_playlist_min` tracks. Seen: skipping past the last track ends the mix; on uninterrupted playback the last track repeated with Repeat off, and the mix builder ran no more.
 
+To start a mix from another screen:
+
+1. `GeniusMix_Load` with a `LibraryModelRef`.
+2. `GeniusMix_SelectNext` or `GeniusMix_SelectPrevious` until `GeniusMix_selected_index` is right.
+3. `GeniusMix_IsSelectedPlaying` answers 1 when this mix plays already.
+4. `GeniusMix_Start`, then `GeniusPlaylistBuilder_Fill` with `GeniusMix_builder` until it returns nonzero.
+5. `GeniusPlaylistBuilder_HasMinimum` tells whether the mix has enough tracks.
+6. `GeniusMixes_HandlePlaylistReady` shows how the finished playlist goes to the player.
+7. `GeniusMix_Unload` when the screen closes.
+
+`LibraryBrowser_genius_mix_count_method` and `LibraryBrowser_genius_mix_method` list the mixes without this object. The Genius Mix object uses the first 12.
+
 Seen: the Now Playing context menu offers Start Genius only for songs with a genius id; the song list offers it for every song.
 
 ## Saved playlists

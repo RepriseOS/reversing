@@ -67,8 +67,31 @@ GeniusPlaylistBuilder_Fill = { at = 0x08164574 }
 GeniusPlaylistBuilder_AddNext = { at = 0x08164760 }
 # Starts a Genius Mix: the MediaItem_GetGeniusId of every track of the mix playlist become the
 # seeds of a mix builder (GeniusPlaylistBuilder_Start) whose target and minimum are both
-# Genius_playlist_min.
-GeniusMix_Start = { at = 0x081abc00 }
+# GeniusMix_playlist_min. Returns 0 when the build has started, 1 without a selected mix or with an
+# empty one, 2 when the builder failed. GeniusPlaylistBuilder_Fill then builds the tracks.
+GeniusMix_Start = { at = 0x081abc00, c = "int GeniusMix_Start(void *mix)" }
+# Prepares the mixes for a screen: makes the heap for their artwork, keeps library_reference (a
+# LibraryModelRef), reads the number of mixes and selects one. A valid old selection stays, else it
+# selects the first mix. Pair it with GeniusMix_Unload: each call makes a new heap.
+GeniusMix_Load = { at = 0x081aaf1c, c = "void GeniusMix_Load(void *mix, void *library_reference)" }
+# Frees the artwork heap when the screen closes.
+GeniusMix_Unload = { at = 0x081abbd0, c = "void GeniusMix_Unload(void *mix)" }
+# Select the next or previous mix and notify. They stop at the ends. Return 1 when the selection
+# moved, else 0.
+GeniusMix_SelectNext = { at = 0x081abff4, c = "int GeniusMix_SelectNext(void *mix)" }
+GeniusMix_SelectPrevious = { at = 0x081ac068, c = "int GeniusMix_SelectPrevious(void *mix)" }
+# 1 while the player plays the selected mix.
+GeniusMix_IsSelectedPlaying = { at = 0x081abf1c, c = "int GeniusMix_IsSelectedPlaying(void *mix)" }
+# 1 when the built playlist has the minimum number of tracks.
+GeniusPlaylistBuilder_HasMinimum = { at = 0x081647e8, c = "int GeniusPlaylistBuilder_HasMinimum(void *builder)" }
+# The Genius Mixes screen. DispatchAction maps HandleGeniusMixPlaylistReady, HandleSelectMix,
+# HandlePlayPause, HandleNext, HandlePrev and HandleWheel to vtable +0x154 to +0x168.
+# HandleSelectMix emits GotoNowPlaying for the mix that plays. Else it runs GeniusMix_Start and
+# GeniusPlaylistBuilder_Fill, and shows the loading screen or an error screen when needed.
+# PlaylistReady gives the built playlist to the player and starts it.
+GeniusMixes_DispatchAction = { at = 0x0822bab0, c = "int GeniusMixes_DispatchAction(void *controller, const char *action, uint32_t argument)" }
+GeniusMixes_HandleSelectMix = { at = 0x0822bd08, c = "int GeniusMixes_HandleSelectMix(void *controller, uint32_t argument)" }
+GeniusMixes_HandlePlaylistReady = { at = 0x0822bfdc, c = "int GeniusMixes_HandlePlaylistReady(void *controller, uint32_t argument)" }
 # The Genius Mix object, created on first use.
 GeniusMix_GetInstance = { at = 0x081aaeec, c = "void *GeniusMix_GetInstance(void)" }
 # 1 while MediaPlayer_source_view holds the list of the mix, else 0. The player ignores shuffle and
@@ -105,6 +128,23 @@ Genius_AddRowToOnTheGo = { at = 0x0821cdd0, c = "int Genius_AddRowToOnTheGo(void
 [data]
 # NULL until the first Genius_GetInstance.
 Genius_Instance = { at = 0x089d47c4, c = "void *Genius_Instance" }
+
+# The Genius Mix object (GeniusMix_GetInstance).
+[offsets.GeniusMix]
+# Pointer to the GeniusPlaylistBuilder, NULL without one.
+builder = 0x2c
+# uint16, the number of tracks a mix gets.
+playlist_min = 0x38
+# int32, at most 12. The screen shows no more.
+mix_count = 0x3c
+# int32, -1 without a mix.
+selected_index = 0x40
+# MediaListViews of the selected mix, the mix that plays and the mix being built.
+selected_view = 0x44
+playing_view = 0x58
+building_view = 0x6c
+# The LibraryModelRef from GeniusMix_Load.
+library_reference = 0x1fc
 
 # The Genius service (Genius_GetInstance).
 [offsets.Genius]

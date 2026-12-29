@@ -165,6 +165,22 @@ NestedPlaylists_BuildAndShowContextualMenu = { at = 0x0822fdb4 }
 Genius_DispatchAction = { at = 0x0821c0e4, c = "int Genius_DispatchAction(void *controller, const char *action, uint32_t argument)" }
 Genius_BuildAndShowContextualMenu = { at = 0x0821d0cc }
 ArtistsController_ShowContextMenu = { at = 0x0821fe9c }
+# Makes the Rentals list: 0x110 bytes with RentalsScreenController_vtable.
+RentalsScreenController_Create = { at = 0x08220468, c = "void *RentalsScreenController_Create(void *context, uint32_t screen_id, uint32_t layout_id, uint32_t argument)" }
+# hilite_row_method of the Rentals list. Selects row in MediaListSelection and gives its item to
+# RentalInfoModel_SetItem.
+RentalsController_HiliteRow = { at = 0x082204cc, c = "int RentalsController_HiliteRow(void *controller, int row)" }
+# select_row_method of the Rentals list. Pushes RentalInfo_Screen for the item of RentalInfoModel.
+# The layout is ExpiresToday with less than a day left, ExpiringSoon below 5 days, else Default,
+# each with a NoAlbumArt variant. When RentalInfoModel_GetSecondsLeft answers -1 it pushes
+# RentalError_Notification_Screen.
+RentalsController_SelectRow = { at = 0x0822053c, c = "int RentalsController_SelectRow(void *controller, int row, int changed)" }
+# The model of the RentalInfo screen, created on first use. SetItem copies item and notifies.
+RentalInfoModel_GetInstance = { at = 0x081256c8, c = "void *RentalInfoModel_GetInstance(void)" }
+RentalInfoModel_SetItem = { at = 0x08124ff4, c = "int RentalInfoModel_SetItem(void *model, const void *item)" }
+# Seconds until the rental ends, -1 on an error, and the same in whole days.
+RentalInfoModel_GetSecondsLeft = { at = 0x08125670, c = "int RentalInfoModel_GetSecondsLeft(void *model)" }
+RentalInfoModel_GetDaysLeft = { at = 0x08125650, c = "uint32_t RentalInfoModel_GetDaysLeft(void *model)" }
 # Sets the four words of a ScreenState to 0, 0, 0 and -1. Returns state.
 ScreenState_Init = { at = 0x0827dc70, c = "void *ScreenState_Init(void *state)" }
 # SelectionGradient_Bitmap, constructed on first use. Its Bitmap_bounds are the bar bounds it was
@@ -194,6 +210,7 @@ NestedVideoPlaylistsScreenController_vtable = { at = 0x089a6bfc, c = "void *cons
 ITunesUEpisodesScreenController_vtable = { at = 0x089a67ec, c = "void *const ITunesUEpisodesScreenController_vtable[]" }
 AudiobooksScreenController_vtable = { at = 0x089a59d4, c = "void *const AudiobooksScreenController_vtable[]" }
 MoviesScreenController_vtable = { at = 0x089a3980, c = "void *const MoviesScreenController_vtable[]" }
+RentalsScreenController_vtable = { at = 0x089a425c, c = "void *const RentalsScreenController_vtable[]" }
 TVEpisodesScreenController_vtable = { at = 0x089a5b4c, c = "void *const TVEpisodesScreenController_vtable[]" }
 # The plain class vtables; each <X>ScreenController_vtable is its TSilverCntlrTransitionAddon<...>.
 AlbumsController_vtable = { at = 0x089a756c, c = "void *const AlbumsController_vtable[]" }
@@ -461,6 +478,10 @@ screen_definition = 0xd8
 layout = 0x108
 
 [offsets.MoviesScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.RentalsScreenController]
 screen_definition = 0xd4
 layout = 0x104
 
