@@ -211,6 +211,7 @@ ITunesUEpisodesScreenController_vtable = { at = 0x089a67ec, c = "void *const ITu
 AudiobooksScreenController_vtable = { at = 0x089a59d4, c = "void *const AudiobooksScreenController_vtable[]" }
 MoviesScreenController_vtable = { at = 0x089a3980, c = "void *const MoviesScreenController_vtable[]" }
 RentalsScreenController_vtable = { at = 0x089a425c, c = "void *const RentalsScreenController_vtable[]" }
+GeniusMixesScreenController_vtable = { at = 0x089a5dec, c = "void *const GeniusMixesScreenController_vtable[]" }
 TVEpisodesScreenController_vtable = { at = 0x089a5b4c, c = "void *const TVEpisodesScreenController_vtable[]" }
 # The plain class vtables; each <X>ScreenController_vtable is its TSilverCntlrTransitionAddon<...>.
 AlbumsController_vtable = { at = 0x089a756c, c = "void *const AlbumsController_vtable[]" }
@@ -486,6 +487,10 @@ screen_definition = 0xd4
 layout = 0x104
 
 [offsets.RentalsScreenController]
+screen_definition = 0xd4
+layout = 0x104
+
+[offsets.GeniusMixesScreenController]
 screen_definition = 0xd4
 layout = 0x104
 

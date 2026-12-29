@@ -5086,6 +5086,7 @@ GameSettings_Table = 0x089d29a0;
 GameSettings_TimeFormatTable = 0x089d297c;
 GamesMenuController_vtable = 0x08988dbc;
 GamesMenuScreenController_vtable = 0x0899c798;
+GeniusMixesScreenController_vtable = 0x089a5dec;
 GeniusSliderView_vtable = 0x08992d20;
 Genius_Instance = 0x089d47c4;
 GenresController_vtable = 0x089a7858;

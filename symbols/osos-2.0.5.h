@@ -4707,6 +4707,7 @@ extern const uint8_t GameSettings_Table[];
 extern const uint8_t GameSettings_TimeFormatTable[];
 extern void *const GamesMenuController_vtable[];
 extern void *const GamesMenuScreenController_vtable[];
+extern void *const GeniusMixesScreenController_vtable[];
 extern void *const GeniusSliderView_vtable[];
 extern void *Genius_Instance;
 extern void *const GenresController_vtable[];
@@ -10148,6 +10149,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameSettings_TimeFormatTable 0x089d297c
 #define ADDR_GamesMenuController_vtable 0x08988dbc
 #define ADDR_GamesMenuScreenController_vtable 0x0899c798
+#define ADDR_GeniusMixesScreenController_vtable 0x089a5dec
 #define ADDR_GeniusSliderView_vtable 0x08992d20
 #define ADDR_Genius_Instance 0x089d47c4
 #define ADDR_GenresController_vtable 0x089a7858
@@ -12887,6 +12889,8 @@ extern const uint8_t tt_driver_class[];
 #define GeniusMix_playing_view 0x58
 #define GeniusMix_building_view 0x6c
 #define GeniusMix_library_reference 0x1fc
+#define GeniusMixesScreenController_screen_definition 0xd4
+#define GeniusMixesScreenController_layout 0x104
 #define GeniusScreenController_screen_definition 0xd8
 #define GeniusScreenController_layout 0x108
 #define GeniusSliderView_well_left_cache 0xa8
