@@ -5,7 +5,7 @@ ArtworkDatabase_Import = { at = 0x08059000 }
 ArtworkDatabase_ReadImageThumbs = { at = 0x0808b578, c = "int ArtworkDatabase_ReadImageThumbs(void *reader, void *image, uint32_t count, uint32_t flags)" }
 ArtworkDatabase_FindById = { at = 0x08045534, c = "void *ArtworkDatabase_FindById(void *database, uint32_t artwork_id)" }
 ArtworkDatabase_FindByDbid = { at = 0x08045668 }
-# Returns the artwork image of a media record, or 0 when FUN_080605dc(record) answers 0. With
+# Returns the artwork image of a media record, or 0 when SongRecord_IsValid(record) answers 0. With
 # MediaRecord_artwork_id (+0xf0) nonzero it tail-calls ArtworkDatabase_FindById; otherwise it calls
 # ArtworkDatabase_FindByDbid with the record's dbid (+0x110/+0x114).
 ArtworkDatabase_FindForRecord = { at = 0x080457d8, c = "void *ArtworkDatabase_FindForRecord(void *database, void *record)" }

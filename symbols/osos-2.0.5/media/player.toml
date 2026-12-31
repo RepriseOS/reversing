@@ -192,12 +192,13 @@ MediaPlayer_GetReadAheadBytes = { at = 0x0822c92c, c = "uint32_t MediaPlayer_Get
 # it moved. With byte +0x942 set it clears the byte and returns 1 without moving. mode & 0x7f: 1
 # seeks to the next chapter of the current track and falls back to the next track; 2 seeks to the
 # next chapter only and returns 0 without one; 3 moves to the next playable entry through
-# MediaPlayer_AdvanceTrack; 4 does the same but also passes the following entries whose FUN_0804a814
-# text matches the current one; 5 plays the next list of a LibraryBrowser after the one that holds
-# MediaPlayer_source_view. Chapter moves need MediaPlayer_IsStopped to answer 0, pass over a next
-# chapter less than 5000 ms ahead when MediaItem_is_video_method answers nonzero, go through
-# MediaPlayer_seek_method, post MediaPlayerEvent_ChapterChanged (MediaPlayer_PostEvent) and notify
-# MediaPlayer_listeners of it (MediaPlayer_SkipToNextChapter). They work while paused.
+# MediaPlayer_AdvanceTrack; 4 does the same but also passes the following entries whose
+# SongRecord_ReadAlbumUtf16 text matches the current one; 5 plays the next list of a
+# LibraryBrowser after the one that holds MediaPlayer_source_view. Chapter moves need
+# MediaPlayer_IsStopped to answer 0, pass over a next chapter less than 5000 ms ahead when
+# MediaItem_is_video_method answers nonzero, go through MediaPlayer_seek_method, post
+# MediaPlayerEvent_ChapterChanged (MediaPlayer_PostEvent) and notify MediaPlayer_listeners of it
+# (MediaPlayer_SkipToNextChapter). They work while paused.
 MediaPlayer_SkipForward = { at = 0x08171dd8, c = "int MediaPlayer_SkipForward(void *player, uint32_t mode)" }
 # MediaPlayer_vtable +0x10c, the item interface's +0xc4 (NowPlaying_HandlePreviousTrack). Returns 1
 # when it moved; byte +0x942 as in MediaPlayer_SkipForward. mode & 0x7f: 1 steps back a chapter and
@@ -321,18 +322,19 @@ MediaPlayer_SetEventRecipient = { at = 0x081705dc, c = "void MediaPlayer_SetEven
 # Also null when the start entry exists and MediaBrowser_IsEntryRejected answers nonzero for it.
 # With mode bit 7 and MediaPlayer_IsRepeatOne it returns the start entry when accepted and null
 # otherwise. Mode 4 skips entries for which FUN_0804ecb0 answers nonzero against the start entry's
-# FUN_0804a814 text (both non-empty), then continues as mode 3. *out_order_changed (optional) is
-# cleared, then set when the playback list's MediaList_shuffle_generation (MediaPlayer_vtable
-# +0x1d0) changes during the walk and the view holds more than one entry. The walk returns null when
-# FUN_08048d68 returns null or when it comes back to the first entry it visited; the first order
-# change restarts that check. At each step where GeniusMix_IsPlaying answers nonzero it calls
-# FUN_08171aa0 when MediaPlayer_vtable +0x16c is 1 to 5 above MediaPlayer_current_index_method.
+# SongRecord_ReadAlbumUtf16 text (both non-empty), then continues as mode 3. *out_order_changed
+# (optional) is cleared, then set when the playback list's MediaList_shuffle_generation
+# (MediaPlayer_vtable +0x1d0) changes during the walk and the view holds more than one entry. The
+# walk returns null when FUN_08048d68 returns null or when it comes back to the first entry it
+# visited; the first order change restarts that check. At each step where GeniusMix_IsPlaying
+# answers nonzero it calls FUN_08171aa0 when MediaPlayer_vtable +0x16c is 1 to 5 above
+# MediaPlayer_current_index_method.
 MediaPlayer_FindNextPlayableEntry = { at = 0x08170904, c = "struct MediaEntry *MediaPlayer_FindNextPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed)" }
 # Steps backwards with FUN_08049908 through the same checks as MediaPlayer_FindNextPlayableEntry,
 # without the GeniusMix_IsPlaying calls and the count test on out_order_changed. Mode 4 stops
-# at the first entry of the previous FUN_0804a814 text group. At the list start or after a full
-# loop it returns that entry (then mode 3), else null. MediaPlayer_SkipBackward reaches it through
-# FUN_08172c6c with mode bit 7.
+# at the first entry of the previous SongRecord_ReadAlbumUtf16 text group. At the list start or
+# after a full loop it returns that entry (then mode 3), else null. MediaPlayer_SkipBackward
+# reaches it through FUN_08172c6c with mode bit 7.
 MediaPlayer_FindPreviousPlayableEntry = { at = 0x08170fb0, c = "struct MediaEntry *MediaPlayer_FindPreviousPlayableEntry(void *player, uint32_t entry_id, uint32_t mode, uint8_t *out_order_changed)" }
 # MediaPlayer_vtable +0x184. The MediaOrderMode_Playback position of
 # MediaPlayer_FindNextPlayableEntry(entry at index, mode 3), or -1 when there is none. With
