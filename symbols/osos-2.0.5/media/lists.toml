@@ -27,6 +27,16 @@ MediaItem_HasKind200000 = { at = 0x0829afb4, c = "uint32_t MediaItem_HasKind2000
 # MediaRecordFlags8F_Played of the item's record, 0 for an invalid item. The status icons of the
 # episode lists show the new dot while it is 0.
 MediaItem_IsPlayed = { at = 0x082997c0, c = "uint32_t MediaItem_IsPlayed(struct MediaItem *item)" }
+# The gapless values of the item's record, 0 for an invalid item: MediaRecord_pregap, postgap,
+# sample_count and gapless_data.
+MediaItem_GetPregap = { at = 0x08299fc0, c = "uint32_t MediaItem_GetPregap(struct MediaItem *item)" }
+MediaItem_GetPostgap = { at = 0x08299fec, c = "uint32_t MediaItem_GetPostgap(struct MediaItem *item)" }
+MediaItem_GetSampleCount = { at = 0x08299b1c, c = "uint64_t MediaItem_GetSampleCount(struct MediaItem *item)" }
+MediaItem_GetGaplessData = { at = 0x082999f4, c = "uint64_t MediaItem_GetGaplessData(struct MediaItem *item)" }
+# MediaRecord_start_ms and MediaRecord_stop_ms, 0 for an invalid item. MediaItem_start_time_method
+# and MediaItem_stop_time_method are these.
+MediaItem_GetStartMs = { at = 0x082997f4, c = "uint32_t MediaItem_GetStartMs(struct MediaItem *item)" }
+MediaItem_GetStopMs = { at = 0x08299794, c = "uint32_t MediaItem_GetStopMs(struct MediaItem *item)" }
 MediaItem_GetPath = { at = 0x0829a1d8, c = "void MediaItem_GetPath(struct NativeString *out, struct MediaItem *item)" }
 MediaItem_GetFileSizeBytes = { at = 0x0829a27c, c = "uint32_t MediaItem_GetFileSizeBytes(struct MediaItem *item)" }
 MediaItem_GetBitrateKbps = { at = 0x0829aa34, c = "uint16_t MediaItem_GetBitrateKbps(struct MediaItem *item)" }
@@ -67,6 +77,11 @@ MediaItem_IsCompilation = { at = 0x08299cf8, c = "uint32_t MediaItem_IsCompilati
 # for an invalid item. MediaItem_album_method and MediaItem_artist_method are these.
 MediaItem_GetAlbum = { at = 0x0829a2d4, c = "void MediaItem_GetAlbum(struct MediaItem *item, struct NativeString *out)" }
 MediaItem_GetArtist = { at = 0x0829a824, c = "void MediaItem_GetArtist(struct MediaItem *item, struct NativeString *out)" }
+# MediaItem_genre_method, MediaItem_composer_method and MediaItem_grouping_method. Empty text for an
+# invalid item.
+MediaItem_GetGenre = { at = 0x0829a358, c = "void MediaItem_GetGenre(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetComposer = { at = 0x0829ac1c, c = "void MediaItem_GetComposer(struct MediaItem *item, struct NativeString *out)" }
+MediaItem_GetGrouping = { at = 0x0829ad0c, c = "void MediaItem_GetGrouping(struct MediaItem *item, struct NativeString *out)" }
 # iTunes "Kind" text (iTunesDB mhod 6), such as "AAC audio file".
 MediaItem_GetFileType = { at = 0x0829a0d0, c = "void MediaItem_GetFileType(struct MediaItem *item, struct NativeString *out)" }
 MediaItem_GetComment = { at = 0x0829ab98, c = "void MediaItem_GetComment(struct MediaItem *item, struct NativeString *out)" }

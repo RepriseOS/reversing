@@ -584,6 +584,10 @@ albums = 0xeb0
 # AlbumGroupVector_Append advances this by AlbumGroup_bytes per row.
 albums_end = 0xeb4
 albums_capacity = 0xeb8
+# MediaBrowser_BuildGroupedValues allocates each token array with 4 bytes per track of the list and
+# stores one string token per group, artist_count of them here. Only composer_tokens is read back
+# (MediaBrowser_ReadComposerName and 0x08047e00). The artist, album and genre arrays only mark their
+# group as built; MediaBrowser_ClearArtists, ClearAlbums and ClearGenres free them.
 artist_tokens = 0xe4c
 artist_jump = 0xe50
 artist_count = 0xe54
