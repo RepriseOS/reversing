@@ -10818,6 +10818,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ITunesDB_ImportPlaylistDataset_RenumberShuffleRanks_call 0x0808a3ec
 #define SITE_ITunesDB_ImportPlaylistDataset_call 0x08058f58
 #define SITE_ITunesDB_ImportPlaylistOrderIndex_call 0x0808a36c
+#define SITE_ITunesDB_ImportTrackDataset_ImportCachedString_call 0x0808b17c
 #define SITE_ITunesDB_ImportTrackDataset_call 0x08058f1c
 #define SITE_ITunesDB_JumpIndexBytesLimit_word 0x0808a30c
 #define SITE_ITunesDB_OrderIndexBytesLimit_word 0x0808a354
