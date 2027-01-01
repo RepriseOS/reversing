@@ -303,6 +303,9 @@ ITunesDB_ImportTrackDataset_call = { at = 0x08058f1c, kind = "call", in = "ITune
 ITunesDB_AlbumArtist_word = { at = 0x0808adcc, kind = "word", in = "ITunesDB_ImportTrackDataset+0x944" }
 ITunesDB_SortArtist_word = { at = 0x0808add0, kind = "word", in = "ITunesDB_ImportTrackDataset+0x948" }
 ITunesDB_SortAlbumArtist_word = { at = 0x0808ade8, kind = "word", in = "ITunesDB_ImportTrackDataset+0x960" }
+# The description of a track (mhod type 14), and the other strings that share the call: r0 is the
+# reader, r1 the encoding, r2 the mhod type, r3 the StringCache. The token's address is on the stack.
+ITunesDB_ImportTrackDataset_ImportCachedString_call = { at = 0x0808b17c, kind = "call", in = "ITunesDB_ImportTrackDataset+0xcf4", to = "ITunesDB_ImportCachedString" }
 # The two mhod discard calls; r4 is the MediaRecord, r7 the reader, r10 the mhod type. DiscardMhod
 # drops types 10, 15, 21, 22, 27 to 32, and 18 when the record is not iTunes U or already has its
 # value; SkipMhod drops 0, 11, 23 to 26 and types above 32.
