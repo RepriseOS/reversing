@@ -2321,6 +2321,10 @@ Property_PlayStateTVOut = 0x7f0e
 # RES_NowPlaying_White_Shuffle_ImageView and RES_NowPlaying_White_Repeat_ImageView.
 Property_ShuffleImage = 0x7f15
 Property_RepeatImage = 0x7f16
+# Property_String of the Now Playing model: the time on the idle clock
+# (RES_NowPlaying_Idle_Screen), DateFormatKind_ShortTimeNoAmPm of the current time. A 24-hour clock
+# changes only the pattern of DateFormatKind_ShortTime, so this text keeps the 12-hour clock.
+Property_IdleClockTime = 0x7f1d
 AlarmTones_MaxCount = 20
 Tone_MaxNotes = 1000
 
