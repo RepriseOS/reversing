@@ -17071,6 +17071,7 @@ extern const uint8_t tt_driver_class[];
 #define Property_ITunesUNameAlt 0x7838
 #define Property_ITunesUStatus 0x783c
 #define Property_ITunesUStatusSelected 0x783d
+#define Property_IdleClockTime 0x7f1d
 #define Property_ItemChanged 0x4c697445
 #define Property_ItemId 0x4c69746d
 #define Property_Layout 0x4c4c6179
